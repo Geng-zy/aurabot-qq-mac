@@ -4816,3 +4816,33 @@ Mini 1.7.20 安装启动（04:25:37）；state version=1.7.20；Purge 三工具�
 tag v1.7.20；dsh-aurabot-qq-1.7.20.tgz 19,752,997 字节
      sha256 dcc8bd24f7f89fe5a93361920f0d87eb1d6c353b490e8b5eaa21ddcdb9c4e4fa
 ```
+
+---
+
+## 修复：CI 并行跑测试导致 e2e 计时抖动（1.7.21）
+
+**证据链**
+
+```text
+1.7.20 的 tag 运行（ubuntu）：✖ 心智核心：睡着时群友叫不醒她… (21551.739064ms)  Error: 等不到条件成立
+同一提交 macOS ✓；本机单跑该用例 4.25s（≈5 倍差距）
+本机全量：默认并发 131s / 串行 431s
+→ 2 核 runner 上用 node --test 默认并发（按 CPU 并行跑文件），e2e 的等待被拉长，撞内部 20s 上限
+```
+
+**修复**：`npm test` 固定 `--test-concurrency=1`（与本地验收同口径），保留 `--test-timeout=120000` 上限。
+`test/ci-workflow.test.js` 增一条断言，钉住「必须串行 + 保留超时」。
+
+**基线对比**
+
+| 运行 | 结果 |
+|---|---|
+| `npm test`（串行，新口径） | **1770 passed / 0 failed**，墙钟 431s |
+| 语法 / lint / 清单 | 678 文件通过 / oxlint 0 error / 488 文件 0 待审 |
+
+```text
+Mini 回滚点 ~/aurabot-release-backups/20261129-044509（含 1.7.20 的 tgz）
+Mini 1.7.21 安装启动（04:45:14）；state version=1.7.21；配置逐字段一致
+tag v1.7.21；dsh-aurabot-qq-1.7.21.tgz 19,753,366 字节
+     sha256 de2c9fc34e684e938410e413fe1f81749c7f77ae7e29699f0e53f43356976620
+```

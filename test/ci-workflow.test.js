@@ -95,3 +95,11 @@ test('工作流里没有失效的 beta 引用', () => {
   assert.doesNotMatch(yml, /beta/i, 'CI 里不该留 beta 版本/分支引用')
   assert.doesNotMatch(yml, /node-version: '1[0-8]'/, 'Node 版本要跟本机一致（24）')
 })
+
+test('CI 跑测试用串行并发（并行会在 2 核 runner 上抢 CPU，导致 e2e 计时抖动）', () => {
+  // 回归：2026-11-29 两次 ubuntu 抖动（20001ms / 21551ms）都发生在默认并发下：
+  // node --test 默认按 CPU 数并行跑文件，2 核 runner 上 e2e 的等待被拉到 5 倍，撞到内部超时。
+  const cmd = pkg.scripts.test || ''
+  assert.match(cmd, /--test-concurrency=1/, 'npm test 必须串行，和本地验收口径一致')
+  assert.match(cmd, /--test-timeout=/, '单测超时仍要有上限，不能无限等')
+})
