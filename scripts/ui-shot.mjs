@@ -10,6 +10,8 @@
 // 断言失败时退出码非 0，并打印哪一条没通过。
 import { spawn } from 'node:child_process'
 import { existsSync, mkdirSync } from 'node:fs'
+import { mkdtempSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -31,7 +33,10 @@ const HAS_PAGES_FLAG = process.argv.some((a) => a === '--pages' || a.startsWith(
 const ONLY = PAGES_ARG ? new Set(PAGES_ARG.split(',').map((x) => x.trim()).filter(Boolean)) : (HAS_PAGES_FLAG ? new Set() : null)
 const STATES_ARG = arg('states', '1')
 const OUT_ARG = arg('out')
-const OUT = OUT_ARG ? OUT_ARG : join(ROOT, 'docs/ui-baseline')
+// 默认不写仓库：截图哪怕只差几个抗锯齿像素也会变字节，天天刷新只会让 git 一直脏。
+// 要更新仓库里的基线，显式加 --write-baseline（或 --out=某个目录）。
+const WRITE_BASELINE = process.argv.includes('--write-baseline')
+const OUT = OUT_ARG || (WRITE_BASELINE ? join(ROOT, 'docs/ui-baseline') : mkdtempSync(join(tmpdir(), 'aurabot-ui-shot-')))
 const PAGE_DIR = join(OUT, 'pages')
 const STATE_DIR = join(OUT, 'states')
 mkdirSync(PAGE_DIR, { recursive: true })
@@ -127,10 +132,27 @@ const failures = []
 const check = (name, ok, detail = '') => { if (!ok) failures.push(name + (detail ? '：' + detail : '')) }
 
 try {
+  console.log(`截图产出目录：${OUT}${WRITE_BASELINE || OUT_ARG ? '' : '（临时目录；要更新仓库基线请加 --write-baseline）'}`)
   await up()
   const channel = process.env.UI_SHOT_CHANNEL || 'chrome'
   const browser = await chromium.launch({ channel, headless: true })
-  const ctx = await browser.newContext({ viewport: { width: 1360, height: 900 }, deviceScaleFactor: 2 })
+  const ctx = await browser.newContext({
+    viewport: { width: 1360, height: 900 },
+    deviceScaleFactor: 2,
+    reducedMotion: 'reduce',       // 关掉动效：截图不该因为动画中途而不同
+    colorScheme: 'light',
+  })
+  // 冻结时钟：面板里大量 "3 分钟前" / 时间戳 / 相对日期，跑两次就会差几十秒 → 图片字节不同。
+  const FROZEN_NOW = Date.parse(process.env.UI_SHOT_NOW || '2026-01-01T12:00:00+08:00')
+  await ctx.addInitScript((now) => {
+    const RealDate = Date
+    class FakeDate extends RealDate {
+      constructor(...args) { super(...(args.length ? args : [now])) }
+      static now() { return now }
+    }
+    globalThis.Date = FakeDate
+    globalThis.__UI_SHOT_FROZEN_NOW__ = now
+  }, FROZEN_NOW)
   const page = await ctx.newPage()
   const jsErrors = []
   page.on('pageerror', (e) => jsErrors.push(String(e)))
@@ -155,7 +177,7 @@ try {
   for (const id of (ONLY ? PAGES.filter((p) => ONLY.has(p)) : PAGES)) {
     jsErrors.length = 0
     await open(`page=${id}&state=live&mode=normal`)
-    await page.screenshot({ path: join(PAGE_DIR, `${id}.png`) })
+    await page.screenshot({ path: join(PAGE_DIR, `${id}.png`), animations: 'disabled', caret: 'hide' })
     check(`页面 ${id} 渲染没有 JS 错误`, jsErrors.length === 0, jsErrors[0])
     const crumb = (await page.textContent('.ab-breadcrumb')) || ''
     check(`页面 ${id} 有面包屑`, Boolean(crumb.trim()))
@@ -180,18 +202,18 @@ try {
   for (const { page: id, empty } of (WITH_STATES ? STATES : [])) {
     // 加载态：请求挂住 → 骨架屏
     await open(`page=${id}&state=live&mode=loading`)
-    await page.screenshot({ path: join(STATE_DIR, `${id}-loading.png`) })
+    await page.screenshot({ path: join(STATE_DIR, `${id}-loading.png`), animations: 'disabled', caret: 'hide' })
     check(`${id} 加载态显示骨架屏`, (await page.locator('.ab-skel').count()) > 0)
 
     // 错误态：请求失败 → 就地错误块 + 重试
     await open(`page=${id}&state=live&mode=error`)
-    await page.screenshot({ path: join(STATE_DIR, `${id}-error.png`) })
+    await page.screenshot({ path: join(STATE_DIR, `${id}-error.png`), animations: 'disabled', caret: 'hide' })
     check(`${id} 错误态显示错误块`, (await page.locator('.ab-errorblock').count()) > 0)
     check(`${id} 错误块有重试`, (await page.getByRole('button', { name: '重试' }).count()) > 0)
 
     // 空态：空数据
     await open(`page=${id}&state=empty&mode=normal`)
-    await page.screenshot({ path: join(STATE_DIR, `${id}-empty.png`) })
+    await page.screenshot({ path: join(STATE_DIR, `${id}-empty.png`), animations: 'disabled', caret: 'hide' })
     const text = await page.textContent('body')
     check(`${id} 空态是教学式的`, empty.test(text || ''), '文案没匹配到')
   }
@@ -319,12 +341,12 @@ try {
 
   // 9) 深色与窄屏
   await open('page=overview&state=live&mode=normal&theme=dark')
-  await page.screenshot({ path: join(OUT, 'theme-dark.png') })
+  await page.screenshot({ path: join(OUT, 'theme-dark.png'), animations: 'disabled', caret: 'hide' })
   check('深色模式生效', await page.evaluate(() => document.body.hasAttribute('data-ds-dark-theme')))
 
   await page.setViewportSize({ width: 620, height: 900 })
   await open('page=access&state=live&mode=normal')
-  await page.screenshot({ path: join(OUT, 'narrow.png') })
+  await page.screenshot({ path: join(OUT, 'narrow.png'), animations: 'disabled', caret: 'hide' })
   check('窄屏没有横向溢出', await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 2))
   check('窄屏显示页签', await page.locator('.ab-page-nav').isVisible())
   check('窄屏隐藏侧栏页列表', !(await page.locator('.ab-rail-pages').first().isVisible().catch(() => false)))

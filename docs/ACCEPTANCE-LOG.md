@@ -4846,3 +4846,38 @@ Mini 1.7.21 安装启动（04:45:14）；state version=1.7.21；配置逐字段�
 tag v1.7.21；dsh-aurabot-qq-1.7.21.tgz 19,753,366 字节
      sha256 de2c9fc34e684e938410e413fe1f81749c7f77ae7e29699f0e53f43356976620
 ```
+
+---
+
+## 修复：截图基线每次重跑都改仓库（1.7.21 后，验收 B1）
+
+**问题（全仓验收 G8）**：同一页连跑两次 `ui-shot`，`about.png` 摘要都不同（`41e00032…` vs `03d81092…`）；
+上次刷新基线直接改脏 **39 张图**，只能 `git checkout -- docs/ui-baseline` 回退。
+
+**排查过程（逐层去掉不确定源）**
+
+| 措施 | 剩余不同文件 |
+|---|---|
+| 原始 | 39 |
+| 冻结时钟（`ctx.addInitScript` 覆盖 `Date.now`/`new Date()` 到 2026-01-01T12:00+08） | 22 |
+| 再加 `reducedMotion: 'reduce'` + `screenshot({ animations: 'disabled', caret: 'hide' })` | **14** |
+| 逐像素比对剩余差异 | `pages/backup.png` 84 px、`overview-loading.png` 1359 px（骨架区）、`browser-empty.png` 27 px —— 全是抗锯齿/字体 hinting 级别，不是内容变化 |
+
+**结论**：像素级稳定在 Chromium 上做不到（也不值得为它固定字体栅格）。真正的痛点是**跑的副作用**：
+每次跑都去改仓库。所以修的是副作用，而不是硬凑字节：
+
+| 改动 | 内容 |
+|---|---|
+| 默认输出 | 落到 `mkdtempSync(tmpdir()/aurabot-ui-shot-*)`，**不碰仓库**；跑完打印路径 |
+| 显式刷新 | 加 `--write-baseline` 才写 `docs/ui-baseline/`（本次用它刷新了一次冻结时钟版基线：**37 张**） |
+| 防回归 | `test/ui-shot-flags.test.js` 增一条：默认必须落临时目录、只有 `--write-baseline` 才指向仓库 |
+| 文档 | `docs/ui-baseline/README.md` 写明「默认不写仓库」「基线不要求逐字节稳定，回归靠断言」 |
+
+**验证**
+
+```text
+默认跑一次  → 产出写 /var/folders/…/aurabot-ui-shot-teZp6b，git status 里 docs/ui-baseline 0 条
+--write-baseline 跑一次 → 基线刷新 37 张，断言全过（28 页 + 29 页 × 3 态 + 深浅色 + 窄屏）
+再默认跑一次 → 仓库基线仍是 37 条改动（不再增加）
+全量测试 1771 passed / 0 failed（+1）；语法 678；oxlint 0 error；清单 488 文件 0 待审
+发布物：解包逐文件比对 → 只有 package.json 的键顺序（pack 规范化，语义一致），内容未变，故不发版
