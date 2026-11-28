@@ -1,6 +1,9 @@
 # 宿主兼容判定（DSH 0.2.2-rc.3 · purge 1.7.20）
 
-唯一兼容目标：**DSH Desktop `0.2.2-rc.3`**（`/Applications/DeepSeek Harness.app`，`@deepseek-ai/dsh-desktop-runtime@0.2.2-rc.3`）+ **dsh-purge `1.7.20`**。
+唯一兼容目标：**DSH Desktop `0.2.2-rc.3`**（`/Applications/DeepSeek Harness.app`，宿主包 `@deepseek-ai/dsh-desktop-host@0.2.2-rc.3`）+ **dsh-purge `1.7.20`**。
+
+> 2026-11-29 勘误：这里原先写的是 `dsh-desktop-runtime`（省掉 `@deepseek-ai/` 前缀，免得被引用扫描当成真包名），rc.3 里没有这个包（实际是 `dsh-desktop-host`）。
+> 现在由 `test/host-compat-refs.test.js` 机械核对：文档与 `cordis.patch.yml` 里出现的每个 `@deepseek-ai/dsh-*` 都必须在装好的宿主里存在。
 
 要回答的问题只有一个：**仓库里有没有「已证实仅服务 rc.5」的代码**。结论：**当前没有找到**。下面是判据，不是印象。
 

@@ -4775,3 +4775,44 @@ Mini 1.7.19 安装启动（03:51:44）；state version=1.7.19；Purge 三工具�
 tag v1.7.19；dsh-aurabot-qq-1.7.19.tgz 19,752,428 字节
      sha256 8408690cc419987d47e8f404228831c2920bd5229d30ddb997496372269c3905
 ```
+
+---
+
+## 修复：HOST-COMPAT 写错宿主包名 + README 缺 Purge 边界（1.7.20，全仓验收 G1/G2）
+
+**选中依据**：全仓验收报告里 G1（文档包名错）与 G2（README 缺 Purge 边界）是唯一两处「错误信息」，
+其余是结构性待办或需授权的实测项。
+
+**固定环境**：DSH 0.2.2-rc.3 · Aurabot 1.7.19→1.7.20 · 内置 Node v24.21.0 · Purge 1.7.20 · Mini 实机。
+
+**最小失败用例（基线）**
+
+```text
+# HOST-COMPAT 里出现的 14 个 @deepseek-ai/* 包名，逐个对照装好的宿主
+$ python3 … → rc.3 里不存在的: ['@deepseek-ai/dsh-desktop-runtime']
+# 如实测：/Applications/DeepSeek Harness.app/…/node_modules/@deepseek-ai/ 里有 dsh-desktop-host@0.2.2-rc.3
+```
+
+**修复**
+
+| 项 | 内容 |
+|---|---|
+| HOST-COMPAT | 改成 `@deepseek-ai/dsh-desktop-host@0.2.2-rc.3`，并留勘误说明（旧名去掉 `@deepseek-ai/` 前缀书写，避免被引用扫描误抓） |
+| README / README_EN | 兼容边界补 `dsh-purge-community 1.7.20` 与 HOST-COMPAT 链接 |
+| 新闸门 | `test/host-compat-refs.test.js` 4 条：文档+patch 里每个 `@deepseek-ai/dsh-*` 必须存在于安装版；patch 的 13 个 preset 包与文档清单一致；文档宿主版本 = 安装版；不得再出现不存在的完整包名 |
+
+**反向验证**：把错误包名放回文档 → 2 条立刻红；恢复后 4 条全绿。没装宿主的环境（CI ubuntu）自动跳过。
+
+**基线对比**
+
+| 运行 | 结果 |
+|---|---|
+| 全量测试 | 1769 passed / 0 failed（+4） |
+| 语法 / lint / 清单 | 678 文件通过 / oxlint 0 error / 488 文件 0 待审 |
+
+```text
+Mini 回滚点 ~/aurabot-release-backups/20261129-042533（含 1.7.19 的 tgz）
+Mini 1.7.20 安装启动（04:25:37）；state version=1.7.20；Purge 三工具在；配置逐字段一致
+tag v1.7.20；dsh-aurabot-qq-1.7.20.tgz 19,752,997 字节
+     sha256 dcc8bd24f7f89fe5a93361920f0d87eb1d6c353b490e8b5eaa21ddcdb9c4e4fa
+```

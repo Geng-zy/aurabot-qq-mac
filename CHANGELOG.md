@@ -2,6 +2,20 @@
 
 1.2.1 起为 macOS 分支的版本记录。1.2.0 及以前的条目是沿用的上游历史，供查阅来源和旧版本变动。
 
+## 1.7.20
+
+### 修复：HOST-COMPAT 写错宿主包名（全仓验收 G1/G2）
+
+- 问题：`docs/HOST-COMPAT.md:3` 把宿主包写成 `@deepseek-ai/dsh-desktop-runtime`，rc.3 里没有这个包
+  （340 个 `@deepseek-ai/*` 里实际是 `dsh-desktop-host@0.2.2-rc.3`）；同类笔误此前没有任何机械检查。
+- 修复：文档改成正确包名并留勘误说明；README / README_EN 的兼容边界补上 `dsh-purge-community 1.7.20`
+  （此前只在 HOST-COMPAT 写，README 里读不到）。
+- 新闸门 `test/host-compat-refs.test.js`（4 条）：文档与 `cordis.patch.yml` 里出现的每个
+  `@deepseek-ai/dsh-*` 必须在装好的宿主里存在；patch 的 13 个 preset 包必须与文档清单一致；
+  文档写的宿主版本必须等于安装版；不得再出现不存在的完整包名。宿主没装时自动跳过（CI ubuntu 上跳过，macOS 上真跑）。
+- 反向验证：把错误包名放回文档 → 2 条立刻红；恢复后 4 条全绿。
+- 回归：1769 个测试通过（+4）；语法 678 文件；oxlint 0 error；清单 0 待审。
+
 ## 1.7.19
 
 ### 修复：e2e 等待依赖「最后一轮」（1.7.18 那次 20001ms 抖动的根因）
