@@ -5208,3 +5208,36 @@ Mini 回滚点 ~/aurabot-release-backups/20261129-225718；1.7.34 于 22:57:24 �
 tag v1.7.34；dsh-aurabot-qq-1.7.34.tgz 19,759,915 字节
      sha256 10389675901febd63094ee502c1123770e80901c5fafec1dbb50e7cf12b8a03b
 ```
+
+---
+
+## 重构：六份杂项路由并成一份（1.7.35，验收 R2 第二刀）
+
+| 项 | 变化 |
+|---|---|
+| 源文件 | 6 份 `{avatar,faces,local,notice,debug,bridge}-routes.js`（19–50 行）→ 1 份 `src/features/misc-routes.js`（217 行：6 个注册函数 + 统一入口） |
+| `src/host/routes.js` | 6 条 import + 6 处调用 → 各 1 条；172 → **153 行** |
+| `features/` | 34 → **29** 个文件 |
+
+与第一刀不同，这次**一次过**：所有替换按原文块逐字匹配（上一刀按行删把 model/persona 两处吞了，fixture 抓到），
+改完首次跑 fixture 就 96 条一致。
+
+**真实宿主验证（Mini 1.7.35，23:25:00 启动）**
+
+```text
+/aurabot/api/panel/faces   → 200
+/aurabot/api/local/status  → 200
+/aurabot/api/mind/now      → 200
+state version=1.7.35 · 12 个模块 · 重启前后配置逐字段一致 · 新增 error 0
+```
+
+**一处需要说明的比对**：拿 `/tmp/cfg-before-1723.json`（1.7.23 时的快照）对比会显示 `voice/local/stickers` 三个键不同 ——
+那不是本次安装造成的，是这十几个版本之间**运行期自己改的**（如 voice.engine `auto`→`breeze`）。判据用同次重启前后比对：
+一致。
+
+```text
+全量 1783 passed / 0 failed · 语法 676 文件 · oxlint 0 error · 清单 485 文件（-5）/ 0 待审
+Mini 回滚点 ~/aurabot-release-backups/20261129-232455
+tag v1.7.35；dsh-aurabot-qq-1.7.35.tgz 19,759,569 字节
+     sha256 159a7023079194d6e04a3426f2b8395da543dd68ab0c6b327f444e4b16589da2
+```

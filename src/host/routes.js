@@ -14,15 +14,10 @@ import { registerSessionRoutes } from '../features/session-routes.js'
 import { registerMindRoutes } from '../features/mind-routes.js'
 import { registerModelRoutes } from '../features/model-routes.js'
 import { registerPersonaRoutes } from '../features/persona-routes.js'
-import { registerDebugRoutes } from '../features/debug-routes.js'
 import { registerBackupRoutes } from '../features/backup-routes.js'
-import { registerNoticeRoutes } from '../features/notice-routes.js'
 import { registerHostRoutes } from '../features/host-routes.js'
-import { registerLocalRoutes } from '../features/local-routes.js'
+import { registerMiscRoutes } from '../features/misc-routes.js'
 import { registerModuleRoutes } from '../features/module-routes.js'
-import { registerFacesRoutes } from '../features/faces-routes.js'
-import { registerBridgeRoutes } from '../features/bridge-routes.js'
-import { registerAvatarRoutes } from '../features/avatar-routes.js'
 import { createLocalInstaller } from '../mind-adapter/install.js'
 
 /**
@@ -117,7 +112,6 @@ export function registerAllRoutes(d) {
     deletePersona: d.deletePersona, getMind, askModel: d.askModel, ctx, log,
   })
 
-  registerDebugRoutes({ route, readBody, getConfig, hub })
 
   // 备份：本机 + 云共用一份路由表，依赖按领域收成两个对象（以前是 19 个平铺参数、36 行清单）
   registerBackupRoutes({
@@ -137,16 +131,17 @@ export function registerAllRoutes(d) {
     },
   })
 
-  registerHostRoutes({ route, ctx, getConfig, presetFor: (id) => purge.presetFor?.(id) || '', lastPreset: () => purge.lastPreset?.() || null, recentPresets: () => purge.recentPresets?.() || [] })
-  registerNoticeRoutes({
-    route, readBody, query, getConfig, setConfig, workspaceList: d.workspaceList,
-    normalizeWorkspace: d.normalizeWorkspace, hub,
+  // ---------- 杂项接口（调试 / 通知 / 本地脚本 / 表情 / bridge / 形象图） ----------
+  registerMiscRoutes({
+    route, readBody, query, getConfig, setConfig, channels, hub, bridge, local, openFolder, send, onebot, log, ctx,
+    workspaceList: d.workspaceList, normalizeWorkspace: d.normalizeWorkspace,
+    localAudioFile: d.localAudioFile, localImageBuffer: d.localImageBuffer,
+    avatarFile: d.avatarFile, avatarInfo: d.avatarInfo, dataDir: d.dataDir, root: d.root, mimeOf: d.mimeOf,
+    ensureDir: d.ensureDir,
   })
 
-  registerLocalRoutes({
-    route, readBody, getConfig, setConfig, local, openFolder,
-    localAudioFile: d.localAudioFile, localImageBuffer: d.localImageBuffer,
-  })
+  registerHostRoutes({ route, ctx, getConfig, presetFor: (id) => purge.presetFor?.(id) || '', lastPreset: () => purge.lastPreset?.() || null, recentPresets: () => purge.recentPresets?.() || [] })
+
 
   // ---------- 模块（面板「扩展」页） ----------
   registerModuleRoutes({
@@ -154,12 +149,5 @@ export function registerAllRoutes(d) {
     send, openFolder, root: d.root, apiVersion: d.apiVersion,
   })
 
-  registerFacesRoutes({ route, channels })
-  registerBridgeRoutes({ route, readBody, query, getConfig, bridge })
 
-  // ---------- 形象图 ----------
-  registerAvatarRoutes({
-    route, readBody, send, avatarFile: d.avatarFile, avatarInfo: d.avatarInfo, dataDir: d.dataDir, root: d.root,
-    mimeOf: d.mimeOf, log, onebot, ensureDir: d.ensureDir,
-  })
 }

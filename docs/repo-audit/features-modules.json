@@ -7,25 +7,11 @@
     "evidence": "96 行、4 个内部依赖（node:fs、node:crypto、node:path、core/image-info.js:8 的 mimeOf）。1 处 import：src/modules/imagegen/index.js:6（createAppearance、DESCRIBE_SYSTEM、MAX_APPEARANCE 三个全用），另被 src/modules/imagegen/index.js:26 的 files 快照清单声明。测试：test/appearance.test.js；文档：docs/HANDOFF.md、docs/SESSION-HANDOFF.md 列出。面板侧 client/parts/appearanceCard.js 只走 /image/appearance* 路由（src/modules/imagegen/index.js:90-104），不 import 本文件。导出 3 个：createAppearance 工厂（第 17 行）、MAX_APPEARANCE 常量（第 10 行）、DESCRIBE_SYSTEM 提示词（第 96 行）。职责单一：外貌图存取、主图与描述、回收站。"
   },
   {
-    "path": "src/features/avatar-routes.js",
-    "area": "panel",
-    "owner": "panel-core",
-    "verdict": "merge",
-    "evidence": "50 行、2 个内部依赖（node:fs:3、node:path:4）。唯一 importer src/host.js:61（import）+ host.js:842（registerAvatarRoutes 调用块）。测试：test/ 下 0 处 import 本文件；5 条端点中 4 条经 test/e2e.test.js:1278-1284 用 fake.call 覆盖（/avatar、/avatar/upload、/avatar/reset、/avatar/sync-qq），/panel/sea（第 19 行）只被 client/client.js:5193 与 client/parts/styles.js:458 当背景图 URL 引用。文档：docs/ 下 0 处提及。分层违规（REFACTOR-PLAN:32 panel 不该直接改文件）：6 处 fs 调用（第 11、16、22、31、37、42 行）+ 第 44 行 onebot.call('set_qq_avatar') 直连平台。并入新建 src/panel/core.js：签名 3 行 + 文件头 2 行 = 省 5 行，host.js:842 调用块 3 行并入单次 registerPanelRoutes；fs 与 onebot 两段下沉到 features/avatar.js。"
-  },
-  {
     "path": "src/features/backup-routes.js",
     "area": "panel",
     "owner": "panel-backup",
     "verdict": "keep",
     "evidence": "148 行（B33 后）；0 内部依赖；1 处 import（src/host/routes.js）。B33 把 backup-cloud-routes.js（66 行）合并进来：两套备份路由共用同一批通用依赖（backupAction/readBody/getConfig），拆两个文件时每个都要各传一遍；合并后共 15 条端点（本机 state/verify/create/open/upload/restore-path/cancel/sessions-retry/sessions-cancel + 云 remote-state/remote-config/push/remote-cancel/remote-list/remote-restore）。依赖从 19 个平铺参数收成两个领域对象：backup{13 个} 与 remote{6 个}，host/routes.js 的注册块从 36 行降到 16 行；remoteView 也随之一并迁入（面板看到的云设置形状不变）。回归：test/backup-api、backup-webdav（含取消路由）、backup-push-cancel、backup-stage、backup、host-routes 快照 137 条。"
-  },
-  {
-    "path": "src/features/bridge-routes.js",
-    "area": "panel",
-    "owner": "panel-core",
-    "verdict": "merge",
-    "evidence": "20 行、0 个内部依赖。唯一 importer src/host.js:65（import）+ host.js:834（单行调用）。8 条端点：/bridge/token 由 test/modules.test.js、test/panel-access-gate.test.js、test/csrf-publicbase.test.js 用 fake.call 覆盖；/open/info、/open/send、/open/think、/open/call、/open/events 由 test/modules.test.js、test/csrf-publicbase.test.js 覆盖。存活契约：第 9-14 行的 open() 包装是 21 个文件里唯一使用 {skipHostCheck:true} 的组（对应 src/host.js:438 的 Host 闸旁路）与唯一自带 Bearer 鉴权的组（bridge.authorized）。死路由（全仓 grep 0 引用）：/bridge/token/reset（第 5 行）、/bridge/examples（第 6 行），在 src/、test/、client/、docs/ 四处均无调用方。并入新建 src/panel/core.js：签名 1 行 + 文件头 2 行 + 2 条死路由 2 行 = 省 5 行；{skipHostCheck:true} 与 Bearer 鉴权必须在 kit 里保留为显式选项并有测试锁定。"
   },
   {
     "path": "src/features/codex-auth.js",
@@ -40,20 +26,6 @@
     "owner": "feature-codex",
     "verdict": "keep",
     "evidence": "83 行、3 个内部依赖（node:crypto:2、core/net.js:3 的 fetchImage/withTimeoutSignal、features/image-shape.js:4 的 pickShape）。1 处 import：src/features/imagegen.js:11，另被 src/modules/imagegen/index.js:26 声明。直接测试 0 处（test/codex-image.test.js:14 只 import codex-auth.js 与 imagegen.js），覆盖来自 test/codex-image.test.js:146-165：配置 provider='codex' 后调用 gen.generate，断言请求 URL 为 https://chatgpt.com/backend-api/codex/images/generations 与 x-codex-image-turn-id 请求头——这两项只在 codex-image.js 里拼装。职责单一：Codex 订阅图像请求构造与响应取图。"
-  },
-  {
-    "path": "src/features/debug-routes.js",
-    "area": "panel",
-    "owner": "panel-core",
-    "verdict": "merge",
-    "evidence": "19 行、0 个内部依赖。唯一 importer src/host.js:58（import）+ host.js:735（单行调用）。2 条端点：/debug/say（第 15 行）由 test/e2e.test.js 与 test/system-processes.test.js 用 fake.call 覆盖；/groups/titles（第 5 行）在 test/、docs/ 下 0 处引用（client 侧 2 处调用）。分层证据：第 7 行 hub.groupName、第 9 行 hub.titleFilter.titlesIn、第 10 行 hub.titleFilter.clear()、第 17 行 hub.debugSay——panel 直接调 chat 层，且 titleFilter.clear() 是写在 GET 也能触发的路由里（/groups/titles 不在 src/host.js:432 的 writeLike 白名单内）。并入新建 src/panel/core.js：签名 1 行 + 文件头 2 行 = 省 3 行；hub 调用需经 feature 中转。"
-  },
-  {
-    "path": "src/features/faces-routes.js",
-    "area": "panel",
-    "owner": "panel-core",
-    "verdict": "merge",
-    "evidence": "26 行、0 个内部依赖（第 3-18 行是 14 条内置 emoji 常量 REACT_EMOJIS）。唯一 importer src/host.js:64（import）+ host.js:832（单行调用）。1 条端点 /panel/faces：由 test/e2e.test.js:1135 用 fake.call 覆盖，client 侧 2 处引用。文档：docs/ 下 0 处提及。并入新建 src/panel/core.js：签名 1 行 + 文件头 2 行 = 省 3 行；14 条 emoji 常量（16 行）应移到 feature 侧内容表，panel 只做取值与拼装。"
   },
   {
     "path": "src/features/her-voice.js",
@@ -98,13 +70,6 @@
     "evidence": "195 行、8 个内部依赖（node:child_process:2、node:fs:3、node:fs/promises:4、node:os:5、node:path:6、node:crypto:7、core/python.js:8、core/image-info.js:9）。1 处 import：src/modules/imagegen/index.js:18，实例化在 src/modules/imagegen/index.js:29。测试：test/local-image.test.js（第 38 行断言调用参数含 processor/chat_template.jinja）；文档：docs/FEATURES-AND-IMPLEMENTATION.md:43。职责单一：本地 Python 生图环境（uv 安装、模型目录、进程调用、状态聚合）。"
   },
   {
-    "path": "src/features/local-routes.js",
-    "area": "panel",
-    "owner": "panel-content",
-    "verdict": "merge",
-    "evidence": "35 行、0 个内部依赖。唯一 importer src/host.js:59（import）+ host.js:823（调用块 823-827，10 个注入参数含 localAudioFile/localImageBuffer）。5 条端点（/local/status、/local/template、/local/trust、/local/open、/local/test）在 test/、docs/ 下 0 处 call()，client 侧每条 2 处调用。分层证据：/local/trust（第 10-17 行）在 panel 里直接拼 local.hashes 后 setConfig；/local/test（第 19-34 行）在 panel 里直接调 local.call('tts'/'image') 并读 localAudioFile/localImageBuffer。并入新建 src/panel/content.js：签名 1 行 + 文件头 2 行 = 省 3 行；trust/test 两条应下沉为 features 侧的 local-probe 服务。"
-  },
-  {
     "path": "src/features/model-routes.js",
     "area": "panel",
     "owner": "panel-model",
@@ -117,13 +82,6 @@
     "owner": "panel-module",
     "verdict": "keepDoc",
     "evidence": "126 行、2 个内部依赖（node:fs:3、node:path:4）。唯一 importer src/host.js:60（import）+ host.js:828（调用块 828-831）。15 条端点（最多）：/modules、/modules/reload、/modules/create、/modules/fork、/modules/simulate、/modules/tools、/modules/tool、/modules/panel 由 test/modules.test.js 用 fake.call 覆盖（第 201-209 行为 create 与模板），/modules 另被 test/e2e.test.js 覆盖；/modules/community（第 10 行）、/modules/tutorial（第 13 行）、/modules/community/progress（第 16 行）、/modules/community/install（第 17 行）、/modules/community/remove（第 23 行）、/modules/prompt（第 45 行）、/modules/open（第 46 行）在 test/ 下 0 处 call()。分层证据：第 14 行 readFileSync 直读 docs/MODULE-TUTORIAL.md；第 81、97、117 行 hub.capture、第 87 行 hub.sendText、第 116 行 hub.simulateTurn——panel 直连 chat 层的模拟链路。文档：docs/ 下 0 处提及这 15 条路径 → 保留并补 15 条端点契约文档，把第 57-119 行的模拟链路（63 行）下沉到 features/module-simulate.js。"
-  },
-  {
-    "path": "src/features/notice-routes.js",
-    "area": "panel",
-    "owner": "panel-content",
-    "verdict": "merge",
-    "evidence": "43 行、0 个内部依赖。唯一 importer src/host.js:62（import）+ host.js:819（调用块 819-822）。4 条端点：/notice/state 与 /notice/toggle 由 test/system-processes.test.js 用 fake.call 覆盖；/chat/secretary（第 38 行）、/chat/secretary/export（第 42 行）在 test/、docs/ 下 0 处 call()（/chat/secretary 只被 client/client.js:1648 调用）。分层证据：/notice/toggle（第 20-36 行）在 panel 里 structuredClone 配置再 setConfig，按工作区写 per-workspace 开关。并入新建 src/panel/content.js：签名 1 行 + 文件头 2 行 = 省 3 行；/chat/secretary* 两条属 chat 域，应与 /notice/* 分开归并。"
   },
   {
     "path": "src/features/notice.js",
@@ -257,5 +215,12 @@
     "owner": "features-routes",
     "verdict": "keep",
     "evidence": "466 行：心智组五组面板端点的合并体（记忆 / 设置 / 她现在 / 关系 / 人格与自我），共 5 个注册函数 + 统一入口 registerMindRoutes。2026-11-29 R2 第一刀：原 5 个文件（46–124 行）各自只被 src/host/routes.js 引用一次，已合并到这里并从 routes.js 一次调用。守护：test/host-routes.test.js + test/fixtures/host-routes.json 逐条比对（合并前后路由表完全一致），全量 1783 条测试通过。"
+  },
+  {
+    "path": "src/features/misc-routes.js",
+    "area": "features",
+    "owner": "features-routes",
+    "verdict": "keep",
+    "evidence": "217 行：面板杂项接口的合并体（调试对话 / 通知白名单 / 本地脚本 / 系统表情 / bridge 工具 / 形象图），6 个注册函数 + 统一入口 registerMiscRoutes。2026-11-29 R2 第二刀：原 6 个文件各 19–50 行、都只被 src/host/routes.js 引用一次，已合并并从 routes.js 一次调用。守护：host-routes fixture 逐条比对（96 条不变），全量 1783 条通过。"
   }
 ]

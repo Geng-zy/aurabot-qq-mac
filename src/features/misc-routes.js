@@ -1,0 +1,217 @@
+// 面板的「杂项接口」：调试对话、通知白名单、本地脚本、系统表情、bridge 工具、形象图。
+// 合并原因：这 6 个文件各 19–50 行、都只被 src/host/routes.js 引用一次（审计 features 区 merge）。
+// 守护：test/host-routes.test.js + test/fixtures/host-routes.json 逐条比对路由表。
+
+import { existsSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+
+// 群头衔过滤源和面板调试对话。
+
+export function registerDebugRoutes({ route, readBody, getConfig, hub }) {
+  // 按群头衔不理：白名单群 + 现有头衔，面板点一个设成过滤那类。
+  route('/groups/titles', async () => {
+    const gids = (getConfig().allow.groups || []).map(String)
+    const groups = await Promise.all(gids.map(async (gid) => ({ groupId: gid, name: await hub.groupName(gid) })))
+    if (!gids.length) return { ok: true, groups, titles: [], failed: [] }
+    const { titles, failed } = await hub.titleFilter.titlesIn(gids)
+    hub.titleFilter.clear()
+    return { ok: true, groups, titles, failed, message: failed.length ? `有 ${failed.length} 个群的成员没拉到（她在群里吗？）` : '' }
+  })
+
+  // 面板调试对话：走管理员私聊正常链路，但不发 QQ、不写进心智。
+  route('/debug/say', async (req) => {
+    const b = await readBody(req)
+    try { return await hub.debugSay(String(b.text || '')) } catch (error) { return { ok: false, message: error.message } }
+  })
+}
+// 工作区级「授权/提问」上报开关和聊天秘书记录。
+
+export function registerNoticeRoutes({ route, readBody, query, getConfig, setConfig, workspaceList, normalizeWorkspace, hub }) {
+  route('/notice/state', async () => {
+    const n = getConfig().notice || {}
+    const workspaces = workspaceList().map((w) => {
+      const path = String(w?.path || '')
+      const o = n.workspaces?.[normalizeWorkspace(path)] || {}
+      return {
+        path,
+        name: String(w?.name || path.split(/[\\/]/).filter(Boolean).pop() || path),
+        sessions: Array.isArray(w?.sessionIds) ? w.sessionIds.length : 0,
+        approval: typeof o.approval === 'boolean' ? o.approval : n.approval !== false,
+        question: typeof o.question === 'boolean' ? o.question : n.question !== false,
+      }
+    })
+    return { ok: true, enabled: n.enabled !== false, approval: n.approval !== false, question: n.question !== false, workspaces }
+  })
+
+  route('/notice/toggle', async (req) => {
+    const b = await readBody(req)
+    const kind = b.kind === 'question' ? 'question' : 'approval'
+    const value = b.value !== false
+    const notice = structuredClone(getConfig().notice || {})
+    notice.workspaces = notice.workspaces || {}
+    const ws = String(b.workspace || '').trim()
+    if (ws) {
+      if (!ws.startsWith('/')) return { ok: false, message: '工作区要填完整路径' }
+      const key = normalizeWorkspace(ws)
+      notice.workspaces[key] = { ...(notice.workspaces[key] || {}), [kind]: value }
+    } else {
+      notice[kind] = value
+    }
+    setConfig({ ...getConfig(), notice })
+    return { ok: true, notice: getConfig().notice }
+  })
+
+  route('/chat/secretary', async (req) => {
+    const chatId = String(query(req).chatId || '')
+    return { ok: true, list: hub?.secretaryLog?.(chatId) || [], stats: hub?.secretaryStats?.(chatId) || {} }
+  })
+  route('/chat/secretary/export', async () => ({ ok: true, stats: hub?.secretaryStats?.() || {} }))
+}
+// 本地脚本：状态、模板、信任、打开目录和单项试跑。
+
+export function registerLocalRoutes({ route, readBody, getConfig, setConfig, local, openFolder, localAudioFile, localImageBuffer }) {
+  route('/local/status', async () => ({ ok: true, dir: local.dir(), list: local.status() }))
+  route('/local/template', async (req) => {
+    const slot = String((await readBody(req)).slot || '')
+    if (!local.pathOf || !['tts', 'image', 'song', 'asr', 'video'].includes(slot)) return { ok: false, message: '没有这一项' }
+    return local.template(slot)
+  })
+  route('/local/trust', async (req) => {
+    const slot = String((await readBody(req)).slot || '')
+    const r = local.trust?.(slot)
+    if (!r?.ok) return r || { ok: false, message: '没有这一项' }
+    const cur = getConfig()
+    setConfig({ ...cur, local: { ...cur.local, hashes: { ...(cur.local?.hashes || {}), [slot]: r.hash } } })
+    return { ok: true, message: '脚本已确认；以后改了脚本要重新确认', hash: r.hash }
+  })
+  route('/local/open', async () => openFolder(local.dir()))
+  route('/local/test', async (req) => {
+    const slot = String((await readBody(req)).slot || '')
+    try {
+      if (slot === 'tts') {
+        const file = await local.call('tts', { text: '你好呀，我是大肥鱼，这是本地语音测试。' }, { readResult: localAudioFile })
+        return { ok: true, message: `念好了：${file}` }
+      }
+      if (slot === 'image') {
+        const buf = await local.call('image', { prompt: '一条胖乎乎的蓝色小鱼，可爱，插画', size: getConfig().imageGen.size || '1024x1024' }, { readResult: localImageBuffer })
+        return { ok: true, message: `画好了（${Math.round(buf.length / 1024)} KB）`, image: buf.toString('base64') }
+      }
+      return { ok: false, message: '这一项没法单独试：翻唱换声去 QQ 里点首歌，语音识别发条语音条试试' }
+    } catch (error) {
+      return { ok: false, message: '出错了：' + error.message }
+    }
+  })
+}
+// 贴表情面板：内置常用 emoji + QQ 网关表情目录（取不到就只用内置）。
+
+const REACT_EMOJIS = [
+  { char: '👍', name: '赞', id: '128077' },
+  { char: '❤️', name: '爱心', id: '10084' },
+  { char: '😂', name: '笑哭', id: '128514' },
+  { char: '😭', name: '大哭', id: '128557' },
+  { char: '🤔', name: '思考', id: '129300' },
+  { char: '😅', name: '冷汗', id: '128517' },
+  { char: '😳', name: '脸红', id: '128563' },
+  { char: '🥺', name: '委屈', id: '129402' },
+  { char: '🎉', name: '庆祝', id: '127881' },
+  { char: '🌹', name: '玫瑰', id: '127801' },
+  { char: '🍬', name: '糖', id: '127852' },
+  { char: '✨', name: '闪', id: '10024' },
+  { char: '🔥', name: '火', id: '128293' },
+  { char: '🙏', name: '拜托', id: '128591' },
+]
+
+export function registerFacesRoutes({ route, channels }) {
+  route('/panel/faces', async () => {
+    const qqChannel = channels.get('qq')
+    const faces = qqChannel?.faceCatalog ? await qqChannel.faceCatalog() : []
+    return { ok: true, faces, emojis: REACT_EMOJIS }
+  })
+}
+// 联动密钥、示例和带 Bearer 鉴权的开放接口。
+
+export function registerBridgeRoutes({ route, readBody, query, getConfig, bridge }) {
+  route('/bridge/token', async () => ({ ok: true, token: getConfig().bridge.http ? bridge.ensureToken() : '' }))
+  route('/bridge/token/reset', async (req) => req?.method === 'POST' ? { ok: true, token: bridge.resetToken(), message: '换了新密钥，旧的立刻失效' } : { ok: false, message: '换密钥要用 POST' })
+  route('/bridge/examples', async (req) => ({ ok: true, ...bridge.examples(String(query(req).base || 'http://127.0.0.1:端口')) }))
+
+  // 开放接口：都要带密钥；跨机 + 自定义 Host 是正常用法，有自己的 Bearer 鉴权。
+  const open = (path, fn) => route('/open' + path, async (req) => {
+    if (!bridge.authorized(req)) {
+      return { ok: false, code: 401, message: getConfig().bridge.http ? '密钥不对（请求头 Authorization: Bearer 密钥）' : '开放接口没打开（面板「扩展」→ 联动）' }
+    }
+    return fn(req)
+  }, { skipHostCheck: true })
+  open('/info', async () => bridge.ops.info())
+  open('/send', async (req) => bridge.ops.send(await readBody(req)))
+  open('/think', async (req) => bridge.ops.think(await readBody(req)))
+  open('/call', async (req) => bridge.ops.call(await readBody(req)))
+  open('/events', async (req) => bridge.ops.events(query(req)))
+}
+// 面板头像、侧栏背景和同步 QQ 头像。
+
+
+export function registerAvatarRoutes({
+  route, readBody, send, avatarFile, avatarInfo, dataDir, root, mimeOf, log, onebot, ensureDir,
+}) {
+  route('/avatar', async (req, res) => {
+    if (existsSync(avatarFile())) {
+      const buf = readFileSync(avatarFile())
+      return send(res, 200, buf, mimeOf(buf))
+    }
+    const p = join(root, 'assets', 'dafeiyu.jpg')
+    if (!existsSync(p)) return send(res, 404, '')
+    send(res, 200, readFileSync(p), 'image/jpeg')
+  })
+
+  route('/panel/sea', (req, res) => {
+    const file = join(root, 'assets', 'panel-sea.jpg')
+    if (!existsSync(file)) return send(res, 404, '')
+    send(res, 200, readFileSync(file), 'image/jpeg')
+  })
+
+  route('/avatar/upload', async (req) => {
+    const b = await readBody(req, 8 * 1024 * 1024)
+    const buf = Buffer.from(String(b.data || '').replace(/^data:[^,]+,/, ''), 'base64')
+    if (!buf.length || buf.length > 5 * 1024 * 1024) return { ok: false, message: '图片太大（最多 5MB）或是空的' }
+    if (!mimeOf(buf).startsWith('image/')) return { ok: false, message: '只支持 PNG、JPG、GIF、WebP 图片' }
+    ensureDir(dataDir())
+    writeFileSync(avatarFile(), buf)
+    log.info('换了面板头像')
+    return { ok: true, message: '头像换好了', avatar: avatarInfo() }
+  })
+
+  route('/avatar/reset', async () => {
+    try { unlinkSync(avatarFile()) } catch {}
+    return { ok: true, message: '恢复成默认头像了', avatar: avatarInfo() }
+  })
+
+  route('/avatar/sync-qq', async () => {
+    const buf = existsSync(avatarFile()) ? readFileSync(avatarFile()) : readFileSync(join(root, 'assets', 'dafeiyu.jpg'))
+    try {
+      await onebot.call('set_qq_avatar', { file: 'base64://' + buf.toString('base64') })
+      return { ok: true, message: '已经设成机器人号的 QQ 头像' }
+    } catch (error) {
+      return { ok: false, message: 'QQ 头像没换成：' + error.message }
+    }
+  })
+}
+
+/** 六组杂项接口的统一入口（顺序与拆分前 routes.js 的调用顺序一致）。 */
+export function registerMiscRoutes(d) {
+  registerDebugRoutes({ route: d.route, readBody: d.readBody, getConfig: d.getConfig, hub: d.hub })
+  registerNoticeRoutes({
+    route: d.route, readBody: d.readBody, query: d.query, getConfig: d.getConfig, setConfig: d.setConfig,
+    workspaceList: d.workspaceList, normalizeWorkspace: d.normalizeWorkspace, hub: d.hub,
+  })
+  registerLocalRoutes({
+    route: d.route, readBody: d.readBody, getConfig: d.getConfig, setConfig: d.setConfig, local: d.local,
+    openFolder: d.openFolder, localAudioFile: d.localAudioFile, localImageBuffer: d.localImageBuffer,
+  })
+  registerFacesRoutes({ route: d.route, channels: d.channels })
+  registerBridgeRoutes({ route: d.route, readBody: d.readBody, query: d.query, getConfig: d.getConfig, bridge: d.bridge })
+  registerAvatarRoutes({
+    route: d.route, readBody: d.readBody, send: d.send, avatarFile: d.avatarFile, avatarInfo: d.avatarInfo,
+    dataDir: d.dataDir, root: d.root, mimeOf: d.mimeOf, log: d.log, onebot: d.onebot, ensureDir: d.ensureDir,
+  })
+}

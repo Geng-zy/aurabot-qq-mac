@@ -2,6 +2,17 @@
 
 1.2.1 起为 macOS 分支的版本记录。1.2.0 及以前的条目是沿用的上游历史，供查阅来源和旧版本变动。
 
+## 1.7.35
+
+### 重构：六份杂项路由并成一份（验收 R2 第二刀）
+
+- `src/features/{avatar,faces,local,notice,debug,bridge}-routes.js`（19–50 行各一）合并为
+  `src/features/misc-routes.js`（217 行，6 个注册函数 + 统一入口 `registerMiscRoutes`）。
+- `src/host/routes.js` 从 6 条 import + 6 处调用变成各 1 条；172 → **153 行**；`features/` 34 → **29** 个文件。
+- 与第一刀不同，这次**没有**出现误删：所有替换都按原文块逐字匹配（上一刀按行删导致 model/persona 两处被吞，
+  fixture 当场抓到），改完第一次跑 fixture 就 96 条一致。
+- 回归：1783 个测试通过；语法 676 文件；oxlint 0 error；清单 485 文件（-5）/ 0 待审。
+
 ## 1.7.34
 
 ### 重构：五份心智路由并成一份（验收 R2 第一刀）
