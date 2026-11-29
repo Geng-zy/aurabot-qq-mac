@@ -4,7 +4,7 @@
     "area": "channels",
     "owner": "channels",
     "verdict": "keep",
-    "evidence": "42 行、0 个内部依赖、2 处 import（src/channels/qq/adapter.js:4、src/channels/telegram/index.js）、0 个测试直接引用。成员清点：run()=start()、commitEvent()=on() 是纯改名且 src/ 下 0 调用（grep sendBySession|commitEvent 只命中本文件与 test/platform-hub.test.js:49-63），8 个 start/stop/ready/state/status/on/send/convert 是直转，实做只有 sendBySession 的 session→chatId 映射（9-15 行）和 38-40 行把 transport 其余键整表拷到 adapter。删除测试：删掉后两个 adapter 各要复制 16 行，判 keep；键拷贝同时把 qq/index.js 的 24 个非契约键暴露到 PlatformAdapter 上，是下一批收窄的入口。"
+    "evidence": "统一 PlatformAdapter 外形（meta/run/convert/sendBySession/commitEvent + 生命周期）。2026-11-29 起由 test/channels-contract.test.js 覆盖 5 组契约：sessionChatId 五种输入、缺 transport 直接抛错、生命周期与收发都转给 transport（含 run 与 start 各自调用）、sendBySession 默认与自定义映射、缺省 meta 与非契约键整表旁挂。变异验证：把群 chatId 格式改掉 → 5 条红。"
   },
   {
     "path": "src/channels/ids.js",
@@ -39,7 +39,7 @@
     "area": "channels/qq",
     "owner": "channels-qq",
     "verdict": "keep",
-    "evidence": "17 行、1 个内部依赖（channels/ids.js）、1 处 import（src/channels/qq/index.js:24）、0 个测试。QQ_CAPS（6-9 行）15 个键与 channels/index.js:46-62 的 CAPS 同表同序且全为 true，两处都要改才能加能力；qqTarget() 12-15 行是 qq/index.js 传给 people/history/quote/actions/outbound 六个 API 的 targetOf 实现，被依赖而不是文档。"
+    "evidence": "QQ 平台契约：PLATFORM / 15 项冻结能力 / qqTarget 与 qqChat。test/channels-contract.test.js 断言能力表恰好 15 项且 Object.isFrozen、典型能力为 true、四种 chatId 解析（含别的平台与乱写返回 null）、qqChat 双向拼装。变异验证：把 faces 改 false → 3 条红。"
   },
   {
     "path": "src/channels/qq/convert.js",
@@ -60,7 +60,7 @@
     "area": "channels/qq",
     "owner": "channels-qq",
     "verdict": "keep",
-    "evidence": "333 行、0 个内部依赖、2 处 import（qq/faces.js:4、features/face-catalog.js:2）、0 个测试直接引用；>300 行按口径写明。内容为 329 条 {id,name,hide} 纯数据（第 2 行注明来源 NapCat 内置表情表），仓库内无生成脚本（grep face-table 在 scripts/ 命中 0 处），因此不是 keepGenerated；消费方 faces.js:50、features/face-catalog.js:7 各自用它建 byId，是内置兜底表。"
+    "evidence": "QQ 系统表情整表（329 条 NapCat 导出，hide 标记客户端默认不展示的老表情）。test/channels-contract.test.js 校验：≥300 条、编号纯数字且唯一、名字非空/无前后空白/无前缀斜杠、hide 只能 0/1、保留 hide=1 的老表情；并配合 faces.js 校验『同名优先非隐藏』与『编号→名字用整表』。变异验证：给『微笑』名字加前缀斜杠 → 5 条红。"
   },
   {
     "path": "src/channels/qq/faces.js",

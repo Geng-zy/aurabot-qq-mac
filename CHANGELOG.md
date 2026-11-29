@@ -2,6 +2,22 @@
 
 1.2.1 起为 macOS 分支的版本记录。1.2.0 及以前的条目是沿用的上游历史，供查阅来源和旧版本变动。
 
+## 1.7.22
+
+### 测试：渠道三处契约从 0 覆盖到有回归网（验收 T1）
+
+- 补齐 `test/channels-contract.test.js`（11 条），覆盖此前「0 个测试」的三处契约：
+  - `src/channels/adapter-facade.js`：`sessionChatId` 五种输入、缺 transport 直接抛错、生命周期与收发都转给
+    transport（`run`/`start` 各自调用）、`sendBySession` 默认与自定义映射、缺省 `meta` 与非契约键整表旁挂；
+  - `src/channels/qq/contract.js`：能力表恰好 15 项且 `Object.isFrozen`、典型能力为 true、`qqTarget` 四种输入
+    （含别的平台与乱写）、`qqChat` 双向拼装；
+  - `src/channels/qq/face-table.js`（+ `faces.js`）：≥300 条、编号纯数字且唯一、名字无前缀斜杠、`hide` 只能 0/1、
+    保留老表情、同名优先非隐藏、`buildFaceIndex` 别名/超表情优先规则、`textToSegments` 转段与空白段处理。
+- **变异验证**（证明这批断言真能挡回归）：群 chatId 格式改错 → 5 条红；`faces` 能力位改 false → 3 条红；
+  「微笑」名字加前缀斜杠 → 5 条红；恢复后 11 条全绿。
+- 审计证据同步：三条记录的 `evidence` 从「0 个测试」改成指向新测试与变异结论；清单「测试引用」列 0 → 1。
+- 回归：全量 **1778 passed / 0 failed**（新文件单跑 11 条）；语法 678 文件；oxlint 0 error；清单纳入 **1017** 个文件（+1 测试文件）、自有代码 488、待审 0。
+
 ## 1.7.21
 
 ### 修复：CI 并行跑测试导致 e2e 计时抖动（1.7.20 的 21551ms）

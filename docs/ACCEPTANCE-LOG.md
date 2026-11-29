@@ -4881,3 +4881,45 @@ tag v1.7.21；dsh-aurabot-qq-1.7.21.tgz 19,753,366 字节
 再默认跑一次 → 仓库基线仍是 37 条改动（不再增加）
 全量测试 1771 passed / 0 failed（+1）；语法 678；oxlint 0 error；清单 488 文件 0 待审
 发布物：解包逐文件比对 → 只有 package.json 的键顺序（pack 规范化，语义一致），内容未变，故不发版
+
+---
+
+## 测试：渠道三处契约从 0 覆盖到有回归网（1.7.22，验收 T1）
+
+**缺口来源**：全仓验收列出的 31 个「0 个测试 / 无测试」文件中，渠道侧最关键的三处是
+`src/channels/adapter-facade.js`（统一适配器外形）、`src/channels/qq/contract.js`（能力声明与 chatId 解析）、
+`src/channels/qq/face-table.js`（329 条系统表情整表）—— 改错不会有任何红灯。
+
+**新增 `test/channels-contract.test.js`（11 条）**
+
+| 目标 | 覆盖点 |
+|---|---|
+| adapter-facade | `sessionChatId` 五种输入；缺 transport 直接抛错；`run`/`start` 各自转给 `transport.start`；`stop/restart/ready/state/status/on/commitEvent/convert/send` 转发；`sendBySession` 默认与自定义映射；缺省 `meta()` 形状；非契约键整表旁挂（`sendFace` 可用）；transport 自己的 `meta` 优先 |
+| qq/contract | 能力表恰好 15 项且 `Object.isFrozen`、关键能力为 true；`qqTarget` 四种输入（群/私聊/别的平台/乱写）；`qqChat` 双向拼装 |
+| qq/face-table（+ faces.js） | ≥300 条、编号纯数字且唯一、名字非空无前后空白无前缀斜杠、`hide` 只能 0/1、保留 `hide=1` 老表情；同名优先非隐藏；`buildFaceIndex` 别名/非数字 q_sid/超表情优先；`textToSegments` 转段、认不出丢弃、空白段剔除 |
+
+**变异验证（证明不是「跑绿就算」）**
+
+```text
+把群 chatId 格式改成 platform:chats:id  → 5 条红
+把 QQ_CAPS.faces 改成 false              → 3 条红（含能力表断言）
+给「微笑」名字加前缀斜杠                  → 5 条红（整表 + 索引断言）
+恢复后                                    → 11 条全绿
+```
+
+**审计证据同步**：`docs/repo-audit/channels.json` 里三条 `evidence` 从「0 个测试」改成指向新测试与变异结论；
+清单「测试引用」列 0 → 1。
+
+**基线对比**
+
+| 运行 | 结果 |
+|---|---|
+| 全量 | **1778 passed / 0 failed**（新文件单跑 11 条） |
+| 语法 / lint / 清单 | 678 文件通过 / oxlint 0 error / 纳入 1017 个文件（自有代码 488）/ 待审 0 |
+
+```text
+Mini 回滚点 ~/aurabot-release-backups/20261129-111826（含 1.7.21 的 tgz）
+Mini 1.7.22 安装启动（11:18:31）；state version=1.7.22；Purge 三工具在；配置逐字段一致
+tag v1.7.22；dsh-aurabot-qq-1.7.22.tgz 19,754,213 字节
+     sha256 a84f31f9fdbb8aaf4216834a05cf945a02569b79ea94caea4d367216adb82a59
+```
