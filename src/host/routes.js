@@ -6,9 +6,8 @@
 import { mkdirSync } from 'node:fs'
 import { spawn } from 'node:child_process'
 
-import { registerPanelCoreRoutes } from '../features/panel-core-routes.js'
 import { registerKnowledgeRoutes } from '../features/knowledge-routes.js'
-import { registerPanelMiscRoutes } from '../features/panel-misc-routes.js'
+import { registerPanelRoutes } from '../features/panel-routes.js'
 import { registerPlatformRoutes } from '../features/platform-routes.js'
 import { registerSessionRoutes } from '../features/session-routes.js'
 import { registerMindRoutes } from '../features/mind-routes.js'
@@ -74,19 +73,15 @@ export function registerAllRoutes(d) {
   })
 
   // ---------- 概览与设置 ----------
-  registerPanelCoreRoutes({
-    route, readBody, query, getConfig, setConfig, overview: d.overview, usageReport: d.usageReport,
-    applyPanelSave: d.applyPanelSave, mergeFromPanel: d.mergeFromPanel,
-    clearReasoningCache: d.clearReasoningCache, clearVisionCache: d.clearVisionCache,
-    startWatchdog: d.startWatchdog,
-    qq, log, mods, hub,
-  })
 
   registerKnowledgeRoutes({ route, readBody, query, knowledge })
-  registerPanelMiscRoutes({
-    route, readBody, query, logger, mods, commandList: d.commandList, root: d.root, version: d.version,
-    changelogSection: d.changelogSection, getConfig, qq, onebot, moveWorkspace: d.moveWorkspace,
-    workspaceDirOf: d.workspaceDirOf, log,
+  // ---------- 面板核心接口（概览/用量/保存/命令/日志/变更/搬家） ----------
+  registerPanelRoutes({
+    route, readBody, query, getConfig, setConfig, qq, onebot, hub, mods, log, logger,
+    overview: d.overview, usageReport: d.usageReport, applyPanelSave: d.applyPanelSave,
+    mergeFromPanel: d.mergeFromPanel, clearReasoningCache: d.clearReasoningCache, clearVisionCache: d.clearVisionCache,
+    startWatchdog: d.startWatchdog, commandList: d.commandList, root: d.root, version: d.version,
+    changelogSection: d.changelogSection, moveWorkspace: d.moveWorkspace, workspaceDirOf: d.workspaceDirOf,
   })
   registerPlatformRoutes({ route, channels, qq, onebot, getConfig })
   registerSessionRoutes({ route, getConfig, backgroundText: d.backgroundText, hub })

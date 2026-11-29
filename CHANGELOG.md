@@ -2,6 +2,16 @@
 
 1.2.1 起为 macOS 分支的版本记录。1.2.0 及以前的条目是沿用的上游历史，供查阅来源和旧版本变动。
 
+## 1.7.36
+
+### 重构：面板核心两份路由并成一份（验收 R2 第三刀）
+
+- `panel-core-routes.js`（40 行）与 `panel-misc-routes.js`（53 行）同源（都是「面板自身的接口」），合并为
+  `src/features/panel-routes.js`（117 行，2 个注册函数 + 统一入口 `registerPanelRoutes`）。
+- `src/host/routes.js` 从 2 条 import + 2 处调用变成各 1；153 → **148 行**；`features/` 29 → **28** 个文件。
+- 仍然按原文块逐字替换，`host-routes` fixture 首次即通过（96 条不变）。
+- 回归：1783 个测试通过；语法 675 文件；oxlint 0 error；清单 484 文件（-1）/ 0 待审。
+
 ## 1.7.35
 
 ### 重构：六份杂项路由并成一份（验收 R2 第二刀）

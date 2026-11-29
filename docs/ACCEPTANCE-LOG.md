@@ -5241,3 +5241,24 @@ Mini 回滚点 ~/aurabot-release-backups/20261129-232455
 tag v1.7.35；dsh-aurabot-qq-1.7.35.tgz 19,759,569 字节
      sha256 159a7023079194d6e04a3426f2b8395da543dd68ab0c6b327f444e4b16589da2
 ```
+
+---
+
+## 重构：面板核心两份路由并成一份（1.7.36，验收 R2 第三刀）
+
+| 项 | 变化 |
+|---|---|
+| 源文件 | `panel-core-routes.js`(40) + `panel-misc-routes.js`(53) → `src/features/panel-routes.js`（117 行：2 个注册函数 + 统一入口） |
+| `src/host/routes.js` | 2 条 import + 2 处调用 → 各 1；153 → **148 行** |
+| `features/` | 29 → **28** 个文件 |
+
+`host-routes` fixture 首次即通过（96 条不变）。
+
+**Mini 1.7.36（23:57:53 启动）**：`/state`、`/logs`、`/usage` 三个面板核心接口全 200；配置逐字段一致；新增 error 0。
+
+```text
+全量 1783 passed / 0 failed · 语法 675 文件 · oxlint 0 error · 清单 484 文件（-1）/ 0 待审
+Mini 回滚点 ~/aurabot-release-backups/20261129-235748
+tag v1.7.36；dsh-aurabot-qq-1.7.36.tgz 19,759,698 字节
+     sha256 a7a8725d9801b6adc56ad60f0fa45efb116bec7e5e68d553edc13868fa883126
+```

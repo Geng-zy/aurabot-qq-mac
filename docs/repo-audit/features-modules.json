@@ -98,20 +98,6 @@
     "evidence": "185 行、5 个内部依赖（node:fs:6、node:child_process:7、node:path:8、core/store.js:9、core/image-info.js:10）。5 处 import：src/features/imagegen.js:9、src/modules/imagegen/index.js:10、src/channels/qq/features/stickers-qq.js、src/channels/qq/features/profile/index.js、src/channels/qq/features/diary/diary-image.js。测试 4 个：test/paintings.test.js、test/diary-image.test.js、test/imagegen-img2img.test.js、test/e2e.test.js。导出 10 个：savePainting、safeName、metaOf、listPaintings、paintingPath、rememberPainting、recentPaintings、resolvePainting、removePainting、openPaintFolder（第 20-173 行）。跨 3 层被复用（feature、modules、channels），删除测试不通过，判 keep。"
   },
   {
-    "path": "src/features/panel-core-routes.js",
-    "area": "panel",
-    "owner": "panel-core",
-    "verdict": "merge",
-    "evidence": "40 行、0 个内部依赖。唯一 importer src/host.js:63（import）+ host.js:701（调用块 701-707，16 个注入参数，其中 11 个原样转交 applyPanelSave）。5 条端点：/state 由 5 个测试文件用 fake.call 覆盖（test/modules.test.js、test/onebot-login-buffer.test.js、test/e2e.test.js、test/csrf-publicbase.test.js、test/backup-restart.test.js）；/save 由 6 个（含 test/chat-model.test.js、test/system-processes.test.js）；/setup/done 由 test/issue34-setup.test.js；/debug/session（第 27 行）在 test/ 下 0 处 call()。真实逻辑只有第 10-25 行把 11 个回调打包给 applyPanelSave 与第 31-39 行首次向导校验。并入新建 src/panel/core.js：签名 4 行 + 文件头 2 行 = 省 6 行；/state 与 /save 是面板最大契约面（client 8 处/9 处调用），合并后必须保留返回字段（config、usage、avatar.custom、sessions、moduleOff）。"
-  },
-  {
-    "path": "src/features/panel-misc-routes.js",
-    "area": "panel",
-    "owner": "panel-core",
-    "verdict": "merge",
-    "evidence": "53 行、2 个内部依赖（node:fs:4、node:path:5）。唯一 importer src/host.js:51（import）+ host.js:709（调用块 709-712）。5 条端点：/logs 由 test/panel-access-gate.test.js 与 test/session-mode.test.js 覆盖；/changelog 由 test/pure.test.js；/commands（第 16 行）、/access/chat-names（第 18 行）、/workspace/move（第 48 行）在 test/ 下 0 处 call()。分层证据：第 24 行 panel 直接 onebot.call('get_friend_list'/'get_group_list')、第 21-25 行用 qq.ready() 与 botQQ 做二次核对、第 44 行 readFileSync 直读 CHANGELOG.md。并入新建 src/panel/core.js：签名 4 行 + 文件头 3 行 = 省 7 行；onebot 直调与 botQQ 竞态核对（第 25 行）需原样保留语义（防重连换号后写错名字表）。"
-  },
-  {
     "path": "src/features/persona-routes.js",
     "area": "panel",
     "owner": "panel-content",
@@ -222,5 +208,12 @@
     "owner": "features-routes",
     "verdict": "keep",
     "evidence": "217 行：面板杂项接口的合并体（调试对话 / 通知白名单 / 本地脚本 / 系统表情 / bridge 工具 / 形象图），6 个注册函数 + 统一入口 registerMiscRoutes。2026-11-29 R2 第二刀：原 6 个文件各 19–50 行、都只被 src/host/routes.js 引用一次，已合并并从 routes.js 一次调用。守护：host-routes fixture 逐条比对（96 条不变），全量 1783 条通过。"
+  },
+  {
+    "path": "src/features/panel-routes.js",
+    "area": "features",
+    "owner": "features-routes",
+    "verdict": "keep",
+    "evidence": "117 行：面板核心接口的合并体（概览/用量/面板保存、命令与提示词、日志、变更说明、工作区搬家），2 个注册函数 + 统一入口 registerPanelRoutes。2026-11-29 R2 第三刀：原本是 panel-core-routes.js(40) 与 panel-misc-routes.js(53) 两份同源文件，各只被 host/routes.js 引用一次。守护：host-routes fixture 96 条不变，全量 1783 条通过。"
   }
 ]
