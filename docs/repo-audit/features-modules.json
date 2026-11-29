@@ -105,41 +105,6 @@
     "evidence": "35 行、0 个内部依赖。唯一 importer src/host.js:59（import）+ host.js:823（调用块 823-827，10 个注入参数含 localAudioFile/localImageBuffer）。5 条端点（/local/status、/local/template、/local/trust、/local/open、/local/test）在 test/、docs/ 下 0 处 call()，client 侧每条 2 处调用。分层证据：/local/trust（第 10-17 行）在 panel 里直接拼 local.hashes 后 setConfig；/local/test（第 19-34 行）在 panel 里直接调 local.call('tts'/'image') 并读 localAudioFile/localImageBuffer。并入新建 src/panel/content.js：签名 1 行 + 文件头 2 行 = 省 3 行；trust/test 两条应下沉为 features 侧的 local-probe 服务。"
   },
   {
-    "path": "src/features/mind-live-routes.js",
-    "area": "panel",
-    "owner": "panel-mind",
-    "verdict": "merge",
-    "evidence": "73 行、0 个内部依赖。唯一 importer src/host.js:66（import）+ host.js:724（单行调用）。5 条端点：/mind/now 由 test/e2e.test.js:346、371、376 用 fake.call 覆盖（断言 body.hunger、body.lastMeal.food）；/mind/inner（第 54 行）、/mind/feed（第 33 行）、/mind/wake（第 41 行）、/mind/sleepnow（第 48 行）在 test/ 下 0 处 call()（test/mind-inner.test.js 直接测内核，不走路由）。分层证据：第 67-68 行读 mind 内核私有 _store（outreach、grants），绕过公开接口。空守卫 11 行（第 5 行常量 + 第 8-9、35-36、43-44、50-51、56-57 行的 const mind = getMind() / if (!mind) return mindOff）。并入新建 src/panel/mind-people.js：签名 1 行 + 文件头 2 行 = 省 3 行，11 行空守卫由 kit 的 mindRoute 包装吸收。"
-  },
-  {
-    "path": "src/features/mind-memory-routes.js",
-    "area": "panel",
-    "owner": "panel-mind",
-    "verdict": "merge",
-    "evidence": "97 行、1 个内部依赖（channels/index.js:3 的 LEGACY_PLATFORM/normChat/parseChat——panel 直接依赖 channels 层）。唯一 importer src/host.js:55（import）+ host.js:717（单行调用）。9 条端点：/mind/state、/mind/memories、/mind/memory/delete、/mind/memory/boost 由 test/e2e.test.js 用 fake.call 覆盖（第 2233-2234 行）；/mind/vectors（第 23 行）、/mind/memory/related（第 46 行）、/mind/memory/private（第 67 行）、/mind/memory/share（第 76 行）、/mind/memory/share/revoke（第 88 行）在 test/ 下 0 处 call()。分层证据：第 16-17 行读私有 _store（sleep.lastReport、dreams.log）。空守卫 17 行。并入新建 src/panel/mind-people.js：签名 1 行 + 文件头 2 行 = 省 3 行，17 行空守卫由 kit 吸收，channels 依赖改走 feature 侧的会话身份解析。"
-  },
-  {
-    "path": "src/features/mind-people-routes.js",
-    "area": "panel",
-    "owner": "panel-mind",
-    "verdict": "merge",
-    "evidence": "104 行、0 个内部依赖。唯一 importer src/host.js:67（import）+ host.js:725（调用块 725-728，10 个注入参数）。15 条端点（21 个文件里第二多）：/mind/people 与 /mind/people/edit 由 test/e2e.test.js:2251 用 fake.call 覆盖；其余 13 条在 test/ 下 0 处 call()。死路由（全仓 grep 0 引用）：/mind/local/test（第 48-56 行，共 9 行），src/、test/、client/、docs/ 四处均无调用方。空守卫 23 行（5 个 mind 文件里最多）。并入新建 src/panel/mind-people.js：签名 3 行 + 文件头 2 行 + 死路由 9 行 = 省 14 行，23 行空守卫由 kit 吸收。"
-  },
-  {
-    "path": "src/features/mind-self-routes.js",
-    "area": "panel",
-    "owner": "panel-mind",
-    "verdict": "merge",
-    "evidence": "124 行、0 个内部依赖。唯一 importer src/host.js:56（import）+ host.js:729（单行调用）。11 条端点：/mind/self（第 6 行）、/mind/self/change、/mind/self/restore、/mind/traits/confirm 由 test/e2e.test.js:2258-2262 用 fake.call 覆盖；/mind/self/goal/drop、/mind/version/pin、/mind/version/list、/mind/version/compare、/mind/version/delete、/mind/traits/infer、/mind/traits/alerts/read 在 test/ 下 0 处 call()。空守卫 23 行 + 2 行与 src/host/http.js:60-67 逐字节相同的 catch（第 59、96 行）。第 10-13 行 ver() 是人格/自我/性格/习惯四类版本的统一映射。并入新建 src/panel/mind-self.js（与 mind-settings-routes 同组，合计 170 行）：签名 1 行 + 文件头 2 行 + 2 行冗余 catch = 省 5 行。"
-  },
-  {
-    "path": "src/features/mind-settings-routes.js",
-    "area": "panel",
-    "owner": "panel-mind",
-    "verdict": "merge",
-    "evidence": "46 行、0 个内部依赖（第 10 行动态 import('../mind/params.js') 取 GROUPS/PARAMS）。唯一 importer src/host.js:54（import）+ host.js:719（调用块 719-723）。4 条端点：/mind/settings、/mind/settings/save、/mind/settings/reset 由 test/e2e.test.js 用 fake.call 覆盖；/mind/sleep（第 40 行）在 test/ 下 0 处 call()。空守卫 9 行（第 4 行常量 + 第 8-9、15-16、30-31、41-42 行）+ 2 行与 answer() 逐字节相同的 catch（第 25 行）。第 5 行 norm() 与第 19-22 行『向量端点变了就清 Key』是真实业务规则。并入新建 src/panel/mind-self.js：签名 1 行 + 文件头 2 行 + 2 行冗余 catch = 省 5 行。"
-  },
-  {
     "path": "src/features/model-routes.js",
     "area": "panel",
     "owner": "panel-model",
@@ -285,5 +250,12 @@
     "owner": "features-stickers",
     "verdict": "keep",
     "evidence": "177 行；2 个内部依赖（core/image-info.js 的 mimeOf、features/sticker-library.js 经注入）；1 处 import（features/stickers.js）；被 test/stickers.test.js 与 test/e2e.test.js 覆盖。职责：看图起名（caption：先问能看清图，再要一行备注 + 1~3 个标签，预算被思考吃光时关思考重试）、整库补名（run：逐张 350ms 节流、连续失败 5 张收手、跑到一半模型换成看不了图的立即停）、任务状态与取消（status/cancel/targets/shutdown）。依赖全部注入，任务状态也归这个模块。"
+  },
+  {
+    "path": "src/features/mind-routes.js",
+    "area": "features",
+    "owner": "features-routes",
+    "verdict": "keep",
+    "evidence": "466 行：心智组五组面板端点的合并体（记忆 / 设置 / 她现在 / 关系 / 人格与自我），共 5 个注册函数 + 统一入口 registerMindRoutes。2026-11-29 R2 第一刀：原 5 个文件（46–124 行）各自只被 src/host/routes.js 引用一次，已合并到这里并从 routes.js 一次调用。守护：test/host-routes.test.js + test/fixtures/host-routes.json 逐条比对（合并前后路由表完全一致），全量 1783 条测试通过。"
   }
 ]

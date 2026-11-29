@@ -2,6 +2,20 @@
 
 1.2.1 起为 macOS 分支的版本记录。1.2.0 及以前的条目是沿用的上游历史，供查阅来源和旧版本变动。
 
+## 1.7.34
+
+### 重构：五份心智路由并成一份（验收 R2 第一刀）
+
+- `src/features/{mind-memory,mind-settings,mind-live,mind-people,mind-self}-routes.js`（46–124 行各一）合并为
+  `src/features/mind-routes.js`（466 行，5 个注册函数 + 统一入口 `registerMindRoutes`）。
+- `src/host/routes.js` 从 5 条 import + 5 处调用变成 1 条 import + 1 处调用（172 → 165 行）；
+  `features/` 目录 38 → 34 个文件。
+- 注册顺序与拆分前一致（记忆 → 设置 → 她现在 → 关系 → 人格与自我），路由表由
+  `test/host-routes.test.js` + `test/fixtures/host-routes.json` 逐条比对，**合并前后完全一致**。
+- 过程中踩到一个真问题并修好：第一次用「按行删调用」的脚本把 `registerModelRoutes` 和 `registerPersonaRoutes`
+  一起删了（路由表少 4 条，fixture 当场报出来）；改成「精确匹配原文块」重做后 96 条路由一条不差。
+- 回归：1783 个测试通过；语法 681 文件；oxlint 0 error；清单 490 文件（-4）/ 0 待审。
+
 ## 1.7.33
 
 ### 重构：最后三处共享格式化归位，R1（client 23 项）收尾

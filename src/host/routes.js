@@ -11,12 +11,8 @@ import { registerKnowledgeRoutes } from '../features/knowledge-routes.js'
 import { registerPanelMiscRoutes } from '../features/panel-misc-routes.js'
 import { registerPlatformRoutes } from '../features/platform-routes.js'
 import { registerSessionRoutes } from '../features/session-routes.js'
-import { registerMindMemoryRoutes } from '../features/mind-memory-routes.js'
+import { registerMindRoutes } from '../features/mind-routes.js'
 import { registerModelRoutes } from '../features/model-routes.js'
-import { registerMindSettingsRoutes } from '../features/mind-settings-routes.js'
-import { registerMindLiveRoutes } from '../features/mind-live-routes.js'
-import { registerMindPeopleRoutes } from '../features/mind-people-routes.js'
-import { registerMindSelfRoutes } from '../features/mind-self-routes.js'
 import { registerPersonaRoutes } from '../features/persona-routes.js'
 import { registerDebugRoutes } from '../features/debug-routes.js'
 import { registerBackupRoutes } from '../features/backup-routes.js'
@@ -101,23 +97,20 @@ export function registerAllRoutes(d) {
   registerSessionRoutes({ route, getConfig, backgroundText: d.backgroundText, hub })
 
   // ---------- 心智核心（面板「心情与记忆」「人物」「心智设置」） ----------
-  registerMindMemoryRoutes({ route, readBody, query, getMind })
+  // 记忆 / 设置 / 她现在 / 关系 / 人格与自我五组端点，按原顺序在 features/mind-routes.js 里注册。
+  registerMindRoutes({
+    route, readBody, query, getMind, getConfig, shortRef: d.shortRef, localInstaller,
+    parsePerson: d.parsePerson, legacyPlatform: d.legacyPlatform, hub, log,
+    readPersona: d.readPersona, savePersona: d.savePersona,
+    clearEmbedKey: () => setConfig({ ...getConfig(), mind: { ...getConfig().mind, embedKey: '' } }),
+  })
+
   registerModelRoutes({
     route, readBody, getConfig, getMind, listProviderModels: d.listProviderModels, listModels: d.listModels,
     clearReasoningCache: d.clearReasoningCache, clearVisionCache: d.clearVisionCache, askModel: d.askModel, ctx,
   })
-  registerMindSettingsRoutes({
-    route, readBody, getMind, getConfig,
-    clearEmbedKey: () => setConfig({ ...getConfig(), mind: { ...getConfig().mind, embedKey: '' } }),
-  })
-  registerMindLiveRoutes({ route, readBody, getMind, getConfig, shortRef: d.shortRef, localInstaller })
-  registerMindPeopleRoutes({
-    route, readBody, getMind, getConfig, parsePerson: d.parsePerson, legacyPlatform: d.legacyPlatform,
-    hub, log, localInstaller,
-  })
 
   // ---------- 人格与自我 ----------
-  registerMindSelfRoutes({ route, readBody, query, getMind, getConfig, readPersona: d.readPersona, savePersona: d.savePersona })
   registerPersonaRoutes({
     route, readBody, query, getConfig, setConfig,
     listPersonas: d.listPersonas, readPersona: d.readPersona, savePersona: d.savePersona,

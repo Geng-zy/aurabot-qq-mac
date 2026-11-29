@@ -5183,3 +5183,28 @@ Mini 回滚点 ~/aurabot-release-backups/20261129-221605；1.7.33 于 22:16:10 �
 tag v1.7.33；dsh-aurabot-qq-1.7.33.tgz 19,759,937 字节
      sha256 6b24bee8ab369a3ccc887de33e2417e8e77c1f5f8ac9d8ddf214186ade85c625
 ```
+
+---
+
+## 重构：五份心智路由并成一份（1.7.34，验收 R2 第一刀）
+
+| 项 | 变化 |
+|---|---|
+| 源文件 | 5 份 `mind-*-routes.js`（46–124 行）→ 1 份 `src/features/mind-routes.js`（466 行：5 个注册函数 + 统一入口） |
+| `src/host/routes.js` | 5 条 import + 5 处调用 → 1 条 import + 1 处调用；172 → 165 行 |
+| `features/` 目录 | 38 → 34 个文件 |
+
+**契约守护**：`test/host-routes.test.js` + `test/fixtures/host-routes.json` 逐条比对，合并前后 **96 条路由完全一致**。
+
+**过程中的真问题（已修）**：第一次用「按行删调用」的脚本，把夹在中间的 `registerModelRoutes` 与 `registerPersonaRoutes`
+一起删了（路由表少 4 条），fixture 当场报出 `/models`、`/model/ping`、`/persona/delete` 等缺失；改成「精确匹配原文块」
+重做后一条不差。随后又发现统一调用没插进去（注释被空行断开导致 replace 未命中），补上后路由数才恢复到 96。
+
+**真实宿主验证**：Mini 上 `/aurabot/api/mind/now` 正常返回 `{"ok":true,"body":{"energy":0.778…`。
+
+```text
+全量 1783 passed / 0 failed · 语法 681 文件 · oxlint 0 error · 清单 490 文件（-4）/ 0 待审
+Mini 回滚点 ~/aurabot-release-backups/20261129-225718；1.7.34 于 22:57:24 启动，state version=1.7.34
+tag v1.7.34；dsh-aurabot-qq-1.7.34.tgz 19,759,915 字节
+     sha256 10389675901febd63094ee502c1123770e80901c5fafec1dbb50e7cf12b8a03b
+```
