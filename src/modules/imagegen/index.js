@@ -24,7 +24,7 @@ export default {
   version: '1.0.0',
   description: '画一张图发到聊天里（qq_draw_image）',
   tab: 'imagegen',
-  files: ['features/imagegen.js', 'features/image-shape.js', 'features/paintings.js', 'features/codex-auth.js', 'features/codex-image.js', 'features/appearance.js', 'features/local-image.js'],
+  files: ['features/imagegen.js', 'features/image-shape.js', 'features/paintings.js', 'features/codex-auth.js', 'features/codex-pkce.js', 'features/codex-jwt.js', 'features/codex-image.js', 'features/appearance.js', 'features/local-image.js'],
   setup(api) {
     const { hub, local } = api.core
     const localImage = createLocalImage({ log: api.log, mirror: () => api.config().song?.pypiMirror || 'auto' })

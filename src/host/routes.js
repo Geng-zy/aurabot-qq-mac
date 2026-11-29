@@ -8,8 +8,6 @@ import { spawn } from 'node:child_process'
 
 import { registerKnowledgeRoutes } from '../features/knowledge-routes.js'
 import { registerPanelRoutes } from '../features/panel-routes.js'
-import { registerPlatformRoutes } from '../features/platform-routes.js'
-import { registerSessionRoutes } from '../features/session-routes.js'
 import { registerMindRoutes } from '../features/mind-routes.js'
 import { registerModelRoutes } from '../features/model-routes.js'
 import { registerPersonaRoutes } from '../features/persona-routes.js'
@@ -83,8 +81,6 @@ export function registerAllRoutes(d) {
     startWatchdog: d.startWatchdog, commandList: d.commandList, root: d.root, version: d.version,
     changelogSection: d.changelogSection, moveWorkspace: d.moveWorkspace, workspaceDirOf: d.workspaceDirOf,
   })
-  registerPlatformRoutes({ route, channels, qq, onebot, getConfig })
-  registerSessionRoutes({ route, getConfig, backgroundText: d.backgroundText, hub })
 
   // ---------- 心智核心（面板「心情与记忆」「人物」「心智设置」） ----------
   // 记忆 / 设置 / 她现在 / 关系 / 人格与自我五组端点，按原顺序在 features/mind-routes.js 里注册。
@@ -129,6 +125,7 @@ export function registerAllRoutes(d) {
   // ---------- 杂项接口（调试 / 通知 / 本地脚本 / 表情 / bridge / 形象图） ----------
   registerMiscRoutes({
     route, readBody, query, getConfig, setConfig, channels, hub, bridge, local, openFolder, send, onebot, log, ctx,
+    qq, backgroundText: d.backgroundText,
     workspaceList: d.workspaceList, normalizeWorkspace: d.normalizeWorkspace,
     localAudioFile: d.localAudioFile, localImageBuffer: d.localImageBuffer,
     avatarFile: d.avatarFile, avatarInfo: d.avatarInfo, dataDir: d.dataDir, root: d.root, mimeOf: d.mimeOf,

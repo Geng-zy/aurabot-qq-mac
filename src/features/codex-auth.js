@@ -1,3 +1,11 @@
+// Codex（OpenAI）OAuth：起本地回调服务、换 token、刷新。纯函数在 codex-pkce.js / codex-jwt.js。
+import { buildAuthUrl, createPkce, REDIRECT_URI } from './codex-pkce.js'
+import { accountIdOf, decodeJwt, emailOf } from './codex-jwt.js'
+
+// 对外接口保持不变：拆分前这些函数都从这个模块导出，调用方（imagegen、测试）不用改。
+export { buildAuthUrl, createPkce, REDIRECT_URI } from './codex-pkce.js'
+export { accountIdOf, decodeJwt, emailOf } from './codex-jwt.js'
+
 // ChatGPT（Codex 订阅）的 OAuth：浏览器登录 → 存令牌 → 过期自动刷新。
 //
 // 走 Codex CLI 那条流程（client_id 是公开的 app_EMoamEEZ73f0CkXaXp7hrann）：
@@ -22,61 +30,10 @@ const CALLBACK_HOST = '127.0.0.1'
 const CALLBACK_PORT = 1455
 const CALLBACK_PATH = '/auth/callback'
 // 这条流程的 redirect_uri 必须是注册过的固定地址（Codex CLI 用的就是它），不能随机端口
-const REDIRECT_URI = `http://localhost:${CALLBACK_PORT}${CALLBACK_PATH}`
 const JWT_CLAIM_PATH = 'https://api.openai.com/auth'
 const REFRESH_SKEW_MS = 2 * 60_000
 
 /** PKCE：verifier 随机串，challenge 是它的 sha256(b64url)。 */
-export function createPkce () {
-  const verifier = randomBytes(32).toString('base64url')
-  const challenge = createHash('sha256').update(verifier).digest('base64url')
-  return { verifier, challenge }
-}
-
-/** 拼授权地址（参数同 Codex CLI）。 */
-export function buildAuthUrl ({ challenge, state, originator = 'pi' }) {
-  const url = new URL(AUTHORIZE_URL)
-  url.searchParams.set('response_type', 'code')
-  url.searchParams.set('client_id', CLIENT_ID)
-  url.searchParams.set('redirect_uri', REDIRECT_URI)
-  url.searchParams.set('scope', SCOPE)
-  url.searchParams.set('code_challenge', challenge)
-  url.searchParams.set('code_challenge_method', 'S256')
-  url.searchParams.set('state', state)
-  url.searchParams.set('id_token_add_organizations', 'true')
-  url.searchParams.set('codex_cli_simplified_flow', 'true')
-  url.searchParams.set('originator', originator)
-  return url.toString()
-}
-
-/** 从 JWT 里读 payload（不验签，只用来取 accountId / email）。 */
-export function decodeJwt (token) {
-  try {
-    const parts = String(token || '').split('.')
-    if (parts.length !== 3) return null
-    return JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8'))
-  } catch { 
-    return null
-   }
-}
-
-/** access token 里的 chatgpt_account_id（生图必需）。 */
-export function accountIdOf (accessToken, idToken) {
-  for (const t of [accessToken, idToken]) {
-    const p = decodeJwt(t)
-    const id = p && p[JWT_CLAIM_PATH] && p[JWT_CLAIM_PATH].chatgpt_account_id
-    if (typeof id === 'string' && id) return id
-  }
-  return ''
-}
-
-/** id_token 里的邮箱。 */
-export function emailOf (idToken) {
-  const p = decodeJwt(idToken)
-  return (p && (p.email || (p[JWT_CLAIM_PATH] && p[JWT_CLAIM_PATH].email))) || ''
-}
-
-/** 从用户粘贴的整条回调地址 / code 里取出授权码。 */
 export function parseAuthInput (input) {
   const v = String(input || '').trim()
   if (!v) return {}

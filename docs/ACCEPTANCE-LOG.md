@@ -5262,3 +5262,34 @@ Mini 回滚点 ~/aurabot-release-backups/20261129-235748
 tag v1.7.36；dsh-aurabot-qq-1.7.36.tgz 19,759,698 字节
      sha256 a7a8725d9801b6adc56ad60f0fa45efb116bec7e5e68d553edc13868fa883126
 ```
+
+---
+
+## 重构：features 区收尾（1.7.37，验收 R2 第四刀）
+
+| 项 | 变化 |
+|---|---|
+| `platform-routes.js`(21) + `session-routes.js`(25) | 并入 `misc-routes.js`（8 组端点，266 行）；`host/routes.js` 148 → **145 行** |
+| `sticker-hash.js`(42) | 并入唯一消费方 `stickers.js`（dHash / dHashDistance / toWebP） |
+| `codex-auth.js`(353) | 拆成 `codex-pkce.js`(35) + `codex-jwt.js`(31) + `codex-auth.js`(306)，**导出面不变**（旧名字再导出） |
+| 模块清单 | `src/modules/imagegen/index.js` 的 `files` 补两份新文件 |
+
+`features/` 28 → **26** 个文件；仓库 split/merge 由 26 项降到 **9 项**（chat 5 / host 1 / core 1 / security 1 / persona-routes 1）。
+
+**拆分过程中修掉的三个真实错误**（都由测试当场发现）
+
+```text
+1) codex-pkce.js 缺 crypto import        → randomBytes is not defined
+2) codex-pkce.js 缺 CLIENT_ID            → buildAuthUrl 抛 CLIENT_ID is not defined
+3) REDIRECT_URI 两边各写一份             → 改由 pkce 模块导出、auth 引用
+4) stickers.js 并入后仍自引用 import     → dHash 重复声明，语法错误
+```
+
+**Mini 1.7.37（01:00:07 启动）**：`/state`、`/stickers`、`/image/status` 全 200；配置逐字段一致；无错误。
+
+```text
+全量 1783 passed / 0 failed · 语法 674 文件 · oxlint 0 error（285 warning）· 清单 483 文件（-2）/ 0 待审
+Mini 回滚点 ~/aurabot-release-backups/20261130-010002
+tag v1.7.37；dsh-aurabot-qq-1.7.37.tgz 19,759,773 字节
+     sha256 c6268f2aae86a9c9809e8f23e042e1ba2a25c0bda1c0e76c79cad347b3b884b6
+```

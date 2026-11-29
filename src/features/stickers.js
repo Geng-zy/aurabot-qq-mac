@@ -1,12 +1,12 @@
 // 表情库的采集与收藏：偷表情（严格判定 + 尺寸兜底 + MD5 去重 + 每小时限额）→ 收藏到 QQ → 视觉模型起备注。
 // 纯逻辑（标签、匹配、挑一张、淘汰谁、库文件读写）在 features/sticker-library.js。
 
+import { findSharp } from '../core/img.js'
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, writeFileSync, unlinkSync } from 'node:fs'
 import { join } from 'node:path'
 import { imageSize, mimeOf, stickerSizeOk } from '../core/image-info.js'
 import { askModel, canSeeImages } from '../core/llm.js'
-import { dHash, dHashDistance, toWebP } from './sticker-hash.js'
 import { DEFAULT_TAGS, loadLibrary, matchSticker, pickEvict, pickForReply, saveLibrary, stickerDir, stickerPath } from './sticker-library.js'
 import { createStickerCaption } from './sticker-caption.js'
 
@@ -249,4 +249,47 @@ export function createStickerStore({ dsh, getConfig, log, qq = null, downloadSeg
   const caption = captionCtl.caption
 
   return { collect, addFromBuffer, remove, removeMany, rename, segmentFor, setPrimary, markUsed, trim, captionLibrary, captionStatus, captionCancel, captionTargets, dispose, library: loadLibrary, match: (q) => matchSticker(loadLibrary().items, q), pickForReply: (t) => pickForReply(loadLibrary().items, t) }
+}
+
+    // 图片哈希（dHash）与转 WebP：贴纸查重/入库用，原来单独一个 sticker-hash.js（只有这里用）。
+// 表情近似去重：用 sharp（DSH 自带则复用）算 64 位 dHash；没有 sharp 时返回空串，退回 MD5。
+
+let sharpPromise = null
+async function getSharp() {
+  if (!sharpPromise) sharpPromise = findSharp().catch(() => null)
+  return sharpPromise
+}
+
+export async function dHash(buf) {
+  const sharp = await getSharp()
+  if (typeof sharp !== 'function' || !Buffer.isBuffer(buf) || !buf.length) return ''
+  try {
+    const { data } = await sharp(buf).resize(9, 8, { fit: 'fill' }).greyscale().raw().toBuffer({ resolveWithObject: true })
+    let value = 0n
+    for (let y = 0; y < 8; y++) {
+      for (let x = 0; x < 8; x++) {
+        const left = data[y * 9 + x]
+        const right = data[y * 9 + x + 1]
+        if (left > right) value |= 1n << BigInt(y * 8 + x)
+      }
+    }
+    return value.toString(16).padStart(16, '0')
+  } catch { return '' }
+}
+
+export function dHashDistance(a, b) {
+  if (!a || !b) return 64
+  let x = BigInt('0x' + a) ^ BigInt('0x' + b)
+  let n = 0
+  while (x) { n += Number(x & 1n); x >>= 1n }
+  return n
+}
+
+export async function toWebP(buf, quality = 88) {
+  const sharp = await getSharp()
+  if (typeof sharp !== 'function' || !Buffer.isBuffer(buf) || !buf.length) return null
+  try {
+    const out = await sharp(buf).webp({ quality, effort: 4 }).toBuffer()
+    return Buffer.isBuffer(out) && out.length ? out : null
+  } catch { return null }
 }

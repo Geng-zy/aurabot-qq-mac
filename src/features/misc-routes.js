@@ -197,7 +197,54 @@ export function registerAvatarRoutes({
   })
 }
 
-/** 六组杂项接口的统一入口（顺序与拆分前 routes.js 的调用顺序一致）。 */
+// 平台状态与 QQ 连接测试路由；只做查询/重连，不启动或停止通道。
+
+export function registerPlatformRoutes({ route, channels, qq, onebot, getConfig }) {
+  route('/platforms', async () => ({ ok: true, list: channels.status() }))
+  route('/platforms/qq/diagnose', async () => qq.diagnose())
+  route('/platforms/qq/reconnect', async () => qq.reconnect())
+  // 一键诊断：顺着 OrbStack → SnowLuma 容器 → 端口 → 连上 → 登录的号 → 在线 一项项看
+  route('/onebot/diagnose', async () => qq.diagnose())
+  route('/onebot/reconnect', async () => qq.reconnect())
+  route('/onebot/test', async () => {
+    try {
+      const info = await onebot.call('get_login_info', {}, { timeoutMs: 8000 })
+      const uin = String(info?.user_id ?? '')
+      const cfg = getConfig()
+      const botQQ = String(cfg.platforms?.qq?.botQQ || cfg.botQQ || '')
+      return { ok: uin === botQQ, message: uin === botQQ ? `连上了：${info.nickname}（${uin}）` : `连上的是 ${uin}，不是机器人号 ${botQQ}！`, info }
+    } catch (error) {
+      return { ok: false, message: error.message }
+    }
+  })
+}
+// 发送自测和聊天会话重置路由。
+
+export function registerSessionRoutes({ route, getConfig, backgroundText, hub }) {
+  route('/test-send', async (req) => {
+    if (req.method !== 'POST') return { ok: false, message: '请从面板发起发送测试' }
+    const cfg = getConfig()
+    if (!cfg.enabled) return { ok: false, message: '先打开总开关' }
+    if (cfg.debug) return { ok: false, message: '现在是调试模式，先回到正式模式再测' }
+    if (cfg.dryRun) return { ok: false, message: '现在是试运行，先关掉试运行再测' }
+    const ownerQQ = String(cfg.platforms?.qq?.ownerQQ || cfg.ownerQQ || '')
+    if (!ownerQQ) return { ok: false, message: '先填写管理员 QQ 号' }
+    const r = await backgroundText(`qq:private:${ownerQQ}`, '【Aurabot 自测】大肥鱼到此一游～', '自测', { allowQueue: false, system: true })
+    return r && !r.queued && !r.simulated ? { ok: true, message: '发给管理员了，去 QQ 看看' } : { ok: false, message: '未确认送达，请查看日志' }
+  })
+
+  route('/sessions/reset', async () => {
+    const result = await hub.resetSessions()
+    const { archived, retained, failed } = result
+    if (!archived && !retained && !failed) return { ok: true, ...result, message: '本来就没有聊天会话' }
+    const notes = [`归档了 ${archived} 个聊天会话`]
+    if (retained) notes.push(`为保留工作树留下 ${retained} 个旧会话`)
+    if (failed) notes.push(`${failed} 个会话归档失败，旧会话仍可查看`)
+    return { ok: true, ...result, message: notes.join('，') + '。下一条消息起她会重新开始。' }
+  })
+}
+
+/** 面板杂项 + 平台/会话接口的统一入口（顺序与拆分前 routes.js 的调用顺序一致）。 */
 export function registerMiscRoutes(d) {
   registerDebugRoutes({ route: d.route, readBody: d.readBody, getConfig: d.getConfig, hub: d.hub })
   registerNoticeRoutes({
@@ -214,4 +261,6 @@ export function registerMiscRoutes(d) {
     route: d.route, readBody: d.readBody, send: d.send, avatarFile: d.avatarFile, avatarInfo: d.avatarInfo,
     dataDir: d.dataDir, root: d.root, mimeOf: d.mimeOf, log: d.log, onebot: d.onebot, ensureDir: d.ensureDir,
   })
+  registerPlatformRoutes({ route: d.route, channels: d.channels, qq: d.qq, onebot: d.onebot, getConfig: d.getConfig })
+  registerSessionRoutes({ route: d.route, getConfig: d.getConfig, backgroundText: d.backgroundText, hub: d.hub })
 }

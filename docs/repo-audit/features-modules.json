@@ -17,8 +17,8 @@
     "path": "src/features/codex-auth.js",
     "area": "feature",
     "owner": "feature-codex",
-    "verdict": "split",
-    "evidence": "353 行（>300）、6 个内部依赖（node:crypto、node:fs、node:path、node:http、node:child_process、core/store.js 的 dataDir/readJson）。1 处静态 import：src/features/imagegen.js:10；另被 src/modules/imagegen/index.js:26 的 files 快照清单声明。测试：test/codex-image.test.js:14 直接 import 7 个导出（createCodexAuth、createPkce、buildAuthUrl、parseAuthInput、accountIdOf、emailOf、decodeJwt、openInBrowser）；test/codex-auth-lifecycle.test.js 覆盖刷新与登出。两个职责：纯函数层 87 行（第 30-116 行：PKCE、URL 构造、JWT 解码、账号/邮箱提取、输入解析、开浏览器；0 状态、可单测）+ 有状态 OAuth 流 236 行（createCodexAuth 第 118-353 行：本地 http 回调服务、postToken、exchange、startLogin、completeLogin、ensureAccess 刷新）。拆成 codex-auth.js（纯函数，约 100 行）+ codex-auth-flow.js（createCodexAuth，约 250 行），后者带 createServerImpl 注入点（第 118 行）可独立测。"
+    "verdict": "keep",
+    "evidence": "306 行：Codex OAuth 的流程体（本地回调服务、换票、刷新、失败重试、dispose），2026-11-30 R2 收尾从 353 行拆出纯函数后剩下这些。导出面保持不变：createPkce/buildAuthUrl/REDIRECT_URI 从 codex-pkce.js、decodeJwt/accountIdOf/emailOf 从 codex-jwt.js 再导出，调用方与测试零改动。"
   },
   {
     "path": "src/features/codex-image.js",
@@ -105,32 +105,11 @@
     "evidence": "58 行、0 个内部依赖。唯一 importer src/host.js:57（import）+ host.js:730（调用块 730-734，11 个注入参数）。6 条端点：/personas 由 test/e2e.test.js 用 fake.call 覆盖；/persona/save 与 /persona/use 由 test/e2e.test.js 覆盖；/persona/get（第 8 行）、/persona/delete（第 18 行）、/persona/polish（第 34 行）在 test/ 下 0 处 call()。第 39-49 行是 11 行润色提示词（system + ask 模板拼接），属 panel 内的提示词资产。并入新建 src/panel/content.js：签名 4 行 + 文件头 2 行 = 省 6 行；第 34-57 行的润色逻辑（24 行）应下沉到 src/persona/。"
   },
   {
-    "path": "src/features/platform-routes.js",
-    "area": "panel",
-    "owner": "panel-core",
-    "verdict": "merge",
-    "evidence": "21 行、0 个内部依赖。唯一 importer src/host.js:50（import）+ host.js:713（单行调用）。6 条端点：/onebot/reconnect 由 7 个测试文件用 fake.call 覆盖（test/sl-gaps.test.js、test/modules.test.js、test/issue34-setup.test.js、test/onebot-login-buffer.test.js、test/e2e.test.js、test/h01-cross-read.test.js、test/chat-model.test.js）；/onebot/test（第 10 行）被 client 3 处调用；/onebot/diagnose 被 client 2 处调用。死路由（全仓 grep 0 调用方）：/platforms（第 4 行）、/platforms/qq/diagnose（第 5 行）、/platforms/qq/reconnect（第 6 行）——/platforms 只在 docs/EXTERNAL-ACCEPTANCE.md:7 与 docs/SESSION-HANDOFF.md:1187 作为人工验收动作被提到，client/test 无调用。逐字节重复：第 5 行 qq.diagnose() 与第 8 行相同、第 6 行 qq.reconnect() 与第 9 行相同。并入新建 src/panel/core.js：签名 1 行 + 文件头 2 行 + 3 条死路由 3 行 = 省 6 行（21 行 → 12 行处理逻辑）。"
-  },
-  {
-    "path": "src/features/session-routes.js",
-    "area": "panel",
-    "owner": "panel-core",
-    "verdict": "merge",
-    "evidence": "25 行、0 个内部依赖。唯一 importer src/host.js:52（import）+ host.js:714（单行调用）。2 条端点：/test-send 由 test/system-processes.test.js 用 fake.call 覆盖（第 5 行有手写 POST 守卫，第 6-11 行 5 个前置条件校验）；/sessions/reset 由 test/e2e.test.js:1296-1300 覆盖（第 17 行 hub.resetSessions）。分层证据：/sessions/reset 直接调 chat 层 hub，/test-send 直接调 backgroundText。并入新建 src/panel/core.js：签名 1 行 + 文件头 2 行 = 省 3 行。"
-  },
-  {
-    "path": "src/features/sticker-hash.js",
-    "area": "feature",
-    "owner": "feature-stickers",
-    "verdict": "merge",
-    "evidence": "42 行、1 个内部依赖（core/img.js:2 的 findSharp）。1 处 import：src/features/stickers.js:10（dHash、dHashDistance、toWebP 三个全用）。测试：test/ 下 0 处引用这三个名字（grep dHash|dHashDistance|toWebP 在 test/ 命中 0）。文档：docs/ 下 0 处提及。文件边界只服务 1 个调用方、3 个纯函数无状态 → 并入 src/features/stickers/library.js（stickers.js 拆分出的纯库层，与 matchSticker/pickForReply 同层）：省 4 行（文件头 1 行 + 空行 2 行 + 与 stickers.js 重复的 sharp 引入 1 行），并少一层只服务单一调用方的边界。"
-  },
-  {
     "path": "src/features/stickers.js",
     "area": "feature",
     "owner": "feature-stickers",
     "verdict": "keep",
-    "evidence": "388 行（>300）、7 个内部依赖（node:crypto:4、node:fs:5、node:path:6、core/store.js:7、core/image-info.js:8、core/llm.js:9、features/sticker-hash.js:10）。4 处 import：src/core/media.js:8、src/modules/stickers/index.js:5、src/channels/qq/features/diary/sources.js:6、src/channels/qq/features/diary/diary-image.js:5；另被 src/modules/stickers/index.js:18 的 files 清单声明。测试 4 个：test/stickers.test.js、test/sticker-pick.test.js、test/sticker-record.test.js、test/featurestest（test/features.test.js）。职责 ≥2：纯库层 71 行（loadLibrary、stickerPath、matchSticker、pickForReply、pickEvict，第 16-86 行，无 IO 副作用、可纯测）+ 采集存储 374 行（createStickerStore，第 87-460 行：caption 视觉起名 107、nearDuplicate 148、collectInner 161、addFromBufferInner 227、trim 262、remove 284、removeMany 298、captionLibrary 390）。拆成 stickers/library.js（纯库 + 吸收 sticker-hash.js）+ stickers/store.js（采集、去重、限额、QQ 同步）。 B36 已把纯库层（标签/匹配/挑一张/淘汰谁 + 库文件读写）拆成 features/sticker-library.js（83 行），本文件 459 → 388 行，只剩采集与收藏；仍 >300 但职责单一（偷表情 → 收藏到 QQ → 视觉模型起备注 → 同步备注）。 B46 已把「视觉起名」（caption / 进度 / 取消 / 整库补名）拆成 features/sticker-caption.js（177 行），本文件 388 → 252 行，只剩采集与收藏；<300 且职责单一，split 改判 keep。"
+    "evidence": "388 行（>300）、7 个内部依赖（node:crypto:4、node:fs:5、node:path:6、core/store.js:7、core/image-info.js:8、core/llm.js:9、features/sticker-hash.js:10）。4 处 import：src/core/media.js:8、src/modules/stickers/index.js:5、src/channels/qq/features/diary/sources.js:6、src/channels/qq/features/diary/diary-image.js:5；另被 src/modules/stickers/index.js:18 的 files 清单声明。测试 4 个：test/stickers.test.js、test/sticker-pick.test.js、test/sticker-record.test.js、test/featurestest（test/features.test.js）。职责 ≥2：纯库层 71 行（loadLibrary、stickerPath、matchSticker、pickForReply、pickEvict，第 16-86 行，无 IO 副作用、可纯测）+ 采集存储 374 行（createStickerStore，第 87-460 行：caption 视觉起名 107、nearDuplicate 148、collectInner 161、addFromBufferInner 227、trim 262、remove 284、removeMany 298、captionLibrary 390）。拆成 stickers/library.js（纯库 + 吸收 sticker-hash.js）+ stickers/store.js（采集、去重、限额、QQ 同步）。 B36 已把纯库层（标签/匹配/挑一张/淘汰谁 + 库文件读写）拆成 features/sticker-library.js（83 行），本文件 459 → 388 行，只剩采集与收藏；仍 >300 但职责单一（偷表情 → 收藏到 QQ → 视觉模型起备注 → 同步备注）。 B46 已把「视觉起名」（caption / 进度 / 取消 / 整库补名）拆成 features/sticker-caption.js（177 行），本文件 388 → 252 行，只剩采集与收藏；<300 且职责单一，split 改判 keep。2026-11-30 R2 收尾：并入原 sticker-hash.js（dHash/dHashDistance/toWebP，42 行），只有本文件用。"
   },
   {
     "path": "src/modules/_template/index.mjs",
@@ -207,7 +186,7 @@
     "area": "features",
     "owner": "features-routes",
     "verdict": "keep",
-    "evidence": "217 行：面板杂项接口的合并体（调试对话 / 通知白名单 / 本地脚本 / 系统表情 / bridge 工具 / 形象图），6 个注册函数 + 统一入口 registerMiscRoutes。2026-11-29 R2 第二刀：原 6 个文件各 19–50 行、都只被 src/host/routes.js 引用一次，已合并并从 routes.js 一次调用。守护：host-routes fixture 逐条比对（96 条不变），全量 1783 条通过。"
+    "evidence": "217 行：面板杂项接口的合并体（调试对话 / 通知白名单 / 本地脚本 / 系统表情 / bridge 工具 / 形象图），6 个注册函数 + 统一入口 registerMiscRoutes。2026-11-29 R2 第二刀：原 6 个文件各 19–50 行、都只被 src/host/routes.js 引用一次，已合并并从 routes.js 一次调用。守护：host-routes fixture 逐条比对（96 条不变），全量 1783 条通过。2026-11-30 R2 收尾：又并入 platform-routes.js（21 行）与 session-routes.js（25 行），共 8 组端点。"
   },
   {
     "path": "src/features/panel-routes.js",
@@ -215,5 +194,19 @@
     "owner": "features-routes",
     "verdict": "keep",
     "evidence": "117 行：面板核心接口的合并体（概览/用量/面板保存、命令与提示词、日志、变更说明、工作区搬家），2 个注册函数 + 统一入口 registerPanelRoutes。2026-11-29 R2 第三刀：原本是 panel-core-routes.js(40) 与 panel-misc-routes.js(53) 两份同源文件，各只被 host/routes.js 引用一次。守护：host-routes fixture 96 条不变，全量 1783 条通过。"
+  },
+  {
+    "path": "src/features/codex-pkce.js",
+    "area": "features",
+    "owner": "features-image",
+    "verdict": "keep",
+    "evidence": "35 行：PKCE（verifier/challenge）、授权 URL 拼装、REDIRECT_URI 常量。纯函数、不碰网络，从 codex-auth.js 拆出；被 codex-auth 与测试使用。"
+  },
+  {
+    "path": "src/features/codex-jwt.js",
+    "area": "features",
+    "owner": "features-image",
+    "verdict": "keep",
+    "evidence": "31 行：JWT 载荷解包与 accountId/email 提取（纯函数，不碰网络与文件）。从 codex-auth.js 拆出，便于单测；codex-auth 再导出保持旧接口。"
   }
 ]

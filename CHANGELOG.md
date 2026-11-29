@@ -2,6 +2,21 @@
 
 1.2.1 起为 macOS 分支的版本记录。1.2.0 及以前的条目是沿用的上游历史，供查阅来源和旧版本变动。
 
+## 1.7.37
+
+### 重构：features 区收尾 —— 平台/会话并入杂项、贴纸哈希归位、codex-auth 拆纯函数（验收 R2 第四刀）
+
+| 项 | 变化 |
+|---|---|
+| `platform-routes.js`(21) + `session-routes.js`(25) | 并入 `misc-routes.js`（8 组端点，266 行），`host/routes.js` 148 → **145 行** |
+| `sticker-hash.js`(42) | 并入唯一消费方 `stickers.js`（含 dHash/dHashDistance/toWebP），删掉自引用 import 后测试 26 条全绿 |
+| `codex-auth.js`(353) | **拆成三份**：`codex-pkce.js`（35 行：PKCE/授权 URL/REDIRECT_URI）、`codex-jwt.js`（31 行：JWT 解码与 accountId/email）、`codex-auth.js`（306 行：回调服务与换票刷新）。**导出面保持**：旧名字从新文件再导出，调用方与测试零改动 |
+| 模块清单 | `src/modules/imagegen/index.js` 的 `files` 同步补上两份新文件 |
+- `features/` 目录 28 → **26** 个文件；仓库层面 split/merge 由 26 项降到 **9 项**（chat 5 / host 1 / core 1 / security 1 / persona-routes 1）。
+- 过程中修掉三个拆分引起的真实错误：`codex-pkce.js` 缺 `crypto` 与 `CLIENT_ID`、`REDIRECT_URI` 两边各写一份（现由 pkce 模块导出、auth 引用）、
+  `stickers.js` 因并入后仍有自引用 import 而重复声明 `dHash`。
+- 回归：1783 个测试通过；语法 674 文件；oxlint 0 error；清单 483 文件（-2）/ 0 待审。
+
 ## 1.7.36
 
 ### 重构：面板核心两份路由并成一份（验收 R2 第三刀）
