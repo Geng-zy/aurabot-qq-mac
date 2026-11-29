@@ -36,7 +36,7 @@ import { withPromptCapture, currentPromptSources, memoryPromptRanges } from '../
 import { createFileRelay } from './file-relay.js'
 import { checkSendableFile } from './file-policy.js'
 import { createFileSender } from './send-file.js'
-import { localImageBlocked } from './image-policy.js'
+import { localImageBlocked } from './file-policy.js'
 import { audioDurationSec, createVoiceFileSender } from './voice-file.js'
 import { createTextSender } from './send-text.js'
 import { createStickerSender } from './send-sticker.js'

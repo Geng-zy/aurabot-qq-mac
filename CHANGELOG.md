@@ -2,6 +2,19 @@
 
 1.2.1 起为 macOS 分支的版本记录。1.2.0 及以前的条目是沿用的上游历史，供查阅来源和旧版本变动。
 
+## 1.7.38
+
+### 重构：persona 路由并入杂项、图片边界并入文件策略（验收 R3 第一刀）
+
+- `src/features/persona-routes.js`（58 行）并入 `misc-routes.js`（330 行，9 组端点的唯一入口）；
+  `src/host/routes.js` 145 → **141 行**；`features/` 只剩 26 个文件，其中已无单独的路由碎片。
+- `src/chat/image-policy.js`（17 行）并入 `src/chat/file-policy.js`（59 行）：`localImageBlocked` 与 `insideRoots`/`fileRootsOf`
+  同域，`hub.js` 改为从 file-policy 引入。仓库 split/merge 由 9 项降到 **7 项**。
+- 过程中修掉两个真错误：`misc-routes.js` 里 persona 函数体第一次没插进去（锚点已被上一刀改名）导致
+  `registerPersonaRoutes is not defined`、路由表少一半且 fixture 挂住；`file-policy.js` 并入后漏了
+  `fileURLToPath` 的 import（oxlint 的 no-undef 抓到，0 error 变 1 error）。
+- 回归：1783 个测试通过；语法 672 文件；oxlint 0 error；清单 481 文件（-2）/ 0 待审。
+
 ## 1.7.37
 
 ### 重构：features 区收尾 —— 平台/会话并入杂项、贴纸哈希归位、codex-auth 拆纯函数（验收 R2 第四刀）

@@ -10,7 +10,6 @@ import { registerKnowledgeRoutes } from '../features/knowledge-routes.js'
 import { registerPanelRoutes } from '../features/panel-routes.js'
 import { registerMindRoutes } from '../features/mind-routes.js'
 import { registerModelRoutes } from '../features/model-routes.js'
-import { registerPersonaRoutes } from '../features/persona-routes.js'
 import { registerBackupRoutes } from '../features/backup-routes.js'
 import { registerHostRoutes } from '../features/host-routes.js'
 import { registerMiscRoutes } from '../features/misc-routes.js'
@@ -97,11 +96,6 @@ export function registerAllRoutes(d) {
   })
 
   // ---------- 人格与自我 ----------
-  registerPersonaRoutes({
-    route, readBody, query, getConfig, setConfig,
-    listPersonas: d.listPersonas, readPersona: d.readPersona, savePersona: d.savePersona,
-    deletePersona: d.deletePersona, getMind, askModel: d.askModel, ctx, log,
-  })
 
 
   // 备份：本机 + 云共用一份路由表，依赖按领域收成两个对象（以前是 19 个平铺参数、36 行清单）
@@ -127,6 +121,8 @@ export function registerAllRoutes(d) {
     route, readBody, query, getConfig, setConfig, channels, hub, bridge, local, openFolder, send, onebot, log, ctx,
     qq, backgroundText: d.backgroundText,
     workspaceList: d.workspaceList, normalizeWorkspace: d.normalizeWorkspace,
+    listPersonas: d.listPersonas, readPersona: d.readPersona, savePersona: d.savePersona,
+    deletePersona: d.deletePersona, getMind, askModel: d.askModel,
     localAudioFile: d.localAudioFile, localImageBuffer: d.localImageBuffer,
     avatarFile: d.avatarFile, avatarInfo: d.avatarInfo, dataDir: d.dataDir, root: d.root, mimeOf: d.mimeOf,
     ensureDir: d.ensureDir,

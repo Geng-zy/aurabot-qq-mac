@@ -3,6 +3,7 @@
 
 import { existsSync, statSync } from 'node:fs'
 import { basename, isAbsolute, relative, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
 export const FILE_TIMEOUT_MS = 120_000
 export const FILE_BASE64_MAX = 30 * 1024 * 1024
@@ -41,4 +42,19 @@ export function checkSendableFile(cfg, file, workspaceDirOf) {
     if (size > maxBytes) throw new Error(`文件太大（${(size / 1024 / 1024).toFixed(1)} MB），上限 ${Math.round(maxBytes / 1024 / 1024)} MB`)
   }
   return { src, external, size, maxBytes }
+}
+
+// 本机图片发送边界：管理员私聊之外，只允许工作区、面板额外目录和插件数据目录。
+
+
+export function localImageBlocked(chatId, src, { getConfig, chatInfo, workspaceDirOf, dataDir }) {
+  const cfg = getConfig()
+  const info = chatInfo(chatId)
+  const owner = String(cfg.platforms?.[info.platform]?.ownerQQ || cfg.ownerQQ || '')
+  if (info.kind === 'private' && info.id === owner) return false
+  const s = String(src ?? '').trim()
+  if (!isAbsolute(s) && !/^file:/i.test(s)) return false
+  try {
+    return !insideRoots(/^file:/i.test(s) ? fileURLToPath(s) : s, [...fileRootsOf(cfg, workspaceDirOf), dataDir()])
+  } catch { return true }
 }

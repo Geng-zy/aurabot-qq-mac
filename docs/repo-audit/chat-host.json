@@ -88,7 +88,7 @@
     "area": "chat",
     "owner": "chat-transport",
     "verdict": "keepDoc",
-    "evidence": "44 行；4 个 src 文件 import（src/chat/hub.js L37、src/chat/image-policy.js:5、src/chat/send-file.js:5、src/chat/send-voice.js:6）；内部依赖 0；0 个直接测试；导出 7 个，其中 isExternalFile（L10）除本文件外 0 引用（grep -rn isExternalFile src/ test/ scripts/ → 仅 src/chat/file-policy.js）。"
+    "evidence": "44 行；4 个 src 文件 import（src/chat/hub.js L37、src/chat/image-policy.js:5、src/chat/send-file.js:5、src/chat/send-voice.js:6）；内部依赖 0；0 个直接测试；导出 7 个，其中 isExternalFile（L10）除本文件外 0 引用（grep -rn isExternalFile src/ test/ scripts/ → 仅 src/chat/file-policy.js）。2026-11-30 R3 第一刀：并入原 image-policy.js 的 localImageBlocked（本机图片发送边界，管理员私聊放行、其余只许工作区/面板目录/数据目录），hub 改成从这里引入。"
   },
   {
     "path": "src/chat/file-relay.js",
@@ -131,13 +131,6 @@
     "owner": "chat",
     "verdict": "split",
     "evidence": "1459 行（1.6.35 搬走单一注意力排序后 1471 → 1455）；返回对象 72 键、44 Map + 15 Set；21 个测试是安全网，后续沿「会话/回合」与「投递」两条缝继续拆。"
-  },
-  {
-    "path": "src/chat/image-policy.js",
-    "area": "chat",
-    "owner": "chat-transport",
-    "verdict": "merge",
-    "evidence": "17 行；唯一 importer 是 src/chat/deliver-turn.js:118（经 src/chat/hub.js:1298 注入）；导出 1 个 localImageBlocked；内部依赖 1 个（chat/file-policy.js 的 insideRoots/fileRootsOf）。grep -rn localImageBlocked src/ test/ → 3 处：定义 L7、hub.js:1298 注入、deliver-turn.js:118 调用；0 个直接 import，行为由 test/send-fallback.test.js:100『群里回复写本机图片：允许目录外的不发』在投递层断言。删除后只剩 8 行判断，需并入同域的 src/chat/file-policy.js。另 L10 重写了 src/chat/access.js:7-14 的平台 owner 解析（4 处重复之一）。"
   },
   {
     "path": "src/chat/images.js",

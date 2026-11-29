@@ -5293,3 +5293,31 @@ Mini 回滚点 ~/aurabot-release-backups/20261130-010002
 tag v1.7.37；dsh-aurabot-qq-1.7.37.tgz 19,759,773 字节
      sha256 c6268f2aae86a9c9809e8f23e042e1ba2a25c0bda1c0e76c79cad347b3b884b6
 ```
+
+---
+
+## 重构：persona 路由并入杂项、图片边界并入文件策略（1.7.38，验收 R3 第一刀）
+
+| 项 | 变化 |
+|---|---|
+| `src/features/persona-routes.js`(58) | 并入 `misc-routes.js`（**330 行**，9 组端点的唯一入口）；`host/routes.js` 145 → **141 行** |
+| `src/chat/image-policy.js`(17) | 并入 `src/chat/file-policy.js`（59 行）：`localImageBlocked` 与 `insideRoots`/`fileRootsOf` 同域，`hub.js` 改从这里引入 |
+
+仓库 split/merge 由 9 项降到 **7 项**（chat 4 / host 1 / core 1 / security 1）。
+
+**过程中修掉两个真错误**
+
+```text
+1) misc-routes 里 persona 函数体第一次没插进去（上一刀把锚点改名了）→ registerPersonaRoutes is not defined，
+   路由表少一半、fixture 挂住不退出；补插后 96 条恢复
+2) file-policy 并入后漏了 fileURLToPath 的 import → oxlint no-undef，0 error 变 1 error；补上后回到 0
+```
+
+**Mini 1.7.38（01:42:24 启动）**：`/personas`、`/persona/get`、`/state` 全 200；配置逐字段一致。
+
+```text
+全量 1783 passed / 0 failed · 语法 672 文件 · oxlint 0 error（285 warning）· 清单 481 文件（-2）/ 0 待审
+Mini 回滚点 ~/aurabot-release-backups/20261130-014219
+tag v1.7.38；dsh-aurabot-qq-1.7.38.tgz 19,759,708 字节
+     sha256 d4d77ae968589cc3e1f4a373ad2f23ad84fd71ea9248813199feaf758eb28b12
+```
