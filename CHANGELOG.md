@@ -2,6 +2,24 @@
 
 1.2.1 起为 macOS 分支的版本记录。1.2.0 及以前的条目是沿用的上游历史，供查阅来源和旧版本变动。
 
+## 1.7.31
+
+### 重构：五个「只被一个文件引用」的片段合并回调用点（验收 R1 第八刀）
+
+| 被合并的片段 | 行数 | 并入 |
+|---|---|---|
+| `asrStatus.js` | 12 | `asr.js`（phase 文案不再两处维护） |
+| `commandList.js` | 10 | `access.js`（与 `qq-commands` 锚点同文件） |
+| `installProgress.js` | 20 | `song.js`（`SONG_PARTS` 归位，消掉 installProgress → voiceImport 的反向依赖） |
+| `paintCell.js` | 10 | `paintGallery.js` |
+| `voiceSongModel.js` | 14 | `voice.js` |
+
+- 片段数 **121 → 116**；`test/client-build.test.js` 的片段下限契约由 `≥100` 调到 `≥95`（审计早已标注这是「契约变更，必须同批提交」）。
+- **等价性**：新旧 `client.js` 行多重集 —— 旧独有 **0**、新独有 5 行（每条合并加的说明注释）。
+- 再叠加：`client-build` 1 条 + `panel-*`/`module-copy` 21 条、全量 1783 条、`ui-shot` 全绿。
+- 审计同步：五条判决标记为「已执行合并」并写明并入点与片段数变化；五个消费者文件补一句现状说明。
+- 回归：1783 个测试通过；语法 684 文件；oxlint 0 error；清单 493 文件（-5）/ 0 待审。
+
 ## 1.7.30
 
 ### 重构：页面级四处常量归位，解开唯一的分片循环依赖（验收 R1 第七刀）

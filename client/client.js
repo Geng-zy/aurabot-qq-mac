@@ -277,6 +277,17 @@ window.__ModuleLoader__.load({
     h(CommandList, null),
     )
     }
+    // QQ 命令列表卡（原 commandList.js，唯一调用点就在这里）
+    function CommandList() {
+    const [list, setList] = useState([])
+    useEffect(() => { get('/commands').then((r) => setList(r.list || [])) }, [])
+    return h(Card, { fold: 'qq-commands', title: 'QQ 命令', desc: '管理员在 QQ 里（私聊或白名单群）直接发这些命令就能管ta，别人发了不算。总开关关着时也能用。' },
+    h('table', { className: 'ab-table' }, h('tbody', null, list.map((c) => h('tr', { key: c.name },
+    h('td', { style: { whiteSpace: 'nowrap' } }, h('code', null, '/' + c.name), c.aliases.length ? h('div', { className: 'ab-muted ab-small' }, c.aliases.map((a) => '/' + a).join(' ')) : null),
+    h('td', null, c.desc))))))
+    }
+
+    /** 她在每个白名单群里的身份：群主 / 群管理员才能禁言踢人。 */
 
     function AiButton({ onClick, empty }) {
     const [busy, setBusy] = useState(false)
@@ -392,7 +403,7 @@ window.__ModuleLoader__.load({
     h(AsrStatus, { toast })),
     )
     }
-
+    // 语音识别模型状态与「下载识别模型」按钮（原 asrStatus.js，唯一调用点就在这里）
     function AsrStatus({ toast }) {
     const [s, setS] = useState(null)
     const load = () => get('/voice/asr-status').then(setS)
@@ -1023,17 +1034,6 @@ window.__ModuleLoader__.load({
     h('div', { className: 'ab-muted ab-small' }, '订阅接法通过构图提示引导，实际尺寸由服务端选择。'),
     )
     }
-
-    function CommandList() {
-    const [list, setList] = useState([])
-    useEffect(() => { get('/commands').then((r) => setList(r.list || [])) }, [])
-    return h(Card, { fold: 'qq-commands', title: 'QQ 命令', desc: '管理员在 QQ 里（私聊或白名单群）直接发这些命令就能管ta，别人发了不算。总开关关着时也能用。' },
-    h('table', { className: 'ab-table' }, h('tbody', null, list.map((c) => h('tr', { key: c.name },
-    h('td', { style: { whiteSpace: 'nowrap' } }, h('code', null, '/' + c.name), c.aliases.length ? h('div', { className: 'ab-muted ab-small' }, c.aliases.map((a) => '/' + a).join(' ')) : null),
-    h('td', null, c.desc))))))
-    }
-
-    /** 她在每个白名单群里的身份：群主 / 群管理员才能禁言踢人。 */
 
     /**
     * 行内二次确认：危险动作（导入备份、恢复、覆盖本机数据）不弹原生 confirm。
@@ -2083,27 +2083,6 @@ window.__ModuleLoader__.load({
     }
 
     /** 云备份（Gitee 私有仓库 / WebDAV）：每天到点自动打包，把最新备份推上去，远端只留最近 N 份。 */
-
-    function InstallProgress({ inst }) {
-    const pr = inst.progress
-    const now = Date.now()
-    const steps = inst.steps || []
-    return h('div', { className: 'ab-install' },
-    h('div', { className: 'ab-install-steps' }, steps.map((name, i) => h('div', { key: i, className: cx('st', i < inst.stepIndex && 'done', i === inst.stepIndex && 'on'), title: name },
-    h('i', null, i < inst.stepIndex ? '✓' : i + 1), h('span', null, name.replace(/（.*?）/g, ''))))),
-    h('div', { className: 'ab-flex', style: { marginTop: 12 } }, h('i', { className: 'ab-spin' }), h('b', null, '第 ' + (inst.stepIndex + 1) + ' / ' + steps.length + ' 步：' + inst.step), h('div', { className: 'ab-spacer' }),
-    h('span', { className: 'ab-muted ab-small' }, '这一步 ' + fmtDur(now - inst.stepAt) + ' · 总共 ' + fmtDur(now - inst.startedAt))),
-    inst.stepHint ? h('div', { className: 'ab-muted ab-small', style: { marginTop: 2 } }, '预计：' + inst.stepHint) : null,
-    pr && pr.kind === 'download' ? h('div', { className: 'ab-install-dl' },
-    h('div', null, h('small', null, '已下载'), h('b', null, fmtBytes(pr.done))),
-    h('div', null, h('small', null, '当前网速'), h('b', { style: { color: pr.speed < 20 * 1024 ? 'var(--ab-warn)' : undefined } }, fmtBytes(pr.speed) + '/s')),
-    pr.speed < 20 * 1024 ? h('div', { className: 'ab-small', style: { color: 'var(--ab-warn)', flex: '1 1 220px' } }, '很慢的话：打开「用国内镜像下载」后重新点安装（已下好的不会重下），或者开着代理') : null) : null,
-    pr && pr.kind === 'file' && pr.total ? h('div', { style: { marginTop: 10 } },
-    h('div', { className: 'ab-flex ab-small' }, h('span', null, pr.name), h('div', { className: 'ab-spacer' }), h('span', null, fmtBytes(pr.done) + ' / ' + fmtBytes(pr.total) + '（' + Math.round((pr.done / pr.total) * 100) + '%）')),
-    h('div', { className: 'ab-mood', style: { marginTop: 4 } }, h('i', { style: { width: Math.round((pr.done / pr.total) * 100) + '%' } }))) : null)
-    }
-
-    const SONG_PARTS = [['python', 'Python 环境'], ['applio', 'Applio（RVC 推理引擎）'], ['separator', '人声分离'], ['ffmpeg', 'ffmpeg（混音）'], ['weights', '预训练文件（音高、音色特征）'], ['separatorModel', '人声分离模型']]
 
     function Knowledge({ toast }) {
     const [list, setList] = useState(null)
@@ -4017,17 +3996,6 @@ window.__ModuleLoader__.load({
     }
 
 
-    function PaintCell({ it, onDelete }) {
-    const src = API + '/image/gallery/image?file=' + encodeURIComponent(it.file)
-    const cap = it.prompt ? '「' + it.prompt + '」' : '画作'
-    const when = it.at ? timeAgo(it.at) : ''
-    return h('div', { className: 'ab-shot' },
-    h('a', { href: src, target: '_blank', rel: 'noreferrer' }, h('img', { src, alt: cap, loading: 'lazy' })),
-    h('div', { className: 'cap', title: cap }, cap + (when ? '　' + when : '')),
-    h(Btn, { small: true, kind: 'danger', title: '删除', onClick: onDelete }, '✕'),
-    )
-    }
-
     function PaintGallery({ draft, setDraft, toast }) {
     const f = useField(draft, setDraft)
     const shown = Math.min(50, Math.max(1, Number(draft.imageGen && draft.imageGen.galleryShown) || 20))
@@ -4056,6 +4024,17 @@ window.__ModuleLoader__.load({
     !data ? h(Empty, { icon: '⏳', text: '加载中…' })
     : data.items.length === 0 ? h(Empty, { icon: '🎨', text: 'ta还没画过图。在聊天里说「画一张……」，画好的图会出现在这里。' })
     : h('div', { className: 'ab-shots' }, data.items.map((it) => h(PaintCell, { key: it.file, it, onDelete: () => del(it.file) }))),
+    )
+    }
+    // 单张画作的缩略单元（原 paintCell.js，唯一调用点就在这里）
+    function PaintCell({ it, onDelete }) {
+    const src = API + '/image/gallery/image?file=' + encodeURIComponent(it.file)
+    const cap = it.prompt ? '「' + it.prompt + '」' : '画作'
+    const when = it.at ? timeAgo(it.at) : ''
+    return h('div', { className: 'ab-shot' },
+    h('a', { href: src, target: '_blank', rel: 'noreferrer' }, h('img', { src, alt: cap, loading: 'lazy' })),
+    h('div', { className: 'cap', title: cap }, cap + (when ? '　' + when : '')),
+    h(Btn, { small: true, kind: 'danger', title: '删除', onClick: onDelete }, '✕'),
     )
     }
 
@@ -4819,6 +4798,27 @@ window.__ModuleLoader__.load({
     }
 
     /** 本地接口：数据目录 local/ 里的脚本接管语音合成、生图、翻唱换声、语音识别。 */
+    // 安装进度条（原 installProgress.js，唯一调用点就在这里；SONG_PARTS 随之归位）
+    function InstallProgress({ inst }) {
+    const pr = inst.progress
+    const now = Date.now()
+    const steps = inst.steps || []
+    return h('div', { className: 'ab-install' },
+    h('div', { className: 'ab-install-steps' }, steps.map((name, i) => h('div', { key: i, className: cx('st', i < inst.stepIndex && 'done', i === inst.stepIndex && 'on'), title: name },
+    h('i', null, i < inst.stepIndex ? '✓' : i + 1), h('span', null, name.replace(/（.*?）/g, ''))))),
+    h('div', { className: 'ab-flex', style: { marginTop: 12 } }, h('i', { className: 'ab-spin' }), h('b', null, '第 ' + (inst.stepIndex + 1) + ' / ' + steps.length + ' 步：' + inst.step), h('div', { className: 'ab-spacer' }),
+    h('span', { className: 'ab-muted ab-small' }, '这一步 ' + fmtDur(now - inst.stepAt) + ' · 总共 ' + fmtDur(now - inst.startedAt))),
+    inst.stepHint ? h('div', { className: 'ab-muted ab-small', style: { marginTop: 2 } }, '预计：' + inst.stepHint) : null,
+    pr && pr.kind === 'download' ? h('div', { className: 'ab-install-dl' },
+    h('div', null, h('small', null, '已下载'), h('b', null, fmtBytes(pr.done))),
+    h('div', null, h('small', null, '当前网速'), h('b', { style: { color: pr.speed < 20 * 1024 ? 'var(--ab-warn)' : undefined } }, fmtBytes(pr.speed) + '/s')),
+    pr.speed < 20 * 1024 ? h('div', { className: 'ab-small', style: { color: 'var(--ab-warn)', flex: '1 1 220px' } }, '很慢的话：打开「用国内镜像下载」后重新点安装（已下好的不会重下），或者开着代理') : null) : null,
+    pr && pr.kind === 'file' && pr.total ? h('div', { style: { marginTop: 10 } },
+    h('div', { className: 'ab-flex ab-small' }, h('span', null, pr.name), h('div', { className: 'ab-spacer' }), h('span', null, fmtBytes(pr.done) + ' / ' + fmtBytes(pr.total) + '（' + Math.round((pr.done / pr.total) * 100) + '%）')),
+    h('div', { className: 'ab-mood', style: { marginTop: 4 } }, h('i', { style: { width: Math.round((pr.done / pr.total) * 100) + '%' } }))) : null)
+    }
+
+    const SONG_PARTS = [['python', 'Python 环境'], ['applio', 'Applio（RVC 推理引擎）'], ['separator', '人声分离'], ['ffmpeg', 'ffmpeg（混音）'], ['weights', '预训练文件（音高、音色特征）'], ['separatorModel', '人声分离模型']]
 
     function StarMap({ onPick, q }) {
     const [g, setG] = useState(null)
@@ -6232,6 +6232,21 @@ window.__ModuleLoader__.load({
     * 「获取可用模型」：按这一页填的地址和 Key 问服务有哪些模型，点一下就填进去，不用自己抄模型名。
     * Key 没填（已保存、面板不回显）时用已保存的那个（keyFrom 指明是哪一个）。
     */
+    // 语音条变声 RVC 卡（原 voiceSongModel.js，唯一调用点就在这里）
+    function VoiceSongModel({ draft, setDraft }) {
+    const [s, setS] = useState(null)
+    const f = useField(draft, setDraft)
+    useEffect(() => { get('/voice/song-voices').then(setS).catch(() => setS({ ok: false, voices: [], message: '没查到翻唱音色' })) }, [])
+    const voices = (s && s.voices) || []
+    return h(Card, { fold: 'voice-rvc', title: '语音条变声（RVC）', desc: '把ta说话的声音也换成「翻唱」页导入的 RVC 音色模型：先 TTS 念出来，再用同一个音色变声。默认不变声，直接用 TTS 原声；变声失败会自动回退原声，不影响发送。' },
+    h(Row, { label: '翻唱音色', hint: s && s.available === false ? (s.message || '翻唱环境还没装好，装好并导入音色后才能选') : '只列「翻唱」页导入过的 .pth 音色（带 index 的会标出来）' },
+    f.select('voice.songVoice', [{ value: '', label: '不变声（TTS 原声）' }, ...voices.map((v) => ({ value: v.id, label: v.id + (v.hasIndex ? '（有 index）' : '') }))], { width: 280 })),
+    h(Row, { label: '变调', hint: '模型是男声训练的、想变成女声一般 +12；不确定就 0' },
+    f.num('voice.songPitch', { min: -24, max: 24 }), h('span', { className: 'ab-muted' }, ' 半音')),
+    h('div', { className: 'ab-muted ab-small' }, !s ? '正在查翻唱音色…' : (s.available ? '变声要跑一次 RVC，会比普通语音慢几秒；单次变声失败会自动用原声。' : (s.message || '翻唱环境还没装好（面板「翻唱」页一键安装、导入音色后才能给语音条变声）')))) 
+    }
+
+    /** Breeze 云端音色：点一下拉列表，选中即填 voice id（不用去官网抄）。 */
 
     function VoiceImport({ s, toast, onChange }) {
     const [over, setOver] = useState(false)
@@ -6301,21 +6316,6 @@ window.__ModuleLoader__.load({
     const fmtDur = (ms) => { const sec = Math.max(0, Math.round(ms / 1000)); return sec >= 60 ? Math.floor(sec / 60) + ' 分 ' + (sec % 60) + ' 秒' : sec + ' 秒' }
 
     /** 装到哪里：默认位置一键选回；也可以自己填路径。 */
-
-    function VoiceSongModel({ draft, setDraft }) {
-    const [s, setS] = useState(null)
-    const f = useField(draft, setDraft)
-    useEffect(() => { get('/voice/song-voices').then(setS).catch(() => setS({ ok: false, voices: [], message: '没查到翻唱音色' })) }, [])
-    const voices = (s && s.voices) || []
-    return h(Card, { fold: 'voice-rvc', title: '语音条变声（RVC）', desc: '把ta说话的声音也换成「翻唱」页导入的 RVC 音色模型：先 TTS 念出来，再用同一个音色变声。默认不变声，直接用 TTS 原声；变声失败会自动回退原声，不影响发送。' },
-    h(Row, { label: '翻唱音色', hint: s && s.available === false ? (s.message || '翻唱环境还没装好，装好并导入音色后才能选') : '只列「翻唱」页导入过的 .pth 音色（带 index 的会标出来）' },
-    f.select('voice.songVoice', [{ value: '', label: '不变声（TTS 原声）' }, ...voices.map((v) => ({ value: v.id, label: v.id + (v.hasIndex ? '（有 index）' : '') }))], { width: 280 })),
-    h(Row, { label: '变调', hint: '模型是男声训练的、想变成女声一般 +12；不确定就 0' },
-    f.num('voice.songPitch', { min: -24, max: 24 }), h('span', { className: 'ab-muted' }, ' 半音')),
-    h('div', { className: 'ab-muted ab-small' }, !s ? '正在查翻唱音色…' : (s.available ? '变声要跑一次 RVC，会比普通语音慢几秒；单次变声失败会自动用原声。' : (s.message || '翻唱环境还没装好（面板「翻唱」页一键安装、导入音色后才能给语音条变声）')))) 
-    }
-
-    /** Breeze 云端音色：点一下拉列表，选中即填 voice id（不用去官网抄）。 */
 
     function WhaleIcon({ size }) {
     const s = size || 16

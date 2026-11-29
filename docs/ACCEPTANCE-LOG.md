@@ -5137,3 +5137,27 @@ Mini 回滚点 ~/aurabot-release-backups/20261129-205109；1.7.30 于 20:51:14 �
 tag v1.7.30；dsh-aurabot-qq-1.7.30.tgz 19,759,499 字节
      sha256 83d1e43f9b43d045c0d351c9547bcecaf21060982d655f812a68313ba30603b0
 ```
+
+---
+
+## 重构：五个单消费者片段合并回调用点（1.7.31，验收 R1 第八刀）
+
+| 被合并 | 行数 | 并入 | 消掉的问题 |
+|---|---|---|---|
+| `asrStatus.js` | 12 | `asr.js` | phase 文案两处维护 |
+| `commandList.js` | 10 | `access.js` | 与 `qq-commands` 锚点分离 |
+| `installProgress.js` | 20 | `song.js` | `SONG_PARTS` 放回使用处；**消掉 installProgress → voiceImport 的反向依赖** |
+| `paintCell.js` | 10 | `paintGallery.js` | 文件边界多于内容 |
+| `voiceSongModel.js` | 14 | `voice.js` | 同上，且与 voice 页共用同一 draft |
+
+片段数 **121 → 116**；`test/client-build.test.js` 的片段下限契约 `≥100` → `≥95`（审计早已标注这是必须同批提交的契约变更）。
+
+**等价性**：新旧 `client.js` 行多重集 —— 旧独有 **0**、新独有 5 行（每条合并的说明注释）。
+
+```text
+client-build 1 条 + panel-*/module-copy 21 条 · 全量 1783 条 · ui-shot 全绿
+语法 684 文件 · oxlint 0 error · 清单 493 文件（-5）/ 0 待审
+Mini 回滚点 ~/aurabot-release-backups/20261129-211944；1.7.31 于 21:19:49 启动，state version=1.7.31，12 模块
+tag v1.7.31；dsh-aurabot-qq-1.7.31.tgz 19,759,661 字节
+     sha256 557747cba9c13a4b7770455c7c95b23f539dd1a6603a412ed3fa2ffba000b1e6
+```
