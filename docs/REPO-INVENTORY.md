@@ -4,16 +4,16 @@
 事实（行数、依赖、被依赖、测试引用）来自 `git ls-files` + 源码解析；结论来自 `docs/repo-audit/*.json`。
 口径见 [REFACTOR-PLAN.md](REFACTOR-PLAN.md)；宿主兼容判定见 [HOST-COMPAT.md](HOST-COMPAT.md)。
 
-纳入清单的文件：**1023**（受版本控制 + 未提交的新文件）；其中自有代码（src / client 片段 / 脚本）**493**。
+纳入清单的文件：**1025**（受版本控制 + 未提交的新文件）；其中自有代码（src / client 片段 / 脚本）**495**。
 
 | 结论 | 文件数 |
 |---|---|
-| 保留 | 678 |
+| 保留 | 681 |
 | 待审 | 214 |
 | 保留·补文档 | 40 |
 | 保留·生成物 | 39 |
 | 合并 | 23 |
-| 拆分 | 22 |
+| 拆分 | 21 |
 | 第三方 | 7 |
 
 列说明：**被依赖**＝有多少个仓内文件 import 它；**测试引用**＝有多少个测试文件提到它（不是覆盖率，只是线索）。
@@ -27,8 +27,8 @@
 | `assets/panel-sea.jpg` | asset | assets | — | 0 | 0 | 保留 | asset | 位图 148399 字节；被 src/features/avatar-routes.js:20 读作面板背景（`join(root, 'assets', 'panel-sea.jpg')`，路由 /panel/sea），属运行时资产 |
 | `assets/platform-architecture.svg` | asset | assets | 43 | 0 | 0 | 保留 | asset | 43 行 SVG / 4381 字节；README.md:21 与 README_EN.md:21 用作「平台架构」示意图 |
 | `assets/platform-banner.svg` | asset | assets | 57 | 0 | 0 | 保留 | asset | 57 行 SVG / 3770 字节；README.md:3 与 README_EN.md:3 的页首 banner |
-| `CHANGELOG.md` | config | root | 2950 | 0 | 0 | 保留 | repo | 随发布更新（行数见清单「行」列）：顶部 `## 1.6.31`（L5）的修复条目对应工作区未提交的 src/voice/duration.js + src/voice/tts.js + src/chat/voice-file.js；L10「全量 1572 个测试通过（新增 10 个音频时长/空音频用例）」与本次实测 `ℹ tests 1572 / pass 1572` 一致；上一条 1.6.30 记的是 1562（L17） |
-| `client/client.js` | client-build | client | 6421 | 0 | 0 | 保留·生成物 | client-shell | 随发布更新（行数见清单「行」列）：由 scripts/build-client.mjs 第 7–12 行读取 client.template.js 与 client/parts/*.js（按文件名排序）拼接产出，client/README.md 第 12 行要求必须提交；锁：client-build.test.js 逐个片段校验函数名已拼进 client.js，并断言 parts 数量 ≥100，并断言产物无未展开的 @include；手改会在下次 npm run build:client 被覆盖，唯一修法是改片段再重建；本文件不进 104 片段的分组讨论 |
+| `CHANGELOG.md` | config | root | 2965 | 0 | 0 | 保留 | repo | 随发布更新（行数见清单「行」列）：顶部 `## 1.6.31`（L5）的修复条目对应工作区未提交的 src/voice/duration.js + src/voice/tts.js + src/chat/voice-file.js；L10「全量 1572 个测试通过（新增 10 个音频时长/空音频用例）」与本次实测 `ℹ tests 1572 / pass 1572` 一致；上一条 1.6.30 记的是 1562（L17） |
+| `client/client.js` | client-build | client | 6422 | 0 | 0 | 保留·生成物 | client-shell | 随发布更新（行数见清单「行」列）：由 scripts/build-client.mjs 第 7–12 行读取 client.template.js 与 client/parts/*.js（按文件名排序）拼接产出，client/README.md 第 12 行要求必须提交；锁：client-build.test.js 逐个片段校验函数名已拼进 client.js，并断言 parts 数量 ≥100，并断言产物无未展开的 @include；手改会在下次 npm run build:client 被覆盖，唯一修法是改片段再重建；本文件不进 104 片段的分组讨论 |
 | `client/client.template.js` | client-template | client | 51 | 0 | 2 | 保留 | client-shell | 2026-11-29 R1 第一刀：原本 280 行里 145 行是空行、89 行是常量与小工具；现在模板只留 loader 头 + `@include parts` + `__panelTest`/`apply`/`inject`/`AurabotPage`/`WhaleIcon` 导出（51 行），常量与共享小工具搬到 client/parts/00util.js（88 行，文件名排序在最前，先于 0tokens.js 与所有页面片段）。等价性用「新旧 client.js 去空行去缩进后的行多重集」比对：旧行全在新包里，仅多一行指路注释；再跑 client/panel/ui 测试 32 条 + 全量 1778 条 + ui-shot（28 页 + 29 页 × 3 态）全绿。 |
 | `client/parts/00util.js` | client-part | client | 88 | 0 | 0 | 保留 | client-panel | 88 行：面板脚本的常量与共享小工具（inject/PANEL_ID/API/两个仓库地址、get/post/clipboard、clone/setPath/getPath、fmtTokens/fmtCost、chatLabel、北京时间与下次变化、pct、REACT_MOOD_BANDS、cx、变调 pitch*、timeAgo）。从 client.template.js 搬出来，构建时按文件名排序最先拼接，所以任何页面片段在模块求值期使用这些符号都安全；有 test/client-build.test.js 与全量面板测试兜底。 |
 | `client/parts/0tokens.js` | client-part | client | 58 | 0 | 0 | 保留 | client-panel | 约 60 个语义 token：浅色 + 深色各一份（深色只覆盖同名 token），外加浏览器自身表面的主题化（选区、插入符、滚动条、tabular-nums、reduced-motion）。面板里唯一允许写颜色字面量的文件（test/client-tokens.test.js 拦截其它文件）；对比度由同一条测试按 WCAG 算（正文 4.5:1、强调 3:1）。 |
@@ -54,6 +54,7 @@
 | `client/parts/commandList.js` | client-part | client | 10 | 0 | 0 | 合并 | client-components | 10 行；QQ 命令列表卡（静态 Card + 命令说明）；只被 access.js 引用，无其他导出；锁：client-build；并入 access.js：删除测试通过（整段贴回唯一调用点），估算省 0 行、少 1 个文件边界；放回 access 后与 FIND_SECTIONS 的 qq-commands 锚点同文件，改锚点不易漏；注意：5 个 merge 全部执行后片段数 104→99，必须同步把 test/client-build.test.js 第 15 行的 parts ≥100 断言改成 ≥95（这是契约变更，要和本批一起提交） |
 | `client/parts/confirmInline.js` | client-part | client | 29 | 0 | 0 | 保留 | client-panel | 约 40 行：行内二次确认（危险动作原地展开「确定要…吗」+ 取消/继续，焦点落在继续、Esc 撤回）。取代备份页里的原生 confirm —— 原生弹窗挡整页、带不了细节、Playwright 也断不稳。被 scripts/ui-shot.mjs 的备份流程断言覆盖。 |
 | `client/parts/connect.js` | client-part | client | 74 | 0 | 0 | 保留 | client-pages | 56 行；连接页（连接状态、6 个动作按钮、QQ 网关配置 OneBotFields、工作区与会话维护）；被 wizard.js 的 TAB_CONTENT.connect 引用；锁：client-build |
+| `client/parts/copyText.js` | client-part | client | 4 | 0 | 0 | 保留 | client-panel | 4 行：copy(text, toast, msg) —— 写剪贴板成功后给一句 ok 提示、失败给「复制失败，手动选中复制吧」。被 faceMapCard、moduleRow（两处）、moduleTutorial、modules 共用，此前藏在 modOff.js 里。 |
 | `client/parts/costCard.js` | client-part | client | 24 | 0 | 0 | 保留 | client-components | 24 行；DeepSeek 峰谷省钱卡（开关、节假日列表、下次切换时间），依赖模板 fmtNextChange/bjPartsOf/pad2/BJ_OFFSET；被 model.js 引用；锁：offpeak.test.js 断言 client.js 含「DeepSeek 峰谷省钱模式」、f.sw('cost.offPeak')、f.list('cost.offPeakHolidays'、「下次切换 」、st?.offpeak?.peak、st?.offpeak?.next；client-build |
 | `client/parts/debugChat.js` | client-part | client | 30 | 0 | 0 | 保留 | client-components | 30 行；概览里的调试对话卡（输入、发送、结果）；被 overview.js 引用；锁：client-build |
 | `client/parts/diary.js` | client-part | client | 56 | 0 | 0 | 拆分 | client-pages | 47 行；QQ 空间页（权限/日记开关/社交互动/历史说说），同时导出 SOCIAL_KIND 给 qzoneSocial.js 用，形成 diary ↔ qzoneSocial 双向依赖（全仓唯一片段级循环）；被 wizard.js 的 TAB_CONTENT.diary 引用；锁：client-build；拆法：SOCIAL_KIND（约 2 行）移入 qzoneSocial.js 或 client-utils，循环消失；预估 47→45 行 |
@@ -93,7 +94,7 @@
 | `client/parts/missingPrimitivesPage.js` | client-part | client | 7 | 0 | 0 | 保留 | client-shell | 7 行；缺 client-ui-primitives 时的升级提示页（纯静态，无依赖）；被 apply.js 引用；锁：primitives-guard.test.js 断言渲染文本含「DSH UI primitives」与「0.2.2-rc.3」；client-build |
 | `client/parts/model.js` | client-part | client | 65 | 0 | 0 | 保留 | client-pages | 55 行；聊天模型页（模型下拉、思考强度、视觉、测试连接），组合 ChatModels 与 CostCard；被 wizard.js 的 TAB_CONTENT.model 引用；锁：client-build |
 | `client/parts/modelPicker.js` | client-part | client | 28 | 0 | 0 | 保留 | client-components | 28 行；模型下拉（拉 /models、分组、写回 provider/model），28 行；被 asr.js、imageGen.js、mood.js 三处复用；锁：client-build |
-| `client/parts/modOff.js` | client-part | client | 28 | 0 | 0 | 拆分 | client-components | 23 行；装了 3 个不相干的东西：ModOff（模块关闭提示卡）、TabBoundary（错误边界，React.Component 类）、copy（clipboard + toast 的复制包装）；ModOff 被 diary.js 引用，TabBoundary 被 aurabotPage.js 引用，copy 被 faceMapCard/moduleRow/moduleTutorial/modules/remoteBackup 5 处引用；锁：client-build；拆法：TabBoundary → client-shell（约 15 行），copy → client-utils（3 行，与模板 clipboard 同处），文件更名 modOff → ModOff 只留组件；文件名与 2/3 内容不符 |
+| `client/parts/modOff.js` | client-part | client | 8 | 0 | 0 | 保留 | client-components | 2026-11-29 R1 第五刀：原 28 行其实住着三样不相干的东西 —— ModOff 空态、TabBoundary 错误边界（13 行）、copy() 剪贴板助手（5 行，被 faceMapCard/moduleRow/moduleTutorial/modules 四处用）。已按职责拆到 tabBoundary.js 与 copyText.js，本文件现在 8 行只放「模块关着」这一种空态；顺手删掉一句指向 updateNotes.js 的悬空注释。 |
 | `client/parts/moduleRow.js` | client-part | client | 41 | 0 | 0 | 保留 | client-components | 41 行；单个模块一行（开关、状态徽章、复制来改/用回内置/重新加载、报错），自带 act 与 MOD_STATE 依赖；被 modules.js 引用；锁：client-build |
 | `client/parts/modules.js` | client-part | client | 54 | 0 | 0 | 保留 | client-pages | 52 行；模块管理页（已安装/来自市场/自己写的/内置四组、新建模块、安全模式、打开文件夹、重新检查），8 个依赖；被 wizard.js 的 TAB_CONTENT.modules 引用；锁：module-copy.test.js 断言「模块库」文案；client-build |
 | `client/parts/moduleTutorial.js` | client-part | client | 21 | 0 | 0 | 拆分 | client-components | 21 行；「想自己写一个模块？」折叠教程（拉 /modules/tutorial、复制教程）+ 常量 CAP_LABEL（6 项能力标签）、CATEGORY_LABEL（6 类）、capText，后三者被 market.js 引用；被 market.js 引用；锁：module-copy.test.js 断言「想自己写一个模块？」与「复制给 DSH」；client-build；拆法：CAP_LABEL/CATEGORY_LABEL/capText（3 行）移入 market 的能力标签工具，预估 21→18 行 |
@@ -133,6 +134,7 @@
 | `client/parts/stickers.js` | client-part | client | 203 | 0 | 0 | 保留 | client-pages | 194 行；表情包页（开关/概率/偷取策略/表情库/多选删除/QQ 收藏导入/AI 补标签后台任务），194 行是全仓第 3 大片段、11 处 Btn、9 次 post；被 wizard.js 的 TAB_CONTENT.stickers 引用；锁：client-build；未拆理由：单一组件、单一数据源（GET /stickers + GET /sticker/caption-status），低于 300 行拆分线；若后续再加卡片，按「表情库 / 起名任务 / 贴表情」三卡拆 |
 | `client/parts/styles.js` | client-part | client | 673 | 0 | 1 | 保留 | client-styles | 634 行（1.6.44 已执行：删掉 108 条规则 / 37 个死类名，739 → 634；生成物 client.js 5887 → 5783）；新增 test/client-css.test.js 防回潮。 |
 | `client/parts/switch.js` | client-part | client | 4 | 0 | 0 | 保留 | client-primitives | 4 行；宿主 Switch 的薄封装（on/onChange/disabled/label/title），4 行；被 12 个片段引用；锁：panel-mind.test.js 断言 ctlOf('单一注意力').type === panel.Switch；client-build；删除测试不通过（12 处调用点会各写一遍 primitives 契约） |
+| `client/parts/tabBoundary.js` | client-part | client | 15 | 0 | 0 | 保留 | client-shell | 15 行：TabBoundary（React 错误边界）—— 一个标签页渲染出错时只坏这一页，显示原因、「回到概览」与「再试一次」，并把记住的页签复位到 overview，避免下次打开还是白页。从 modOff.js 拆出。 |
 | `client/parts/titleFilter.js` | client-part | client | 37 | 0 | 0 | 保留 | client-components | 37 行；群头衔过滤卡（开关、自动拉群头衔、分组映射）；被 group.js 引用；锁：client-build |
 | `client/parts/toastBus.js` | client-part | client | 45 | 0 | 0 | 保留 | client-panel | 约 45 行：Toast 总线 + Toaster。publish/subscribe/claimHost/hosted；Toaster 挂在宿主 shell.overlay（apply.js 注册），面板侧 aurabotPage 用 hosted() 决定是否渲染自己那份，避免两份提示。被 scripts/ui-shot.mjs 的「Toast 只一份」断言覆盖。 |
 | `client/parts/updateNotes.js` | client-part | client | 13 | 0 | 0 | 保留 | client-components | 13 行；版本更新说明卡（localStorage 记已读）；被 overview.js 引用；锁：client-build |
@@ -462,7 +464,7 @@
 | `scripts/repo-inventory.mjs` | script | scripts | — | 2 | 1 | 保留·补文档 | tooling-audit | 随发布更新（行数见清单「行」列）：工作区未提交（git status ?? scripts/repo-inventory.mjs），package.json 无对应 script 入口；只被 docs/REFACTOR-PLAN.md:67、test/repo-inventory.test.js 与本次审计引用；gitFiles() 在 L36 同时读 `git ls-files -z` 与 `--others --exclude-standard`（行数/import/被依赖由此算），模式开关在 L227（--tsv/--md/--write/summary）；建议先入库并加 `npm run inventory`；与 check-syntax/lint 不重叠（只生成清单与合并结论，不改源码） |
 | `scripts/ui-preview.mjs` | script | scripts | — | 0 | 1 | 保留 | client-panel | 面板预览服务：用 client/client.js 的真组件 + 真机快照（docs/ui-baseline/state.live.json、api-fixtures.json）渲染整块工作台，桩掉宿主 primitives 与 /aurabot/api/*，支持 page/state/mode/theme 参数。不连宿主、不连 QQ，供 Playwright 截图与断言。 |
 | `scripts/ui-shot.mjs` | script | scripts | — | 0 | 2 | 保留 | client-panel | UI 截图与断言脚本（.mjs）：拉起 scripts/ui-preview.mjs（随机端口）→ 28 页正常态、5 个代表页 × 加载/错误/空态、深色与窄屏；任一断言失败退出码非 0。产出 docs/ui-baseline/ 下 28 + 15 张截图。 |
-| `scripts/verify-release.mjs` | script | scripts | — | 0 | 0 | 保留 | tooling-release | 95 行；终验脚本：① 复算全仓清单并要求 0 待审；② 把 docs/ACCEPTANCE-LOG.md 里 19 个版本的 sha256 与 GitHub Release 资产 digest 逐条比对；③ 校验 package.json 版本 = 最近 tag。只读不改仓库，任一项失败以非 0 退出；--skip-remote 可离线跑。 |
+| `scripts/verify-release.mjs` | script | scripts | — | 0 | 1 | 保留 | tooling-release | 95 行；终验脚本：① 复算全仓清单并要求 0 待审；② 把 docs/ACCEPTANCE-LOG.md 里 19 个版本的 sha256 与 GitHub Release 资产 digest 逐条比对；③ 校验 package.json 版本 = 最近 tag。只读不改仓库，任一项失败以非 0 退出；--skip-remote 可离线跑。 |
 | `src/channels/adapter-facade.js` | source | channels/adapter-facade.js | 42 | 3 | 1 | 保留 | channels | 统一 PlatformAdapter 外形（meta/run/convert/sendBySession/commitEvent + 生命周期）。2026-11-29 起由 test/channels-contract.test.js 覆盖 5 组契约：sessionChatId 五种输入、缺 transport 直接抛错、生命周期与收发都转给 transport（含 run 与 start 各自调用）、sendBySession 默认与自定义映射、缺省 meta 与非契约键整表旁挂。变异验证：把群 chatId 格式改掉 → 5 条红。 |
 | `src/channels/ids.js` | source | channels/ids.js | 4 | 12 | 1 | 保留 | channels | re-export shim → src/core/ids.js（原 133 行纯 chatId 解析：parseChat/chatIdOf/normChat/parsePerson，0 依赖）。core/tasks、core/access、core/bridge 原来反向 import 它，现在都指 core。 |
 | `src/channels/index.js` | source | channels/index.js | 165 | 8 | 3 | 保留·补文档 | channels | 165 行、1 个内部依赖（ids.js）、8 处 import 含 2 个测试（test/channels-contract.test.js、test/platform-hub.test.js）；是 host.js:182 createChannelManager 的唯一上游契约面。文档缺口有实证：46-62 行 CAPS 15 个键不含 images/text/reply，而 src/chat/send-sticker.js:10 读 caps.images、src/channels/telegram/index.js:6 声明 text/reply/images；13-37 行 typedef 未写 quote/forward/sendFile/voiceWav/voiceText，这 5 个方法却被 src/chat/quote.js:24、src/chat/on-message.js:313、src/chat/send-file.js:29、src/chat/transcribe.js:14 依赖，validateChannel 也不校验。保留代码，补 CAPS 词表与方法清单。 |

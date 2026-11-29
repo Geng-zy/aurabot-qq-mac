@@ -103,3 +103,12 @@ test('CI 跑测试用串行并发（并行会在 2 核 runner 上抢 CPU，导�
   assert.match(cmd, /--test-concurrency=1/, 'npm test 必须串行，和本地验收口径一致')
   assert.match(cmd, /--test-timeout=/, '单测超时仍要有上限，不能无限等')
 })
+
+test('发布校验要盯住「最新 tag 的 Release 真有附件」', async () => {
+  // 回归：2026-11-29 1.7.26 的 Release 建出来了但没附件（gh release create 的失败被管道吞掉），
+  // 当时的校验只按验收记录比对，记录里还没有这一版，于是静默通过。
+  const { readFileSync } = await import('node:fs')
+  const src = readFileSync(new URL('../scripts/verify-release.mjs', import.meta.url), 'utf8')
+  assert.match(src, /release', 'view', tag, '--json', 'assets'/, '要去问远端附件')
+  assert.match(src, /Release 存在但没有任何附件/, '没有附件要明确判失败')
+})

@@ -430,8 +430,8 @@
     "path": "client/parts/modOff.js",
     "area": "client",
     "owner": "client-components",
-    "verdict": "split",
-    "evidence": "23 行；装了 3 个不相干的东西：ModOff（模块关闭提示卡）、TabBoundary（错误边界，React.Component 类）、copy（clipboard + toast 的复制包装）；ModOff 被 diary.js 引用，TabBoundary 被 aurabotPage.js 引用，copy 被 faceMapCard/moduleRow/moduleTutorial/modules/remoteBackup 5 处引用；锁：client-build；拆法：TabBoundary → client-shell（约 15 行），copy → client-utils（3 行，与模板 clipboard 同处），文件更名 modOff → ModOff 只留组件；文件名与 2/3 内容不符"
+    "verdict": "keep",
+    "evidence": "2026-11-29 R1 第五刀：原 28 行其实住着三样不相干的东西 —— ModOff 空态、TabBoundary 错误边界（13 行）、copy() 剪贴板助手（5 行，被 faceMapCard/moduleRow/moduleTutorial/modules 四处用）。已按职责拆到 tabBoundary.js 与 copyText.js，本文件现在 8 行只放「模块关着」这一种空态；顺手删掉一句指向 updateNotes.js 的悬空注释。"
   },
   {
     "path": "client/parts/model.js",
@@ -1034,5 +1034,19 @@
     "owner": "client-shell",
     "verdict": "keep",
     "evidence": "27 行纯函数 buildPageModel({mods,tabs,tab,draft,cfg,dirty})：算出 customUi（哪些扩展面板算数）、embeddedModules（声明了页面且该页可用的面板）、extTabs（没声明页面的进扩展组）、groups（NAV_GROUPS 按可用页签过滤）、current/group/body（正文组件取 TAB_CONTENT 或 ExtPage）、tabDirty（按 TAB_KEYS 与 ext 逐键比较）。被 test/client-page-model.test.js 4 条覆盖：挂载与扩展组、builtin/user 判定、正文选择与回落、脏标记四种情形。"
+  },
+  {
+    "path": "client/parts/tabBoundary.js",
+    "area": "client",
+    "owner": "client-shell",
+    "verdict": "keep",
+    "evidence": "15 行：TabBoundary（React 错误边界）—— 一个标签页渲染出错时只坏这一页，显示原因、「回到概览」与「再试一次」，并把记住的页签复位到 overview，避免下次打开还是白页。从 modOff.js 拆出。"
+  },
+  {
+    "path": "client/parts/copyText.js",
+    "area": "client",
+    "owner": "client-panel",
+    "verdict": "keep",
+    "evidence": "4 行：copy(text, toast, msg) —— 写剪贴板成功后给一句 ok 提示、失败给「复制失败，手动选中复制吧」。被 faceMapCard、moduleRow（两处）、moduleTutorial、modules 共用，此前藏在 modOff.js 里。"
   }
 ]

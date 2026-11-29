@@ -5032,3 +5032,34 @@ Mini 回滚点 ~/aurabot-release-backups/20261129-185402；1.7.26 于 18:54:08 �
 tag v1.7.26；dsh-aurabot-qq-1.7.26.tgz 19,757,395 字节
      sha256 41e70119d006673b61868cc50f2dfd031859fe97886ad7013b579e1ce3424655
 ```
+
+---
+
+## 重构：modOff 拆三份 + 发布校验补漏（1.7.27，验收 R1 第五刀）
+
+| 文件 | 行数 | 内容 |
+|---|---|---|
+| `client/parts/modOff.js` | 28 → **8** | 只放「模块关着」空态 |
+| `client/parts/tabBoundary.js`（新） | **15** | 错误边界：一页渲染出错只坏这一页，带「回到概览 / 再试一次」并复位记住的页签 |
+| `client/parts/copyText.js`（新） | **4** | `copy(text, toast, msg)`，被 `faceMapCard`、`moduleRow`（两处）、`moduleTutorial`、`modules` 共用 |
+
+顺手删掉一句指向 `updateNotes.js` 的悬空注释。新旧 `client.js` 行多重集：旧独有 1 行（那句悬空注释）、新独有 1 行（copyText 的说明注释）。
+
+**发布校验补漏（本轮真实事故的修复）**
+
+1.7.26 的 Release 一度「建出来但没有附件」——`gh release create … | tail -1 && break` 吞掉了失败，而当时的校验只按
+验收记录比对（记录里还没有这一版），于是静默通过。现在：
+
+```text
+verify-release.mjs 3b：直接 gh release view <最新 tag> --json assets
+  有附件 → 打 size 并在验收记录里有该版本时比对摘要
+  没附件 → ✖「Release 存在但没有任何附件（gh release create/upload 失败了？）」
+test/ci-workflow.test.js 新增断言钉住这段
+```
+
+```text
+全量 1783 passed / 0 failed（+1）· ui-shot 全绿 · 语法 686 文件 · oxlint 0 error · 清单 495 文件（+2）/ 0 待审
+Mini 回滚点 ~/aurabot-release-backups/20261129-192703；1.7.27 于 19:27:08 启动，state version=1.7.27
+tag v1.7.27；dsh-aurabot-qq-1.7.27.tgz 19,758,374 字节
+     sha256 2cc8a98e5f6039c9d3925000cd1af81a4a4f94c1cdf6f962b223ad5e6a689d9f
+```

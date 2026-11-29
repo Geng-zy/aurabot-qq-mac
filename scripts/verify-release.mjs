@@ -87,6 +87,27 @@ try {
   const tag = run('git', ['describe', '--tags', '--abbrev=0'])
   if (tag === `v${pkg}`) ok('版本一致', `package.json ${pkg} = tag ${tag}`)
   else bad('版本一致', `package.json ${pkg} ≠ 最近 tag ${tag}`)
+
+  // 3b. 最新 tag 的 Release 必须真的挂着附件：2026-11-29 出现过「Release 建出来了但没有附件」
+  // （gh release create 的失败被 `| tail -1 && break` 吞掉），而当时的校验只按验收记录比对，
+  // 记录里还没有这一版，于是静默通过。这里直接问远端。
+  if (!skipRemote && tag === `v${pkg}`) {
+    let assets = []
+    try {
+      assets = JSON.parse(run('gh', ['release', 'view', tag, '--json', 'assets']) || '{}').assets || []
+    } catch (error) {
+      bad(`${tag} 附件`, `读不到 Release：${error.message.split('\n')[0]}`)
+    }
+    if (assets.length) {
+      const asset = assets[0]
+      const expected = pairs.find(([, version]) => `v${version}` === tag)?.[2]
+      if (expected && asset.digest && asset.digest !== `sha256:${expected}`) {
+        bad(`${tag} 附件`, `附件 ${asset.name} 摘要 ${asset.digest.slice(0, 20)}… ≠ 记录 ${expected.slice(0, 12)}…`)
+      } else ok(`${tag} 附件`, `${asset.name}（${asset.size} 字节）`)
+    } else if (!bad(`${tag} 附件`, 'Release 存在但没有任何附件（gh release create/upload 失败了？）')) {
+      // 占位，bad() 已经记过
+    }
+  }
 } catch (error) {
   bad('版本一致', error.message.split('\n')[0])
 }

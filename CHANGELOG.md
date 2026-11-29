@@ -2,6 +2,21 @@
 
 1.2.1 起为 macOS 分支的版本记录。1.2.0 及以前的条目是沿用的上游历史，供查阅来源和旧版本变动。
 
+## 1.7.27
+
+### 重构：`modOff.js` 里其实是三样东西（验收 R1 第五刀）＋ 发布校验补漏
+
+- `client/parts/modOff.js` 28 → **8 行**：原文件住着 ModOff 空态、`TabBoundary` 错误边界、`copy()` 剪贴板助手，
+  彼此无关。按职责拆到：
+  - `client/parts/tabBoundary.js`（15 行）：一页渲染出错只坏这一页，带「回到概览 / 再试一次」并复位记住的页签；
+  - `client/parts/copyText.js`（4 行）：`copy(text, toast, msg)`，被 `faceMapCard`、`moduleRow`（两处）、
+    `moduleTutorial`、`modules` 共用。
+  顺手删掉一句指向 `updateNotes.js` 的悬空注释。
+- **发布校验补漏**：1.7.26 的 Release 一度「建出来但没有附件」——`gh release create … | tail -1 && break` 把失败吞了，
+  而当时的校验只按验收记录比对（记录里还没有这一版），于是静默通过。现在 `verify-release.mjs` 会直接问远端
+  「最新 tag 的 Release 有没有附件、摘要对不对」，没有就判失败；`test/ci-workflow.test.js` 加断言钉住。
+- 回归：1783 个测试通过（+1）；语法 686 文件；oxlint 0 error；清单 495 文件（+2）/ 0 待审。
+
 ## 1.7.26
 
 ### 重构：面板「页面模型」抽成纯函数（验收 R1 第四刀）

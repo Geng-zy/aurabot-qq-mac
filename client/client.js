@@ -1154,6 +1154,11 @@ window.__ModuleLoader__.load({
 
     /** 选一张图片当头像（最多 5MB）。 */
 
+    // 复制到剪贴板并给一句反馈：面板里五处「复制给 DSH / 复制教程」共用。
+    const copy = (text, toast, msg) => {
+    Promise.resolve().then(() => clipboard(text)).then(() => { if (msg) toast(msg, 'ok') }, () => toast('复制失败，手动选中复制吧', 'err'))
+    }
+
     function CostCard({ draft, setDraft, st }) {
     const f = useField(draft, setDraft)
     const [now, setNow] = useState(Date.now())
@@ -3387,26 +3392,6 @@ window.__ModuleLoader__.load({
     onAction: go ? () => go('modules') : undefined,
     }))
     }
-    /** 一个标签页出错时只坏这一页：显示原因和「回到概览」，不会整个面板白屏（也不会因为记住了这一页而一直白）。 */
-    class TabBoundary extends React.Component {
-    constructor(p) { super(p); this.state = { error: null } }
-    static getDerivedStateFromError(error) { return { error } }
-    componentDidCatch(error) { try { localStorage.setItem('aurabot.tab', 'overview') } catch (e) {} }
-    render() {
-    if (!this.state.error) return this.props.children
-    return h(Card, { title: '这一页出错了' },
-    h('div', { className: 'ab-note err' }, String((this.state.error && this.state.error.message) || this.state.error)),
-    h('div', { className: 'ab-small ab-muted', style: { margin: '8px 0' } }, '别的页面不受影响。把这段报错截图发给作者就行。'),
-    h('div', { className: 'ab-flex' },
-    h(Btn, { small: true, kind: 'primary', onClick: () => this.props.onHome && this.props.onHome() }, '回到概览'),
-    h(Btn, { small: true, kind: 'ghost', onClick: () => this.setState({ error: null }) }, '再试一次')))
-    }
-    }
-    const copy = (text, toast, msg) => {
-    Promise.resolve().then(() => clipboard(text)).then(() => { if (msg) toast(msg, 'ok') }, () => toast('复制失败，手动选中复制吧', 'err'))
-    }
-
-    /** 版本更新说明：插件更新交给 DSH 插件管理器，这里只在版本变化后显示一次 CHANGELOG。 */
 
     function Model({ draft, setDraft, toast, st }) {
     const [list, setList] = useState(null)
@@ -5862,6 +5847,22 @@ window.__ModuleLoader__.load({
     function Switch({ on, onChange, disabled, title, label }) {
     const p = primitives()
     return h(p.Switch, { checked: !!on, onChange, label: label || title || '开关', disabled: !!disabled, title })
+    }
+
+    /** 一个标签页出错时只坏这一页：显示原因和「回到概览」，不会整个面板白屏（也不会因为记住了这一页而一直白）。 */
+    class TabBoundary extends React.Component {
+    constructor(p) { super(p); this.state = { error: null } }
+    static getDerivedStateFromError(error) { return { error } }
+    componentDidCatch(error) { try { localStorage.setItem('aurabot.tab', 'overview') } catch (e) {} }
+    render() {
+    if (!this.state.error) return this.props.children
+    return h(Card, { title: '这一页出错了' },
+    h('div', { className: 'ab-note err' }, String((this.state.error && this.state.error.message) || this.state.error)),
+    h('div', { className: 'ab-small ab-muted', style: { margin: '8px 0' } }, '别的页面不受影响。把这段报错截图发给作者就行。'),
+    h('div', { className: 'ab-flex' },
+    h(Btn, { small: true, kind: 'primary', onClick: () => this.props.onHome && this.props.onHome() }, '回到概览'),
+    h(Btn, { small: true, kind: 'ghost', onClick: () => this.setState({ error: null }) }, '再试一次')))
+    }
     }
 
     function TitleFilter({ draft, setDraft }) {
