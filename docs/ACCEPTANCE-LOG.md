@@ -5066,7 +5066,7 @@ tag v1.7.27；dsh-aurabot-qq-1.7.27.tgz 19,758,374 字节
 
 ---
 
-## 重构：六个常量送回主人（1.7.28，验收 R1 第六刀）
+## 重构：六个常量送回各自的消费方（1.7.28，验收 R1 第六刀）
 
 审计对这批小文件的判决都是 split，但真正的问题是**常量寄住在错的文件里**，不是组件太大：
 
@@ -5087,4 +5087,28 @@ client-build/panel-mind/module-copy/client-css 18 条全绿 · 全量 1783 条�
 Mini 回滚点 ~/aurabot-release-backups/20261129-194905；1.7.28 于 19:49:09 启动，state version=1.7.28
 tag v1.7.28；dsh-aurabot-qq-1.7.28.tgz 19,758,781 字节
      sha256 75af4e6c1689e6abf71ce6c80f940da6696ed12796b84aae1082bb505b1d88db
+```
+
+---
+
+## 修复：文档里出现旧角色称呼（1.7.29）
+
+1.7.28 的标题与验收记录用了表示「拥有者」的旧称呼，命中 `test/wording.test.js` 的禁用词 —— 本地全量跑红，
+CI 两个平台随后同样红。修法：
+
+| 位置 | 改成 |
+|---|---|
+| `CHANGELOG.md`（1.7.28 段） | 「把六个塞错地方的常量送回各自的消费方」 |
+| `docs/ACCEPTANCE-LOG.md`（1.7.28 段） | 同上 |
+| v1.7.28 的 Release 说明 | 同步改掉（发布说明对外可见） |
+| `CHANGELOG.md`（1.7.29 段本身） | 描述问题时**不复现**那个词，改说「表示拥有者的旧称呼」 |
+
+验证：
+
+```text
+wording 2 条通过 · 全量 1783 passed / 0 failed · 语法 687 文件 · oxlint 0 error
+发布包内 grep 该词：无命中（解包检查）
+Mini 回滚点 ~/aurabot-release-backups/20261129-201555；1.7.29 于 20:16:00 启动，state version=1.7.29
+tag v1.7.29；dsh-aurabot-qq-1.7.29.tgz 19,758,971 字节
+     sha256 c7a1c0ca44aba57bc875eb5fc9d88e367e90eb5f18c13654c831a7341ca896e3
 ```
