@@ -45,8 +45,8 @@
     "path": "client/parts/aiButton.js",
     "area": "client",
     "owner": "client-primitives",
-    "verdict": "split",
-    "evidence": "11 行；AI 润色按钮（busy/文案三态）+ 常量 personaDraftKey（aurabot.persona.draft.<id>），后者只被 persona.js 引用；AiButton 被 personaSection.js 引用；锁：client-build；拆法：personaDraftKey（1 行）移入 client-utils 的人格草稿键，预估 11→10 行"
+    "verdict": "keep",
+    "evidence": "2026-11-29 R1 第六刀：11 → 9 行。personaDraftKey 只被 persona.js 用，已搬到 clientUtils；本文件只剩 AI 润色按钮三态。"
   },
   {
     "path": "client/parts/appearanceCard.js",
@@ -122,8 +122,8 @@
     "path": "client/parts/btn.js",
     "area": "client",
     "owner": "client-primitives",
-    "verdict": "split",
-    "evidence": "15 行；按钮（p.Button + busy/spinner、variant/size 映射、aria-expanded/controls），15 行；被 60 个片段引用；锁：panel-mind.test.js 用 panel.Btn 点「检查与修复」并断言等待态文案；client-build；拆法：第 14–15 行的 nextSelectId 是 select.js 的私有计数器（被 select.js 第 6 行 ++nextSelectId 使用），移入 select.js 后 btn.js 只剩 Btn，预估 15→13 行"
+    "verdict": "keep",
+    "evidence": "2026-11-29 R1 第六刀：15 → 14 行。nextSelectId 是 select.js 的私有计数器（那边 ++ 使用），已搬回 select.js；本文件只剩 Btn 本体（primitives 优先、busy/spinner、variant/size、aria-expanded/controls），被 60 个片段引用。"
   },
   {
     "path": "client/parts/builtinLocalImage.js",
@@ -150,8 +150,8 @@
     "path": "client/parts/choices.js",
     "area": "client",
     "owner": "client-primitives",
-    "verdict": "split",
-    "evidence": "8 行；卡片式单选（radiogroup + aria-checked），并把常量 QFACE_IMG（贴表情图源 URL）塞在同一文件末尾；Choices 被 access/hostToolPermissions/profilePerms/useField/wizard 5 处引用，QFACE_IMG 只被 faceMapCard.js 引用；锁：client-build；拆法：QFACE_IMG（1 行）移入 faceMapCard.js，预估 8→7 行"
+    "verdict": "keep",
+    "evidence": "2026-11-29 R1 第六刀：8 → 7 行。常量 QFACE_IMG（贴表情图源）只被 faceMapCard 用，已搬过去；本文件只剩卡片式单选（radiogroup + aria-checked），被 access/hostToolPermissions/profilePerms/useField/wizard 5 处引用。"
   },
   {
     "path": "client/parts/codexSub.js",
@@ -255,8 +255,8 @@
     "path": "client/parts/featureFinder.js",
     "area": "client",
     "owner": "client-shell",
-    "verdict": "split",
-    "evidence": "85 行；搜索浮层（box/trigger/useEffect 外部点击/Escape/键盘上下/结果分组），并另外导出 runMode（判定 正式/试运行/调试）；被 aurabotPage.js 引用，runMode 被 overview.js 与 runControls.js 引用；锁：client-build；拆法：runMode（约 6 行）移入 client-utils 的运行模式工具，featureFinder 只留搜索，预估 85→78 行"
+    "verdict": "keep",
+    "evidence": "2026-11-29 R1 第六刀：85 → 83 行。runMode（正式/试运行/调试判定）被 overview 与 runControls 使用，已搬到 clientUtils；本文件只剩搜索浮层（触发、外部点击、Escape、上下键、结果分组）。"
   },
   {
     "path": "client/parts/group.js",
@@ -458,8 +458,8 @@
     "path": "client/parts/moduleTutorial.js",
     "area": "client",
     "owner": "client-components",
-    "verdict": "split",
-    "evidence": "21 行；「想自己写一个模块？」折叠教程（拉 /modules/tutorial、复制教程）+ 常量 CAP_LABEL（6 项能力标签）、CATEGORY_LABEL（6 类）、capText，后三者被 market.js 引用；被 market.js 引用；锁：module-copy.test.js 断言「想自己写一个模块？」与「复制给 DSH」；client-build；拆法：CAP_LABEL/CATEGORY_LABEL/capText（3 行）移入 market 的能力标签工具，预估 21→18 行"
+    "verdict": "keep",
+    "evidence": "2026-11-29 R1 第六刀：21 → 19 行。CAP_LABEL / CATEGORY_LABEL / capText 三样只被 market.js 用，已搬过去；TUTORIAL_URL 从 simulate.js 搬进来（唯一消费方）。本文件只剩折叠教程本身（拉 /modules/tutorial + 复制教程）。"
   },
   {
     "path": "client/parts/modules.js",
@@ -633,8 +633,8 @@
     "path": "client/parts/simulate.js",
     "area": "client",
     "owner": "client-components",
-    "verdict": "split",
-    "evidence": "44 行；模块试运行卡（as/kind/text/reply、POST /modules/simulate、结果展示）+ 常量 TUTORIAL_URL（PROJECT_REPO + docs/MODULE-TUTORIAL.md），TUTORIAL_URL 只被 moduleTutorial.js 用；被 modules.js 引用；锁：client-build；拆法：TUTORIAL_URL（1 行）移入 moduleTutorial.js（其唯一消费者），预估 44→43 行"
+    "verdict": "keep",
+    "evidence": "2026-11-29 R1 第六刀：44 → 43 行。把常量 TUTORIAL_URL（只被 moduleTutorial 用）搬过去；本文件只剩「模块试运行卡」（as/kind/text/reply → POST /modules/simulate → 结果展示）。"
   },
   {
     "path": "client/parts/song.js",
@@ -1048,5 +1048,12 @@
     "owner": "client-panel",
     "verdict": "keep",
     "evidence": "4 行：copy(text, toast, msg) —— 写剪贴板成功后给一句 ok 提示、失败给「复制失败，手动选中复制吧」。被 faceMapCard、moduleRow（两处）、moduleTutorial、modules 共用，此前藏在 modOff.js 里。"
+  },
+  {
+    "path": "client/parts/clientUtils.js",
+    "area": "client",
+    "owner": "client-shell",
+    "verdict": "keep",
+    "evidence": "4 行共享小工具：runMode(cfg)（正式/试运行/调试判定，被 overview 与 runControls 用）与 personaDraftKey(id)（人格草稿的 localStorage 键，被 persona 用）。从 featureFinder.js 与 aiButton.js 各搬一行出来，放同一处避免再造「谁都能塞一行常量」的抽屉。"
   }
 ]

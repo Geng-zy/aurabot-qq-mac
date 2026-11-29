@@ -7,5 +7,3 @@
       busy ? h('i', { className: 'ab-spin' }) : navIcon('M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8zM19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z'),
       h('span', null, busy ? '润色中' : empty ? 'AI 写一版' : 'AI 润色'))
     }
-
-    const personaDraftKey = (id) => 'aurabot.persona.draft.' + id

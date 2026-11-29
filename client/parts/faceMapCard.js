@@ -72,3 +72,4 @@
     }
 
     /** 滑块 + 数值，比纯数字框直观。 */
+    const QFACE_IMG = (id) => 'https://koishi.js.org/QFace/assets/qq_emoji/' + id + '/png/' + id + '.png'

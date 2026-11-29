@@ -5063,3 +5063,28 @@ Mini 回滚点 ~/aurabot-release-backups/20261129-192703；1.7.27 于 19:27:08 �
 tag v1.7.27；dsh-aurabot-qq-1.7.27.tgz 19,758,374 字节
      sha256 2cc8a98e5f6039c9d3925000cd1af81a4a4f94c1cdf6f962b223ad5e6a689d9f
 ```
+
+---
+
+## 重构：六个常量送回主人（1.7.28，验收 R1 第六刀）
+
+审计对这批小文件的判决都是 split，但真正的问题是**常量寄住在错的文件里**，不是组件太大：
+
+| 常量 | 原住所 | 新住所 | 消费方 |
+|---|---|---|---|
+| `TUTORIAL_URL` | simulate.js | moduleTutorial.js | 只有 moduleTutorial |
+| `CAP_LABEL` / `CATEGORY_LABEL` / `capText` | moduleTutorial.js | market.js | 只有 market |
+| `QFACE_IMG` | choices.js | faceMapCard.js | 只有 faceMapCard |
+| `nextSelectId` | btn.js | select.js | select 自己的 `++` |
+| `runMode` | featureFinder.js | clientUtils.js（新） | overview + runControls |
+| `personaDraftKey` | aiButton.js | clientUtils.js | persona |
+
+**等价性**：新旧 `client.js` 行多重集 —— 旧独有 **0**、新独有 3 行（搬动时加的说明注释）。
+
+```text
+client-build/panel-mind/module-copy/client-css 18 条全绿 · 全量 1783 条全绿 · ui-shot 全绿
+语法 687 文件 · oxlint 0 error · 清单 496 文件（+1）/ 0 待审
+Mini 回滚点 ~/aurabot-release-backups/20261129-194905；1.7.28 于 19:49:09 启动，state version=1.7.28
+tag v1.7.28；dsh-aurabot-qq-1.7.28.tgz 19,758,781 字节
+     sha256 75af4e6c1689e6abf71ce6c80f940da6696ed12796b84aae1082bb505b1d88db
+```

@@ -122,3 +122,7 @@
     }
 
     /** 扩展页：所有模块（内置的 + 市场装的 + 自己写的）、安全模式；写模块的工具收在最下面。 */
+    // 能力/分类的中文标签与拼装（只被本文件用，从 moduleTutorial.js 搬来）
+    const CAP_LABEL = { network: '联网', filesystem: '读写本机文件', process: '启动其他程序', 'dynamic-code': '动态执行代码', 'plugin-config': '读写插件配置（含账号 Cookie）', 'plugin-internals': '使用插件内部接口' }
+    const CATEGORY_LABEL = { platform: '逛平台', social: '聊天互动', creative: '创作', desktop: '桌面', manage: '管理', tool: '工具' }
+    const capText = (m) => (m.capabilities || []).map((c) => CAP_LABEL[c] || c)

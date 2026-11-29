@@ -2,6 +2,27 @@
 
 1.2.1 起为 macOS 分支的版本记录。1.2.0 及以前的条目是沿用的上游历史，供查阅来源和旧版本变动。
 
+## 1.7.28
+
+### 重构：把六个「塞错地方」的常量送回主人（验收 R1 第六刀）
+
+审计对这批小文件的判决都是 split，实际问题是**常量寄住在错的文件里**，不是组件太大：
+
+| 常量 | 原来住在 | 搬到 | 谁在用 |
+|---|---|---|---|
+| `TUTORIAL_URL` | simulate.js（43 行） | moduleTutorial.js（19 行） | 只有 moduleTutorial |
+| `CAP_LABEL` / `CATEGORY_LABEL` / `capText` | moduleTutorial.js | market.js | 只有 market |
+| `QFACE_IMG` | choices.js（7 行） | faceMapCard.js | 只有 faceMapCard |
+| `nextSelectId` | btn.js（14 行） | select.js | select 自己的 `++` |
+| `runMode` | featureFinder.js（83 行） | clientUtils.js（新，4 行） | overview + runControls |
+| `personaDraftKey` | aiButton.js（9 行） | clientUtils.js | persona |
+
+- 新文件 `client/parts/clientUtils.js`（4 行）只放「到处都要、但谁都不该拥有」的小工具，避免再造一个杂物抽屉。
+- **等价性**：新旧 `client/client.js` 行多重集 —— 旧独有 **0**，新独有 3 行（都是搬动时加的说明注释）。
+- 再叠加：`client-build`/`panel-mind`/`module-copy`/`client-css` 18 条、全量 1783 条、`ui-shot` 全绿。
+- 审计同步：六条判决由 split 改 keep 并写明「现在只剩什么」，新增 `clientUtils.js` 条目。
+- 回归：1783 个测试通过；语法 687 文件；oxlint 0 error；清单 496 文件（+1）/ 0 待审。
+
 ## 1.7.27
 
 ### 重构：`modOff.js` 里其实是三样东西（验收 R1 第五刀）＋ 发布校验补漏

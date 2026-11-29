@@ -288,8 +288,6 @@ window.__ModuleLoader__.load({
     h('span', null, busy ? '润色中' : empty ? 'AI 写一版' : 'AI 润色'))
     }
 
-    const personaDraftKey = (id) => 'aurabot.persona.draft.' + id
-
     function AppearanceCard({ draft, toast }) {
     const [d, setD] = useState(null)
     const [busy, setBusy] = useState('')
@@ -866,7 +864,6 @@ window.__ModuleLoader__.load({
     }
 
     /** 自定义下拉：替代系统自带的蓝白 select。options: [{value, label, desc?, group?}] */
-    let nextSelectId = 0
 
     function BuiltinLocalImage({ draft, setDraft, toast }) {
     const f = useField(draft, setDraft)
@@ -981,7 +978,11 @@ window.__ModuleLoader__.load({
 
     /** 贴表情的映射表：QQ 系统表情（自己的编号）＋ emoji（Unicode 码点），两种都能直接填给 set_msg_emoji_like。 */
     /** QQ 系统表情的预览图：社区维护的 QFace 图库按 id 取 png；取不到就把图藏起来，只留名字。 */
-    const QFACE_IMG = (id) => 'https://koishi.js.org/QFace/assets/qq_emoji/' + id + '/png/' + id + '.png'
+
+    // 面板里几个「到处都要、但谁都不该拥有」的小工具。文件名排在最前几份之后、
+    // 使用方（overview / persona / runControls）之前，保证模块求值期也能用。
+    const runMode = (cfg) => cfg.debug ? '调试模式' : cfg.dryRun ? '试运行' : '正式模式'
+    const personaDraftKey = (id) => 'aurabot.persona.draft.' + id
 
     function CodexSub({ draft, setDraft, toast }) {
     const f = useField(draft, setDraft)
@@ -1581,6 +1582,7 @@ window.__ModuleLoader__.load({
     }
 
     /** 滑块 + 数值，比纯数字框直观。 */
+    const QFACE_IMG = (id) => 'https://koishi.js.org/QFace/assets/qq_emoji/' + id + '/png/' + id + '.png'
 
     function FeatureFinder({ groups, go, st, embeddedModules }) {
     const [find, setFind] = useState(null)
@@ -1665,8 +1667,6 @@ window.__ModuleLoader__.load({
     }, h('span', { className: 'ab-finder-title' }, entry.label), h('small', null, entry.path)))
     : h('div', { className: 'ab-finder-empty' }, '没有匹配的功能'))) : null)
     }
-
-    const runMode = (cfg) => cfg.debug ? '调试模式' : cfg.dryRun ? '试运行' : '正式模式'
 
     /**
     * Field：统一文本输入（input / textarea）。
@@ -2549,6 +2549,10 @@ window.__ModuleLoader__.load({
     }
 
     /** 扩展页：所有模块（内置的 + 市场装的 + 自己写的）、安全模式；写模块的工具收在最下面。 */
+    // 能力/分类的中文标签与拼装（只被本文件用，从 moduleTutorial.js 搬来）
+    const CAP_LABEL = { network: '联网', filesystem: '读写本机文件', process: '启动其他程序', 'dynamic-code': '动态执行代码', 'plugin-config': '读写插件配置（含账号 Cookie）', 'plugin-internals': '使用插件内部接口' }
+    const CATEGORY_LABEL = { platform: '逛平台', social: '聊天互动', creative: '创作', desktop: '桌面', manage: '管理', tool: '工具' }
+    const capText = (m) => (m.capabilities || []).map((c) => CAP_LABEL[c] || c)
 
     function Meter({ label, value, hint, warn, compact, icon }) {
     const pctv = Math.round(Math.max(0, Math.min(1, Number(value) || 0)) * 100)
@@ -3548,9 +3552,7 @@ window.__ModuleLoader__.load({
     }
 
     /** 模块库：逛、搜、装、更新、卸载社区模块。安装前给用户看来源和能力，能力声明不是沙箱。 */
-    const CAP_LABEL = { network: '联网', filesystem: '读写本机文件', process: '启动其他程序', 'dynamic-code': '动态执行代码', 'plugin-config': '读写插件配置（含账号 Cookie）', 'plugin-internals': '使用插件内部接口' }
-    const CATEGORY_LABEL = { platform: '逛平台', social: '聊天互动', creative: '创作', desktop: '桌面', manage: '管理', tool: '工具' }
-    const capText = (m) => (m.capabilities || []).map((c) => CAP_LABEL[c] || c)
+    const TUTORIAL_URL = PROJECT_REPO + '/blob/main/docs/MODULE-TUTORIAL.md'
 
     function Modules({ st, draft, toast, reload, go }) {
     const [data, setData] = useState(null)
@@ -4656,6 +4658,7 @@ window.__ModuleLoader__.load({
     }
 
     /** 卡片式单选：选项少、需要解释时用。 */
+    let nextSelectId = 0
 
     function Simulate({ toast }) {
     const [as, setAs] = useState('owner')
@@ -4700,7 +4703,6 @@ window.__ModuleLoader__.load({
     }
 
     /** 写模块的教程：随插件带着，连不上 GitHub 也能看；复制后可以直接粘给 DSH。 */
-    const TUTORIAL_URL = PROJECT_REPO + '/blob/main/docs/MODULE-TUTORIAL.md'
 
     function Song({ st, draft, setDraft, toast }) {
     const f = useField(draft, setDraft)

@@ -12,4 +12,3 @@
     }
 
     /** 自定义下拉：替代系统自带的蓝白 select。options: [{value, label, desc?, group?}] */
-    let nextSelectId = 0

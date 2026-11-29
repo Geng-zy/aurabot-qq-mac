@@ -81,5 +81,3 @@
             }, h('span', { className: 'ab-finder-title' }, entry.label), h('small', null, entry.path)))
             : h('div', { className: 'ab-finder-empty' }, '没有匹配的功能'))) : null)
     }
-
-    const runMode = (cfg) => cfg.debug ? '调试模式' : cfg.dryRun ? '试运行' : '正式模式'
