@@ -2,6 +2,22 @@
 
 1.2.1 起为 macOS 分支的版本记录。1.2.0 及以前的条目是沿用的上游历史，供查阅来源和旧版本变动。
 
+## 1.7.33
+
+### 重构：最后三处共享格式化归位，R1（client 23 项）收尾
+
+| 文件 | 行数 | 搬走的东西 → 新家 |
+|---|---|---|
+| `mindNow.js` | 78 → **69** | `MIND_KIND` / `MIND_LEVEL` / `mindDay`（**被 mindMemory / mindPeople / mindSelf / mindVersions 共用**）→ 新 `mindFormat.js`（11 行） |
+| `localApi.js` | 61 → **50** | `MOD_STATE`（模块运行态判定）→ `moduleRow.js`（唯一使用方） |
+| `voiceImport.js` | 68 → **66** | `fmtBytes` / `fmtDur` → `song.js`（被它和合并后的安装进度条共用） |
+
+- **R1 完成**：`client/` 的 23 项 split/merge 判决全部落地，`docs/repo-audit/client.json` 里已无 split/merge。
+- 每次都用「新旧 `client.js` 行多重集」比对：本轮旧独有 **0**、新独有 3 行（搬动说明注释）。
+- 叠加：`client-build`/`panel-*`/`module-copy` 22 条、全量 1783 条、`ui-shot` 全绿。
+- 回归：1783 个测试通过；语法 685 文件；oxlint 0 error；清单 494 文件（+1）/ 0 待审。
+- 仓库层面剩余 26 项 split/merge 全在非 client 区（features 18 / chat 5 / host 1 / core 1 / security 1），按 R2–R3 继续。
+
 ## 1.7.32
 
 ### 修复：1.7.31 的清单里还列着已删除的 5 个片段

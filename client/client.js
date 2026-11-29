@@ -2342,17 +2342,6 @@ window.__ModuleLoader__.load({
     }
 
     // ---------------- 扩展：模块 ----------------
-    const MOD_STATE = (m) => {
-    if (m.safeSkipped) return { cls: 'dim', text: '安全模式，没加载' }
-    if (!m.enabled) return { cls: 'dim', text: '关着' }
-    if (m.running === 'user' && m.builtin) return { cls: 'mine', text: '用的是你的版本' }
-    if (m.running === 'user') return { cls: 'mine', text: '在跑' }
-    if (m.running === 'builtin' && m.fallback) return { cls: 'warn', text: '你的版本没加载成功，先用内置的' }
-    if (m.running === 'builtin') return { cls: '', text: '在跑' }
-    return { cls: 'err', text: m.error ? '没加载成功' : '没在跑' }
-    }
-
-    /** 一个模块一行：开关、状态、报错，能复制来改 / 用回内置的 / 重新加载。 */
 
     function LogLine({ e }) {
     return h('div', { className: cx('ab-log', e.level) }, h('span', { className: 't' }, e.time), h('span', { className: 'a' }, e.area), h('span', { className: 'm' }, e.text))
@@ -2528,6 +2517,18 @@ window.__ModuleLoader__.load({
     }
 
     /** 身体、心情和情绪来自同一份心智状态。 */
+
+    // 心智组共用的格式化：记忆种类/清楚程度的文案、按心智时区的日期。
+    // 原本住在 mindNow.js 里，却被 mindMemory / mindPeople / mindSelf / mindVersions 共用。
+    const MIND_KIND = { event: '经历', experience: '看过的', fact: '知道的事', hearsay: '听说的', belief: '我觉得', intention: '要做的事', semantic: '整理出来的', noted: '特意记下的', 'public-note': '可聊的片段', 'shared-note': '允许分享的片段', dream: '梦', 'own-post': '自己发过的', pending: '惦记别人的事', date: '每年的日子', 'day-summary': '那天的回顾', 'week-summary': '那一周的回顾', 'month-summary': '那个月的回顾' }
+    const MIND_LEVEL = { clear: '记得清楚', vague: '只记得大概', tip: '要很强的线索才想得起' }
+    const mindDay = (at) => {
+    if (!at) return '时间未知'
+    const d = new Date(at)
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+    }
+
+    /** 她的记忆：数量、今天花了多少、上次睡觉整理，按状态 / 种类 / 关键字翻，单条加强或删除，对照原始记录。 */
 
     function MindInner({ toast }) {
     const [d, setD] = useState(null)
@@ -2890,15 +2891,6 @@ window.__ModuleLoader__.load({
     }
 
     // ---------- 心智核心：记忆、人物、设置 ----------
-    const MIND_KIND = { event: '经历', experience: '看过的', fact: '知道的事', hearsay: '听说的', belief: '我觉得', intention: '要做的事', semantic: '整理出来的', noted: '特意记下的', 'public-note': '可聊的片段', 'shared-note': '允许分享的片段', dream: '梦', 'own-post': '自己发过的', pending: '惦记别人的事', date: '每年的日子', 'day-summary': '那天的回顾', 'week-summary': '那一周的回顾', 'month-summary': '那个月的回顾' }
-    const MIND_LEVEL = { clear: '记得清楚', vague: '只记得大概', tip: '要很强的线索才想得起' }
-    const mindDay = (at) => {
-    if (!at) return '时间未知'
-    const d = new Date(at)
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
-    }
-
-    /** 她的记忆：数量、今天花了多少、上次睡觉整理，按状态 / 种类 / 关键字翻，单条加强或删除，对照原始记录。 */
 
     function MindPeople({ toast, go }) {
     const [d, setD] = useState(null)
@@ -3453,6 +3445,18 @@ window.__ModuleLoader__.load({
     style: { padding: '6px 10px', cursor: 'pointer', fontSize: 12.5, wordBreak: 'break-all', background: m === value ? 'var(--ab-hover)' : 'transparent', fontWeight: m === value ? 600 : 400 },
     }, m === value ? '✓ ' + m : m)) : h('div', { className: 'ab-muted ab-small', style: { padding: 8 } }, '没有对得上的')) : null)
     }
+
+    const MOD_STATE = (m) => {
+    if (m.safeSkipped) return { cls: 'dim', text: '安全模式，没加载' }
+    if (!m.enabled) return { cls: 'dim', text: '关着' }
+    if (m.running === 'user' && m.builtin) return { cls: 'mine', text: '用的是你的版本' }
+    if (m.running === 'user') return { cls: 'mine', text: '在跑' }
+    if (m.running === 'builtin' && m.fallback) return { cls: 'warn', text: '你的版本没加载成功，先用内置的' }
+    if (m.running === 'builtin') return { cls: '', text: '在跑' }
+    return { cls: 'err', text: m.error ? '没加载成功' : '没在跑' }
+    }
+
+    /** 一个模块一行：开关、状态、报错，能复制来改 / 用回内置的 / 重新加载。 */
 
     function ModuleRow({ m, draft, setModules, toast, reload }) {
     const s = MOD_STATE(m)
@@ -4819,6 +4823,9 @@ window.__ModuleLoader__.load({
     }
 
     const SONG_PARTS = [['python', 'Python 环境'], ['applio', 'Applio（RVC 推理引擎）'], ['separator', '人声分离'], ['ffmpeg', 'ffmpeg（混音）'], ['weights', '预训练文件（音高、音色特征）'], ['separatorModel', '人声分离模型']]
+    // 体积/时长文案（原在 voiceImport.js，被这里与 installProgress 合并后的进度条共用）
+    const fmtBytes = (n) => (n >= 1024 ** 3 ? (n / 1024 ** 3).toFixed(2) + ' GB' : (n / 1024 ** 2).toFixed(n >= 100 * 1024 ** 2 ? 0 : 1) + ' MB')
+    const fmtDur = (ms) => { const sec = Math.max(0, Math.round(ms / 1000)); return sec >= 60 ? Math.floor(sec / 60) + ' 分 ' + (sec % 60) + ' 秒' : sec + ' 秒' }
 
     function StarMap({ onPick, q }) {
     const [g, setG] = useState(null)
@@ -6312,8 +6319,6 @@ window.__ModuleLoader__.load({
     , confirm.node)
     }
 
-    const fmtBytes = (n) => (n >= 1024 ** 3 ? (n / 1024 ** 3).toFixed(2) + ' GB' : (n / 1024 ** 2).toFixed(n >= 100 * 1024 ** 2 ? 0 : 1) + ' MB')
-    const fmtDur = (ms) => { const sec = Math.max(0, Math.round(ms / 1000)); return sec >= 60 ? Math.floor(sec / 60) + ' 分 ' + (sec % 60) + ' 秒' : sec + ' 秒' }
 
     /** 装到哪里：默认位置一键选回；也可以自己填路径。 */
 

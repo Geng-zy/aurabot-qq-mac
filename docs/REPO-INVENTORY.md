@@ -4,16 +4,16 @@
 事实（行数、依赖、被依赖、测试引用）来自 `git ls-files` + 源码解析；结论来自 `docs/repo-audit/*.json`。
 口径见 [REFACTOR-PLAN.md](REFACTOR-PLAN.md)；宿主兼容判定见 [HOST-COMPAT.md](HOST-COMPAT.md)。
 
-纳入清单的文件：**1023**（受版本控制 + 未提交的新文件）；其中自有代码（src / client 片段 / 脚本）**493**。
+纳入清单的文件：**1024**（受版本控制 + 未提交的新文件）；其中自有代码（src / client 片段 / 脚本）**494**。
 
 | 结论 | 文件数 |
 |---|---|
-| 保留 | 694 |
+| 保留 | 698 |
 | 待审 | 214 |
 | 保留·补文档 | 40 |
 | 保留·生成物 | 39 |
 | 合并 | 18 |
-| 拆分 | 11 |
+| 拆分 | 8 |
 | 第三方 | 7 |
 
 列说明：**被依赖**＝有多少个仓内文件 import 它；**测试引用**＝有多少个测试文件提到它（不是覆盖率，只是线索）。
@@ -27,8 +27,8 @@
 | `assets/panel-sea.jpg` | asset | assets | — | 0 | 0 | 保留 | asset | 位图 148399 字节；被 src/features/avatar-routes.js:20 读作面板背景（`join(root, 'assets', 'panel-sea.jpg')`，路由 /panel/sea），属运行时资产 |
 | `assets/platform-architecture.svg` | asset | assets | 43 | 0 | 0 | 保留 | asset | 43 行 SVG / 4381 字节；README.md:21 与 README_EN.md:21 用作「平台架构」示意图 |
 | `assets/platform-banner.svg` | asset | assets | 57 | 0 | 0 | 保留 | asset | 57 行 SVG / 3770 字节；README.md:3 与 README_EN.md:3 的页首 banner |
-| `CHANGELOG.md` | config | root | 3044 | 0 | 0 | 保留 | repo | 随发布更新（行数见清单「行」列）：顶部 `## 1.6.31`（L5）的修复条目对应工作区未提交的 src/voice/duration.js + src/voice/tts.js + src/chat/voice-file.js；L10「全量 1572 个测试通过（新增 10 个音频时长/空音频用例）」与本次实测 `ℹ tests 1572 / pass 1572` 一致；上一条 1.6.30 记的是 1562（L17） |
-| `client/client.js` | client-build | client | 6431 | 0 | 0 | 保留·生成物 | client-shell | 随发布更新（行数见清单「行」列）：由 scripts/build-client.mjs 第 7–12 行读取 client.template.js 与 client/parts/*.js（按文件名排序）拼接产出，client/README.md 第 12 行要求必须提交；锁：client-build.test.js 逐个片段校验函数名已拼进 client.js，并断言 parts 数量 ≥100，并断言产物无未展开的 @include；手改会在下次 npm run build:client 被覆盖，唯一修法是改片段再重建；本文件不进 104 片段的分组讨论 |
+| `CHANGELOG.md` | config | root | 3060 | 0 | 0 | 保留 | repo | 随发布更新（行数见清单「行」列）：顶部 `## 1.6.31`（L5）的修复条目对应工作区未提交的 src/voice/duration.js + src/voice/tts.js + src/chat/voice-file.js；L10「全量 1572 个测试通过（新增 10 个音频时长/空音频用例）」与本次实测 `ℹ tests 1572 / pass 1572` 一致；上一条 1.6.30 记的是 1562（L17） |
+| `client/client.js` | client-build | client | 6436 | 0 | 0 | 保留·生成物 | client-shell | 随发布更新（行数见清单「行」列）：由 scripts/build-client.mjs 第 7–12 行读取 client.template.js 与 client/parts/*.js（按文件名排序）拼接产出，client/README.md 第 12 行要求必须提交；锁：client-build.test.js 逐个片段校验函数名已拼进 client.js，并断言 parts 数量 ≥100，并断言产物无未展开的 @include；手改会在下次 npm run build:client 被覆盖，唯一修法是改片段再重建；本文件不进 104 片段的分组讨论 |
 | `client/client.template.js` | client-template | client | 51 | 0 | 2 | 保留 | client-shell | 2026-11-29 R1 第一刀：原本 280 行里 145 行是空行、89 行是常量与小工具；现在模板只留 loader 头 + `@include parts` + `__panelTest`/`apply`/`inject`/`AurabotPage`/`WhaleIcon` 导出（51 行），常量与共享小工具搬到 client/parts/00util.js（88 行，文件名排序在最前，先于 0tokens.js 与所有页面片段）。等价性用「新旧 client.js 去空行去缩进后的行多重集」比对：旧行全在新包里，仅多一行指路注释；再跑 client/panel/ui 测试 32 条 + 全量 1778 条 + ui-shot（28 页 + 29 页 × 3 态）全绿。 |
 | `client/parts/00util.js` | client-part | client | 88 | 0 | 0 | 保留 | client-panel | 88 行：面板脚本的常量与共享小工具（inject/PANEL_ID/API/两个仓库地址、get/post/clipboard、clone/setPath/getPath、fmtTokens/fmtCost、chatLabel、北京时间与下次变化、pct、REACT_MOOD_BANDS、cx、变调 pitch*、timeAgo）。从 client.template.js 搬出来，构建时按文件名排序最先拼接，所以任何页面片段在模块求值期使用这些符号都安全；有 test/client-build.test.js 与全量面板测试兜底。 |
 | `client/parts/0tokens.js` | client-part | client | 58 | 0 | 0 | 保留 | client-panel | 约 60 个语义 token：浅色 + 深色各一份（深色只覆盖同名 token），外加浏览器自身表面的主题化（选区、插入符、滚动条、tabular-nums、reduced-motion）。面板里唯一允许写颜色字面量的文件（test/client-tokens.test.js 拦截其它文件）；对比度由同一条测试按 WCAG 算（正文 4.5:1、强调 3:1）。 |
@@ -76,16 +76,17 @@
 | `client/parts/imageGen.js` | client-part | client | 122 | 0 | 0 | 保留 | client-pages | 117 行；生图页（开关/服务商 Codex 或本地/模型/Key/白名单入口/画作库/形象卡），117 行、12 个依赖；被 wizard.js 的 TAB_CONTENT.imagegen 引用；锁：paintings.test.js 断言 h(PaintGallery, { draft, setDraft, toast }) 渲染时传 toast；client-build |
 | `client/parts/knowledge.js` | client-part | client | 175 | 0 | 0 | 保留 | client-pages | 166 行；知识库页 6 个职责（列表、预览分页 readSeq 竞态、全文搜索 mark 高亮、导入 md 并解析 scope、写笔记、重命名/删除/移动），10 次 get/post；被 wizard.js 的 TAB_CONTENT.knowledge 引用；锁：client-build；166 行低于 300 行拆分线，页内聚在一个组件，本批只做去重不动边界 |
 | `client/parts/listArea.js` | client-part | client | 31 | 0 | 0 | 保留 | client-primitives | 11 行；列表文本域（行/逗号分隔、失焦归一、外部改动才覆盖），被 useField 的 f.list 引用；锁：client-build |
-| `client/parts/localApi.js` | client-part | client | 61 | 0 | 0 | 拆分 | client-pages | 52 行；本地接口页（ffmpeg 路径、每个 slot 的接管状态、生成模板/信任/试一下、复制给 DSH），同时导出 MOD_STATE 给 moduleRow.js 用；被 wizard.js 的 TAB_CONTENT.local 与 TAB_CONTENT.video 两处引用；锁：module-copy.test.js 断言「复制给 DSH」文案；client-build；拆法：MOD_STATE（10 行）移入 modules 区域的模块状态工具，页面 52→42 行；video/local 两页共用同一组件的现状需要文档化 |
+| `client/parts/localApi.js` | client-part | client | 50 | 0 | 0 | 保留 | client-pages | 2026-11-29 R1 第九刀（收尾）：61 → 50 行。尾部 MOD_STATE（模块运行态判定）只被 moduleRow.js 用，已搬回去；本文件只剩本地脚本接口页（每个 slot 的开关、生成脚本、测试）。 |
 | `client/parts/logLine.js` | client-part | client | 5 | 0 | 0 | 保留 | client-primitives | 5 行；一行日志（时间/区域/正文 + 级别 class）；被 logs.js 与 recentLogs.js 两处引用；锁：client-build；fan-in 2，删除测试不通过 |
 | `client/parts/logs.js` | client-part | client | 26 | 0 | 0 | 保留 | client-pages | 2026-11-29 R1 第七刀：27 → 26 行。WIZ_STEPS（向导 4 步名）搬回 wizard.js；本文件只剩日志页（级别筛选、LogLine 列表、清空/刷新，加载/错误/空三态）。 |
 | `client/parts/market.js` | client-part | client | 128 | 0 | 0 | 保留 | client-pages | 99 行；模块库页（搜索/分类/安装/更新/卸载/进度条），依赖 moduleTutorial 的 CAP_LABEL/CATEGORY_LABEL/capText 与 simulate 的 TUTORIAL_URL，并有自己一套进度条（STAGE_BAR/percent/stageText/progBar）；被 wizard.js 的 TAB_CONTENT.market 引用；锁：module-copy.test.js 断言「模块库」；client-build；重复实现：进度条与 installProgress.js 是两套（约 10 行可合并到 client-components 的进度组件） |
 | `client/parts/meter.js` | client-part | client | 12 | 0 | 0 | 保留 | client-primitives | 12 行；进度/状态条（compact 版 ab-vital + 普通版 Row）；被 mindNow、mindInner 引用；锁：panel-mind.test.js 断言 panel.Meter 标签 = 精力/困意/饥饿，并断言内心页有 Meter 陪伴和归属；client-build |
+| `client/parts/mindFormat.js` | client-part | client | 11 | 0 | 0 | 保留 | client-panel | 11 行：心智组共用的格式化 —— MIND_KIND（16 种记忆种类的文案）、MIND_LEVEL（三档清楚程度）、mindDay（按心智时区把时间戳格式化成日期）。被 mindMemory / mindPeople / mindSelf / mindVersions 与 mindNow 共用，原本寄住在 mindNow.js 里。 |
 | `client/parts/mindInner.js` | client-part | client | 68 | 0 | 0 | 保留 | client-pages | 60 行；念头与行动页（内心日记、她想要的、动力、主动找你、待批权限、本地小模型），定义 act(path,body,label) 包装；被 wizard.js 的 TAB_CONTENT.inner 引用；锁：panel-mind.test.js「内心」断言 10 段文案 + Meter 陪伴和归属 + 内嵌 MindLocalModel；client-build |
 | `client/parts/mindInput.js` | client-part | client | 17 | 0 | 0 | 保留 | client-primitives | 14 行；参数输入（失焦/Enter 提交、number 或 text、单位后缀）；只被 mindSettings.js 引用；锁：panel-mind.test.js 断言 ctlOf('记忆改写程度').type === panel.MindInput 且 props.number === true，ctlOf('时区').props.number === false；本文件是第三种数字输入（另有 useField.num 与 f.range 的内嵌 number），但改它会破 panel-mind 契约，本批保持 |
 | `client/parts/mindLocalModel.js` | client-part | client | 59 | 0 | 0 | 保留 | client-components | 59 行；本地小模型卡（状态、检查与修复、安装轮询、模型/解释器路径、下载安装），被 mindInner.js 与 mindSettings.js 两处引用；锁：panel-mind.test.js「本地模型检查显示最终结果」用假 fetch + 定时器断言「正在检查本地环境…」「无需下载」且不残留 timer，另断言没设模型时的原因、42K token、一键下载安装、检查与修复；client-build |
 | `client/parts/mindMemory.js` | client-part | client | 144 | 0 | 0 | 保留 | client-pages | 130 行；记忆页（概况计数、原始记录对照、梦、待整理），读 mindNow 的 mindDay/MIND_KIND/MIND_LEVEL；被 mood.js 引用；锁：panel-mind.test.js「记忆页」断言 34.6K、梦见在海里、原来记的：…、1 个聊天有还没记下的新消息；client-build |
-| `client/parts/mindNow.js` | client-part | client | 78 | 0 | 0 | 拆分 | client-pages | 70 行；「她现在」页（身体状态/心情/此刻感受/投喂/睡觉），70 行；同时导出 mindDay、MIND_KIND、MIND_LEVEL 三个格式化器，被 mindMemory、mindPeople、mindSelf、mindVersions 4 个页面引用；锁：panel-mind.test.js 断言 h1=她现在、三个 Meter 标签=精力/困意/饥饿、投喂卡文案；client-build；拆法：mindDay/MIND_KIND/MIND_LEVEL（约 12 行）移入 client-utils 的时间/记忆格式化，页面只留 UI，预估 70→58 行 |
+| `client/parts/mindNow.js` | client-part | client | 69 | 0 | 0 | 保留 | client-pages | 2026-11-29 R1 第九刀（收尾）：78 → 69 行。尾部的 MIND_KIND/MIND_LEVEL/mindDay 其实被 mindMemory/mindPeople/mindSelf/mindVersions 共用，已搬到新 mindFormat.js；本文件现在只放「她现在」页（身体条、心情、此刻感受、投喂、睡觉），三态在本组件内处理。 |
 | `client/parts/mindPeople.js` | client-part | client | 176 | 0 | 0 | 保留 | client-pages | 159 行；关系页（人物列表/六维关系/称呼与印象/老梗别碰心结/群了解/恢复区/关系星图），8 次 post、5 次 toast；被 wizard.js 的 TAB_CONTENT.persona 引用；锁：panel-mind.test.js「关系页」断言 dl/dt/dd 前 4 项、专一提示、激情变化 -6 分；client-build |
 | `client/parts/mindSelf.js` | client-part | client | 94 | 0 | 0 | 保留 | client-pages | 77 行；人格与自我页（19 项特质分组、现在的值、小习惯、她写下的、故事、人格卡/自我/性格三套版本、她看到的提示词），依赖 MindVersions/Range；被 identity.js 引用；锁：panel-mind.test.js「人格与自我页」断言 依据/第 4 档变到第 5 档/现在 62/「大鱼」→「小鱼」；client-build |
 | `client/parts/mindSettings.js` | client-part | client | 97 | 0 | 0 | 保留 | client-pages | 65 行；心智参数页（按 GET /mind/settings 的 groups/params 生成 Row、搜索跨分类、恢复默认、高级项折叠、内嵌 MindLocalModel）；被 wizard.js 的 TAB_CONTENT.mindsettings 引用；锁：panel-mind.test.js「心智设置」用 slots 驱动断言 Row 顺序、默认值与依据、Switch/MindInput 类型、恢复默认只在改过的项出现、心智核心没起来时的说明；client-build |
@@ -94,7 +95,7 @@
 | `client/parts/model.js` | client-part | client | 65 | 0 | 0 | 保留 | client-pages | 55 行；聊天模型页（模型下拉、思考强度、视觉、测试连接），组合 ChatModels 与 CostCard；被 wizard.js 的 TAB_CONTENT.model 引用；锁：client-build |
 | `client/parts/modelPicker.js` | client-part | client | 28 | 0 | 0 | 保留 | client-components | 28 行；模型下拉（拉 /models、分组、写回 provider/model），28 行；被 asr.js、imageGen.js、mood.js 三处复用；锁：client-build |
 | `client/parts/modOff.js` | client-part | client | 8 | 0 | 0 | 保留 | client-components | 2026-11-29 R1 第五刀：原 28 行其实住着三样不相干的东西 —— ModOff 空态、TabBoundary 错误边界（13 行）、copy() 剪贴板助手（5 行，被 faceMapCard/moduleRow/moduleTutorial/modules 四处用）。已按职责拆到 tabBoundary.js 与 copyText.js，本文件现在 8 行只放「模块关着」这一种空态；顺手删掉一句指向 updateNotes.js 的悬空注释。 |
-| `client/parts/moduleRow.js` | client-part | client | 41 | 0 | 0 | 保留 | client-components | 41 行；单个模块一行（开关、状态徽章、复制来改/用回内置/重新加载、报错），自带 act 与 MOD_STATE 依赖；被 modules.js 引用；锁：client-build |
+| `client/parts/moduleRow.js` | client-part | client | 53 | 0 | 0 | 保留 | client-components | 41 行；单个模块一行（开关、状态徽章、复制来改/用回内置/重新加载、报错），自带 act 与 MOD_STATE 依赖；被 modules.js 引用；锁：client-build |
 | `client/parts/modules.js` | client-part | client | 54 | 0 | 0 | 保留 | client-pages | 52 行；模块管理页（已安装/来自市场/自己写的/内置四组、新建模块、安全模式、打开文件夹、重新检查），8 个依赖；被 wizard.js 的 TAB_CONTENT.modules 引用；锁：module-copy.test.js 断言「模块库」文案；client-build |
 | `client/parts/moduleTutorial.js` | client-part | client | 19 | 0 | 0 | 保留 | client-components | 2026-11-29 R1 第六刀：21 → 19 行。CAP_LABEL / CATEGORY_LABEL / capText 三样只被 market.js 用，已搬过去；TUTORIAL_URL 从 simulate.js 搬进来（唯一消费方）。本文件只剩折叠教程本身（拉 /modules/tutorial + 复制教程）。 |
 | `client/parts/mood.js` | client-part | client | 52 | 0 | 0 | 保留 | client-pages | 52 行；「记忆」页（私聊隐私、向量检索与精排、聊天流水保留），把 MindMemory 作为二级视图挂进来；被 wizard.js 的 TAB_CONTENT.mood 引用；锁：client-build；页面内嵌页面（mood→mindMemory）是当前唯一既成事实 |
@@ -126,7 +127,7 @@
 | `client/parts/seg.js` | client-part | client | 3 | 0 | 0 | 保留 | client-primitives | 3 行；分段按钮（ab-seg + aria-pressed）；被 12 个片段引用；锁：client-build；删除测试不通过（fan-in 12） |
 | `client/parts/select.js` | client-part | client | 46 | 0 | 0 | 保留 | client-primitives | 45 行；自定义下拉（combobox + listbox、键盘上下/Enter/Escape、分组标题、外部点击收起、blur 收起）；使用 btn.js 的 nextSelectId；被 17 个片段引用；锁：persona-filter-select.test.js 直接在 __panelTest.Select 上跑键盘序列并断言 aria-expanded/aria-label/listbox/选中后收起；panel-mind 也取 panel.Select；client-build |
 | `client/parts/simulate.js` | client-part | client | 43 | 0 | 0 | 保留 | client-components | 2026-11-29 R1 第六刀：44 → 43 行。把常量 TUTORIAL_URL（只被 moduleTutorial 用）搬过去；本文件只剩「模块试运行卡」（as/kind/text/reply → POST /modules/simulate → 结果展示）。 |
-| `client/parts/song.js` | client-part | client | 123 | 0 | 0 | 保留 | client-pages | 98 行；翻唱页（环境安装进度 InstallProgress、声音、翻唱效果、网易云点歌、试唱），9 个依赖；被 wizard.js 的 TAB_CONTENT.song 引用；锁：client-build。2026-11-29 R1 第八刀：已并入原 installProgress.js（安装进度条）与常量 SONG_PARTS，翻唱六组件名回到使用处。 |
+| `client/parts/song.js` | client-part | client | 126 | 0 | 0 | 保留 | client-pages | 98 行；翻唱页（环境安装进度 InstallProgress、声音、翻唱效果、网易云点歌、试唱），9 个依赖；被 wizard.js 的 TAB_CONTENT.song 引用；锁：client-build。2026-11-29 R1 第八刀：已并入原 installProgress.js（安装进度条）与常量 SONG_PARTS，翻唱六组件名回到使用处。 |
 | `client/parts/starMap.js` | client-part | client | 62 | 0 | 0 | 保留 | client-components | 62 行；关系星图 SVG（取 /mind/people/graph、按亲近度环形排布、悬停高亮），62 行、7 次 get/post；被 mindPeople.js 引用；锁：client-build |
 | `client/parts/stateKit.js` | client-part | client | 54 | 0 | 0 | 保留 | client-panel | Empty（教学式空态：图标/标题/解释/主行动，旧的一行调用仍兼容）、Skeleton（卡片/行/头像，aria-busy + 读屏文案）、ErrorBlock（就地错误、重试、复制诊断、role=alert）。被 client-form-kit 的 5 条测试直接渲染断言。 |
 | `client/parts/stickerCell.js` | client-part | client | 34 | 0 | 0 | 保留 | client-components | 2026-11-29 R1 第七刀：42 → 34 行。AUDIENCE_OPTIONS / AUDIENCE_LABEL 搬到新 audience.js（表情单元、diary、diaryAudience 三处共用）。本文件只剩单个表情单元的 UI（预览、名字、标签、可见范围、保存）。 |
@@ -141,7 +142,7 @@
 | `client/parts/useField.js` | client-part | client | 53 | 0 | 0 | 保留 | client-hooks | 53 行（1.6.45 已执行：新增 secretPlaceholder / f.secret / notify 三个共享实现，把 13 处密钥占位与 21 处提示收敛）；新增 test/client-form-kit.test.js 3 个用例。 |
 | `client/parts/useStyle.js` | client-part | client | 18 | 0 | 0 | 保留 | client-hooks | 18 行；样式注入 hook（旧无主 style 先删、按 plugin 标记复用、textContent=CSS），18 行；被 aurabotPage.js 引用；锁：client-build；与 styles.js 的 CSS 常量构成唯一注入点 |
 | `client/parts/voice.js` | client-part | client | 141 | 0 | 0 | 保留 | client-pages | 119 行；语音合成页（音色选择、Edge/Breeze 双后端、音调滑条、试听、RVC 变声入口），9 个依赖、31 处 Row；被 wizard.js 的 TAB_CONTENT.voice 引用；锁：client-build。2026-11-29 R1 第八刀：已并入原 voiceSongModel.js（语音条变声 RVC 卡）。 |
-| `client/parts/voiceImport.js` | client-part | client | 68 | 0 | 0 | 拆分 | client-components | 66 行；音色导入卡（克隆/上传/删除、raw fetch 上传）；同时导出 fmtBytes/fmtDur 两个格式化器，被 installProgress.js 引用；被 song.js 引用；锁：client-build；拆法：fmtBytes/fmtDur（约 4 行）移入 client-utils 的格式化工具，installProgress 与 voiceImport 的跨文件依赖消失，预估 66→62 行 |
+| `client/parts/voiceImport.js` | client-part | client | 66 | 0 | 0 | 保留 | client-components | 2026-11-29 R1 第九刀（收尾）：68 → 66 行。尾部 fmtBytes/fmtDur 被 song.js（含并进来的安装进度条）用，已搬过去；本文件只剩音色导入卡（拖拽上传、.pth/.index、音色列表、删除）。 |
 | `client/parts/whaleIcon.js` | client-part | client | 10 | 0 | 0 | 保留 | client-primitives | 10 行；鲸鱼图标 SVG；被 WorkspaceNav.js 与 apply.js（侧栏图标）引用；锁：client-build |
 | `client/parts/wizard.js` | client-part | client | 72 | 0 | 0 | 保留 | client-shell | 2026-11-29 R1 第三刀：原 87 行里尾部 18 行其实是**面板路由元数据**（TAB_CONTENT / TAB_KEYS / moduleSearchText），与向导无关，已搬到 client/parts/zzTabMeta.js。现在 wizard.js 70 行只放向导本身：4 步步骤表驱动 （QQ 号 → 接网关 → 核对机器人号 → 上线方式）、localStorage 记住步号、QQ 号正则校验、「使用现有连接」与「完成」两条收尾路径。等价性：新旧 client.js 行多重集只差注释（旧独有 1 行、新独有 3 行注释）。 |
 | `client/parts/WorkspaceNav.js` | client-part | client | 22 | 0 | 0 | 保留 | client-shell | 22 行；左侧工作区导航（品牌按钮/分组按钮/折叠页签/版本号），依赖 WhaleIcon、PageNav、navigation 的 navIcon/pageNavId/unsavedDot；被 aurabotPage.js 引用；锁：panel-mind.test.js 断言分组按钮 aria-expanded=true/false、aria-current=true 和 toggleGroup 调用顺序；client-build |

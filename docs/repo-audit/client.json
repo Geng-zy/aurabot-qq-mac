@@ -304,8 +304,8 @@
     "path": "client/parts/localApi.js",
     "area": "client",
     "owner": "client-pages",
-    "verdict": "split",
-    "evidence": "52 行；本地接口页（ffmpeg 路径、每个 slot 的接管状态、生成模板/信任/试一下、复制给 DSH），同时导出 MOD_STATE 给 moduleRow.js 用；被 wizard.js 的 TAB_CONTENT.local 与 TAB_CONTENT.video 两处引用；锁：module-copy.test.js 断言「复制给 DSH」文案；client-build；拆法：MOD_STATE（10 行）移入 modules 区域的模块状态工具，页面 52→42 行；video/local 两页共用同一组件的现状需要文档化"
+    "verdict": "keep",
+    "evidence": "2026-11-29 R1 第九刀（收尾）：61 → 50 行。尾部 MOD_STATE（模块运行态判定）只被 moduleRow.js 用，已搬回去；本文件只剩本地脚本接口页（每个 slot 的开关、生成脚本、测试）。"
   },
   {
     "path": "client/parts/logLine.js",
@@ -367,8 +367,8 @@
     "path": "client/parts/mindNow.js",
     "area": "client",
     "owner": "client-pages",
-    "verdict": "split",
-    "evidence": "70 行；「她现在」页（身体状态/心情/此刻感受/投喂/睡觉），70 行；同时导出 mindDay、MIND_KIND、MIND_LEVEL 三个格式化器，被 mindMemory、mindPeople、mindSelf、mindVersions 4 个页面引用；锁：panel-mind.test.js 断言 h1=她现在、三个 Meter 标签=精力/困意/饥饿、投喂卡文案；client-build；拆法：mindDay/MIND_KIND/MIND_LEVEL（约 12 行）移入 client-utils 的时间/记忆格式化，页面只留 UI，预估 70→58 行"
+    "verdict": "keep",
+    "evidence": "2026-11-29 R1 第九刀（收尾）：78 → 69 行。尾部的 MIND_KIND/MIND_LEVEL/mindDay 其实被 mindMemory/mindPeople/mindSelf/mindVersions 共用，已搬到新 mindFormat.js；本文件现在只放「她现在」页（身体条、心情、此刻感受、投喂、睡觉），三态在本组件内处理。"
   },
   {
     "path": "client/parts/mindPeople.js",
@@ -689,8 +689,8 @@
     "path": "client/parts/voiceImport.js",
     "area": "client",
     "owner": "client-components",
-    "verdict": "split",
-    "evidence": "66 行；音色导入卡（克隆/上传/删除、raw fetch 上传）；同时导出 fmtBytes/fmtDur 两个格式化器，被 installProgress.js 引用；被 song.js 引用；锁：client-build；拆法：fmtBytes/fmtDur（约 4 行）移入 client-utils 的格式化工具，installProgress 与 voiceImport 的跨文件依赖消失，预估 66→62 行"
+    "verdict": "keep",
+    "evidence": "2026-11-29 R1 第九刀（收尾）：68 → 66 行。尾部 fmtBytes/fmtDur 被 song.js（含并进来的安装进度条）用，已搬过去；本文件只剩音色导入卡（拖拽上传、.pth/.index、音色列表、删除）。"
   },
   {
     "path": "client/parts/whaleIcon.js",
@@ -1034,5 +1034,12 @@
     "owner": "client-panel",
     "verdict": "keep",
     "evidence": "27 行：人格卡分节格式 —— PSEC_HEAD 正则、7 个建议标题、10 个配色、节序号、splitPersona/joinPersona/autoRows。被 persona.js 与 personaSection.js 使用，原寄住在 avatarCard.js（那里是头像 UI，与格式无关）。"
+  },
+  {
+    "path": "client/parts/mindFormat.js",
+    "area": "client",
+    "owner": "client-panel",
+    "verdict": "keep",
+    "evidence": "11 行：心智组共用的格式化 —— MIND_KIND（16 种记忆种类的文案）、MIND_LEVEL（三档清楚程度）、mindDay（按心智时区把时间戳格式化成日期）。被 mindMemory / mindPeople / mindSelf / mindVersions 与 mindNow 共用，原本寄住在 mindNow.js 里。"
   }
 ]

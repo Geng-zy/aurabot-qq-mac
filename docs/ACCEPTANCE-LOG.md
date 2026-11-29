@@ -5161,3 +5161,25 @@ Mini 回滚点 ~/aurabot-release-backups/20261129-211944；1.7.31 于 21:19:49 �
 tag v1.7.31；dsh-aurabot-qq-1.7.31.tgz 19,759,661 字节
      sha256 557747cba9c13a4b7770455c7c95b23f539dd1a6603a412ed3fa2ffba000b1e6
 ```
+
+---
+
+## 重构：最后三处共享格式化归位（1.7.33，R1 第九刀 / client 收尾）
+
+| 文件 | 行数 | 搬走 → 新家 |
+|---|---|---|
+| `mindNow.js` | 78 → **69** | `MIND_KIND` / `MIND_LEVEL` / `mindDay`（被 mindMemory / mindPeople / mindSelf / mindVersions 共用）→ 新 `mindFormat.js`（11 行） |
+| `localApi.js` | 61 → **50** | `MOD_STATE` → `moduleRow.js`（唯一使用方） |
+| `voiceImport.js` | 68 → **66** | `fmtBytes` / `fmtDur` → `song.js` |
+
+**R1 完成**：`docs/repo-audit/client.json` 里 **已无 split/merge**（575 条结论中 client 侧全部为 keep 类）。
+仓库层面剩余 26 项全在非 client 区：features 18 / chat 5 / host 1 / core 1 / security 1。
+
+```text
+等价性：新旧 client.js 行多重集旧独有 0、新独有 3 行注释
+client-build/panel-*/module-copy 22 条 · 全量 1783 · ui-shot 全绿
+语法 685 文件 · oxlint 0 error · 清单 494 文件（+1）/ 0 待审
+Mini 回滚点 ~/aurabot-release-backups/20261129-221605；1.7.33 于 22:16:10 启动，state version=1.7.33
+tag v1.7.33；dsh-aurabot-qq-1.7.33.tgz 19,759,937 字节
+     sha256 6b24bee8ab369a3ccc887de33e2417e8e77c1f5f8ac9d8ddf214186ade85c625
+```
