@@ -2,6 +2,23 @@
 
 1.2.1 起为 macOS 分支的版本记录。1.2.0 及以前的条目是沿用的上游历史，供查阅来源和旧版本变动。
 
+## 1.7.30
+
+### 重构：页面级四处常量归位，解开唯一的分片循环依赖（验收 R1 第七刀）
+
+| 文件 | 行数 | 搬走的东西 → 新家 |
+|---|---|---|
+| `logs.js` | 27 → **26** | `WIZ_STEPS`（向导 4 步名）→ `wizard.js` |
+| `diary.js` | 56 → **55** | `SOCIAL_KIND` → `qzoneSocial.js`（**全仓唯一的片段级循环依赖 diary ↔ qzoneSocial 消失**） |
+| `stickerCell.js` | 42 → **34** | `AUDIENCE_OPTIONS`/`AUDIENCE_LABEL` → 新 `audience.js`（表情单元、diary、diaryAudience 三处共用） |
+| `avatarCard.js` | 41 → **16** | 人格分节格式库（正则/建议标题/配色/序号/拆分拼装/autoRows）→ 新 `personaFormat.js` |
+
+- 两个新文件都有明确归属：`audience.js`（9 行，可见范围常量）与 `personaFormat.js`（27 行，人格卡分节格式）。
+- **等价性**：新旧 `client.js` 行多重集 —— 旧独有 **0**，新独有 5 行（都是搬动时加的说明注释）。
+- 再叠加：`client-build`/`panel-mind`/`module-copy` 16 条、全量 1783 条、`ui-shot` 全绿。
+- 审计同步：四条判决由 split 改 keep 并写明「现在只剩什么」，新增两条。
+- 回归：1783 个测试通过；语法 689 文件；oxlint 0 error；清单 498 文件（+2）/ 0 待审。
+
 ## 1.7.29
 
 ### 修复：文档里出现旧角色称呼（1.7.28 的措辞回归）

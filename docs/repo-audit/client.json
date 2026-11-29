@@ -87,8 +87,8 @@
     "path": "client/parts/avatarCard.js",
     "area": "client",
     "owner": "client-components",
-    "verdict": "split",
-    "evidence": "40 行；头像卡（预览、换一张、恢复默认、同步成 QQ 头像）+ 人格分节格式库（PSEC_HEAD 正则、PSEC_SUGGEST 7 个建议标题、PSEC_COLORS 10 个配色、psec 序号、splitPersona、joinPersona、autoRows）；AvatarCard 被 persona.js 引用，格式库 6 个符号被 persona.js、personaSection.js、titleFilter.js 引用；锁：client-build；拆法：格式库（约 25 行）移入 client-utils 的人格分节编解码，AvatarCard 只留 UI（40→15 行），personaSection/titleFilter 不再从卡片文件取正则与配色"
+    "verdict": "keep",
+    "evidence": "2026-11-29 R1 第七刀：41 → 16 行。人格分节格式库（PSEC_HEAD/PSEC_SUGGEST/PSEC_COLORS/psec 序号/splitPersona/joinPersona/autoRows）搬到新 personaFormat.js，被 persona 与 personaSection 使用；本文件只剩头像卡 UI（预览、换一张、恢复默认、同步成 QQ 头像）。"
   },
   {
     "path": "client/parts/backup.js",
@@ -192,8 +192,8 @@
     "path": "client/parts/diary.js",
     "area": "client",
     "owner": "client-pages",
-    "verdict": "split",
-    "evidence": "47 行；QQ 空间页（权限/日记开关/社交互动/历史说说），同时导出 SOCIAL_KIND 给 qzoneSocial.js 用，形成 diary ↔ qzoneSocial 双向依赖（全仓唯一片段级循环）；被 wizard.js 的 TAB_CONTENT.diary 引用；锁：client-build；拆法：SOCIAL_KIND（约 2 行）移入 qzoneSocial.js 或 client-utils，循环消失；预估 47→45 行"
+    "verdict": "keep",
+    "evidence": "2026-11-29 R1 第七刀：56 → 55 行。SOCIAL_KIND 搬到 qzoneSocial.js（唯一消费方），**全仓唯一的片段级循环依赖 diary ↔ qzoneSocial 因此消失**。本文件只剩空间日记页（开关/时段/字数/历史说说）。"
   },
   {
     "path": "client/parts/diaryArchive.js",
@@ -339,8 +339,8 @@
     "path": "client/parts/logs.js",
     "area": "client",
     "owner": "client-pages",
-    "verdict": "split",
-    "evidence": "18 行；日志页（级别筛选、LogLine 列表、清空/刷新）+ 常量 WIZ_STEPS（向导 4 步名），WIZ_STEPS 只被 wizard.js 用；被 wizard.js 的 TAB_CONTENT.logs 引用；锁：client-build；拆法：WIZ_STEPS（1 行）移入 wizard.js，预估 18→17 行"
+    "verdict": "keep",
+    "evidence": "2026-11-29 R1 第七刀：27 → 26 行。WIZ_STEPS（向导 4 步名）搬回 wizard.js；本文件只剩日志页（级别筛选、LogLine 列表、清空/刷新，加载/错误/空三态）。"
   },
   {
     "path": "client/parts/market.js",
@@ -654,8 +654,8 @@
     "path": "client/parts/stickerCell.js",
     "area": "client",
     "owner": "client-components",
-    "verdict": "split",
-    "evidence": "41 行；单个表情单元（预览、标签、可见范围选择、保存）；同时导出 AUDIENCE_OPTIONS 与 AUDIENCE_LABEL，被 diaryAudience.js 与 diary.js 引用；被 stickers.js 引用；锁：client-build；拆法：AUDIENCE_OPTIONS/AUDIENCE_LABEL（约 5 行）移入 client-utils 的可见范围常量，表情单元只留 UI，预估 41→36 行"
+    "verdict": "keep",
+    "evidence": "2026-11-29 R1 第七刀：42 → 34 行。AUDIENCE_OPTIONS / AUDIENCE_LABEL 搬到新 audience.js（表情单元、diary、diaryAudience 三处共用）。本文件只剩单个表情单元的 UI（预览、名字、标签、可见范围、保存）。"
   },
   {
     "path": "client/parts/stickers.js",
@@ -1055,5 +1055,19 @@
     "owner": "client-shell",
     "verdict": "keep",
     "evidence": "4 行共享小工具：runMode(cfg)（正式/试运行/调试判定，被 overview 与 runControls 用）与 personaDraftKey(id)（人格草稿的 localStorage 键，被 persona 用）。从 featureFinder.js 与 aiButton.js 各搬一行出来，放同一处避免再造「谁都能塞一行常量」的抽屉。"
+  },
+  {
+    "path": "client/parts/audience.js",
+    "area": "client",
+    "owner": "client-panel",
+    "verdict": "keep",
+    "evidence": "9 行：「谁可见」的 5 个选项与文案（所有人/好友/部分可见/部分不可见/仅自己），与 QQ 空间自身的 ugc_right 对齐。表情单元、空间日记页与日记可见范围控件三处共用，原寄住在 stickerCell.js。"
+  },
+  {
+    "path": "client/parts/personaFormat.js",
+    "area": "client",
+    "owner": "client-panel",
+    "verdict": "keep",
+    "evidence": "27 行：人格卡分节格式 —— PSEC_HEAD 正则、7 个建议标题、10 个配色、节序号、splitPersona/joinPersona/autoRows。被 persona.js 与 personaSection.js 使用，原寄住在 avatarCard.js（那里是头像 UI，与格式无关）。"
   }
 ]

@@ -21,3 +21,5 @@
     }
 
     /** 内心：内心日记、想要的、能做的事和动力、主动找你、权限申请、本地小模型。 */
+    // 社交互动的类型文案（原本住在 diary.js 里，形成 diary ↔ qzoneSocial 双向依赖）
+    const SOCIAL_KIND = { reply: '回复评论', comment: '评论', like: '点赞' }

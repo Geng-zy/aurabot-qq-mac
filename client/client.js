@@ -406,6 +406,16 @@ window.__ModuleLoader__.load({
     active && ['ready', 'standby'].includes(s.phase) ? h(Btn, { small: true, onClick: async () => { toast('正在测试…'); const r = await post('/voice/asr-test', { text: '今天想吃白米饭' }); toast(r.ok ? '念的是「' + r.said + '」，听成了「' + r.heard + '」' : r.message) } }, '测试一下') : null)
     }
 
+    // 「谁可见」的选项与文案：表情单元（stickerCell）与空间日记（diary / diaryAudience）共用。
+    const AUDIENCE_OPTIONS = [
+    { value: 'all', label: '所有人可见' },
+    { value: 'friends', label: '好友可见' },
+    { value: 'selected', label: '部分好友可见' },
+    { value: 'excluded', label: '部分好友不可见' },
+    { value: 'self', label: '仅自己可见' },
+    ]
+    const AUDIENCE_LABEL = Object.fromEntries(AUDIENCE_OPTIONS.map((o) => [o.value, o.label]))
+
     function AurabotPage() {
     useStyle()
     const [st, setSt] = useState(null)
@@ -614,31 +624,6 @@ window.__ModuleLoader__.load({
     }
 
     // 人格按【标题】分节：面板里拆开逐节编辑，保存时按原来的写法拼回一整段（文件格式不变）
-    const PSEC_HEAD = /^【([^】\n]{1,30})】\s*$/
-    const PSEC_SUGGEST = ['你的样子', '性格', '打字习惯', '情绪是活的', '你的生活', '和管理员的关系', '绝对禁止']
-    // 每节一个颜色（跟着这一节走，挪位置颜色不变）。低饱和的雾色系，相邻的冷暖交替，深浅两种主题下都不刺眼：
-    // 青瓷、雾紫、琥珀、雾蓝、藕粉、苔绿、黛蓝、赭石、橄榄、紫藤
-    // 每个人一个色：颜色值在 0tokens.js 里（--ab-psec-N），这里只放序号
-    const PSEC_COLORS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => 'var(--ab-psec-' + n + ')')
-    let psecSeq = 0
-    const psec = (title, text) => ({ k: ++psecSeq, title, text })
-    const splitPersona = (body) => {
-    const out = [psec(null, '')]
-    let cur = out[0]
-    let buf = []
-    const flush = () => { cur.text = buf.join('\n').replace(/^\n+/, '').replace(/\s+$/, ''); buf = [] }
-    for (const line of String(body || '').replace(/\r\n/g, '\n').split('\n')) {
-    // 复制粘贴来的人设常带看不见的零宽字符（行首一个 U+200B），认标题时不算它
-    const m = PSEC_HEAD.exec(line.replace(/[​-‍﻿]/g, '').trim())
-    if (m) { flush(); cur = psec(m[1].trim(), ''); out.push(cur) } else buf.push(line)
-    }
-    flush()
-    return out
-    }
-    const joinPersona = (secs) => secs
-    .map((s) => (s.title === null ? s.text.trim() : '【' + (s.title.trim() || '未命名') + '】\n' + s.text.replace(/\s+$/, '')))
-    .filter(Boolean).join('\n\n')
-    const autoRows = (text) => Math.min(22, Math.max(3, String(text || '').split('\n').length + 1))
 
     /** 一节设定：标题、正文、上下移、删除、AI 润色。润色后原版和润色版只显示一个，按钮来回切，选定一个另一个就丢掉。 */
 
@@ -1269,7 +1254,6 @@ window.__ModuleLoader__.load({
     confirm.node)
     }
 
-    const SOCIAL_KIND = { reply: '回复评论', comment: '评论', like: '点赞' }
 
     /** 空间互动：回复自己说说下的评论、逛好友动态。 */
 
@@ -2423,7 +2407,6 @@ window.__ModuleLoader__.load({
     }
 
     // ---------------- 首次使用向导 ----------------
-    const WIZ_STEPS = ['你们的 QQ 号', '接 QQ 网关', '连上机器人号', '完成']
 
     function Market({ st, toast, reload, go }) {
     const [data, setData] = useState(null)
@@ -4237,6 +4220,34 @@ window.__ModuleLoader__.load({
     * 工作区是 DSH 动态登记的，所以单独拉接口，不走配置表单的 draft。
     */
 
+    // 人格卡的分节格式：正则、建议标题、配色、编号与拆分/拼装。
+    // 被 persona / personaSection / titleFilter 使用；从 avatarCard.js 搬出（那里只剩头像 UI）。
+    const PSEC_HEAD = /^【([^】\n]{1,30})】\s*$/
+    const PSEC_SUGGEST = ['你的样子', '性格', '打字习惯', '情绪是活的', '你的生活', '和管理员的关系', '绝对禁止']
+    // 每节一个颜色（跟着这一节走，挪位置颜色不变）。低饱和的雾色系，相邻的冷暖交替，深浅两种主题下都不刺眼：
+    // 青瓷、雾紫、琥珀、雾蓝、藕粉、苔绿、黛蓝、赭石、橄榄、紫藤
+    // 每个人一个色：颜色值在 0tokens.js 里（--ab-psec-N），这里只放序号
+    const PSEC_COLORS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => 'var(--ab-psec-' + n + ')')
+    let psecSeq = 0
+    const psec = (title, text) => ({ k: ++psecSeq, title, text })
+    const splitPersona = (body) => {
+    const out = [psec(null, '')]
+    let cur = out[0]
+    let buf = []
+    const flush = () => { cur.text = buf.join('\n').replace(/^\n+/, '').replace(/\s+$/, ''); buf = [] }
+    for (const line of String(body || '').replace(/\r\n/g, '\n').split('\n')) {
+    // 复制粘贴来的人设常带看不见的零宽字符（行首一个 U+200B），认标题时不算它
+    const m = PSEC_HEAD.exec(line.replace(/[​-‍﻿]/g, '').trim())
+    if (m) { flush(); cur = psec(m[1].trim(), ''); out.push(cur) } else buf.push(line)
+    }
+    flush()
+    return out
+    }
+    const joinPersona = (secs) => secs
+    .map((s) => (s.title === null ? s.text.trim() : '【' + (s.title.trim() || '未命名') + '】\n' + s.text.replace(/\s+$/, '')))
+    .filter(Boolean).join('\n\n')
+    const autoRows = (text) => Math.min(22, Math.max(3, String(text || '').split('\n').length + 1))
+
     function PersonaSection({ sec, lead, first, last, onChange, onMove, onDelete, onPolish, pending, onPick, onFlip }) {
     const showing = pending ? (pending.view === 'new' ? pending.text : sec.text) : sec.text
     const color = lead ? 'var(--ab-sea)' : PSEC_COLORS[sec.k % PSEC_COLORS.length]
@@ -4358,6 +4369,8 @@ window.__ModuleLoader__.load({
     }
 
     /** 内心：内心日记、想要的、能做的事和动力、主动找你、权限申请、本地小模型。 */
+    // 社交互动的类型文案（原本住在 diary.js 里，形成 diary ↔ qzoneSocial 双向依赖）
+    const SOCIAL_KIND = { reply: '回复评论', comment: '评论', like: '点赞' }
 
     function Range({ value, min, max, step, onChange, fmt }) {
     return h('div', { className: 'ab-range' },
@@ -4957,14 +4970,6 @@ window.__ModuleLoader__.load({
     }
 
     // 和 QQ 空间自身的可见范围一致（ugc_right 1/4/16/64/128）
-    const AUDIENCE_OPTIONS = [
-    { value: 'all', label: '所有人可见' },
-    { value: 'friends', label: '好友可见' },
-    { value: 'selected', label: '部分好友可见' },
-    { value: 'excluded', label: '部分好友不可见' },
-    { value: 'self', label: '仅自己可见' },
-    ]
-    const AUDIENCE_LABEL = Object.fromEntries(AUDIENCE_OPTIONS.map((o) => [o.value, o.label]))
 
     /** 可见范围：固定范围存进配置；部分好友再配一份 QQ 名单。 */
 
@@ -6393,6 +6398,8 @@ window.__ModuleLoader__.load({
     if (r.ok) { try { localStorage.removeItem('aurabot.wiz') } catch (e) {} reload(); onClose && onClose() }
     } }, '完成，让大肥鱼上线')))
     }
+    // 向导的 4 个步骤名（原本住在 logs.js 里，只被这里用）
+    const WIZ_STEPS = ['你们的 QQ 号', '接 QQ 网关', '连上机器人号', '完成']
 
     // ---------------- 面板路由元数据 ----------------
     // 文件名 zz 前缀把这份文件排在所有页面片段之后：TAB_CONTENT 在模块求值期就要拿到

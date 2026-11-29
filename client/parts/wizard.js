@@ -68,3 +68,5 @@
               if (r.ok) { try { localStorage.removeItem('aurabot.wiz') } catch (e) {} reload(); onClose && onClose() }
             } }, '完成，让大肥鱼上线')))
     }
+    // 向导的 4 个步骤名（原本住在 logs.js 里，只被这里用）
+    const WIZ_STEPS = ['你们的 QQ 号', '接 QQ 网关', '连上机器人号', '完成']

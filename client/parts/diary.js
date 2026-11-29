@@ -51,6 +51,5 @@
         confirm.node)
     }
 
-    const SOCIAL_KIND = { reply: '回复评论', comment: '评论', like: '点赞' }
 
     /** 空间互动：回复自己说说下的评论、逛好友动态。 */

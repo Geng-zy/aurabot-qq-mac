@@ -30,13 +30,5 @@
     }
 
     // 和 QQ 空间自身的可见范围一致（ugc_right 1/4/16/64/128）
-    const AUDIENCE_OPTIONS = [
-      { value: 'all', label: '所有人可见' },
-      { value: 'friends', label: '好友可见' },
-      { value: 'selected', label: '部分好友可见' },
-      { value: 'excluded', label: '部分好友不可见' },
-      { value: 'self', label: '仅自己可见' },
-    ]
-    const AUDIENCE_LABEL = Object.fromEntries(AUDIENCE_OPTIONS.map((o) => [o.value, o.label]))
 
     /** 可见范围：固定范围存进配置；部分好友再配一份 QQ 名单。 */

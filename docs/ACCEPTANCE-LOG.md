@@ -5112,3 +5112,28 @@ Mini 回滚点 ~/aurabot-release-backups/20261129-201555；1.7.29 于 20:16:00 �
 tag v1.7.29；dsh-aurabot-qq-1.7.29.tgz 19,758,971 字节
      sha256 c7a1c0ca44aba57bc875eb5fc9d88e367e90eb5f18c13654c831a7341ca896e3
 ```
+
+---
+
+## 重构：页面级四处常量归位（1.7.30，验收 R1 第七刀）
+
+| 文件 | 行数 | 搬走的东西 → 新家 |
+|---|---|---|
+| `logs.js` | 27 → **26** | `WIZ_STEPS` → `wizard.js` |
+| `diary.js` | 56 → **55** | `SOCIAL_KIND` → `qzoneSocial.js`（**唯一的分片循环依赖消失**） |
+| `stickerCell.js` | 42 → **34** | `AUDIENCE_OPTIONS`/`AUDIENCE_LABEL` → 新 `audience.js` |
+| `avatarCard.js` | 41 → **16** | 人格分节格式库 → 新 `personaFormat.js` |
+
+循环依赖验证：`grep SOCIAL_KIND` 现在只命中 `qzoneSocial.js`（定义）与 `client.js` 里的使用，`diary.js` 不再引用它；
+`AUDIENCE_*` 定义只在 `audience.js`，使用方是 `diary` / `diaryAudience` / `stickerCell`。
+`personaFormat.js` 的 6 个符号只在那一处定义，`persona` 与 `personaSection` 使用。
+
+**等价性**：新旧 `client.js` 行多重集 —— 旧独有 **0**、新独有 5 行（搬动说明注释）。
+
+```text
+client-build/panel-mind/module-copy 16 条 · 全量 1783 条 · ui-shot 全绿
+语法 689 文件 · oxlint 0 error · 清单 498 文件（+2）/ 0 待审
+Mini 回滚点 ~/aurabot-release-backups/20261129-205109；1.7.30 于 20:51:14 启动，state version=1.7.30
+tag v1.7.30；dsh-aurabot-qq-1.7.30.tgz 19,759,499 字节
+     sha256 83d1e43f9b43d045c0d351c9547bcecaf21060982d655f812a68313ba30603b0
+```
