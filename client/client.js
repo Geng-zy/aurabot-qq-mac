@@ -6383,7 +6383,9 @@ window.__ModuleLoader__.load({
     } }, '完成，让大肥鱼上线')))
     }
 
-    // ---------------- 面板主体 ----------------
+    // ---------------- 面板路由元数据 ----------------
+    // 文件名 zz 前缀把这份文件排在所有页面片段之后：TAB_CONTENT 在模块求值期就要拿到
+    // Overview/MindNow/… 这些组件，位置必须靠后。原来是塞在 wizard.js 尾部，与向导无关。
     const TAB_CONTENT = {
     overview: Overview, now: MindNow, mood: Mood, knowledge: Knowledge, persona: MindPeople, inner: MindInner, selfmind: Identity, mindsettings: MindSettings, platforms: Platforms,
     connect: Connect, group: Group, model: Model, asr: Asr, access: Access, diary: Diary,

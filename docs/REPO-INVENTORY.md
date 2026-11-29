@@ -4,15 +4,15 @@
 事实（行数、依赖、被依赖、测试引用）来自 `git ls-files` + 源码解析；结论来自 `docs/repo-audit/*.json`。
 口径见 [REFACTOR-PLAN.md](REFACTOR-PLAN.md)；宿主兼容判定见 [HOST-COMPAT.md](HOST-COMPAT.md)。
 
-纳入清单的文件：**1020**（受版本控制 + 未提交的新文件）；其中自有代码（src / client 片段 / 脚本）**491**。
+纳入清单的文件：**1021**（受版本控制 + 未提交的新文件）；其中自有代码（src / client 片段 / 脚本）**492**。
 
 | 结论 | 文件数 |
 |---|---|
-| 保留 | 673 |
+| 保留 | 675 |
 | 待审 | 214 |
 | 保留·补文档 | 40 |
 | 保留·生成物 | 39 |
-| 拆分 | 24 |
+| 拆分 | 23 |
 | 合并 | 23 |
 | 第三方 | 7 |
 
@@ -27,8 +27,8 @@
 | `assets/panel-sea.jpg` | asset | assets | — | 0 | 0 | 保留 | asset | 位图 148399 字节；被 src/features/avatar-routes.js:20 读作面板背景（`join(root, 'assets', 'panel-sea.jpg')`，路由 /panel/sea），属运行时资产 |
 | `assets/platform-architecture.svg` | asset | assets | 43 | 0 | 0 | 保留 | asset | 43 行 SVG / 4381 字节；README.md:21 与 README_EN.md:21 用作「平台架构」示意图 |
 | `assets/platform-banner.svg` | asset | assets | 57 | 0 | 0 | 保留 | asset | 57 行 SVG / 3770 字节；README.md:3 与 README_EN.md:3 的页首 banner |
-| `CHANGELOG.md` | config | root | 2922 | 0 | 0 | 保留 | repo | 随发布更新（行数见清单「行」列）：顶部 `## 1.6.31`（L5）的修复条目对应工作区未提交的 src/voice/duration.js + src/voice/tts.js + src/chat/voice-file.js；L10「全量 1572 个测试通过（新增 10 个音频时长/空音频用例）」与本次实测 `ℹ tests 1572 / pass 1572` 一致；上一条 1.6.30 记的是 1562（L17） |
-| `client/client.js` | client-build | client | 6411 | 0 | 0 | 保留·生成物 | client-shell | 随发布更新（行数见清单「行」列）：由 scripts/build-client.mjs 第 7–12 行读取 client.template.js 与 client/parts/*.js（按文件名排序）拼接产出，client/README.md 第 12 行要求必须提交；锁：client-build.test.js 逐个片段校验函数名已拼进 client.js，并断言 parts 数量 ≥100，并断言产物无未展开的 @include；手改会在下次 npm run build:client 被覆盖，唯一修法是改片段再重建；本文件不进 104 片段的分组讨论 |
+| `CHANGELOG.md` | config | root | 2937 | 0 | 0 | 保留 | repo | 随发布更新（行数见清单「行」列）：顶部 `## 1.6.31`（L5）的修复条目对应工作区未提交的 src/voice/duration.js + src/voice/tts.js + src/chat/voice-file.js；L10「全量 1572 个测试通过（新增 10 个音频时长/空音频用例）」与本次实测 `ℹ tests 1572 / pass 1572` 一致；上一条 1.6.30 记的是 1562（L17） |
+| `client/client.js` | client-build | client | 6413 | 0 | 0 | 保留·生成物 | client-shell | 随发布更新（行数见清单「行」列）：由 scripts/build-client.mjs 第 7–12 行读取 client.template.js 与 client/parts/*.js（按文件名排序）拼接产出，client/README.md 第 12 行要求必须提交；锁：client-build.test.js 逐个片段校验函数名已拼进 client.js，并断言 parts 数量 ≥100，并断言产物无未展开的 @include；手改会在下次 npm run build:client 被覆盖，唯一修法是改片段再重建；本文件不进 104 片段的分组讨论 |
 | `client/client.template.js` | client-template | client | 51 | 0 | 2 | 保留 | client-shell | 2026-11-29 R1 第一刀：原本 280 行里 145 行是空行、89 行是常量与小工具；现在模板只留 loader 头 + `@include parts` + `__panelTest`/`apply`/`inject`/`AurabotPage`/`WhaleIcon` 导出（51 行），常量与共享小工具搬到 client/parts/00util.js（88 行，文件名排序在最前，先于 0tokens.js 与所有页面片段）。等价性用「新旧 client.js 去空行去缩进后的行多重集」比对：旧行全在新包里，仅多一行指路注释；再跑 client/panel/ui 测试 32 条 + 全量 1778 条 + ui-shot（28 页 + 29 页 × 3 态）全绿。 |
 | `client/parts/00util.js` | client-part | client | 88 | 0 | 0 | 保留 | client-panel | 88 行：面板脚本的常量与共享小工具（inject/PANEL_ID/API/两个仓库地址、get/post/clipboard、clone/setPath/getPath、fmtTokens/fmtCost、chatLabel、北京时间与下次变化、pct、REACT_MOOD_BANDS、cx、变调 pitch*、timeAgo）。从 client.template.js 搬出来，构建时按文件名排序最先拼接，所以任何页面片段在模块求值期使用这些符号都安全；有 test/client-build.test.js 与全量面板测试兜底。 |
 | `client/parts/0tokens.js` | client-part | client | 58 | 0 | 0 | 保留 | client-panel | 约 60 个语义 token：浅色 + 深色各一份（深色只覆盖同名 token），外加浏览器自身表面的主题化（选区、插入符、滚动条、tabular-nums、reduced-motion）。面板里唯一允许写颜色字面量的文件（test/client-tokens.test.js 拦截其它文件）；对比度由同一条测试按 WCAG 算（正文 4.5:1、强调 3:1）。 |
@@ -142,8 +142,9 @@
 | `client/parts/voiceImport.js` | client-part | client | 68 | 0 | 0 | 拆分 | client-components | 66 行；音色导入卡（克隆/上传/删除、raw fetch 上传）；同时导出 fmtBytes/fmtDur 两个格式化器，被 installProgress.js 引用；被 song.js 引用；锁：client-build；拆法：fmtBytes/fmtDur（约 4 行）移入 client-utils 的格式化工具，installProgress 与 voiceImport 的跨文件依赖消失，预估 66→62 行 |
 | `client/parts/voiceSongModel.js` | client-part | client | 14 | 0 | 0 | 合并 | client-components | 14 行；语音条变声（RVC）卡：Card + 2 个 Row（音色下拉、变调数字）；只被 voice.js 引用，无共享导出；锁：client-build；并入 voice.js：删除测试通过（12 行贴回唯一调用点），估算省 0 行、少 1 个文件边界；与 voice.js 的 useField 实例复用同一 draft；注意：5 个 merge 全部执行后片段数 104→99，必须同步把 test/client-build.test.js 第 15 行的 parts ≥100 断言改成 ≥95（这是契约变更，要和本批一起提交） |
 | `client/parts/whaleIcon.js` | client-part | client | 10 | 0 | 0 | 保留 | client-primitives | 10 行；鲸鱼图标 SVG；被 WorkspaceNav.js 与 apply.js（侧栏图标）引用；锁：client-build |
-| `client/parts/wizard.js` | client-part | client | 87 | 0 | 0 | 拆分 | client-shell | 87 行；设置向导（4 步表单）+ 路由表 TAB_CONTENT（28 个键）、TAB_KEYS（18 个键的脏检查字段）、moduleSearchText；被 aurabotPage.js 引用（TAB_CONTENT/TAB_KEYS/moduleSearchText/Wizard），moduleSearchText 另被 featureFinder.js 引用；锁：security-panel（security: Security）、browser-panel（browser: Browser, local: LocalApi, 与 browser: ['browser']）、about-panel（about: About）、ui-navigation（NAV_GROUPS 与 TAB_CONTENT 一致）、panel-mind（TAB_CONTENT 每个 id 必须是函数、TABS 无重复 id）；拆法：TAB_CONTENT/TAB_KEYS/moduleSearchText 移入 navigation.js（与 NAV_GROUPS 同处），向导只留 Wizard，预估 87→45 行，迁移 40 行不改行为 |
+| `client/parts/wizard.js` | client-part | client | 70 | 0 | 0 | 保留 | client-shell | 2026-11-29 R1 第三刀：原 87 行里尾部 18 行其实是**面板路由元数据**（TAB_CONTENT / TAB_KEYS / moduleSearchText），与向导无关，已搬到 client/parts/zzTabMeta.js。现在 wizard.js 70 行只放向导本身：4 步步骤表驱动 （QQ 号 → 接网关 → 核对机器人号 → 上线方式）、localStorage 记住步号、QQ 号正则校验、「使用现有连接」与「完成」两条收尾路径。等价性：新旧 client.js 行多重集只差注释（旧独有 1 行、新独有 3 行注释）。 |
 | `client/parts/WorkspaceNav.js` | client-part | client | 22 | 0 | 0 | 保留 | client-shell | 22 行；左侧工作区导航（品牌按钮/分组按钮/折叠页签/版本号），依赖 WhaleIcon、PageNav、navigation 的 navIcon/pageNavId/unsavedDot；被 aurabotPage.js 引用；锁：panel-mind.test.js 断言分组按钮 aria-expanded=true/false、aria-current=true 和 toggleGroup 调用顺序；client-build |
+| `client/parts/zzTabMeta.js` | client-part | client | 18 | 0 | 0 | 保留 | client-shell | 18 行面板路由元数据：TAB_CONTENT（28 页 id → 组件）、TAB_KEYS（每页关心哪些配置键，用于未保存提示）、moduleSearchText（模块搜索文本拼装）。文件名 `zz` 前缀让它在构建时排最后 —— 它在模块求值期就要引用 Overview/MindNow 等组件，必须晚于所有页面片段。从 wizard.js 尾部搬出（那里与向导无关）。 |
 | `client/README.md` | config | client | 15 | 0 | 0 | 保留 | client | 15 行；说明 parts 拼接构建与唯一 @include 标记，是 scripts/build-client.mjs 与 test/client-build.test.js 的说明文档。 |
 | `cordis.patch.yml` | config | root | 239 | 0 | 0 | 保留 | host | 239 行；6 个 id（aurabot 本体 + 5 个 preset：private L14 / private-long L65 / subagent L124 / social L163 / group-owner L191）；`AURABOT:PERSONA:START` 与 `{{aurabot_identity_lock}}` 各 4 处，与 test/integration-architecture.test.js 的 4/4/4 断言一致；preset 清单属 docs/REFACTOR-PLAN.md 1.1-2 契约，改动需迁移方案 |
 | `docs/ACCEPTANCE-LOG.md` | doc | docs | — | 0 | 0 | 保留 | docs | 每批验收记录（自动测试/模拟网关/真实 purge/Mini 实机四类证据）；B0 段含 1575 tests、559 文件语法、627 文件清单闸门、mini 1.6.31 加载与 purge 17/17；不随包发布（package.json files 未列它），避免验收记录变化改动发布物。 |

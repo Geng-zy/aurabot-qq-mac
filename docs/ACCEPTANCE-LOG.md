@@ -4983,3 +4983,24 @@ Mini 1.7.24 安装启动（13:55:09）；state version=1.7.24；12 个模块；�
 tag v1.7.24；dsh-aurabot-qq-1.7.24.tgz 19,755,916 字节
      sha256 e44f163c2e6f2a49217a46b4ba29359d095b109d551f6f9602957077dccb092f
 ```
+
+---
+
+## 重构：wizard.js 只留向导本体（1.7.25，验收 R1 第三刀）
+
+| 文件 | 行数 | 内容 |
+|---|---|---|
+| `client/parts/wizard.js` | 87 → **70** | 4 步步骤表驱动（QQ 号 → 接网关 → 核对机器人号 → 上线方式）、`localStorage` 记步号、QQ 号正则校验、「使用现有连接」/「完成」两条收尾 |
+| `client/parts/zzTabMeta.js`（新） | **18** | `TAB_CONTENT`（28 页 id → 组件）、`TAB_KEYS`（每页关心哪些配置键，用于未保存提示）、`moduleSearchText` |
+
+`zz` 前缀让元数据在构建时排**最后**：它在模块求值期就要引用 `Overview`/`MindNow` 等组件，必须晚于所有页面片段。
+
+**等价性**：新旧 `client.js` 行多重集只差注释 —— 旧独有 1 行（原「面板主体」分隔注释）、新独有 3 行（指路注释）。
+
+```text
+ui-navigation + panel-* 22 条全绿 · 全量 1778 条全绿 · ui-shot 28 页 + 29 页 × 3 态 + 深浅色 + 窄屏全绿
+语法 682 文件 · oxlint 0 error · 清单 492 文件（+1）/ 0 待审
+Mini 回滚点 ~/aurabot-release-backups/20261129-142552；1.7.25 于 14:25:57 启动，state version=1.7.25
+tag v1.7.25；dsh-aurabot-qq-1.7.25.tgz 19,756,841 字节
+     sha256 6e5a30d01de802efda668ae4149567f00f9c5fc528ffb94be0fd9e1f0c5666e2
+```

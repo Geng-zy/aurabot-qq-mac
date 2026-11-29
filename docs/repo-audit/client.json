@@ -738,8 +738,8 @@
     "path": "client/parts/wizard.js",
     "area": "client",
     "owner": "client-shell",
-    "verdict": "split",
-    "evidence": "87 行；设置向导（4 步表单）+ 路由表 TAB_CONTENT（28 个键）、TAB_KEYS（18 个键的脏检查字段）、moduleSearchText；被 aurabotPage.js 引用（TAB_CONTENT/TAB_KEYS/moduleSearchText/Wizard），moduleSearchText 另被 featureFinder.js 引用；锁：security-panel（security: Security）、browser-panel（browser: Browser, local: LocalApi, 与 browser: ['browser']）、about-panel（about: About）、ui-navigation（NAV_GROUPS 与 TAB_CONTENT 一致）、panel-mind（TAB_CONTENT 每个 id 必须是函数、TABS 无重复 id）；拆法：TAB_CONTENT/TAB_KEYS/moduleSearchText 移入 navigation.js（与 NAV_GROUPS 同处），向导只留 Wizard，预估 87→45 行，迁移 40 行不改行为"
+    "verdict": "keep",
+    "evidence": "2026-11-29 R1 第三刀：原 87 行里尾部 18 行其实是**面板路由元数据**（TAB_CONTENT / TAB_KEYS / moduleSearchText），与向导无关，已搬到 client/parts/zzTabMeta.js。现在 wizard.js 70 行只放向导本身：4 步步骤表驱动 （QQ 号 → 接网关 → 核对机器人号 → 上线方式）、localStorage 记住步号、QQ 号正则校验、「使用现有连接」与「完成」两条收尾路径。等价性：新旧 client.js 行多重集只差注释（旧独有 1 行、新独有 3 行注释）。"
   },
   {
     "path": "client/parts/0tokens.js",
@@ -1020,5 +1020,12 @@
     "owner": "client-shell",
     "verdict": "keep",
     "evidence": "40 行图标表：ICONS（内联 SVG path 兜底）与 ICON_COMPONENTS（DSH primitives 图标名），供 navigation.js 的 navIcon 选择『有宿主图标就用宿主、没有就用自己的 SVG』。纯数据，无副作用。"
+  },
+  {
+    "path": "client/parts/zzTabMeta.js",
+    "area": "client",
+    "owner": "client-shell",
+    "verdict": "keep",
+    "evidence": "18 行面板路由元数据：TAB_CONTENT（28 页 id → 组件）、TAB_KEYS（每页关心哪些配置键，用于未保存提示）、moduleSearchText（模块搜索文本拼装）。文件名 `zz` 前缀让它在构建时排最后 —— 它在模块求值期就要引用 Overview/MindNow 等组件，必须晚于所有页面片段。从 wizard.js 尾部搬出（那里与向导无关）。"
   }
 ]
