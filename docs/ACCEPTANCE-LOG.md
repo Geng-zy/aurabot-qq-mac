@@ -4923,3 +4923,36 @@ Mini 1.7.22 安装启动（11:18:31）；state version=1.7.22；Purge 三工具�
 tag v1.7.22；dsh-aurabot-qq-1.7.22.tgz 19,754,213 字节
      sha256 a84f31f9fdbb8aaf4216834a05cf945a02569b79ea94caea4d367216adb82a59
 ```
+
+---
+
+## 重构：client.template.js 280 → 51 行（1.7.23，验收 R1 第一刀）
+
+**为什么先动它**：R1 的 23 项里它是最大的一处（审计判 split），而 280 行中 **145 行是空行**、89 行是常量与小工具，
+模板本体只有 loader 头和导出——先拆它收益最高、风险最低。
+
+**改动**
+
+| 文件 | 变化 |
+|---|---|
+| `client/client.template.js` | 280 → **51 行**：只剩 `__ModuleLoader__.load` 包装、`require('react')`/hooks 解构、`@include parts`、五个导出 |
+| `client/parts/00util.js`（新） | **88 行**：常量（inject/PANEL_ID/API/仓库地址）与共享小工具（get/post/clipboard、clone/setPath/getPath、fmtTokens/fmtCost、chatLabel、北京时间、pct、cx、变调、timeAgo） |
+| 排序 | `00util.js` 按文件名排在最前（先于 `0tokens.js` 与所有页面片段），因此片段在模块求值期用这些符号也安全 |
+
+**等价性证明（不只「跑绿」）**
+
+```text
+新旧 client/client.js 去空行、去缩进后的行多重集比对：
+  旧独有行 0 条；新独有行 1 条（只有那行「常量与共享小工具在 client/parts/00util.js」的指路注释）
+client/panel/ui 测试 32 条全绿 · 全量 1778 条全绿 · ui-shot 28 页 + 29 页 × 3 态 + 深浅色 + 窄屏全绿
+```
+
+**审计同步**：`client/client.template.js` 判决由 split → keep（并写明拆分位置与比对方法）；
+新增 `client/parts/00util.js` 条目（area=client，owner=client-panel）。
+
+```text
+Mini 回滚点 ~/aurabot-release-backups/20261129-121104（含 1.7.22 的 tgz）
+Mini 1.7.23 安装启动（12:11:09）；state version=1.7.23；12 个模块；配置逐字段一致
+tag v1.7.23；dsh-aurabot-qq-1.7.23.tgz 19,754,943 字节
+     sha256 b2c275d640796c87d3ec7e36e27de5da11368599b94f75c950c69684c370e053
+```
