@@ -4,15 +4,15 @@
 事实（行数、依赖、被依赖、测试引用）来自 `git ls-files` + 源码解析；结论来自 `docs/repo-audit/*.json`。
 口径见 [REFACTOR-PLAN.md](REFACTOR-PLAN.md)；宿主兼容判定见 [HOST-COMPAT.md](HOST-COMPAT.md)。
 
-纳入清单的文件：**1018**（受版本控制 + 未提交的新文件）；其中自有代码（src / client 片段 / 脚本）**489**。
+纳入清单的文件：**1020**（受版本控制 + 未提交的新文件）；其中自有代码（src / client 片段 / 脚本）**491**。
 
 | 结论 | 文件数 |
 |---|---|
-| 保留 | 670 |
+| 保留 | 673 |
 | 待审 | 214 |
 | 保留·补文档 | 40 |
 | 保留·生成物 | 39 |
-| 拆分 | 25 |
+| 拆分 | 24 |
 | 合并 | 23 |
 | 第三方 | 7 |
 
@@ -27,8 +27,8 @@
 | `assets/panel-sea.jpg` | asset | assets | — | 0 | 0 | 保留 | asset | 位图 148399 字节；被 src/features/avatar-routes.js:20 读作面板背景（`join(root, 'assets', 'panel-sea.jpg')`，路由 /panel/sea），属运行时资产 |
 | `assets/platform-architecture.svg` | asset | assets | 43 | 0 | 0 | 保留 | asset | 43 行 SVG / 4381 字节；README.md:21 与 README_EN.md:21 用作「平台架构」示意图 |
 | `assets/platform-banner.svg` | asset | assets | 57 | 0 | 0 | 保留 | asset | 57 行 SVG / 3770 字节；README.md:3 与 README_EN.md:3 的页首 banner |
-| `CHANGELOG.md` | config | root | 2908 | 0 | 0 | 保留 | repo | 随发布更新（行数见清单「行」列）：顶部 `## 1.6.31`（L5）的修复条目对应工作区未提交的 src/voice/duration.js + src/voice/tts.js + src/chat/voice-file.js；L10「全量 1572 个测试通过（新增 10 个音频时长/空音频用例）」与本次实测 `ℹ tests 1572 / pass 1572` 一致；上一条 1.6.30 记的是 1562（L17） |
-| `client/client.js` | client-build | client | 6409 | 0 | 0 | 保留·生成物 | client-shell | 随发布更新（行数见清单「行」列）：由 scripts/build-client.mjs 第 7–12 行读取 client.template.js 与 client/parts/*.js（按文件名排序）拼接产出，client/README.md 第 12 行要求必须提交；锁：client-build.test.js 逐个片段校验函数名已拼进 client.js，并断言 parts 数量 ≥100，并断言产物无未展开的 @include；手改会在下次 npm run build:client 被覆盖，唯一修法是改片段再重建；本文件不进 104 片段的分组讨论 |
+| `CHANGELOG.md` | config | root | 2922 | 0 | 0 | 保留 | repo | 随发布更新（行数见清单「行」列）：顶部 `## 1.6.31`（L5）的修复条目对应工作区未提交的 src/voice/duration.js + src/voice/tts.js + src/chat/voice-file.js；L10「全量 1572 个测试通过（新增 10 个音频时长/空音频用例）」与本次实测 `ℹ tests 1572 / pass 1572` 一致；上一条 1.6.30 记的是 1562（L17） |
+| `client/client.js` | client-build | client | 6411 | 0 | 0 | 保留·生成物 | client-shell | 随发布更新（行数见清单「行」列）：由 scripts/build-client.mjs 第 7–12 行读取 client.template.js 与 client/parts/*.js（按文件名排序）拼接产出，client/README.md 第 12 行要求必须提交；锁：client-build.test.js 逐个片段校验函数名已拼进 client.js，并断言 parts 数量 ≥100，并断言产物无未展开的 @include；手改会在下次 npm run build:client 被覆盖，唯一修法是改片段再重建；本文件不进 104 片段的分组讨论 |
 | `client/client.template.js` | client-template | client | 51 | 0 | 2 | 保留 | client-shell | 2026-11-29 R1 第一刀：原本 280 行里 145 行是空行、89 行是常量与小工具；现在模板只留 loader 头 + `@include parts` + `__panelTest`/`apply`/`inject`/`AurabotPage`/`WhaleIcon` 导出（51 行），常量与共享小工具搬到 client/parts/00util.js（88 行，文件名排序在最前，先于 0tokens.js 与所有页面片段）。等价性用「新旧 client.js 去空行去缩进后的行多重集」比对：旧行全在新包里，仅多一行指路注释；再跑 client/panel/ui 测试 32 条 + 全量 1778 条 + ui-shot（28 页 + 29 页 × 3 态）全绿。 |
 | `client/parts/00util.js` | client-part | client | 88 | 0 | 0 | 保留 | client-panel | 88 行：面板脚本的常量与共享小工具（inject/PANEL_ID/API/两个仓库地址、get/post/clipboard、clone/setPath/getPath、fmtTokens/fmtCost、chatLabel、北京时间与下次变化、pct、REACT_MOOD_BANDS、cx、变调 pitch*、timeAgo）。从 client.template.js 搬出来，构建时按文件名排序最先拼接，所以任何页面片段在模块求值期使用这些符号都安全；有 test/client-build.test.js 与全量面板测试兜底。 |
 | `client/parts/0tokens.js` | client-part | client | 58 | 0 | 0 | 保留 | client-panel | 约 60 个语义 token：浅色 + 深色各一份（深色只覆盖同名 token），外加浏览器自身表面的主题化（选区、插入符、滚动条、tabular-nums、reduced-motion）。面板里唯一允许写颜色字面量的文件（test/client-tokens.test.js 拦截其它文件）；对比度由同一条测试按 WCAG 算（正文 4.5:1、强调 3:1）。 |
@@ -98,7 +98,9 @@
 | `client/parts/modules.js` | client-part | client | 54 | 0 | 0 | 保留 | client-pages | 52 行；模块管理页（已安装/来自市场/自己写的/内置四组、新建模块、安全模式、打开文件夹、重新检查），8 个依赖；被 wizard.js 的 TAB_CONTENT.modules 引用；锁：module-copy.test.js 断言「模块库」文案；client-build |
 | `client/parts/moduleTutorial.js` | client-part | client | 21 | 0 | 0 | 拆分 | client-components | 21 行；「想自己写一个模块？」折叠教程（拉 /modules/tutorial、复制教程）+ 常量 CAP_LABEL（6 项能力标签）、CATEGORY_LABEL（6 类）、capText，后三者被 market.js 引用；被 market.js 引用；锁：module-copy.test.js 断言「想自己写一个模块？」与「复制给 DSH」；client-build；拆法：CAP_LABEL/CATEGORY_LABEL/capText（3 行）移入 market 的能力标签工具，预估 21→18 行 |
 | `client/parts/mood.js` | client-part | client | 52 | 0 | 0 | 保留 | client-pages | 52 行；「记忆」页（私聊隐私、向量检索与精排、聊天流水保留），把 MindMemory 作为二级视图挂进来；被 wizard.js 的 TAB_CONTENT.mood 引用；锁：client-build；页面内嵌页面（mood→mindMemory）是当前唯一既成事实 |
-| `client/parts/navigation.js` | client-part | client | 138 | 0 | 0 | 拆分 | client-shell | 138 行；导航/索引数据 + 图标 + 折叠状态共 9 个导出：NAV_GROUPS（8 组 31 页）、TABS、FIND_SECTIONS（搜索锚点）、ICONS/ICON_COMPONENTS/navIcon、visibleTabs、modOn、unsavedDot、pageNavId；自身 0 依赖；被 23 个片段引用（navIcon 11 处、TABS/NAV_GROUPS/visibleTabs 由 aurabotPage、FIND_SECTIONS 由 featureFinder）；锁：client-build 断言 const NAV_GROUPS = [；security-panel/about-panel/browser-panel 用正则锁各页注册行与 search 关键词；ui-navigation 锁 selfmind 与 character 去重；panel-mind 断言 visibleTabs 分组（asr→qq、voice/video→media、local→system）与 TABS 唯一；拆法：路由表（NAV_GROUPS/TABS/FIND_SECTIONS/modOn/visibleTabs）→ navigation.js 保留，图标集（ICONS/ICON_COMPONENTS/navIcon）→ icons.js，折叠状态（pageNavId/unsavedDot）→ 与 PageNav 同处；三份各 40–60 行 |
+| `client/parts/navData.js` | client-part | client | 86 | 0 | 0 | 保留 | client-shell | 86 行纯数据：NAV_GROUPS（9 组 28 页，含每页 search 关键词）、由它派生的 TABS、以及 FIND_SECTIONS（页内分区锚点与 ⌥K 查找同源）。从 navigation.js 拆出，只被 navigation.js 与 SectionNav 消费；拆完新旧 client.js 行多重集比对零差异。 |
+| `client/parts/navIcons.js` | client-part | client | 40 | 0 | 0 | 保留 | client-shell | 40 行图标表：ICONS（内联 SVG path 兜底）与 ICON_COMPONENTS（DSH primitives 图标名），供 navigation.js 的 navIcon 选择『有宿主图标就用宿主、没有就用自己的 SVG』。纯数据，无副作用。 |
+| `client/parts/navigation.js` | client-part | client | 12 | 0 | 0 | 保留 | client-shell | 2026-11-29 R1 第二刀：原 138 行拆成三份 —— navData.js（86 行：NAV_GROUPS/TABS/FIND_SECTIONS）、navIcons.js（40 行：ICONS/ICON_COMPONENTS）、navigation.js（12 行：modOn/visibleTabs/navIcon/unsavedDot/pageNavId）。文件名排序 navData < navIcons < navigation 保证依赖先求值（ASCII 下大写字母排在 nav 小写之后仍成立：navD… < navI < navi…）。等价性用新旧 client.js 行多重集比对：旧独有 0、新独有 0；ui-navigation/panel 22 条 + 全量 1778 + ui-shot 全绿。 |
 | `client/parts/noticeWorkspaces.js` | client-part | client | 23 | 0 | 0 | 保留 | client-components | 23 行；DSH 授权与通知卡（审批通知、工作区、QQ 内审批开关）；被 access.js 引用；锁：client-build |
 | `client/parts/oneBotFields.js` | client-part | client | 9 | 0 | 0 | 保留 | client-components | 9 行；OneBot 四个字段（WS 地址/WS 令牌/HTTP 地址/HTTP 令牌）；被 connect.js 与 wizard.js 两处复用；锁：client-build；fan-in 2，删除测试不通过，保留 |
 | `client/parts/overview.js` | client-part | client | 168 | 0 | 0 | 保留 | client-pages | 155 行；概览页（连接/正式模式/聊天模型/生图/语音/接收能力/转发/合并/token 用量与花费/调试对话/最近日志/更新说明），依赖 10 个片段；被 wizard.js 的 TAB_CONTENT.overview 引用；锁：panel-mind.test.js「概览以运行状态为标题」断言 6 段文案与「平平常常|57」不出现；offpeak 相关文案不在本文件；client-build |

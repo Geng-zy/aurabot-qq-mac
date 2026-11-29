@@ -4956,3 +4956,30 @@ Mini 1.7.23 安装启动（12:11:09）；state version=1.7.23；12 个模块；�
 tag v1.7.23；dsh-aurabot-qq-1.7.23.tgz 19,754,943 字节
      sha256 b2c275d640796c87d3ec7e36e27de5da11368599b94f75c950c69684c370e053
 ```
+
+---
+
+## 重构：navigation.js 138 行拆三份（1.7.24，验收 R1 第二刀）
+
+| 文件 | 行数 | 内容 |
+|---|---|---|
+| `client/parts/navData.js` | 86 | `NAV_GROUPS`（9 组 28 页，含每页 search 关键词）、派生的 `TABS`、`FIND_SECTIONS`（页内锚点与 ⌥K 查找同源） |
+| `client/parts/navIcons.js` | 40 | `ICONS`（内联 SVG path 兜底）+ `ICON_COMPONENTS`（DSH primitives 图标名） |
+| `client/parts/navigation.js` | 12 | `modOn` / `visibleTabs` / `navIcon` / `unsavedDot` / `pageNavId` |
+
+求值顺序：文件名排序 `navData < navIcons < navigation`（ASCII 下 `navD`、`navI` 都小于 `navi`），依赖先于使用方。
+
+**等价性证明**
+
+```text
+新旧 client/client.js 行多重集比对：旧独有 0 条、新独有 0 条（连注释都没多）
+ui-navigation + panel-* 22 条全绿 · 全量 1778 条全绿 · ui-shot 28 页 + 29 页 × 3 态 + 深浅色 + 窄屏全绿
+语法 681 文件 · oxlint 0 error · 清单 491 文件（+2）/ 0 待审
+```
+
+```text
+Mini 回滚点 ~/aurabot-release-backups/20261129-135503（含 1.7.23 的 tgz）
+Mini 1.7.24 安装启动（13:55:09）；state version=1.7.24；12 个模块；配置逐字段一致
+tag v1.7.24；dsh-aurabot-qq-1.7.24.tgz 19,755,916 字节
+     sha256 e44f163c2e6f2a49217a46b4ba29359d095b109d551f6f9602957077dccb092f
+```

@@ -2,6 +2,20 @@
 
 1.2.1 起为 macOS 分支的版本记录。1.2.0 及以前的条目是沿用的上游历史，供查阅来源和旧版本变动。
 
+## 1.7.24
+
+### 重构：`navigation.js` 138 行拆成三份（验收 R1 第二刀）
+
+- 拆法：`navData.js`（86 行：`NAV_GROUPS` + 派生的 `TABS` + `FIND_SECTIONS`）、`navIcons.js`（40 行：
+  `ICONS` 内联 SVG 兜底 + `ICON_COMPONENTS` 宿主图标名）、`navigation.js`（12 行：`modOn`/`visibleTabs`/`navIcon`/
+  `unsavedDot`/`pageNavId`）。
+- 求值顺序：文件名排序 `navData < navIcons < navigation`，依赖先于使用方求值；`navIcon` 仍然是「有宿主 primitives
+  图标就用宿主，没有就用内联 SVG」这套行为，没改。
+- **等价性证明**：新旧 `client/client.js` 行多重集比对 —— 旧独有 **0**、新独有 **0**（这次连注释都没多）。
+  再叠加：`ui-navigation`/`panel-*` 22 条、全量 1778 条、`ui-shot`（28 页 + 29 页 × 3 态 + 深浅色 + 窄屏）全绿。
+- 审计同步：`navigation.js` 由 split → keep（写明三份分工与顺序理由），新增两份条目。
+- 回归：1778 个测试通过；语法 681 文件；oxlint 0 error；清单 491 文件（+2）/ 0 待审。
+
 ## 1.7.23
 
 ### 重构：`client.template.js` 从 280 行降到 51 行（验收 R1 第一刀）

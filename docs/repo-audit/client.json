@@ -479,8 +479,8 @@
     "path": "client/parts/navigation.js",
     "area": "client",
     "owner": "client-shell",
-    "verdict": "split",
-    "evidence": "138 行；导航/索引数据 + 图标 + 折叠状态共 9 个导出：NAV_GROUPS（8 组 31 页）、TABS、FIND_SECTIONS（搜索锚点）、ICONS/ICON_COMPONENTS/navIcon、visibleTabs、modOn、unsavedDot、pageNavId；自身 0 依赖；被 23 个片段引用（navIcon 11 处、TABS/NAV_GROUPS/visibleTabs 由 aurabotPage、FIND_SECTIONS 由 featureFinder）；锁：client-build 断言 const NAV_GROUPS = [；security-panel/about-panel/browser-panel 用正则锁各页注册行与 search 关键词；ui-navigation 锁 selfmind 与 character 去重；panel-mind 断言 visibleTabs 分组（asr→qq、voice/video→media、local→system）与 TABS 唯一；拆法：路由表（NAV_GROUPS/TABS/FIND_SECTIONS/modOn/visibleTabs）→ navigation.js 保留，图标集（ICONS/ICON_COMPONENTS/navIcon）→ icons.js，折叠状态（pageNavId/unsavedDot）→ 与 PageNav 同处；三份各 40–60 行"
+    "verdict": "keep",
+    "evidence": "2026-11-29 R1 第二刀：原 138 行拆成三份 —— navData.js（86 行：NAV_GROUPS/TABS/FIND_SECTIONS）、navIcons.js（40 行：ICONS/ICON_COMPONENTS）、navigation.js（12 行：modOn/visibleTabs/navIcon/unsavedDot/pageNavId）。文件名排序 navData < navIcons < navigation 保证依赖先求值（ASCII 下大写字母排在 nav 小写之后仍成立：navD… < navI < navi…）。等价性用新旧 client.js 行多重集比对：旧独有 0、新独有 0；ui-navigation/panel 22 条 + 全量 1778 + ui-shot 全绿。"
   },
   {
     "path": "client/parts/noticeWorkspaces.js",
@@ -1006,5 +1006,19 @@
     "owner": "client-panel",
     "verdict": "keep",
     "evidence": "88 行：面板脚本的常量与共享小工具（inject/PANEL_ID/API/两个仓库地址、get/post/clipboard、clone/setPath/getPath、fmtTokens/fmtCost、chatLabel、北京时间与下次变化、pct、REACT_MOOD_BANDS、cx、变调 pitch*、timeAgo）。从 client.template.js 搬出来，构建时按文件名排序最先拼接，所以任何页面片段在模块求值期使用这些符号都安全；有 test/client-build.test.js 与全量面板测试兜底。"
+  },
+  {
+    "path": "client/parts/navData.js",
+    "area": "client",
+    "owner": "client-shell",
+    "verdict": "keep",
+    "evidence": "86 行纯数据：NAV_GROUPS（9 组 28 页，含每页 search 关键词）、由它派生的 TABS、以及 FIND_SECTIONS（页内分区锚点与 ⌥K 查找同源）。从 navigation.js 拆出，只被 navigation.js 与 SectionNav 消费；拆完新旧 client.js 行多重集比对零差异。"
+  },
+  {
+    "path": "client/parts/navIcons.js",
+    "area": "client",
+    "owner": "client-shell",
+    "verdict": "keep",
+    "evidence": "40 行图标表：ICONS（内联 SVG path 兜底）与 ICON_COMPONENTS（DSH primitives 图标名），供 navigation.js 的 navIcon 选择『有宿主图标就用宿主、没有就用自己的 SVG』。纯数据，无副作用。"
   }
 ]

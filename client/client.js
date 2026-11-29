@@ -3781,8 +3781,7 @@ window.__ModuleLoader__.load({
     backup: [['backup-cloud', '云备份', 'WebDAV Gitee 自动 定时'], ['backup-restore', '从备份恢复', '导入 换电脑 还原']],
     modules: [['modules-simulate', '模拟测试', '扩展模块 接线 工具调试'], ['modules-create', '新建一个模块', '自定义 模板 插件']],
     }
-    const modOn = (st, id) => (st.modules || []).some((m) => m.id === id && m.running)
-    const visibleTabs = (st) => TABS.filter((tab) => !tab.modules || tab.modules.some((id) => modOn(st, id)))
+
     const ICONS = {
     home: 'M3 10.5 12 3l9 7.5M5.5 9v11.5h13V9M10 20.5v-6h4v6',
     mind: 'M12 12.5a4.25 4.25 0 1 0 0-8.5 4.25 4.25 0 0 0 0 8.5zM4.5 20.5c.9-3.6 3.9-5.5 7.5-5.5s6.6 1.9 7.5 5.5',
@@ -3823,6 +3822,9 @@ window.__ModuleLoader__.load({
     bolt: 'IconEnhanceOutlineRegular',
     moon: 'IconDarkOutlineRegular',
     }
+
+    const modOn = (st, id) => (st.modules || []).some((m) => m.id === id && m.running)
+    const visibleTabs = (st) => TABS.filter((tab) => !tab.modules || tab.modules.some((id) => modOn(st, id)))
     const navIcon = (name) => {
     const p = primitives()
     const component = ICON_COMPONENTS[name] && p?.[ICON_COMPONENTS[name]]
