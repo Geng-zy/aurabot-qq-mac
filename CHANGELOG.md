@@ -2,6 +2,19 @@
 
 1.2.1 起为 macOS 分支的版本记录。1.2.0 及以前的条目是沿用的上游历史，供查阅来源和旧版本变动。
 
+## 1.7.26
+
+### 重构：面板「页面模型」抽成纯函数（验收 R1 第四刀）
+
+- `client/parts/aurabotPage.js` 213 → **193 行**：把「哪些自定义面板算数 / 挂到哪一页 / 扩展页签 / 分组 /
+  当前页与正文组件 / 按页脏标记」整块派生逻辑抽成 `client/parts/pageModel.js`（27 行纯函数）。
+- 页面壳只留 hooks、save、事件与渲染树。剩下的 toast 与保存流程和组件状态耦合太紧，本刀不动。
+- **新增 4 条不启 React 的直接断言**（`test/client-page-model.test.js`）：挂载与扩展组归属、builtin/user 面板判定、
+  正文组件选择与未知页签回落、脏标记四种情形（含扩展页按整块 `ext` 比较）。
+- 写测试时撞到两个真实约束并纠正了预期：`moduleSearchText` 只拼 `description` + `settings.label`（不含 name）；
+  vm 里造出的数组属另一个 realm，`deepStrictEqual` 会因原型不同判不等，得先摊平到本 realm。
+- 回归：1782 个测试通过（+4）；语法 684 文件；oxlint 0 error；清单 493 文件（+1）/ 0 待审。
+
 ## 1.7.25
 
 ### 重构：`wizard.js` 只留向导本体（验收 R1 第三刀）

@@ -4,16 +4,16 @@
 事实（行数、依赖、被依赖、测试引用）来自 `git ls-files` + 源码解析；结论来自 `docs/repo-audit/*.json`。
 口径见 [REFACTOR-PLAN.md](REFACTOR-PLAN.md)；宿主兼容判定见 [HOST-COMPAT.md](HOST-COMPAT.md)。
 
-纳入清单的文件：**1021**（受版本控制 + 未提交的新文件）；其中自有代码（src / client 片段 / 脚本）**492**。
+纳入清单的文件：**1023**（受版本控制 + 未提交的新文件）；其中自有代码（src / client 片段 / 脚本）**493**。
 
 | 结论 | 文件数 |
 |---|---|
-| 保留 | 675 |
+| 保留 | 678 |
 | 待审 | 214 |
 | 保留·补文档 | 40 |
 | 保留·生成物 | 39 |
-| 拆分 | 23 |
 | 合并 | 23 |
+| 拆分 | 22 |
 | 第三方 | 7 |
 
 列说明：**被依赖**＝有多少个仓内文件 import 它；**测试引用**＝有多少个测试文件提到它（不是覆盖率，只是线索）。
@@ -27,8 +27,8 @@
 | `assets/panel-sea.jpg` | asset | assets | — | 0 | 0 | 保留 | asset | 位图 148399 字节；被 src/features/avatar-routes.js:20 读作面板背景（`join(root, 'assets', 'panel-sea.jpg')`，路由 /panel/sea），属运行时资产 |
 | `assets/platform-architecture.svg` | asset | assets | 43 | 0 | 0 | 保留 | asset | 43 行 SVG / 4381 字节；README.md:21 与 README_EN.md:21 用作「平台架构」示意图 |
 | `assets/platform-banner.svg` | asset | assets | 57 | 0 | 0 | 保留 | asset | 57 行 SVG / 3770 字节；README.md:3 与 README_EN.md:3 的页首 banner |
-| `CHANGELOG.md` | config | root | 2937 | 0 | 0 | 保留 | repo | 随发布更新（行数见清单「行」列）：顶部 `## 1.6.31`（L5）的修复条目对应工作区未提交的 src/voice/duration.js + src/voice/tts.js + src/chat/voice-file.js；L10「全量 1572 个测试通过（新增 10 个音频时长/空音频用例）」与本次实测 `ℹ tests 1572 / pass 1572` 一致；上一条 1.6.30 记的是 1562（L17） |
-| `client/client.js` | client-build | client | 6413 | 0 | 0 | 保留·生成物 | client-shell | 随发布更新（行数见清单「行」列）：由 scripts/build-client.mjs 第 7–12 行读取 client.template.js 与 client/parts/*.js（按文件名排序）拼接产出，client/README.md 第 12 行要求必须提交；锁：client-build.test.js 逐个片段校验函数名已拼进 client.js，并断言 parts 数量 ≥100，并断言产物无未展开的 @include；手改会在下次 npm run build:client 被覆盖，唯一修法是改片段再重建；本文件不进 104 片段的分组讨论 |
+| `CHANGELOG.md` | config | root | 2950 | 0 | 0 | 保留 | repo | 随发布更新（行数见清单「行」列）：顶部 `## 1.6.31`（L5）的修复条目对应工作区未提交的 src/voice/duration.js + src/voice/tts.js + src/chat/voice-file.js；L10「全量 1572 个测试通过（新增 10 个音频时长/空音频用例）」与本次实测 `ℹ tests 1572 / pass 1572` 一致；上一条 1.6.30 记的是 1562（L17） |
+| `client/client.js` | client-build | client | 6421 | 0 | 0 | 保留·生成物 | client-shell | 随发布更新（行数见清单「行」列）：由 scripts/build-client.mjs 第 7–12 行读取 client.template.js 与 client/parts/*.js（按文件名排序）拼接产出，client/README.md 第 12 行要求必须提交；锁：client-build.test.js 逐个片段校验函数名已拼进 client.js，并断言 parts 数量 ≥100，并断言产物无未展开的 @include；手改会在下次 npm run build:client 被覆盖，唯一修法是改片段再重建；本文件不进 104 片段的分组讨论 |
 | `client/client.template.js` | client-template | client | 51 | 0 | 2 | 保留 | client-shell | 2026-11-29 R1 第一刀：原本 280 行里 145 行是空行、89 行是常量与小工具；现在模板只留 loader 头 + `@include parts` + `__panelTest`/`apply`/`inject`/`AurabotPage`/`WhaleIcon` 导出（51 行），常量与共享小工具搬到 client/parts/00util.js（88 行，文件名排序在最前，先于 0tokens.js 与所有页面片段）。等价性用「新旧 client.js 去空行去缩进后的行多重集」比对：旧行全在新包里，仅多一行指路注释；再跑 client/panel/ui 测试 32 条 + 全量 1778 条 + ui-shot（28 页 + 29 页 × 3 态）全绿。 |
 | `client/parts/00util.js` | client-part | client | 88 | 0 | 0 | 保留 | client-panel | 88 行：面板脚本的常量与共享小工具（inject/PANEL_ID/API/两个仓库地址、get/post/clipboard、clone/setPath/getPath、fmtTokens/fmtCost、chatLabel、北京时间与下次变化、pct、REACT_MOOD_BANDS、cx、变调 pitch*、timeAgo）。从 client.template.js 搬出来，构建时按文件名排序最先拼接，所以任何页面片段在模块求值期使用这些符号都安全；有 test/client-build.test.js 与全量面板测试兜底。 |
 | `client/parts/0tokens.js` | client-part | client | 58 | 0 | 0 | 保留 | client-panel | 约 60 个语义 token：浅色 + 深色各一份（深色只覆盖同名 token），外加浏览器自身表面的主题化（选区、插入符、滚动条、tabular-nums、reduced-motion）。面板里唯一允许写颜色字面量的文件（test/client-tokens.test.js 拦截其它文件）；对比度由同一条测试按 WCAG 算（正文 4.5:1、强调 3:1）。 |
@@ -39,7 +39,7 @@
 | `client/parts/apply.js` | client-part | client | 20 | 0 | 0 | 保留 | client-shell | 14 行；DSH 插件入口：slots.inject('main') 注册 AurabotPage、slots.inject('sidebar.panellist') 注册 WhaleIcon（order 20），缺 primitives 时注册 MissingPrimitivesPage；被 client.template.js 的 exports.apply 引用；锁：primitives-guard.test.js 断言 apply 后恰好注册 2 个 slot 且主面板渲染出「DSH UI primitives」「0.2.2-rc.3」；client-build |
 | `client/parts/asr.js` | client-part | client | 36 | 0 | 0 | 保留 | client-pages | 36 行；语音识别页（开关、API Key、模型选择、AsrStatus 下载态）；被 wizard.js 的 TAB_CONTENT.asr 引用；锁：client-build |
 | `client/parts/asrStatus.js` | client-part | client | 12 | 0 | 0 | 合并 | client-components | 12 行；语音识别模型状态与「下载识别模型」按钮（读 phase、post /voice/asr-prepare）；只被 asr.js 引用；锁：client-build；并入 asr.js：删除测试通过（把 phase 判定贴回唯一调用点），估算省 0 行、少 1 个文件边界；与 asr 页的开关/Key 同文件后，phase 文案不再两处维护；注意：5 个 merge 全部执行后片段数 104→99，必须同步把 test/client-build.test.js 第 15 行的 parts ≥100 断言改成 ≥95（这是契约变更，要和本批一起提交） |
-| `client/parts/aurabotPage.js` | client-part | client | 213 | 0 | 0 | 拆分 | client-shell | 195 行；应用外壳：9 个 useState + 6 个 useRef + 1 个 useMemo(dirty) + 4 个 useEffect（tab/toast/draft/dirty/saving/writeLock/stateRevision/scrollRef）、reload 5 秒轮询、save 写锁与 revision 竞态、toast 文案分级（/失败|出错|没成功/ 判定 err）、go/jump 的锚点展开、TAB/扩展页装配与整页布局；被 apply.js 注册为 main；锁：ui-navigation.test.js 断言 go() 里有 id === 'character' → selfmind；client-build；拆法：把 st/draft/reload/save/dirty/toast/jump 收进 usePanel()（新 client-hooks），外壳只留布局，预估 195→110 行，省约 85 行（同时让 46 个片段用到的 toast 有单一来源） |
+| `client/parts/aurabotPage.js` | client-part | client | 193 | 0 | 0 | 保留 | client-shell | 2026-11-29 R1 第四刀：213 → 193 行。把「页面模型」（哪些自定义面板可见、挂到哪一页、扩展页签、分组、当前页与正文组件、按页脏标记）抽成纯函数 client/parts/pageModel.js（27 行），页面壳只留 hooks / save / 事件 / 渲染树。剩下的部分（toast 与保存流程）与组件状态耦合太紧，本刀不动。新函数由 test/client-page-model.test.js 4 条直接断言（不启 React）。 |
 | `client/parts/avatarCard.js` | client-part | client | 41 | 0 | 0 | 拆分 | client-components | 40 行；头像卡（预览、换一张、恢复默认、同步成 QQ 头像）+ 人格分节格式库（PSEC_HEAD 正则、PSEC_SUGGEST 7 个建议标题、PSEC_COLORS 10 个配色、psec 序号、splitPersona、joinPersona、autoRows）；AvatarCard 被 persona.js 引用，格式库 6 个符号被 persona.js、personaSection.js、titleFilter.js 引用；锁：client-build；拆法：格式库（约 25 行）移入 client-utils 的人格分节编解码，AvatarCard 只留 UI（40→15 行），personaSection/titleFilter 不再从卡片文件取正则与配色 |
 | `client/parts/backup.js` | client-part | client | 137 | 0 | 0 | 保留 | client-pages | 106 行；备份与恢复页（导入/导出、备份历史、远端文件列表、deferredSessions 提示），自带 call（第 18 行 raw fetch + x-aurabot-backup 头）、after、1 秒轮询；被 wizard.js 的 TAB_CONTENT.backup 引用；锁：client-build.test.js 断言 function Backup({ toast }) 与「备份：打包数据目录」文案 + client-build.test.js 逐个片段校验函数名已拼进 client.js，并断言 parts 数量 ≥100；重复实现：call/after/轮询与 remoteBackup.js 第 20/21/19 行逐字重复，应抽 useBackupJob（见 client-utils 条目），本文件可省约 5 行 |
 | `client/parts/breezeQuota.js` | client-part | client | 29 | 0 | 0 | 保留 | client-components | 29 行；Breeze 额度卡（查询、领取、下次刷新时间）；被 voice.js 引用；锁：client-build |
@@ -104,6 +104,7 @@
 | `client/parts/noticeWorkspaces.js` | client-part | client | 23 | 0 | 0 | 保留 | client-components | 23 行；DSH 授权与通知卡（审批通知、工作区、QQ 内审批开关）；被 access.js 引用；锁：client-build |
 | `client/parts/oneBotFields.js` | client-part | client | 9 | 0 | 0 | 保留 | client-components | 9 行；OneBot 四个字段（WS 地址/WS 令牌/HTTP 地址/HTTP 令牌）；被 connect.js 与 wizard.js 两处复用；锁：client-build；fan-in 2，删除测试不通过，保留 |
 | `client/parts/overview.js` | client-part | client | 168 | 0 | 0 | 保留 | client-pages | 155 行；概览页（连接/正式模式/聊天模型/生图/语音/接收能力/转发/合并/token 用量与花费/调试对话/最近日志/更新说明），依赖 10 个片段；被 wizard.js 的 TAB_CONTENT.overview 引用；锁：panel-mind.test.js「概览以运行状态为标题」断言 6 段文案与「平平常常|57」不出现；offpeak 相关文案不在本文件；client-build |
+| `client/parts/pageModel.js` | client-part | client | 27 | 0 | 0 | 保留 | client-shell | 27 行纯函数 buildPageModel({mods,tabs,tab,draft,cfg,dirty})：算出 customUi（哪些扩展面板算数）、embeddedModules（声明了页面且该页可用的面板）、extTabs（没声明页面的进扩展组）、groups（NAV_GROUPS 按可用页签过滤）、current/group/body（正文组件取 TAB_CONTENT 或 ExtPage）、tabDirty（按 TAB_KEYS 与 ext 逐键比较）。被 test/client-page-model.test.js 4 条覆盖：挂载与扩展组、builtin/user 判定、正文选择与回落、脏标记四种情形。 |
 | `client/parts/PageNav.js` | client-part | client | 10 | 0 | 0 | 保留 | client-shell | 10 行；一组页签的折叠容器（nav/div + inert + aria-current + 未保存红点），依赖 navigation.js 的 pageNavId/unsavedDot；被 WorkspaceNav.js 与 aurabotPage.js 引用；锁：panel-mind.test.js「点击当前侧栏分组只切换展开状态」断言 children[0].props.inert 与 aria-current=page；client-build |
 | `client/parts/paintCell.js` | client-part | client | 10 | 0 | 0 | 合并 | client-components | 10 行；单张画作的缩略单元（img + 提示词 + 时间）；只被 paintGallery.js 引用、无其他导出、无共享常量；锁：client-build；并入 paintGallery.js：删除测试通过（删掉只是把 10 行贴回唯一调用点），估算省 0 行、少 1 个文件边界；与 paintGallery 一起改更不易漏改 toast 契约；注意：5 个 merge 全部执行后片段数 104→99，必须同步把 test/client-build.test.js 第 15 行的 parts ≥100 断言改成 ≥95（这是契约变更，要和本批一起提交） |
 | `client/parts/paintGallery.js` | client-part | client | 30 | 0 | 0 | 保留 | client-components | 30 行；「她的画作」卡（列表、单张删除、打开文件夹、刷新）；被 imageGen.js 引用；锁：paintings.test.js 断言 function PaintGallery({ draft, setDraft, toast }) 签名，并断言 const del = async (file) => 之后 400 字符内出现 load()；client-build |
@@ -863,6 +864,7 @@
 | `test/client-build.test.js` | test | test | — | 0 | 0 | 保留 | test | 测试文件：验证依据是全量运行（node --test "test/**/*.test.js"）；本行由 scripts/repo-inventory.mjs 自动生成。 |
 | `test/client-css.test.js` | test | test | — | 0 | 0 | 保留 | test | 测试文件：验证依据是全量运行（node --test "test/**/*.test.js"）；本行由 scripts/repo-inventory.mjs 自动生成。 |
 | `test/client-form-kit.test.js` | test | test | — | 0 | 0 | 保留 | test | 测试文件：验证依据是全量运行（node --test "test/**/*.test.js"）；本行由 scripts/repo-inventory.mjs 自动生成。 |
+| `test/client-page-model.test.js` | test | test | — | 0 | 0 | 保留 | test | 测试文件：验证依据是全量运行（node --test "test/**/*.test.js"）；本行由 scripts/repo-inventory.mjs 自动生成。 |
 | `test/client-tokens.test.js` | test | test | — | 0 | 0 | 保留 | client-panel | 4 条守卫：颜色字面量只准在 0tokens.js；浅色与深色的正文/次要文字对比度 ≥4.5:1、强调/状态色 ≥3:1；深色不得新增 token 名。 |
 | `test/codex-auth-lifecycle.test.js` | test | test | — | 0 | 0 | 保留 | test | 测试文件：验证依据是全量运行（node --test "test/**/*.test.js"）；本行由 scripts/repo-inventory.mjs 自动生成。 |
 | `test/codex-image.test.js` | test | test | — | 0 | 0 | 保留 | test | 测试文件：验证依据是全量运行（node --test "test/**/*.test.js"）；本行由 scripts/repo-inventory.mjs 自动生成。 |

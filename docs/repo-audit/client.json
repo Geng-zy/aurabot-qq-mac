@@ -80,8 +80,8 @@
     "path": "client/parts/aurabotPage.js",
     "area": "client",
     "owner": "client-shell",
-    "verdict": "split",
-    "evidence": "195 行；应用外壳：9 个 useState + 6 个 useRef + 1 个 useMemo(dirty) + 4 个 useEffect（tab/toast/draft/dirty/saving/writeLock/stateRevision/scrollRef）、reload 5 秒轮询、save 写锁与 revision 竞态、toast 文案分级（/失败|出错|没成功/ 判定 err）、go/jump 的锚点展开、TAB/扩展页装配与整页布局；被 apply.js 注册为 main；锁：ui-navigation.test.js 断言 go() 里有 id === 'character' → selfmind；client-build；拆法：把 st/draft/reload/save/dirty/toast/jump 收进 usePanel()（新 client-hooks），外壳只留布局，预估 195→110 行，省约 85 行（同时让 46 个片段用到的 toast 有单一来源）"
+    "verdict": "keep",
+    "evidence": "2026-11-29 R1 第四刀：213 → 193 行。把「页面模型」（哪些自定义面板可见、挂到哪一页、扩展页签、分组、当前页与正文组件、按页脏标记）抽成纯函数 client/parts/pageModel.js（27 行），页面壳只留 hooks / save / 事件 / 渲染树。剩下的部分（toast 与保存流程）与组件状态耦合太紧，本刀不动。新函数由 test/client-page-model.test.js 4 条直接断言（不启 React）。"
   },
   {
     "path": "client/parts/avatarCard.js",
@@ -1027,5 +1027,12 @@
     "owner": "client-shell",
     "verdict": "keep",
     "evidence": "18 行面板路由元数据：TAB_CONTENT（28 页 id → 组件）、TAB_KEYS（每页关心哪些配置键，用于未保存提示）、moduleSearchText（模块搜索文本拼装）。文件名 `zz` 前缀让它在构建时排最后 —— 它在模块求值期就要引用 Overview/MindNow 等组件，必须晚于所有页面片段。从 wizard.js 尾部搬出（那里与向导无关）。"
+  },
+  {
+    "path": "client/parts/pageModel.js",
+    "area": "client",
+    "owner": "client-shell",
+    "verdict": "keep",
+    "evidence": "27 行纯函数 buildPageModel({mods,tabs,tab,draft,cfg,dirty})：算出 customUi（哪些扩展面板算数）、embeddedModules（声明了页面且该页可用的面板）、extTabs（没声明页面的进扩展组）、groups（NAV_GROUPS 按可用页签过滤）、current/group/body（正文组件取 TAB_CONTENT 或 ExtPage）、tabDirty（按 TAB_KEYS 与 ext 逐键比较）。被 test/client-page-model.test.js 4 条覆盖：挂载与扩展组、builtin/user 判定、正文选择与回落、脏标记四种情形。"
   }
 ]

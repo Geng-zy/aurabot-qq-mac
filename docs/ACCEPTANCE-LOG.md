@@ -5004,3 +5004,31 @@ Mini 回滚点 ~/aurabot-release-backups/20261129-142552；1.7.25 于 14:25:57 �
 tag v1.7.25；dsh-aurabot-qq-1.7.25.tgz 19,756,841 字节
      sha256 6e5a30d01de802efda668ae4149567f00f9c5fc528ffb94be0fd9e1f0c5666e2
 ```
+
+---
+
+## 重构：面板页面模型抽成纯函数（1.7.26，验收 R1 第四刀）
+
+| 文件 | 行数 | 内容 |
+|---|---|---|
+| `client/parts/aurabotPage.js` | 213 → **193** | 只留 hooks、save、事件与渲染树 |
+| `client/parts/pageModel.js`（新） | **27** | `buildPageModel({mods,tabs,tab,draft,cfg,dirty})`：customUi（哪些扩展面板算数）、embeddedModules（声明了页面且该页可用）、extTabs（没声明页面的进扩展组）、groups（NAV_GROUPS 按可用页签过滤）、current/group/body（`TAB_CONTENT` 或 `ExtPage`）、tabDirty（按 `TAB_KEYS` 与 `ext` 逐键比较） |
+
+**新增 4 条不启 React 的断言**（`test/client-page-model.test.js`）：挂载与扩展组归属、builtin/user 面板判定、正文选择与未知页签回落、脏标记四种情形（含扩展页按整块 `ext` 比较、dirty=false 恒假）。
+
+写测试时撞到两个真实约束，并把测试改成符合实现而不是反过来：
+
+```text
+1) moduleSearchText 只拼 description + settings.label —— 不含 name（原以为含 name）
+2) vm 里造出的数组属另一个 realm，deepStrictEqual 因原型不同判不等 → 先摊平到本 realm
+```
+
+**验证**
+
+```text
+ui-navigation + panel-* 22 条全绿 · 全量 1782 条（+4）· ui-shot 28 页 + 29 页 × 3 态 + 深浅色 + 窄屏全绿
+语法 684 文件 · oxlint 0 error · 清单 493 文件（+1）/ 0 待审
+Mini 回滚点 ~/aurabot-release-backups/20261129-185402；1.7.26 于 18:54:08 启动，state version=1.7.26
+tag v1.7.26；dsh-aurabot-qq-1.7.26.tgz 19,757,395 字节
+     sha256 41e70119d006673b61868cc50f2dfd031859fe97886ad7013b579e1ce3424655
+```

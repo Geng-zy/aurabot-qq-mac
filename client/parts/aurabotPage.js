@@ -153,27 +153,7 @@
 
       const mods = st.modules || []
       const tabs = visibleTabs(st)
-      // 兼容声明了目标页面的扩展。未声明或目标当前不可用的面板在「扩展」里可达。
-      const tabOf = (m) => m.tab === 'persona' || m.tab === 'character' ? 'selfmind' : m.tab
-      const hasBuiltinPage = (id) => TABS.some((t) => t.id === id || t.modules?.includes(id))
-      const customUi = mods.filter((m) => !hasBuiltinPage(m.id) && (m.running === 'user' && !m.builtin
-        ? Boolean((m.settings || []).length || m.panel)
-        : m.running === 'builtin' && Boolean(m.panel)))
-      const embedded = (m) => tabs.some((t) => t.id === tabOf(m))
-      const embeddedModules = Object.groupBy(customUi.filter(embedded), tabOf)
-      const extTabs = customUi.filter((m) => !embedded(m))
-        .map((m) => ({ id: 'ext:' + m.id, label: m.name, ext: m.id, group: 'extensions', search: moduleSearchText(m) }))
-      const groups = NAV_GROUPS.map((g) => ({ ...g, pages: [...tabs, ...extTabs].filter((t) => t.group === g.id) }))
-      const current = [...tabs, ...extTabs].find((t) => t.id === tab) || tabs[0]
-      const group = groups.find((g) => g.id === current.group)
-      const body = current.ext ? ExtPage : TAB_CONTENT[current.id]
-      const tabDirty = (id) => {
-        if (!dirty) return false
-        const differs = (a, b) => JSON.stringify(a) !== JSON.stringify(b)
-        if (id.startsWith('ext:')) return differs(draft.ext?.[id.slice(4)], cfg.ext?.[id.slice(4)])
-        return (TAB_KEYS[id] || []).some((k) => differs(getPath(draft, k), getPath(cfg, k)))
-          || customUi.some((m) => tabOf(m) === id && differs(draft.ext?.[m.id], cfg.ext?.[m.id]))
-      }
+      const { embeddedModules, groups, current, group, body, tabDirty } = buildPageModel({ mods, tabs, tab, draft, cfg, dirty })
       if (showWizard) {
         return h('div', { className: 'ab-root', ref: scrollRef }, h('div', { className: 'ab-standalone' },
           h(Wizard, { st, draft, setDraft, save, toast, reload, onClose: () => setWizardOpen(false) }),
