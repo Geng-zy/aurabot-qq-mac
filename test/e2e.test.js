@@ -13,14 +13,17 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 // 等待条件成立的上限。原来 8 秒，是在「机器空闲」假设下定的：全量套件满载时，
 // 真实定时器（sleep、退避、flush）会被拖慢，8 秒偶尔不够用，表现为这条用例间歇失败。
 // 放宽到 20 秒只是去掉这个时间假设——条件本身仍然必须成立，等不到照样失败。
-async function until(fn, ms = 20000, describe = null) {
+// 2 核 runner 上真实定时器（spawn 子进程、写图、退避重试）会被拖慢：20s 曾经连续三次假红
+// （20001ms / 21551ms / 20941ms，都是 macOS 与本地通过、只有 ubuntu 超时）。上限放到 45s，
+// 单测总超时仍是 120s；条件本身不变，等不到照样失败，失败信息里带上等了多少秒。
+async function until(fn, ms = 45000, describe = null) {
   const t = Date.now()
   while (Date.now() - t < ms) {
     const v = await fn()
     if (v) return v
     await sleep(50)
   }
-  throw new Error(describe ? describe() : '等不到条件成立')
+  throw new Error(describe ? describe() : `等不到条件成立（已等 ${Math.round(ms / 1000)}s）`)
 }
 
 function fakePng(w, h, salt = 0) {
