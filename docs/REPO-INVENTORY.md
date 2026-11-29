@@ -4,7 +4,7 @@
 事实（行数、依赖、被依赖、测试引用）来自 `git ls-files` + 源码解析；结论来自 `docs/repo-audit/*.json`。
 口径见 [REFACTOR-PLAN.md](REFACTOR-PLAN.md)；宿主兼容判定见 [HOST-COMPAT.md](HOST-COMPAT.md)。
 
-纳入清单的文件：**1028**（受版本控制 + 未提交的新文件）；其中自有代码（src / client 片段 / 脚本）**498**。
+纳入清单的文件：**1023**（受版本控制 + 未提交的新文件）；其中自有代码（src / client 片段 / 脚本）**493**。
 
 | 结论 | 文件数 |
 |---|---|
@@ -12,7 +12,7 @@
 | 待审 | 214 |
 | 保留·补文档 | 40 |
 | 保留·生成物 | 39 |
-| 合并 | 23 |
+| 合并 | 18 |
 | 拆分 | 11 |
 | 第三方 | 7 |
 
@@ -27,7 +27,7 @@
 | `assets/panel-sea.jpg` | asset | assets | — | 0 | 0 | 保留 | asset | 位图 148399 字节；被 src/features/avatar-routes.js:20 读作面板背景（`join(root, 'assets', 'panel-sea.jpg')`，路由 /panel/sea），属运行时资产 |
 | `assets/platform-architecture.svg` | asset | assets | 43 | 0 | 0 | 保留 | asset | 43 行 SVG / 4381 字节；README.md:21 与 README_EN.md:21 用作「平台架构」示意图 |
 | `assets/platform-banner.svg` | asset | assets | 57 | 0 | 0 | 保留 | asset | 57 行 SVG / 3770 字节；README.md:3 与 README_EN.md:3 的页首 banner |
-| `CHANGELOG.md` | config | root | 3032 | 0 | 0 | 保留 | repo | 随发布更新（行数见清单「行」列）：顶部 `## 1.6.31`（L5）的修复条目对应工作区未提交的 src/voice/duration.js + src/voice/tts.js + src/chat/voice-file.js；L10「全量 1572 个测试通过（新增 10 个音频时长/空音频用例）」与本次实测 `ℹ tests 1572 / pass 1572` 一致；上一条 1.6.30 记的是 1562（L17） |
+| `CHANGELOG.md` | config | root | 3044 | 0 | 0 | 保留 | repo | 随发布更新（行数见清单「行」列）：顶部 `## 1.6.31`（L5）的修复条目对应工作区未提交的 src/voice/duration.js + src/voice/tts.js + src/chat/voice-file.js；L10「全量 1572 个测试通过（新增 10 个音频时长/空音频用例）」与本次实测 `ℹ tests 1572 / pass 1572` 一致；上一条 1.6.30 记的是 1562（L17） |
 | `client/client.js` | client-build | client | 6431 | 0 | 0 | 保留·生成物 | client-shell | 随发布更新（行数见清单「行」列）：由 scripts/build-client.mjs 第 7–12 行读取 client.template.js 与 client/parts/*.js（按文件名排序）拼接产出，client/README.md 第 12 行要求必须提交；锁：client-build.test.js 逐个片段校验函数名已拼进 client.js，并断言 parts 数量 ≥100，并断言产物无未展开的 @include；手改会在下次 npm run build:client 被覆盖，唯一修法是改片段再重建；本文件不进 104 片段的分组讨论 |
 | `client/client.template.js` | client-template | client | 51 | 0 | 2 | 保留 | client-shell | 2026-11-29 R1 第一刀：原本 280 行里 145 行是空行、89 行是常量与小工具；现在模板只留 loader 头 + `@include parts` + `__panelTest`/`apply`/`inject`/`AurabotPage`/`WhaleIcon` 导出（51 行），常量与共享小工具搬到 client/parts/00util.js（88 行，文件名排序在最前，先于 0tokens.js 与所有页面片段）。等价性用「新旧 client.js 去空行去缩进后的行多重集」比对：旧行全在新包里，仅多一行指路注释；再跑 client/panel/ui 测试 32 条 + 全量 1778 条 + ui-shot（28 页 + 29 页 × 3 态）全绿。 |
 | `client/parts/00util.js` | client-part | client | 88 | 0 | 0 | 保留 | client-panel | 88 行：面板脚本的常量与共享小工具（inject/PANEL_ID/API/两个仓库地址、get/post/clipboard、clone/setPath/getPath、fmtTokens/fmtCost、chatLabel、北京时间与下次变化、pct、REACT_MOOD_BANDS、cx、变调 pitch*、timeAgo）。从 client.template.js 搬出来，构建时按文件名排序最先拼接，所以任何页面片段在模块求值期使用这些符号都安全；有 test/client-build.test.js 与全量面板测试兜底。 |
@@ -38,7 +38,6 @@
 | `client/parts/appearanceCard.js` | client-part | client | 46 | 0 | 0 | 保留 | client-components | 46 行；她的形象卡（上传参考图 raw fetch、AI 写描述、描述文本域），依赖 Btn/Card/Row/Empty；被 imageGen.js 引用；锁：client-build |
 | `client/parts/apply.js` | client-part | client | 20 | 0 | 0 | 保留 | client-shell | 14 行；DSH 插件入口：slots.inject('main') 注册 AurabotPage、slots.inject('sidebar.panellist') 注册 WhaleIcon（order 20），缺 primitives 时注册 MissingPrimitivesPage；被 client.template.js 的 exports.apply 引用；锁：primitives-guard.test.js 断言 apply 后恰好注册 2 个 slot 且主面板渲染出「DSH UI primitives」「0.2.2-rc.3」；client-build |
 | `client/parts/asr.js` | client-part | client | 49 | 0 | 0 | 保留 | client-pages | 36 行；语音识别页（开关、API Key、模型选择、AsrStatus 下载态）；被 wizard.js 的 TAB_CONTENT.asr 引用；锁：client-build。2026-11-29 R1 第八刀：已并入原 asrStatus.js（语音识别模型状态与「下载识别模型」按钮），现在 phase 文案只有一处。 |
-| `client/parts/asrStatus.js` | client-part | client | — | 0 | 0 | 合并 | client-components | 2026-11-29 R1 第八刀已执行合并：12 行整段贴回唯一调用点 client/parts/asr.js（只有它引用，无其他导出），源文件已删除；合并后片段数 121 → 116，test/client-build.test.js 的片段下限契约由 ≥100 调到 ≥95。等价性：新旧 client.js 行多重集旧独有 0、新独有 5 行（每条合并加的说明注释）。 |
 | `client/parts/audience.js` | client-part | client | 9 | 0 | 0 | 保留 | client-panel | 9 行：「谁可见」的 5 个选项与文案（所有人/好友/部分可见/部分不可见/仅自己），与 QQ 空间自身的 ugc_right 对齐。表情单元、空间日记页与日记可见范围控件三处共用，原寄住在 stickerCell.js。 |
 | `client/parts/aurabotPage.js` | client-part | client | 193 | 0 | 0 | 保留 | client-shell | 2026-11-29 R1 第四刀：213 → 193 行。把「页面模型」（哪些自定义面板可见、挂到哪一页、扩展页签、分组、当前页与正文组件、按页脏标记）抽成纯函数 client/parts/pageModel.js（27 行），页面壳只留 hooks / save / 事件 / 渲染树。剩下的部分（toast 与保存流程）与组件状态耦合太紧，本刀不动。新函数由 test/client-page-model.test.js 4 条直接断言（不启 React）。 |
 | `client/parts/avatarCard.js` | client-part | client | 16 | 0 | 0 | 保留 | client-components | 2026-11-29 R1 第七刀：41 → 16 行。人格分节格式库（PSEC_HEAD/PSEC_SUGGEST/PSEC_COLORS/psec 序号/splitPersona/joinPersona/autoRows）搬到新 personaFormat.js，被 persona 与 personaSection 使用；本文件只剩头像卡 UI（预览、换一张、恢复默认、同步成 QQ 头像）。 |
@@ -53,7 +52,6 @@
 | `client/parts/choices.js` | client-part | client | 7 | 0 | 0 | 保留 | client-primitives | 2026-11-29 R1 第六刀：8 → 7 行。常量 QFACE_IMG（贴表情图源）只被 faceMapCard 用，已搬过去；本文件只剩卡片式单选（radiogroup + aria-checked），被 access/hostToolPermissions/profilePerms/useField/wizard 5 处引用。 |
 | `client/parts/clientUtils.js` | client-part | client | 4 | 0 | 0 | 保留 | client-shell | 4 行共享小工具：runMode(cfg)（正式/试运行/调试判定，被 overview 与 runControls 用）与 personaDraftKey(id)（人格草稿的 localStorage 键，被 persona 用）。从 featureFinder.js 与 aiButton.js 各搬一行出来，放同一处避免再造「谁都能塞一行常量」的抽屉。 |
 | `client/parts/codexSub.js` | client-part | client | 54 | 0 | 0 | 保留 | client-components | 54 行；Codex 生图账号卡（登录状态、刷新、操作、密码键），依赖 Btn/Row/useField；被 imageGen.js 引用；锁：client-build |
-| `client/parts/commandList.js` | client-part | client | — | 0 | 0 | 合并 | client-components | 2026-11-29 R1 第八刀已执行合并：10 行整段贴回唯一调用点 client/parts/access.js（只有它引用，无其他导出），源文件已删除；合并后片段数 121 → 116，test/client-build.test.js 的片段下限契约由 ≥100 调到 ≥95。等价性：新旧 client.js 行多重集旧独有 0、新独有 5 行（每条合并加的说明注释）。 |
 | `client/parts/confirmInline.js` | client-part | client | 29 | 0 | 0 | 保留 | client-panel | 约 40 行：行内二次确认（危险动作原地展开「确定要…吗」+ 取消/继续，焦点落在继续、Esc 撤回）。取代备份页里的原生 confirm —— 原生弹窗挡整页、带不了细节、Playwright 也断不稳。被 scripts/ui-shot.mjs 的备份流程断言覆盖。 |
 | `client/parts/connect.js` | client-part | client | 74 | 0 | 0 | 保留 | client-pages | 56 行；连接页（连接状态、6 个动作按钮、QQ 网关配置 OneBotFields、工作区与会话维护）；被 wizard.js 的 TAB_CONTENT.connect 引用；锁：client-build |
 | `client/parts/copyText.js` | client-part | client | 4 | 0 | 0 | 保留 | client-panel | 4 行：copy(text, toast, msg) —— 写剪贴板成功后给一句 ok 提示、失败给「复制失败，手动选中复制吧」。被 faceMapCard、moduleRow（两处）、moduleTutorial、modules 共用，此前藏在 modOff.js 里。 |
@@ -76,7 +74,6 @@
 | `client/parts/identity.js` | client-part | client | 11 | 0 | 0 | 保留 | client-pages | 11 行；「人格与自我」入口：Seg 切换 self（MindSelf）/persona（Persona），localStorage 记住模式，jump.section=null-self-persona 时自动切 persona；被 wizard.js 的 TAB_CONTENT.selfmind 引用；锁：ui-navigation.test.js 断言 function Identity( 存在且旧 character 落到 selfmind；client-build |
 | `client/parts/imageFallbacks.js` | client-part | client | 36 | 0 | 0 | 保留 | client-components | 36 行；生图兜底渠道列表（每项 API Key/地址/清空），依赖 Select/Btn/Row；被 imageGen.js 引用；锁：client-build |
 | `client/parts/imageGen.js` | client-part | client | 122 | 0 | 0 | 保留 | client-pages | 117 行；生图页（开关/服务商 Codex 或本地/模型/Key/白名单入口/画作库/形象卡），117 行、12 个依赖；被 wizard.js 的 TAB_CONTENT.imagegen 引用；锁：paintings.test.js 断言 h(PaintGallery, { draft, setDraft, toast }) 渲染时传 toast；client-build |
-| `client/parts/installProgress.js` | client-part | client | — | 0 | 0 | 合并 | client-components | 2026-11-29 R1 第八刀已执行合并：20 行整段贴回唯一调用点 client/parts/song.js（只有它引用，无其他导出），源文件已删除；合并后片段数 121 → 116，test/client-build.test.js 的片段下限契约由 ≥100 调到 ≥95。等价性：新旧 client.js 行多重集旧独有 0、新独有 5 行（每条合并加的说明注释）。 |
 | `client/parts/knowledge.js` | client-part | client | 175 | 0 | 0 | 保留 | client-pages | 166 行；知识库页 6 个职责（列表、预览分页 readSeq 竞态、全文搜索 mark 高亮、导入 md 并解析 scope、写笔记、重命名/删除/移动），10 次 get/post；被 wizard.js 的 TAB_CONTENT.knowledge 引用；锁：client-build；166 行低于 300 行拆分线，页内聚在一个组件，本批只做去重不动边界 |
 | `client/parts/listArea.js` | client-part | client | 31 | 0 | 0 | 保留 | client-primitives | 11 行；列表文本域（行/逗号分隔、失焦归一、外部改动才覆盖），被 useField 的 f.list 引用；锁：client-build |
 | `client/parts/localApi.js` | client-part | client | 61 | 0 | 0 | 拆分 | client-pages | 52 行；本地接口页（ffmpeg 路径、每个 slot 的接管状态、生成模板/信任/试一下、复制给 DSH），同时导出 MOD_STATE 给 moduleRow.js 用；被 wizard.js 的 TAB_CONTENT.local 与 TAB_CONTENT.video 两处引用；锁：module-copy.test.js 断言「复制给 DSH」文案；client-build；拆法：MOD_STATE（10 行）移入 modules 区域的模块状态工具，页面 52→42 行；video/local 两页共用同一组件的现状需要文档化 |
@@ -109,7 +106,6 @@
 | `client/parts/overview.js` | client-part | client | 168 | 0 | 0 | 保留 | client-pages | 155 行；概览页（连接/正式模式/聊天模型/生图/语音/接收能力/转发/合并/token 用量与花费/调试对话/最近日志/更新说明），依赖 10 个片段；被 wizard.js 的 TAB_CONTENT.overview 引用；锁：panel-mind.test.js「概览以运行状态为标题」断言 6 段文案与「平平常常|57」不出现；offpeak 相关文案不在本文件；client-build |
 | `client/parts/pageModel.js` | client-part | client | 27 | 0 | 0 | 保留 | client-shell | 27 行纯函数 buildPageModel({mods,tabs,tab,draft,cfg,dirty})：算出 customUi（哪些扩展面板算数）、embeddedModules（声明了页面且该页可用的面板）、extTabs（没声明页面的进扩展组）、groups（NAV_GROUPS 按可用页签过滤）、current/group/body（正文组件取 TAB_CONTENT 或 ExtPage）、tabDirty（按 TAB_KEYS 与 ext 逐键比较）。被 test/client-page-model.test.js 4 条覆盖：挂载与扩展组、builtin/user 判定、正文选择与回落、脏标记四种情形。 |
 | `client/parts/PageNav.js` | client-part | client | 10 | 0 | 0 | 保留 | client-shell | 10 行；一组页签的折叠容器（nav/div + inert + aria-current + 未保存红点），依赖 navigation.js 的 pageNavId/unsavedDot；被 WorkspaceNav.js 与 aurabotPage.js 引用；锁：panel-mind.test.js「点击当前侧栏分组只切换展开状态」断言 children[0].props.inert 与 aria-current=page；client-build |
-| `client/parts/paintCell.js` | client-part | client | — | 0 | 0 | 合并 | client-components | 2026-11-29 R1 第八刀已执行合并：10 行整段贴回唯一调用点 client/parts/paintGallery.js（只有它引用，无其他导出），源文件已删除；合并后片段数 121 → 116，test/client-build.test.js 的片段下限契约由 ≥100 调到 ≥95。等价性：新旧 client.js 行多重集旧独有 0、新独有 5 行（每条合并加的说明注释）。 |
 | `client/parts/paintGallery.js` | client-part | client | 41 | 0 | 0 | 保留 | client-components | 30 行；「她的画作」卡（列表、单张删除、打开文件夹、刷新）；被 imageGen.js 引用；锁：paintings.test.js 断言 function PaintGallery({ draft, setDraft, toast }) 签名，并断言 const del = async (file) => 之后 400 字符内出现 load()；client-build。2026-11-29 R1 第八刀：已并入原 paintCell.js（单张画作缩略单元）。 |
 | `client/parts/panelSandboxHtml.js` | client-part | client | 36 | 0 | 0 | 保留·补文档 | client-shell | 36 行；生成 iframe 的 srcdoc（第 33 行内联 <style> + postMessage shim + token 校验），是全仓唯一不在 styles.js 里的样式片段；被 extPanel.js 引用；锁：client-build；缺文档：sandbox 属性、token 生命周期、可用 postMessage 字段没有契约文档，补进扩展面板文档后再谈收敛 |
 | `client/parts/persona.js` | client-part | client | 123 | 0 | 0 | 保留 | client-components | 122 行；人格卡编辑（分节、润色对比、保存/恢复草稿、版本、头像），12 个依赖；被 identity.js 引用；锁：client-build |
@@ -146,7 +142,6 @@
 | `client/parts/useStyle.js` | client-part | client | 18 | 0 | 0 | 保留 | client-hooks | 18 行；样式注入 hook（旧无主 style 先删、按 plugin 标记复用、textContent=CSS），18 行；被 aurabotPage.js 引用；锁：client-build；与 styles.js 的 CSS 常量构成唯一注入点 |
 | `client/parts/voice.js` | client-part | client | 141 | 0 | 0 | 保留 | client-pages | 119 行；语音合成页（音色选择、Edge/Breeze 双后端、音调滑条、试听、RVC 变声入口），9 个依赖、31 处 Row；被 wizard.js 的 TAB_CONTENT.voice 引用；锁：client-build。2026-11-29 R1 第八刀：已并入原 voiceSongModel.js（语音条变声 RVC 卡）。 |
 | `client/parts/voiceImport.js` | client-part | client | 68 | 0 | 0 | 拆分 | client-components | 66 行；音色导入卡（克隆/上传/删除、raw fetch 上传）；同时导出 fmtBytes/fmtDur 两个格式化器，被 installProgress.js 引用；被 song.js 引用；锁：client-build；拆法：fmtBytes/fmtDur（约 4 行）移入 client-utils 的格式化工具，installProgress 与 voiceImport 的跨文件依赖消失，预估 66→62 行 |
-| `client/parts/voiceSongModel.js` | client-part | client | — | 0 | 0 | 合并 | client-components | 2026-11-29 R1 第八刀已执行合并：14 行整段贴回唯一调用点 client/parts/voice.js（只有它引用，无其他导出），源文件已删除；合并后片段数 121 → 116，test/client-build.test.js 的片段下限契约由 ≥100 调到 ≥95。等价性：新旧 client.js 行多重集旧独有 0、新独有 5 行（每条合并加的说明注释）。 |
 | `client/parts/whaleIcon.js` | client-part | client | 10 | 0 | 0 | 保留 | client-primitives | 10 行；鲸鱼图标 SVG；被 WorkspaceNav.js 与 apply.js（侧栏图标）引用；锁：client-build |
 | `client/parts/wizard.js` | client-part | client | 72 | 0 | 0 | 保留 | client-shell | 2026-11-29 R1 第三刀：原 87 行里尾部 18 行其实是**面板路由元数据**（TAB_CONTENT / TAB_KEYS / moduleSearchText），与向导无关，已搬到 client/parts/zzTabMeta.js。现在 wizard.js 70 行只放向导本身：4 步步骤表驱动 （QQ 号 → 接网关 → 核对机器人号 → 上线方式）、localStorage 记住步号、QQ 号正则校验、「使用现有连接」与「完成」两条收尾路径。等价性：新旧 client.js 行多重集只差注释（旧独有 1 行、新独有 3 行注释）。 |
 | `client/parts/WorkspaceNav.js` | client-part | client | 22 | 0 | 0 | 保留 | client-shell | 22 行；左侧工作区导航（品牌按钮/分组按钮/折叠页签/版本号），依赖 WhaleIcon、PageNav、navigation 的 navIcon/pageNavId/unsavedDot；被 aurabotPage.js 引用；锁：panel-mind.test.js 断言分组按钮 aria-expanded=true/false、aria-current=true 和 toggleGroup 调用顺序；client-build |

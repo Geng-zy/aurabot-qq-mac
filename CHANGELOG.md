@@ -2,6 +2,18 @@
 
 1.2.1 起为 macOS 分支的版本记录。1.2.0 及以前的条目是沿用的上游历史，供查阅来源和旧版本变动。
 
+## 1.7.32
+
+### 修复：1.7.31 的清单里还列着已删除的 5 个片段
+
+- 现象：1.7.31 的 CI 两个平台都在 `Inventory artifact is up to date` 红：清单里仍列着
+  `asrStatus.js` / `commandList.js` / `installProgress.js` / `paintCell.js` / `voiceSongModel.js`（「合并 23」应为 18）。
+- 根因：我在**删除文件之后、`git add` 之前**跑了 `repo-inventory --write`。清单基于 `git ls-files`（索引）生成，
+  那时 5 个片段还在索引里，于是被照旧列出；提交后索引更新，CI 再生成就少了 5 行 → 判过期。
+- 修复：按正确顺序重生成 —— **先 `git add -A`（让删除进索引）→ 再 `npm run inventory` → 再提交**。
+  这条顺序写进本段，避免下次再踩。
+- 回归：1783 个测试通过；语法 684 文件；oxlint 0 error；清单「合并」由 23 修正为 18，待审 0。
+
 ## 1.7.31
 
 ### 重构：五个「只被一个文件引用」的片段合并回调用点（验收 R1 第八刀）

@@ -70,13 +70,6 @@
     "evidence": "36 行；语音识别页（开关、API Key、模型选择、AsrStatus 下载态）；被 wizard.js 的 TAB_CONTENT.asr 引用；锁：client-build。2026-11-29 R1 第八刀：已并入原 asrStatus.js（语音识别模型状态与「下载识别模型」按钮），现在 phase 文案只有一处。"
   },
   {
-    "path": "client/parts/asrStatus.js",
-    "area": "client",
-    "owner": "client-components",
-    "verdict": "merge",
-    "evidence": "2026-11-29 R1 第八刀已执行合并：12 行整段贴回唯一调用点 client/parts/asr.js（只有它引用，无其他导出），源文件已删除；合并后片段数 121 → 116，test/client-build.test.js 的片段下限契约由 ≥100 调到 ≥95。等价性：新旧 client.js 行多重集旧独有 0、新独有 5 行（每条合并加的说明注释）。"
-  },
-  {
     "path": "client/parts/aurabotPage.js",
     "area": "client",
     "owner": "client-shell",
@@ -159,13 +152,6 @@
     "owner": "client-components",
     "verdict": "keep",
     "evidence": "54 行；Codex 生图账号卡（登录状态、刷新、操作、密码键），依赖 Btn/Row/useField；被 imageGen.js 引用；锁：client-build"
-  },
-  {
-    "path": "client/parts/commandList.js",
-    "area": "client",
-    "owner": "client-components",
-    "verdict": "merge",
-    "evidence": "2026-11-29 R1 第八刀已执行合并：10 行整段贴回唯一调用点 client/parts/access.js（只有它引用，无其他导出），源文件已删除；合并后片段数 121 → 116，test/client-build.test.js 的片段下限契约由 ≥100 调到 ≥95。等价性：新旧 client.js 行多重集旧独有 0、新独有 5 行（每条合并加的说明注释）。"
   },
   {
     "path": "client/parts/connect.js",
@@ -299,13 +285,6 @@
     "owner": "client-pages",
     "verdict": "keep",
     "evidence": "117 行；生图页（开关/服务商 Codex 或本地/模型/Key/白名单入口/画作库/形象卡），117 行、12 个依赖；被 wizard.js 的 TAB_CONTENT.imagegen 引用；锁：paintings.test.js 断言 h(PaintGallery, { draft, setDraft, toast }) 渲染时传 toast；client-build"
-  },
-  {
-    "path": "client/parts/installProgress.js",
-    "area": "client",
-    "owner": "client-components",
-    "verdict": "merge",
-    "evidence": "2026-11-29 R1 第八刀已执行合并：20 行整段贴回唯一调用点 client/parts/song.js（只有它引用，无其他导出），源文件已删除；合并后片段数 121 → 116，test/client-build.test.js 的片段下限契约由 ≥100 调到 ≥95。等价性：新旧 client.js 行多重集旧独有 0、新独有 5 行（每条合并加的说明注释）。"
   },
   {
     "path": "client/parts/knowledge.js",
@@ -502,13 +481,6 @@
     "owner": "client-pages",
     "verdict": "keep",
     "evidence": "155 行；概览页（连接/正式模式/聊天模型/生图/语音/接收能力/转发/合并/token 用量与花费/调试对话/最近日志/更新说明），依赖 10 个片段；被 wizard.js 的 TAB_CONTENT.overview 引用；锁：panel-mind.test.js「概览以运行状态为标题」断言 6 段文案与「平平常常|57」不出现；offpeak 相关文案不在本文件；client-build"
-  },
-  {
-    "path": "client/parts/paintCell.js",
-    "area": "client",
-    "owner": "client-components",
-    "verdict": "merge",
-    "evidence": "2026-11-29 R1 第八刀已执行合并：10 行整段贴回唯一调用点 client/parts/paintGallery.js（只有它引用，无其他导出），源文件已删除；合并后片段数 121 → 116，test/client-build.test.js 的片段下限契约由 ≥100 调到 ≥95。等价性：新旧 client.js 行多重集旧独有 0、新独有 5 行（每条合并加的说明注释）。"
   },
   {
     "path": "client/parts/paintGallery.js",
@@ -719,13 +691,6 @@
     "owner": "client-components",
     "verdict": "split",
     "evidence": "66 行；音色导入卡（克隆/上传/删除、raw fetch 上传）；同时导出 fmtBytes/fmtDur 两个格式化器，被 installProgress.js 引用；被 song.js 引用；锁：client-build；拆法：fmtBytes/fmtDur（约 4 行）移入 client-utils 的格式化工具，installProgress 与 voiceImport 的跨文件依赖消失，预估 66→62 行"
-  },
-  {
-    "path": "client/parts/voiceSongModel.js",
-    "area": "client",
-    "owner": "client-components",
-    "verdict": "merge",
-    "evidence": "2026-11-29 R1 第八刀已执行合并：14 行整段贴回唯一调用点 client/parts/voice.js（只有它引用，无其他导出），源文件已删除；合并后片段数 121 → 116，test/client-build.test.js 的片段下限契约由 ≥100 调到 ≥95。等价性：新旧 client.js 行多重集旧独有 0、新独有 5 行（每条合并加的说明注释）。"
   },
   {
     "path": "client/parts/whaleIcon.js",
