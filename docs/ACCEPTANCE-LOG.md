@@ -5742,3 +5742,29 @@ BUDGET / NO_MODEL 与「没有模型」同一套兜底
 `141c2f7`：ubuntu 全量 ✓、ui-smoke ✓、macOS 再次 cancelled（步骤未启动，当日第 6 次）。
 按上一段写好的处置规则，**不再重跑**（每次重跑约 20 分钟且仍被取消）；macOS 侧结论由本地 macOS 全量（1816 通过）提供。
 等 CI 三个选项定下来再动工作流。
+
+---
+
+## 测试：core 的 logger 与 module-code 补上 17 条（T4，2026-12-01）
+
+新增 `test/core-logger-module-code.test.js`：
+
+| 模块 | 条数 | 钉住的行为 |
+|---|---|---|
+| `core/logger.js` | 5 | 按天落盘格式 `日期 时间 [级别] [区域] 正文`；环形上限 **500**；级别/区域筛选；**先脱敏再落盘**（密钥不落盘）；按保留天数清理过期文件；转发给 DSH logger 但 debug 不转 |
+| `core/module-code.js` | 12 | `rewriteImports`：相对路径→`__lib`、`keep` 保留、动态 `import`/`new URL` 指回插件目录、`as` 别名、无改动时不插前缀；`scopeCoreForModule`：hub 转发且 this 绑定、**原始 `subagentFor` 不下发**、`runSubagentTurn` 换成固定模块 id 的包装、控制面隐藏、`getPrototypeOf → null`、`getConfig` 只读快照、无 hub 返回空；`lazyProxy`；`deepMerge`（递归/数组替换/危险键） |
+
+**写测试时纠正的 2 处错误期望**（改测试，不改实现）：
+
+```text
+1) scopeCoreForModule 里 subagentFor 其实被跳过（拿不到），runSubagentTurn 是被替换而非删除 —— 我原先两条都写反了
+2) 环形缓冲：默认 recent(500) 会把「没裁剪」也盖住 → 改用 recent(9999) 才能看出环的真实容量
+```
+
+**变异验证 7/7 被杀**：logger 不脱敏、不删过期文件、环形不裁剪（第 2 条修正后才被杀）、scope 不藏 `modules`、
+scope 不掐原型、`deepMerge` 不挡 `__proto__`、`rewriteImports` 不改动态 import。
+
+```text
+全量 1833 passed / 0 failed（+17）· 语法 688 文件 · 该文件 oxlint 0 error · 清单 495 文件 / 0 待审
+仅 test/ + 审计 + 清单，src/ 无改动 → 不发版
+```

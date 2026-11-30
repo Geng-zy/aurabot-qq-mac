@@ -60,7 +60,7 @@
     "area": "core",
     "owner": "core-base",
     "verdict": "keepDoc",
-    "evidence": "76 行；内部依赖 2 个（./store.js:5、./redact.js:6）；仅被 src/host.js:18 引用（host.js:92 实例化）；grep 'createLogger' test/ 为 0 命中，无测试。补文档：面板日志视图依赖的 recent(limit, filter) 语义（59-63 行，按 level 序号过滤 + area 精确匹配 + 环形上限 500）、日志文件按天落盘与 retainDays=14 清理（18-28、40）都没有文字说明"
+    "evidence": "76 行；内部依赖 2 个（./store.js:5、./redact.js:6）；仅被 src/host.js:18 引用（host.js:92 实例化）；grep 'createLogger' test/ 为 0 命中，无测试。补文档：面板日志视图依赖的 recent(limit, filter) 语义（59-63 行，按 level 序号过滤 + area 精确匹配 + 环形上限 500）、日志文件按天落盘与 retainDays=14 清理（18-28、40）都没有文字说明。T4（2026-12-01）补 test/core-logger-module-code.test.js 5 条：按天落盘格式、环形上限 500（用大于容量的 limit 才看得见裁剪）、级别/区域筛选、脱敏、保留天数清理过期文件、转发给 DSH logger 但 debug 不转。"
   },
   {
     "path": "src/core/media.js",
@@ -88,7 +88,7 @@
     "area": "core",
     "owner": "core-modules",
     "verdict": "keep",
-    "evidence": "128 行；0 内部依赖（纯函数：rewriteImports/scopeCoreForModule/lazyProxy/deepMerge）；被 src/core/modules.js:22（再导出）、src/core/module-api.js:4、src/core/module-registry.js:5 引用。覆盖情况：scopeCoreForModule 由 test/subagent-delegation.test.js:169 直接覆盖（#177 原型链掐断断言，184 行），rewriteImports 经 src/core/module-registry.js:119 fork 由 test/modules.test.js 的「复制内置模块」用例间接覆盖，lazyProxy 无测试（仅 src/core/module-api.js:68 api.lazy 使用）。deepMerge 与 src/core/config.js:264 的第二份实现并存，去重时以本文件为基座"
+    "evidence": "128 行；0 内部依赖（纯函数：rewriteImports/scopeCoreForModule/lazyProxy/deepMerge）；被 src/core/modules.js:22（再导出）、src/core/module-api.js:4、src/core/module-registry.js:5 引用。覆盖情况：scopeCoreForModule 由 test/subagent-delegation.test.js:169 直接覆盖（#177 原型链掐断断言，184 行），rewriteImports 经 src/core/module-registry.js:119 fork 由 test/modules.test.js 的「复制内置模块」用例间接覆盖，lazyProxy 无测试（仅 src/core/module-api.js:68 api.lazy 使用）。deepMerge 与 src/core/config.js:264 的第二份实现并存，去重时以本文件为基座。T4（2026-12-01）补 test/core-logger-module-code.test.js 12 条：rewriteImports（相对路径→__lib、keep 保留、动态 import 与 new URL、as 别名、无改动时不插前缀）、scopeCoreForModule（hub 转发与 this 绑定、原始 subagentFor 不下发、runSubagentTurn 换成固定 id 包装、控制面隐藏、getPrototypeOf 为 null、getConfig 只读快照、无 hub 返回空）、lazyProxy、deepMerge（递归/数组替换/危险键）。变异验证 7 个点全部被杀（环形裁剪最初漏网，已加强断言）。"
   },
   {
     "path": "src/core/module-loader.js",

@@ -4,11 +4,11 @@
 事实（行数、依赖、被依赖、测试引用）来自 `git ls-files` + 源码解析；结论来自 `docs/repo-audit/*.json`。
 口径见 [REFACTOR-PLAN.md](REFACTOR-PLAN.md)；宿主兼容判定见 [HOST-COMPAT.md](HOST-COMPAT.md)。
 
-纳入清单的文件：**1027**（受版本控制 + 未提交的新文件）；其中自有代码（src / client 片段 / 脚本）**495**。
+纳入清单的文件：**1028**（受版本控制 + 未提交的新文件）；其中自有代码（src / client 片段 / 脚本）**495**。
 
 | 结论 | 文件数 |
 |---|---|
-| 保留 | 725 |
+| 保留 | 726 |
 | 待审 | 214 |
 | 保留·补文档 | 40 |
 | 保留·生成物 | 39 |
@@ -606,11 +606,11 @@
 | `src/core/img.js` | source | core | 128 | 12 | 2 | 保留 | core-runtime | 128 行；内部依赖 1 个（./image-info.js:7）；被 9 个 src 文件引用（src/chat/images.js:4、src/song/studio.js:16、src/features/imagegen.js:13、src/core/media.js:5 等）；被 test/module-media-api.test.js:6、test/imagegen-blocks.test.js 覆盖；导出 5 个（findFfmpeg/findSharp/shrinkWithSharp/shrinkImage/imageToolBlock） |
 | `src/core/keywords.js` | source | core | 46 | 2 | 0 | 保留 | core-text | 46 行；中文关键词抽取 keywords()，纯文本处理、0 内部依赖；被记忆检索与 mind-adapter 使用；原路径 src/mind/memory/words.js 保留兼容出口。 |
 | `src/core/llm.js` | source | core | 236 | 8 | 4 | 保留 | core-runtime | 236 行；内部依赖 2 个（./text.js:4、./usage.js:5）；被 5 个 src 文件引用（src/host.js:28、src/chat/hub.js:25、src/features/stickers.js:9、src/modules/imagegen/index.js:8、src/channels/qq/features/profile/qq-profile.js:3）；测试 4 个（test/llm.test.js、test/vision-capability.test.js、test/usage-accounting.test.js、test/fixes-1.2.0.test.js）；导出 9 个 |
-| `src/core/logger.js` | source | core | 76 | 1 | 0 | 保留·补文档 | core-base | 76 行；内部依赖 2 个（./store.js:5、./redact.js:6）；仅被 src/host.js:18 引用（host.js:92 实例化）；grep 'createLogger' test/ 为 0 命中，无测试。补文档：面板日志视图依赖的 recent(limit, filter) 语义（59-63 行，按 level 序号过滤 + area 精确匹配 + 环形上限 500）、日志文件按天落盘与 retainDays=14 清理（18-28、40）都没有文字说明 |
+| `src/core/logger.js` | source | core | 76 | 2 | 1 | 保留·补文档 | core-base | 76 行；内部依赖 2 个（./store.js:5、./redact.js:6）；仅被 src/host.js:18 引用（host.js:92 实例化）；grep 'createLogger' test/ 为 0 命中，无测试。补文档：面板日志视图依赖的 recent(limit, filter) 语义（59-63 行，按 level 序号过滤 + area 精确匹配 + 环形上限 500）、日志文件按天落盘与 retainDays=14 清理（18-28、40）都没有文字说明。T4（2026-12-01）补 test/core-logger-module-code.test.js 5 条：按天落盘格式、环形上限 500（用大于容量的 limit 才看得见裁剪）、级别/区域筛选、脱敏、保留天数清理过期文件、转发给 DSH logger 但 debug 不转。 |
 | `src/core/media.js` | source | core | 25 | 2 | 2 | 保留 | core-runtime | 25 行；内部依赖 5 个（./store.js:4、./img.js:5、./image-info.js:6、../voice/wav.js:7、../features/stickers.js:8）；被 src/host.js:30 引用；被 test/module-media-api.test.js:7 覆盖；6 个返回键里 mimeOf/parseWav/toMono16k 是直接 re-export，自有行为只有 avatar/sticker/ffmpegPath。保留理由：它是模块侧唯一不暴露全局数据目录与素材绝对路径的媒体读入口；文件里 ../features/stickers.js 那 1 处 core→feature 反向依赖随 B5/B8 一并处理 |
 | `src/core/models-list.js` | source | core | 60 | 2 | 1 | 保留 | core-runtime | 60 行；0 内部依赖；被 src/host.js:31 引用；被 test/models-list.test.js 覆盖；导出 3 个（MODEL_KINDS/checkBase/listModels）；文件头 2-3 行写明它与 DSH 聊天模型列表不是一回事，边界清楚 |
 | `src/core/module-api.js` | source | core | 175 | 1 | 0 | 保留 | core-modules | 175 行；内部依赖 2 个（./store.js:3、./module-code.js:4）；仅被 src/core/modules.js:19 引用；无直接测试文件，经 test/module-lifecycle.test.js（14 test）与 test/modules.test.js（25 test）走 modules.js 的公开面覆盖。createModuleApi 收 15 项依赖。接口即文档：src/modules/API.md（410 行）第 95-198 节逐条描述 makeApi 暴露的 api.* 面；4 处 late-binding（note/isDisposed/exportsOf/cleanup）是本文件与 modules.js 的真实耦合面 |
-| `src/core/module-code.js` | source | core | 128 | 3 | 0 | 保留 | core-modules | 128 行；0 内部依赖（纯函数：rewriteImports/scopeCoreForModule/lazyProxy/deepMerge）；被 src/core/modules.js:22（再导出）、src/core/module-api.js:4、src/core/module-registry.js:5 引用。覆盖情况：scopeCoreForModule 由 test/subagent-delegation.test.js:169 直接覆盖（#177 原型链掐断断言，184 行），rewriteImports 经 src/core/module-registry.js:119 fork 由 test/modules.test.js 的「复制内置模块」用例间接覆盖，lazyProxy 无测试（仅 src/core/module-api.js:68 api.lazy 使用）。deepMerge 与 src/core/config.js:264 的第二份实现并存，去重时以本文件为基座 |
+| `src/core/module-code.js` | source | core | 128 | 4 | 1 | 保留 | core-modules | 128 行；0 内部依赖（纯函数：rewriteImports/scopeCoreForModule/lazyProxy/deepMerge）；被 src/core/modules.js:22（再导出）、src/core/module-api.js:4、src/core/module-registry.js:5 引用。覆盖情况：scopeCoreForModule 由 test/subagent-delegation.test.js:169 直接覆盖（#177 原型链掐断断言，184 行），rewriteImports 经 src/core/module-registry.js:119 fork 由 test/modules.test.js 的「复制内置模块」用例间接覆盖，lazyProxy 无测试（仅 src/core/module-api.js:68 api.lazy 使用）。deepMerge 与 src/core/config.js:264 的第二份实现并存，去重时以本文件为基座。T4（2026-12-01）补 test/core-logger-module-code.test.js 12 条：rewriteImports（相对路径→__lib、keep 保留、动态 import 与 new URL、as 别名、无改动时不插前缀）、scopeCoreForModule（hub 转发与 this 绑定、原始 subagentFor 不下发、runSubagentTurn 换成固定 id 包装、控制面隐藏、getPrototypeOf 为 null、getConfig 只读快照、无 hub 返回空）、lazyProxy、deepMerge（递归/数组替换/危险键）。变异验证 7 个点全部被杀（环形裁剪最初漏网，已加强断言）。 |
 | `src/core/module-loader.js` | source | core | 264 | 1 | 0 | 保留·补文档 | core-modules | 264 行；内部依赖 1 个（./config.js:7 registerSecretField）；仅被 src/core/modules.js:21 引用；无直接测试文件，热重载与竞态语义经 test/module-lifecycle.test.js（14 test，含「导入途中关闭模块、开启安全模式或停止模块」）和 test/modules.test.js（25 test，热重载/安全模式/替换内置）覆盖。补文档：createModuleLoader 收 28 项依赖袋（第 9 行），revisions/generation/userSeen 的失效顺序（stop 72-86、start 16-50、syncPass 189-229）没有契约文档，只剩 docs/P2-MIGRATION.md 第 1 节记录的「试拆到第 1 步出现 404 竞态、整体回退」 |
 | `src/core/module-panel.js` | source | core | 134 | 1 | 0 | 保留 | core-modules | 134 行；0 运行时 import（第 7 行只有 JSDoc 类型引用 ./module-state.js）；仅被 src/core/modules.js:18 引用；经 test/modules.test.js、test/module-panel-route.test.js 覆盖 emit/claim/filter/buildTools/handle 与面板源码加载；路由形状 /aurabot/api/ext/<id>/... 与 panel.js 的加载规则写在 src/modules/API.md「面板」节 |
 | `src/core/module-registry.js` | source | core | 162 | 1 | 1 | 保留·补文档 | core-modules | 162 行；内部依赖 1 个（./module-code.js:5 rewriteImports）；仅被 src/core/modules.js:20 引用；无直接测试文件，status() 的字段被 test/subagent-delegation.test.js 与 test/removed-legacy-paths.test.js 间接断言，模块列表/创建/复制经 test/modules.test.js 覆盖。补文档：status() 返回 31 个字段（id … startedAt，40-84 行）没有字段表，module.json 的 capabilities 读取规则（11-25 行）与 fork 时的 import 改写规则（109-130 行）也没有文字说明 |
@@ -873,6 +873,7 @@
 | `test/community.test.js` | test | test | — | 0 | 0 | 保留 | test | 测试文件：验证依据是全量运行（node --test "test/**/*.test.js"）；本行由 scripts/repo-inventory.mjs 自动生成。 |
 | `test/contacts.test.js` | test | test | — | 0 | 0 | 保留 | test | 测试文件：验证依据是全量运行（node --test "test/**/*.test.js"）；本行由 scripts/repo-inventory.mjs 自动生成。 |
 | `test/core-layering.test.js` | test | test | — | 0 | 0 | 保留 | test | 测试文件：验证依据是全量运行（node --test "test/**/*.test.js"）；本行由 scripts/repo-inventory.mjs 自动生成。 |
+| `test/core-logger-module-code.test.js` | test | test | — | 0 | 0 | 保留 | test | 测试文件：验证依据是全量运行（node --test "test/**/*.test.js"）；本行由 scripts/repo-inventory.mjs 自动生成。 |
 | `test/creative-tasks.test.js` | test | test | — | 0 | 0 | 保留 | test | 测试文件：验证依据是全量运行（node --test "test/**/*.test.js"）；本行由 scripts/repo-inventory.mjs 自动生成。 |
 | `test/csrf-publicbase.test.js` | test | test | — | 0 | 0 | 保留 | test | 测试文件：验证依据是全量运行（node --test "test/**/*.test.js"）；本行由 scripts/repo-inventory.mjs 自动生成。 |
 | `test/danger-guard.test.js` | test | test | — | 0 | 0 | 保留 | test | 测试文件：验证依据是全量运行（node --test "test/**/*.test.js"）；本行由 scripts/repo-inventory.mjs 自动生成。 |
