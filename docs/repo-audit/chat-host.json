@@ -130,7 +130,7 @@
     "area": "chat",
     "owner": "chat",
     "verdict": "split",
-    "evidence": "1434 → **1350** 行（已落三刀：typing 心跳 → typing-indicator.js、补历史 → history-seed.js、图片准入 → image-admission.js）。剩余：createHub 编排主体（会话创建与恢复、引用消息与可见性判定、子智能体委派、发送落盘、注意力队列接线、pushToSession 上下文拼装）。仍记 split。"
+    "evidence": "1434 → **1340** 行（已落四刀：typing 心跳、补历史、图片准入、上下文备注）。剩余：createHub 编排主体（会话创建与恢复、引用消息与可见性判定、子智能体委派、发送落盘、注意力队列接线、pushToSession 其余部分）。仍记 split。"
   },
   {
     "path": "src/chat/images.js",
@@ -439,5 +439,12 @@
     "owner": "chat-hub",
     "verdict": "keep",
     "evidence": "31 行：createImageAdmission —— 图片交给 DSH attachments 准入；数量/总大小超限时只留第一张并注明，全失败退化成文字提示，避免整轮请求被拒。"
+  },
+  {
+    "path": "src/chat/context-notes.js",
+    "area": "chat",
+    "owner": "chat-hub",
+    "verdict": "keep",
+    "evidence": "20 行：applyContextNotes —— 交给她之前补两段读后即删的上下文备注（这个聊天刚发生的事、她之前在别处安排在这里发过的话）并加「管理员正在叫你」的回应要求。从 chat/hub.js 拆出。"
   }
 ]

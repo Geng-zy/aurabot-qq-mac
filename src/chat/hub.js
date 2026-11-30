@@ -66,6 +66,7 @@ import { createAgentResolve } from './agent-resolve.js'
 import { createModelTarget } from './model-target.js'
 import { createHistorySeeding } from './history-seed.js'
 import { createImageAdmission } from './image-admission.js'
+import { applyContextNotes } from './context-notes.js'
 import { createTypingIndicator } from './typing-indicator.js'
 import { createMount } from './mount.js'
 import { createRunSubagentTurn } from './run-subagent-turn.js'
@@ -671,18 +672,7 @@ export function createHub({ dsh, getConfig, log, channels, onebot, outbox, stick
       } catch (error) { log.debug('心智准备回复失败：', error.message) }
       assertActive()
     }
-    const happened = noticesFor.get(chat.chatId)
-    if (happened?.length) {
-      noticesFor.delete(chat.chatId)
-      content = [{ type: 'text', text: `【这个聊天刚才发生的事，只是记录，不用逐条回应】\n${happened.join('\n')}\n` }, ...content]
-    }
-    const earlier = saidElsewhere.get(chat.chatId)
-    if (earlier?.length) {
-      saidElsewhere.delete(chat.chatId)
-      const lines = earlier.map((x) => `${new Date(x.at).toTimeString().slice(0, 5)} 你：${x.text}`)
-      content = [{ type: 'text', text: `【你之前在这个聊天里主动说过（是在别处安排下发的，这里的人都看到了）】\n${lines.join('\n')}\n` }, ...content]
-    }
-    if (opts.mustReply) content = [...content, { type: 'text', text: '【本轮回应要求】管理员正在叫你。请给他一条简短的正文回应；需要确认时问一句。' }]
+    content = applyContextNotes({ content, chatId: chat.chatId, noticesFor, saidElsewhere, mustReply: opts.mustReply })
     content = cleanContent(content)
     // 这一轮还在跑、这句是排队给下一轮的：额外记到 pendingSenders，等上一轮 turn/end 时接过去（#90）
     // ⚠ 不能用 busy：flush 一开始就把 busy 置上了，否则会把这一批自己的说话人塞进下一轮，

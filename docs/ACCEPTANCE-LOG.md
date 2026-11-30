@@ -5488,3 +5488,32 @@ hub.js 已落三刀（1434 → 1350），审计仍记 split
 tag v1.7.44；dsh-aurabot-qq-1.7.44.tgz 19,768,090 字节
      sha256 2c13112eb9e8abaa261c21a39af94ccee6478c7c3176fd6ad553f7ea0206f3ce
 ```
+
+---
+
+## 重构：上下文备注从会话中枢摘出（1.7.45，验收 R3 第十刀）＋ 自我抓出的严重回归
+
+`src/chat/hub.js` 1350 → **1340 行**；`applyContextNotes` 搬到 `src/chat/context-notes.js`（20 行）：
+补两段读后即删的备注（这个聊天刚发生的事、她之前在别处安排在这里发过的话）+「管理员正在叫你」的回应要求。
+
+**严重回归（本批自查发现并修好）**
+
+```text
+现象：e2e 27 条里 21 条超时（45007–45738ms），不是报错 —— 最容易被当成「跑得慢」
+真因：抽出的函数体仍写 chat.chatId（原文语境是 hub 的 chat 参数），新模块里只有 chatId
+     → 每次 pushToSession 抛 ReferenceError: chat is not defined → 所有私聊/群聊回复全停
+定位：单跑 e2e 对比（stash 掉改动 110/110 通过；带改动 5/27 通过）→ 直接 import 新函数单测，
+     立刻拿到 ReferenceError 堆栈
+修法：chat.chatId → chatId；并补了直接调用（4 段 / 两个表读后即清）的验证
+教训：拆分后先单独调用一次新函数，不要只看「全量测试绿/红」——这次红的是超时，容易误判
+```
+
+**Mini 1.7.45（17:30:34 启动，回滚点 20261130-173029）**：`/state`、`/usage` 全 200；配置一致；
+本机调用该函数：返回 3 段且 `noticesFor` 被清空；近期 error 0。
+
+```text
+全量 1783 passed / 0 failed（另有 e2e 110 条单独复核）· 语法 681 文件 · oxlint 0 error（295 warning）
+清单 490 文件（+1）/ 0 待审；hub.js 已落四刀（1434 → 1340）
+tag v1.7.45；dsh-aurabot-qq-1.7.45.tgz 19,768,900 字节
+     sha256 76944b8d45c62239dc61c3a100b214be08b80957d35c306f6dbf44d2f41fc267
+```
