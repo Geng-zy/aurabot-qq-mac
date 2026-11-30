@@ -69,6 +69,7 @@ import { createImageAdmission } from './image-admission.js'
 import { applyContextNotes } from './context-notes.js'
 import { createSessionOwnership } from './session-ownership.js'
 import { createReactSticker } from './react-sticker.js'
+import { createDebugSay } from './debug-say.js'
 import { createTypingIndicator } from './typing-indicator.js'
 import { createMount } from './mount.js'
 import { createRunSubagentTurn } from './run-subagent-turn.js'
@@ -807,34 +808,13 @@ export function createHub({ dsh, getConfig, log, channels, onebot, outbox, stick
    * 调试模式下不发 QQ、不写进心智，回复只交回面板和日志。
    */
   const debugWaiters = new Map() // chatId → resolve
-  async function debugSay(text, { timeoutMs = 180000 } = {}) {
-    const cfg = getConfig()
-    if (!cfg.debug) return { ok: false, message: '没开调试模式' }
-    if (!cfg.ownerQQ) return { ok: false, message: '还没填管理员 QQ' }
-    const say = String(text || '').trim().slice(0, 2000)
-    if (!say) return { ok: false, message: '说点什么吧' }
-    const owner = String(cfg.ownerQQ)
-    const chat = { kind: 'private', chatId: `private:${owner}`, userId: owner, groupId: '', nickname: ownerLabel() }
-    if (isBusy(chat.chatId)) return { ok: false, message: '她还在回上一句，等一下' }
-    log.info(`[调试] 面板 → ${chat.chatId}：${say.slice(0, 300)}`)
-    let timer
-    const reply = new Promise((resolve, reject) => {
-      debugWaiters.set(chat.chatId, resolve)
-      timer = setTimeout(() => { debugWaiters.delete(chat.chatId); reject(new Error(`等太久了（超过 ${Math.round(timeoutMs / 1000)} 秒）`)) }, timeoutMs)
-    }).finally(() => clearTimeout(timer))
-    try {
-      busy.set(chat.chatId, Date.now())
-      await pushToSession(chat, [{ type: 'text', text: `【私聊】${chat.nickname}(${owner})：${say}` }], owner, { queryText: say })
-      const out = await reply
-      log.info(`[调试] bot → 面板：${String(out || '（她没说话）').slice(0, 300)}`)
-      return { ok: true, text: out }
-    } catch (error) {
-      debugWaiters.delete(chat.chatId)
-      release(chat.chatId)
-      return { ok: false, message: error.message }
-    }
+  // 面板调试对话在 chat/debug-say.js；waiters 表留在 hub（卸载时要清）。
+  // 惰性构造：isBusy / pushToSession 在本文件更靠后才初始化，提前读会踩 TDZ（1.7.48 就是这么红的）。
+  let debugSayImpl = null
+  const debugSay = (...a) => {
+    debugSayImpl ||= createDebugSay({ getConfig, ownerLabel, isBusy, log, debugWaiters, busy, pushToSession: (...args) => pushToSession(...args), release })
+    return debugSayImpl(...a)
   }
-
   /** 一个聊天记着的所有会话（正式 + 调试，去重）。 */
   const sessionsOf = (e) => [...new Set([e.sessionId, ...Object.values(e.sessions || {})].filter(Boolean))]
 
