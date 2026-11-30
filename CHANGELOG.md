@@ -2,6 +2,18 @@
 
 1.2.1 起为 macOS 分支的版本记录。1.2.0 及以前的条目是沿用的上游历史，供查阅来源和旧版本变动。
 
+## 1.7.41
+
+### 重构：「偷表情」从入站主流程挪出去（验收 R3 第五刀）
+
+- `src/chat/on-message.js` 320 → **307 行**：「看到别人发的表情要不要收」整块（按 `collectMode` 的
+  auto 全收 / ask 她挑 / owner 只听管理员）搬到 `src/chat/sticker-collect.js`（28 行，`collectStickers(...)`），
+  主流程只留一行 `const stickerPick = allowed.allowed ? collectStickers({...}) : 0`。
+- 语义逐条对照过：`allowed.allowed` 与 `cfg.stickers.collect`/`fromGroups`/`fromPrivate` 三重门、auto 的异步 collect
+  （失败只 `log.debug`）、ask 的 `stickerStash.remember` 编号、owner 模式下非管理员静默清零，全部原样保留。
+- 剩余可拆点写进审计：群聊接话决策约 100 行，和 26 个局部量（`addressed`/`mode`/`groupEntry`…）耦合，留待单独一刀。
+- 回归：1783 个测试通过；语法 676 文件；oxlint 0 error；清单 485 文件（+1）/ 0 待审。
+
 ## 1.7.40
 
 ### 重构：调试会话从挂载模块独立出去（验收 R3 第四刀）

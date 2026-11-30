@@ -1,3 +1,5 @@
+import { collectStickers } from './sticker-collect.js'
+
 export function createOnMessageHandler({ LEGACY_PLATFORM, addGroupImages, animatedNote, bump, canSeeFor, channelOf, checkAllowed, decideGroupReply, dislikes, enqueue, forwardBody, getConfig, groupBuf, groupEngaged, groupEngagedRun, groupInterjects, groupKey, groupMusts, groupSaid, hooks, imagesOf, indentBody, inlineLabel, isMuted, isOwner, log, logChat, maybeReact, memoryScore, mood, normChat, onActivity, onCommand, ownerAuthorizationRevision, parseChat, pending, policyFor, privateSources, quoteImages, quoteInline, quotedInfo, random, recentFiles, recentMedia, repliedToBot, sendSegments, senderLabel, sleep, stickerStash, stickers, titleFilter, lastPrivateAt, topicRelevance, transcribe, wantsVoice, getMind, getSelfId, setSelfId, setLastChat, setLastOwner, isDisposed }) {
   return async function onMessage(msg) {
     const mind = getMind()
@@ -21,25 +23,10 @@ export function createOnMessageHandler({ LEGACY_PLATFORM, addGroupImages, animat
       if (allowed.allowed && msg.sourceGroupId) privateSources.set(ref, msg.sourceGroupId)
       if (privateSources.size > 500) privateSources.delete(privateSources.keys().next().value)
     }
-    // 偷表情：只从白名单里的会话偷；按 collectMode 分三种
-    //   auto  = 全都偷（看到就收）
-    //   ask   = 她挑（先记着，给她一句轻提示，她喜欢才凭编号收）
-    //   owner = 只听管理员的：先记着，但只有管理员发来的表情才提示她收；
-    //           真正能不能收由工具那边再按「这一轮说话的全是管理员」把关
-    let stickerPick = 0
-    const collectMode = cfg.stickers.collectMode || 'auto'
-    if (allowed.allowed && msg.stickers.length && cfg.stickers.collect) {
-      const okSrc = msg.kind === 'group' ? cfg.stickers.fromGroups : cfg.stickers.fromPrivate
-      if (okSrc) {
-        if (collectMode === 'auto') {
-          for (const s of msg.stickers) stickers.collect(s, msg.chatId).then((r) => { if (!r.ok) log.debug('没收这张表情：', r.reason) }).catch(() => {})
-        } else {
-          stickerPick = stickerStash.remember(msg.chatId, msg.stickers)
-          // 只听管理员的：别人发的先悄悄记着（管理员之后说「收下那张」还能用），但不提示她
-          if (collectMode === 'owner' && !isOwner(cfg, msg.userId, msg.chatId)) stickerPick = 0
-        }
-      }
-    }
+    // 偷表情：规则在 chat/sticker-collect.js（auto 全收 / ask 她挑 / owner 只听管理员）
+    const stickerPick = allowed.allowed
+      ? collectStickers({ msg, cfg, allowed, isOwner, stickers, stickerStash, log })
+      : 0
     if (!allowed.allowed) {
       log.debug(`忽略 ${msg.chatId}（${allowed.reason}）`)
       return

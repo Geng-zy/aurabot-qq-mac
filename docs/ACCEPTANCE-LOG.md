@@ -5390,3 +5390,27 @@ today/yesterday/last7/last30 且 currency=元；配置逐字段一致。
 tag v1.7.40；dsh-aurabot-qq-1.7.40.tgz 19,761,071 字节
      sha256 fdef78c54b5cab1b46f77df2c4b30b3fff237d39cda76aab98765f075884148f
 ```
+
+---
+
+## 重构：「偷表情」从入站主流程挪出去（1.7.41，验收 R3 第五刀）
+
+`src/chat/on-message.js` 320 → **307 行**；「看到别人发的表情要不要收」整块搬到
+`src/chat/sticker-collect.js`（28 行，`collectStickers`）。主流程只剩：
+
+```js
+const stickerPick = allowed.allowed ? collectStickers({ msg, cfg, allowed, isOwner, stickers, stickerStash, log }) : 0
+```
+
+**语义逐条对照**（新旧都过一遍原文）：`allowed.allowed` 与 `cfg.stickers.collect` / `fromGroups` / `fromPrivate` 三重门、
+auto 的异步 collect（失败只 `log.debug`）、ask 的 `stickerStash.remember` 编号、owner 模式下对非管理员静默清零 —— 全部原样。
+
+**剩余可拆点已写进审计**：群聊接话决策约 100 行，与 26 个局部量（`addressed` / `mode` / `groupEntry` …）耦合，
+留待单独一刀，不在这批里硬拆。
+
+```text
+全量 1783 passed / 0 failed · 语法 676 文件 · oxlint 0 error（289 warning）· 清单 485 文件（+1）/ 0 待审
+Mini 1.7.41（14:24:59 启动，回滚点 20261130-142452）：/state、/stickers、/debug/session 全 200；配置一致；近期 error 0
+tag v1.7.41；dsh-aurabot-qq-1.7.41.tgz 19,762,403 字节
+     sha256 5458be09f82d1f10848f73334bd6ac10363a5a71b406ecf925d756b0d0e26e04
+```

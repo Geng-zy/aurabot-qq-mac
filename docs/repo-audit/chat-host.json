@@ -178,8 +178,8 @@
     "path": "src/chat/on-message.js",
     "area": "chat",
     "owner": "chat-ingest",
-    "verdict": "split",
-    "evidence": "320 行（>300）；唯一 importer src/chat/hub.js（L1275）；注入依赖 61 个；0 个直接测试，经 test/helpers/qq-in.js:3 的 hub.onMessage 被 12 个测试驱动（test/hub-lifecycle.test.js、test/sl-gaps.test.js、test/sticker-pick.test.js 等）。文件内 5 块职责：头衔过滤与偷表情（L12-42）、群缓冲/语音转写/心智感知（L47-92）、管理员命令与静音/厌恶闸（L94-143）、群聊回不回决策（L164-245）、内容拼装与入队（L266-306）。"
+    "verdict": "keep",
+    "evidence": "307 行：一条入站消息的主流程（self/dispose 守卫、头衔过滤、白名单、私聊来源记录、群缓冲、语音转写、管理员命令、开关/静音/厌恶、挂载钩子、群聊接话决策、文本归一）。2026-11-30 R3 第五刀：「偷表情」整块搬到 chat/sticker-collect.js。剩余可拆点是群聊接话决策（约 100 行，与 26 个局部量耦合），留待后续。"
   },
   {
     "path": "src/chat/output-guard.js",
@@ -404,5 +404,12 @@
     "owner": "chat-hub",
     "verdict": "keep",
     "evidence": "45 行：createDebugSession —— 调试模式下建一条调试会话、首次开场白（只进日志不发 QQ）、失败时释放占位。从 chat/mount.js 拆出；由 createMount 拼进返回值。拆分时漏了 return 导致 hub 上该函数为 undefined，已由 test/session-mode.test.js 的前置断言钉住。"
+  },
+  {
+    "path": "src/chat/sticker-collect.js",
+    "area": "chat",
+    "owner": "chat-ondemand",
+    "verdict": "keep",
+    "evidence": "28 行：collectStickers —— 按 collectMode（auto 全收 / ask 她挑 / owner 只听管理员）决定是否收下别人发的表情，返回本次可能收的编号；只听管理员时对非管理员静默清零。从 chat/on-message.js 拆出。"
   }
 ]
