@@ -4,11 +4,11 @@
 事实（行数、依赖、被依赖、测试引用）来自 `git ls-files` + 源码解析；结论来自 `docs/repo-audit/*.json`。
 口径见 [REFACTOR-PLAN.md](REFACTOR-PLAN.md)；宿主兼容判定见 [HOST-COMPAT.md](HOST-COMPAT.md)。
 
-纳入清单的文件：**1025**（受版本控制 + 未提交的新文件）；其中自有代码（src / client 片段 / 脚本）**495**。
+纳入清单的文件：**1026**（受版本控制 + 未提交的新文件）；其中自有代码（src / client 片段 / 脚本）**495**。
 
 | 结论 | 文件数 |
 |---|---|
-| 保留 | 723 |
+| 保留 | 724 |
 | 待审 | 214 |
 | 保留·补文档 | 40 |
 | 保留·生成物 | 39 |
@@ -706,7 +706,7 @@
 | `src/mind-adapter/people.js` | source | mind-adapter/people.js | 28 | 1 | 0 | 保留 | mind-adapter-relations | 28 行；仅被 src/mind-adapter/index.js:44 import；forgetPerson 被 test/mind-adapter.test.js、test/mind-conversation.test.js、test/mind-encode-busy.test.js、test/mind-forget.test.js 等 8 个文件覆盖，restorePerson 被 test/mind-core.test.js、test/mind-design.test.js、test/mind-forget.test.js、test/mind-generic.test.js 等 6 个文件覆盖；内部依赖 0 个、注入依赖 6 个；216 行注入的 clearWorking 直连 turn-context。 |
 | `src/mind-adapter/perception.js` | source | mind-adapter/perception.js | 65 | 1 | 0 | 保留 | mind-adapter-perception | 65 行；仅被 src/mind-adapter/index.js:43 import；perceive 被 19 个测试文件覆盖（含 test/backup.test.js、test/e2e.test.js、test/mind-adapter.test.js）、said 被 15 个测试文件覆盖、noteAddressed 被 test/mind-inner.test.js 覆盖；内部依赖 0 个、注入依赖 21 个（全仓最宽）；接口宽但职责单一（入站感知 + 出站话语），拆下去只会把 21 个依赖摊到调用点。 |
 | `src/mind-adapter/permission.js` | source | mind-adapter/permission.js | 61 | 1 | 0 | 保留 | mind-adapter-permission | 61 行；仅被 src/mind-adapter/index.js:29 import；requestPermission、decide、revoke、granted 均被 test/mind-inner.test.js 覆盖，granted 另被 test/freedom.test.js 覆盖；内部依赖 0 个、注入依赖 10 个；五方法（free/granted/requestPermission/checkApproval/decide/revoke）对应权限申请-批准-撤销闭环。 |
-| `src/mind-adapter/privacy.js` | source | mind-adapter/privacy.js | 38 | 1 | 0 | 保留·补文档 | mind-adapter-privacy | 38 行；仅被 src/mind-adapter/index.js:39 import，checkOutgoingPrivacy 在 6 处出站闸被消费：src/chat/send-segments.js:31、src/chat/send-voice.js:18、src/chat/deliver-turn.js:74、src/chat/hub.js:1389、src/channels/qq/features/qq-api/index.js:180、src/channels/qq/features/diary/qzone.js:35、src/channels/qq/features/qzone-social/social.js:97；grep -r 'checkOutgoingPrivacy' test/ 命中 0 个测试文件（隐私闸无回归）；内部依赖 0 个、注入依赖 7 个；对外暴露面最宽而测试为零，判 keepDoc 并要求 B6 补隐私回归。 |
+| `src/mind-adapter/privacy.js` | source | mind-adapter/privacy.js | 38 | 2 | 1 | 保留·补文档 | mind-adapter-privacy | 38 行：createPrivacy.checkOutgoingPrivacy —— 出站隐私闸（不让当前收件人从她的话里知道未经允许的私事）。依赖注入后可直接测；2026-11-30 T2 补 test/privacy-gate.test.js 10 条：管理员私聊/空文本/无候选不问模型、模型明确 true/false、回答不合格 fail-closed、无模型与 BUDGET/NO_MODEL 兜底、2.5s 超时 fail-closed、5000 字截断。已做变异验证：4 个变异点（模型裁决放行、兜底放行、超时放行、取消截断）各有测试失败。 |
 | `src/mind-adapter/reminders.js` | source | mind-adapter/reminders.js | 83 | 1 | 0 | 保留 | mind-adapter-reminders | 83 行；仅被 src/mind-adapter/index.js:35 import；checkPromises 被 test/e2e.test.js、test/mind-adapter.test.js、test/mind-features.test.js 覆盖；内部依赖 0 个、注入依赖 18 个；带投递确认语义（deliverReminder 返回 true 才算发出，见 index.js:74 的 opts 注释），失效路径落回 handleBodyEvent。 |
 | `src/mind-adapter/restore.js` | source | mind-adapter/restore.js | 31 | 1 | 0 | 保留 | mind-adapter-data | 31 行；仅被 src/mind-adapter/index.js:283 import；replayDeletionsAfterRestore 被 test/mind-adapter.test.js 覆盖（同文件还断言 pre-restore 备份目录语义，与 test/backup.test.js 呼应）；内部依赖 1 个（node:sqlite 动态 import）。数据契约：目录 {legacyDir}/backups、目录名正则 ^pre-restore-\d+$ 且必须存在 mind/mind.sqlite（10 行两个条件同时成立才处理）；读 deletions(id,kind,at) 表并交给 mem.applyDeletions（17 行）；幂等账本 = store 键 'restore.replayed'（9、26 行），改路径或表名会让恢复后已删记忆复活。 |
 | `src/mind-adapter/self.js` | source | mind-adapter/self.js | 82 | 1 | 0 | 保留 | mind-adapter-self | 82 行；仅被 src/mind-adapter/index.js:40 import；inferTraits 被 test/mind-personality.test.js 覆盖、syncPersona 被 test/mind-adapter.test.js 覆盖，changeSelf 经 tools.js 的 mind_change_self 在 test/mind-features.test.js 覆盖；内部依赖 0 个、注入依赖 7 个；含人格卡版本同步与 onSelfChange 回调（index.js:79），属对外契约面。 |
@@ -991,6 +991,7 @@
 | `test/platform-hub.test.js` | test | test | — | 0 | 0 | 保留 | test | 测试文件：验证依据是全量运行（node --test "test/**/*.test.js"）；本行由 scripts/repo-inventory.mjs 自动生成。 |
 | `test/platform-modules.test.js` | test | test | — | 0 | 0 | 保留 | test | 测试文件：验证依据是全量运行（node --test "test/**/*.test.js"）；本行由 scripts/repo-inventory.mjs 自动生成。 |
 | `test/primitives-guard.test.js` | test | test | — | 0 | 0 | 保留 | test | 测试文件：验证依据是全量运行（node --test "test/**/*.test.js"）；本行由 scripts/repo-inventory.mjs 自动生成。 |
+| `test/privacy-gate.test.js` | test | test | — | 0 | 0 | 保留 | test | 测试文件：验证依据是全量运行（node --test "test/**/*.test.js"）；本行由 scripts/repo-inventory.mjs 自动生成。 |
 | `test/profile.test.js` | test | test | — | 0 | 0 | 保留 | test | 测试文件：验证依据是全量运行（node --test "test/**/*.test.js"）；本行由 scripts/repo-inventory.mjs 自动生成。 |
 | `test/pure.test.js` | test | test | — | 0 | 0 | 保留 | test | 测试文件：验证依据是全量运行（node --test "test/**/*.test.js"）；本行由 scripts/repo-inventory.mjs 自动生成。 |
 | `test/purge-preset.test.js` | test | test | — | 0 | 0 | 保留 | test | 测试文件：验证依据是全量运行（node --test "test/**/*.test.js"）；本行由 scripts/repo-inventory.mjs 自动生成。 |

@@ -207,7 +207,7 @@
     "area": "mind-adapter",
     "owner": "mind-adapter-privacy",
     "verdict": "keepDoc",
-    "evidence": "38 行；仅被 src/mind-adapter/index.js:39 import，checkOutgoingPrivacy 在 6 处出站闸被消费：src/chat/send-segments.js:31、src/chat/send-voice.js:18、src/chat/deliver-turn.js:74、src/chat/hub.js:1389、src/channels/qq/features/qq-api/index.js:180、src/channels/qq/features/diary/qzone.js:35、src/channels/qq/features/qzone-social/social.js:97；grep -r 'checkOutgoingPrivacy' test/ 命中 0 个测试文件（隐私闸无回归）；内部依赖 0 个、注入依赖 7 个；对外暴露面最宽而测试为零，判 keepDoc 并要求 B6 补隐私回归。"
+    "evidence": "38 行：createPrivacy.checkOutgoingPrivacy —— 出站隐私闸（不让当前收件人从她的话里知道未经允许的私事）。依赖注入后可直接测；2026-11-30 T2 补 test/privacy-gate.test.js 10 条：管理员私聊/空文本/无候选不问模型、模型明确 true/false、回答不合格 fail-closed、无模型与 BUDGET/NO_MODEL 兜底、2.5s 超时 fail-closed、5000 字截断。已做变异验证：4 个变异点（模型裁决放行、兜底放行、超时放行、取消截断）各有测试失败。"
   },
   {
     "path": "src/mind-adapter/reminders.js",
