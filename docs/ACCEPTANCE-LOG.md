@@ -5540,3 +5540,12 @@ Mini 1.7.46（19:02:41 启动，回滚点 20261130-190236）：/state、/usage �
 tag v1.7.46；dsh-aurabot-qq-1.7.46.tgz 19,770,117 字节
      sha256 8951abb8435dc325be6989fe0af30c2a327d4c8f36fc3c2d66c03cde2a2dcf19
 ```
+
+### 补充：1.7.46 的 CI 有一次基础设施层取消（与代码无关）
+
+两个 run 的 `test (macos-latest)` 首次都在 **15m02s 被取消**，且 `steps` 为空 —— 说明任务在跑步骤之前就被
+GitHub 侧取消（工作流自身 `timeout-minutes: 30`，不是我们的限制）。随后 `gh run rerun --failed` 两次重跑，
+两个 run 的 macOS 作业都 **success（13m01s）**，ubuntu / ui-smoke / release-check 全绿。
+
+期间还撞到 `api.github.com` 间歇不可达（`github.com` 正常 200，`api` 多次 000）与 `gh auth status` 报 token 读不到，
+属于网络与凭据读取的瞬时问题；重试后恢复，未影响已发布的 tag 与附件。
