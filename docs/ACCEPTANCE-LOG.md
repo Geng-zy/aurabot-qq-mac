@@ -5576,3 +5576,13 @@ tag v1.7.47；dsh-aurabot-qq-1.7.47.tgz 19,770,924 字节
 
 **下一步的边界说明（写进审计）**：`dispose()` 约 50 行，与 40 个局部量耦合，硬抽会造出巨型参数对象；
 注意力队列接线、`pushToSession` 其余部分同理。这些不打算为凑行数而拆。
+
+### 补充：1.7.47 的 CI（macOS 取消已成为反复出现的模式）
+
+| run | 结果 |
+|---|---|
+| main `46413794330` | 一次通过（macOS success） |
+| tag `46413800939` | macOS 首次 **cancelled**（步骤执行前被取消）→ `gh run rerun --failed` 后 **success**；ubuntu / ui-smoke / release-check 全程绿 |
+
+这是连续第三个版本出现「macOS 作业被 GitHub 侧取消、重跑即过」。原因不在代码（取消时 `steps` 为空）。
+后续如果再遇到，处理方式固定：先看 `steps` 是否为空 → 空则判定为基础设施 → 重跑，不把它算作代码失败，也不掩盖。
