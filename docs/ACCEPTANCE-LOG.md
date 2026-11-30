@@ -5347,7 +5347,17 @@ dsh-aurabot-qq-1.7.39.tgz 19,760,217 字节
      sha256 ccb275eaf79ac5f9a3a4195e4cac9362be0c249d548b95430e447f66f45692d7
 ```
 
-**Mini 验收受阻（如实记录）**：2026-11-30 09:26–09:31 期间 Mac mini（100.89.128.72）**完全不可达** ——
-SSH 三次都是 `Connection closed by ... port 22`，`ping` 两个包 100% 丢失。因此本轮**未安装、未打 tag、未发布**：
-按既有纪律，tag ↔ tarball ↔ Mini 必须是同一份产物，Mini 未验收就不出 tag。
-代码与清单已在本地提交，等 host 恢复后补：安装 1.7.39 → 健康检查 → 打 tag → Release → verify-release。
+**Mini 验收（先受阻，恢复后补完）**：2026-11-30 09:26–09:31 Mac mini（100.89.128.72）完全不可达（SSH `Connection closed`、ping 全丢），
+按纪律当时没打 tag、没发版。10:03 Tailscale 恢复后补完：Mini 1.7.39 于 **10:06:04** 启动，回滚点
+`~/aurabot-release-backups/20261130-100559`；`/usage`、`/state`、`/security/rules` 全 200；`/usage` 报告含
+today/yesterday/last7/last30 且 currency=元；配置逐字段一致。
+
+**危险命令判定的等价性实测**（同一台机器、同一份用例，旧包 1.7.38 与新包 1.7.39 各跑一遍）：
+
+```text
+用例 10 条：rm -rf / · sudo rm -rf /Users/x · ls -la · parted /dev/disk0 rm 1 · echo hi && shutdown -h now
+           rm -rf ~ · sudo dd if=/dev/zero of=/dev/disk0 · kill -9 1 · mv ~/Documents /dev/null · chmod -R 777 /
+结果：10/10 判定完全一致（危险 4 条、放行 6 条）
+观察：`sudo dd if=/dev/zero of=/dev/disk0` 被判「放行」—— 这是 1.7.38 就有的既有策略，不是本次拆分引入；
+     已记入遗留问题清单，留待策略批次单独评估，不在重构批里悄悄改行为。
+```
