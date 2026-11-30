@@ -130,7 +130,7 @@
     "area": "chat",
     "owner": "chat",
     "verdict": "split",
-    "evidence": "1459 行（1.6.35 搬走单一注意力排序后 1471 → 1455）；返回对象 72 键、44 Map + 15 Set；21 个测试是安全网，后续沿「会话/回合」与「投递」两条缝继续拆。"
+    "evidence": "1434 → **1372** 行（2026-11-30 R3 第七、八刀已落两刀：typing 心跳 → chat/typing-indicator.js、补历史 → chat/history-seed.js）。剩余内容：createHub 的编排主体（会话创建与恢复、图片准入与可见性、引用消息、子智能体委派、发送落盘、注意力队列接线），仍以 split 记，待继续。"
   },
   {
     "path": "src/chat/images.js",
@@ -418,5 +418,19 @@
     "owner": "chat-output",
     "verdict": "keep",
     "evidence": "390 行：出站文本清洗 —— stripMarkdown / stripModelArtifacts / stripToolText / cleanOutboundText / cleanOutboundSegments / capOutboundText（1500 字上限），以及工具调用范围识别（codeRanges、balancedSpans、parseJsonLoose、rangeExempt）与提示词泄漏判定（leak-guard 的四个入口）。从 chat/reply.js 拆出。"
+  },
+  {
+    "path": "src/chat/typing-indicator.js",
+    "area": "chat",
+    "owner": "chat-hub",
+    "verdict": "keep",
+    "evidence": "34 行：createTypingIndicator —— 私聊/开启/非试运行且渠道支持 typing 时每 15 秒 ping，最长 6 分钟；stopAll 供卸载时统一停表。"
+  },
+  {
+    "path": "src/chat/history-seed.js",
+    "area": "chat",
+    "owner": "chat-hub",
+    "verdict": "keep",
+    "evidence": "66 行：createHistorySeeding —— 新会话第一次说话时接管心智记忆（carryOver）并按需拉渠道历史（最多 50 条、默认 20），带并发去重与失败重试标记；reset() 供卸载清表。"
   }
 ]

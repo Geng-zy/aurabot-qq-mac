@@ -4,11 +4,11 @@
 事实（行数、依赖、被依赖、测试引用）来自 `git ls-files` + 源码解析；结论来自 `docs/repo-audit/*.json`。
 口径见 [REFACTOR-PLAN.md](REFACTOR-PLAN.md)；宿主兼容判定见 [HOST-COMPAT.md](HOST-COMPAT.md)。
 
-纳入清单的文件：**1016**（受版本控制 + 未提交的新文件）；其中自有代码（src / client 片段 / 脚本）**486**。
+纳入清单的文件：**1018**（受版本控制 + 未提交的新文件）；其中自有代码（src / client 片段 / 脚本）**488**。
 
 | 结论 | 文件数 |
 |---|---|
-| 保留 | 714 |
+| 保留 | 716 |
 | 待审 | 214 |
 | 保留·补文档 | 40 |
 | 保留·生成物 | 39 |
@@ -26,7 +26,7 @@
 | `assets/panel-sea.jpg` | asset | assets | — | 0 | 0 | 保留 | asset | 位图 148399 字节；被 src/features/avatar-routes.js:20 读作面板背景（`join(root, 'assets', 'panel-sea.jpg')`，路由 /panel/sea），属运行时资产 |
 | `assets/platform-architecture.svg` | asset | assets | 43 | 0 | 0 | 保留 | asset | 43 行 SVG / 4381 字节；README.md:21 与 README_EN.md:21 用作「平台架构」示意图 |
 | `assets/platform-banner.svg` | asset | assets | 57 | 0 | 0 | 保留 | asset | 57 行 SVG / 3770 字节；README.md:3 与 README_EN.md:3 的页首 banner |
-| `CHANGELOG.md` | config | root | 3178 | 0 | 0 | 保留 | repo | 随发布更新（行数见清单「行」列）：顶部 `## 1.6.31`（L5）的修复条目对应工作区未提交的 src/voice/duration.js + src/voice/tts.js + src/chat/voice-file.js；L10「全量 1572 个测试通过（新增 10 个音频时长/空音频用例）」与本次实测 `ℹ tests 1572 / pass 1572` 一致；上一条 1.6.30 记的是 1562（L17） |
+| `CHANGELOG.md` | config | root | 3192 | 0 | 0 | 保留 | repo | 随发布更新（行数见清单「行」列）：顶部 `## 1.6.31`（L5）的修复条目对应工作区未提交的 src/voice/duration.js + src/voice/tts.js + src/chat/voice-file.js；L10「全量 1572 个测试通过（新增 10 个音频时长/空音频用例）」与本次实测 `ℹ tests 1572 / pass 1572` 一致；上一条 1.6.30 记的是 1562（L17） |
 | `client/client.js` | client-build | client | 6436 | 0 | 0 | 保留·生成物 | client-shell | 随发布更新（行数见清单「行」列）：由 scripts/build-client.mjs 第 7–12 行读取 client.template.js 与 client/parts/*.js（按文件名排序）拼接产出，client/README.md 第 12 行要求必须提交；锁：client-build.test.js 逐个片段校验函数名已拼进 client.js，并断言 parts 数量 ≥100，并断言产物无未展开的 @include；手改会在下次 npm run build:client 被覆盖，唯一修法是改片段再重建；本文件不进 104 片段的分组讨论 |
 | `client/client.template.js` | client-template | client | 51 | 0 | 2 | 保留 | client-shell | 2026-11-29 R1 第一刀：原本 280 行里 145 行是空行、89 行是常量与小工具；现在模板只留 loader 头 + `@include parts` + `__panelTest`/`apply`/`inject`/`AurabotPage`/`WhaleIcon` 导出（51 行），常量与共享小工具搬到 client/parts/00util.js（88 行，文件名排序在最前，先于 0tokens.js 与所有页面片段）。等价性用「新旧 client.js 去空行去缩进后的行多重集」比对：旧行全在新包里，仅多一行指路注释；再跑 client/panel/ui 测试 32 条 + 全量 1778 条 + ui-shot（28 页 + 29 页 × 3 态）全绿。 |
 | `client/parts/00util.js` | client-part | client | 88 | 0 | 0 | 保留 | client-panel | 88 行：面板脚本的常量与共享小工具（inject/PANEL_ID/API/两个仓库地址、get/post/clipboard、clone/setPath/getPath、fmtTokens/fmtCost、chatLabel、北京时间与下次变化、pct、REACT_MOOD_BANDS、cx、变调 pitch*、timeAgo）。从 client.template.js 搬出来，构建时按文件名排序最先拼接，所以任何页面片段在模块求值期使用这些符号都安全；有 test/client-build.test.js 与全量面板测试兜底。 |
@@ -530,9 +530,10 @@
 | `src/chat/group-context.js` | source | chat | 163 | 2 | 1 | 保留 | chat-group | 163 行；唯一 importer src/chat/hub.js（L1323）；内部依赖 0、注入依赖 23 个；0 个直接测试，test/system-session-backoff.test.js:326 断言 groupPrompt 的 fed 标记行为；docs/SESSION-HANDOFF.md:413 记『群聊上下文/群图』。 |
 | `src/chat/group-policy.js` | source | chat | 4 | 5 | 5 | 保留 | chat-group | re-export shim → src/core/group-policy.js（原 145 行纯策略：群聊插话/冷却/白名单判定，0 依赖）。config-defaults/config-normalize 原来反向 import 它，现在都指 core。 |
 | `src/chat/group-roles.js` | source | chat | 57 | 2 | 1 | 保留 | chat-group | 57 行；importer 2（src/host.js L235、test/system-processes.test.js）；内部依赖 0、注入依赖 3 个；1 个直接测试。分层问题：L29 直接调 OneBot action get_group_member_info（chat 层出现平台私有调用），需由 channels 侧能力封装。 |
+| `src/chat/history-seed.js` | source | chat | 66 | 1 | 0 | 保留 | chat-hub | 66 行：createHistorySeeding —— 新会话第一次说话时接管心智记忆（carryOver）并按需拉渠道历史（最多 50 条、默认 20），带并发去重与失败重试标记；reset() 供卸载清表。 |
 | `src/chat/html-fragments.js` | source | chat | 203 | 2 | 1 | 保留 | chat-output | 203 行；importer 2（src/chat/reply.js:13、test/html-fragments.test.js）；内部依赖 0；test/html-fragments.test.js 直接覆盖 fenceRanges/stripLineTags/stripHtmlFragments/cuts 坐标映射。 |
 | `src/chat/hub-pure.js` | source | chat | 45 | 2 | 1 | 保留 | chat-hub | 45 行；从 chat/hub.js 搬出的纯函数（不碰 Map/网络/配置）：withoutImageBlocks 只留指定图片并连带其来源标记、keyOf 生成模型身份键、flatHistory 把网关历史压成「谁：说了什么」（单条截断 120 字）；IMAGE_SOURCE_PREFIX 常量随之下沉。被 hub.js 引用；新增 test/chat-hub-pure.test.js 5 个直接用例。 |
-| `src/chat/hub.js` | source | chat | 1434 | 22 | 24 | 拆分 | chat | 1459 行（1.6.35 搬走单一注意力排序后 1471 → 1455）；返回对象 72 键、44 Map + 15 Set；21 个测试是安全网，后续沿「会话/回合」与「投递」两条缝继续拆。 |
+| `src/chat/hub.js` | source | chat | 1372 | 22 | 24 | 拆分 | chat | 1434 → **1372** 行（2026-11-30 R3 第七、八刀已落两刀：typing 心跳 → chat/typing-indicator.js、补历史 → chat/history-seed.js）。剩余内容：createHub 的编排主体（会话创建与恢复、图片准入与可见性、引用消息、子智能体委派、发送落盘、注意力队列接线），仍以 split 记，待继续。 |
 | `src/chat/images.js` | source | chat | 40 | 1 | 0 | 保留 | chat-ingest | 40 行；唯一 importer src/chat/hub.js（L510）；内部依赖 2 个（core/image-info、core/img）、注入依赖 7 个；0 个直接测试（grep -rn imagesOf test/ → 0 命中）；docs/SESSION-HANDOFF.md:426 记『图片下载/缩小/动图说明』。 |
 | `src/chat/mentions.js` | source | chat | 94 | 2 | 1 | 保留 | chat-output | 94 行；importer 2（src/chat/hub.js L28、test/mentions.test.js）；内部依赖 0；test/mentions.test.js 直接覆盖 expandMentions/hasMention；死导出 2 个：memberNames、resolveMember 除本文件外 0 引用（grep -rn memberNames src/ test/ scripts/ → 仅 src/chat/mentions.js）。 |
 | `src/chat/model-target.js` | source | chat | 52 | 1 | 0 | 保留 | chat-model | 52 行；唯一 importer src/chat/hub.js（L1352）；内部依赖 0、注入依赖 9 个；0 个直接测试，模型选择经 test/chat-model.test.js 与 test/vision-capability.test.js 间接覆盖；docs/SESSION-HANDOFF.md:423 记『目标模型解析』。 |
@@ -573,6 +574,7 @@
 | `src/chat/transcribe.js` | source | chat | 87 | 1 | 0 | 保留 | chat-ingest | 87 行；唯一 importer src/chat/hub.js（L506）；内部依赖 0、注入依赖 8 个；0 个直接测试（test/voice-asr.test.js 覆盖的是 src/voice/asr.js，本文件无断言）；docs/SESSION-HANDOFF.md:418 记『语音转写』。 |
 | `src/chat/turn-helpers.js` | source | chat | 53 | 1 | 0 | 保留 | chat-turn | 53 行；唯一 importer src/chat/hub.js（L1317）；内部依赖 0、注入依赖 16 个；0 个直接测试，test/turn-timeout.test.js 覆盖轮次兜底、test/system-processes.test.js:71 对 hub.sendBackground 打桩；docs/SESSION-HANDOFF.md:422 记『戳回去/静默/后台发送』。 |
 | `src/chat/turn-state.js` | source | chat | 139 | 1 | 0 | 保留 | chat-turn | 139 行；唯一 importer src/chat/hub.js（L1256）；内部依赖 0、注入依赖 36 个；0 个直接测试，经 test/turn-timeout.test.js、test/system-turn-recovery.test.js、test/chat-final-reply.test.js 间接覆盖；docs/SESSION-HANDOFF.md:414 记『回合状态/回复重写』。L46-48/L63-66 手工 AbortSignal.timeout+Promise.race 与 run-subagent-turn.js:29-37、attention.js:73、transcribe.js:30 重复同一写法。 |
+| `src/chat/typing-indicator.js` | source | chat | 34 | 1 | 0 | 保留 | chat-hub | 34 行：createTypingIndicator —— 私聊/开启/非试运行且渠道支持 typing 时每 15 秒 ping，最长 6 分钟；stopAll 供卸载时统一停表。 |
 | `src/chat/usage-accounting.js` | source | chat | 50 | 2 | 1 | 保留 | chat-usage | 50 行；一次调用的 token 归属规则（四类 token 求和、system 会话累 st.system.tokens、紧跟 tool/call 的算到工具模块、其余按 sessionTarget 的 provider/model）；被 src/chat/session-events.js 调用 1 处；test/chat-session-events.test.js 里 3 个用例直接测它。 |
 | `src/chat/voice-file.js` | source | chat | 37 | 3 | 1 | 保留 | chat-transport | 37 行；importer 2（src/chat/hub.js L415、src/chat/send-voice.js:5）；内部依赖 2 个（core/img.js、voice/duration.js）、注入依赖 5 个；test/audio-duration.test.js 直接覆盖 audioDurationSec；工作区有未提交改动（git status: M src/chat/voice-file.js，v1.6.31 语音修复）。 |
 | `src/chat/workspace.js` | source | chat | 46 | 1 | 0 | 保留 | chat-session | 46 行；唯一 importer src/chat/hub.js（L1339）；内部依赖 0、注入依赖 12 个；0 个直接测试，test/system-session-backoff.test.js 覆盖工作区挂载失败与退避（ensureWorkspace/workspacePathOf）；docs/SESSION-HANDOFF.md:424 记『工作区/平台/标题』。L37 重写了 src/chat/access.js:7-14 的平台 owner 解析（重复实现之一）。 |
