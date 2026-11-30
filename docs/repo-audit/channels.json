@@ -165,7 +165,7 @@
     "area": "channels/qq-features",
     "owner": "channels-qq-features",
     "verdict": "keep",
-    "evidence": "21 行、0 个内部依赖、1 处 import（qq/index.js:16）、0 个测试直接引用；四个分支经 test/e2e.test.js 与 test/onebot-login-buffer.test.js 的全栈路径间接覆盖（host→mock OneBot）。分发顺序固定：raw→message/poke/group_upload→notice，notice 走 channel.noticeOf，group_upload 用 channel.groupFileMessage 转成消息；group_upload 分支在 test/ 里 0 命中（grep group_upload 0 个测试文件）。"
+    "evidence": "21 行、0 个内部依赖、1 处 import（qq/index.js:16）、0 个测试直接引用；四个分支经 test/e2e.test.js 与 test/onebot-login-buffer.test.js 的全栈路径间接覆盖（host→mock OneBot）。分发顺序固定：raw→message/poke/group_upload→notice，notice 走 channel.noticeOf，group_upload 用 channel.groupFileMessage 转成消息；group_upload 分支在 test/ 里 0 命中（grep group_upload 0 个测试文件）。T3（2026-12-01）补 test/qq-features.test.js：未核对先丢（连 raw 都不发）、raw→message 顺序、戳一戳只在 notify+poke 转 poke、bot_offline 只 warn 且截断、群文件异步转换与卸载后不再上报、其它通知走 notice。"
   },
   {
     "path": "src/channels/qq/features/events.js",
@@ -221,7 +221,7 @@
     "area": "channels/qq-features",
     "owner": "channels-qq-features",
     "verdict": "keep",
-    "evidence": "49 行、1 个内部依赖（qq/transport.js 的 OneBotError）、1 处 import（qq/index.js:9）、0 个测试直接引用；入队语义由 test/hub-lifecycle.test.js:373（网关明确没连上→进补发队列）与 test/outbox.test.js 间接覆盖。send() 16-36 行两条入队分支（未 ready、catch 里 transport+isDefiniteFailure）、sendFile() 40-47 行另加 isReady 守卫，是 chat/send-segments.js:57-70 那套 queue/queuedId/queueProblem 协议的生产方。"
+    "evidence": "49 行、1 个内部依赖（qq/transport.js 的 OneBotError）、1 处 import（qq/index.js:9）、0 个测试直接引用；入队语义由 test/hub-lifecycle.test.js:373（网关明确没连上→进补发队列）与 test/outbox.test.js 间接覆盖。send() 16-36 行两条入队分支（未 ready、catch 里 transport+isDefiniteFailure）、sendFile() 40-47 行另加 isReady 守卫，是 chat/send-segments.js:57-70 那套 queue/queuedId/queueProblem 协议的生产方。T3（2026-12-01）补 test/qq-features.test.js：群/私聊动作与参数、临时会话带来源群、非 QQ 聊天报错、未就绪入队与不入队、入队失败挂 queueProblem、transport 才补发而业务拒绝不补发、sendFile 两种动作。"
   },
   {
     "path": "src/channels/qq/features/outbox-flush.js",
@@ -284,7 +284,7 @@
     "area": "channels/qq-features",
     "owner": "channels-qq-features",
     "verdict": "keep",
-    "evidence": "64 行、0 个内部依赖、1 处 import（qq/index.js:18）、0 个测试直接引用（grep \\.quote\\( 在 test/ 命中 0 处）；生产消费者是 src/chat/quote.js:24 的 channel.quote。核心是归属校验：30-43 行先用 get_msg 取原消息，再比对 message_type/group_id/author/peer 与当前聊天，对不上才走 quoteFromHistory（10-24 行，先按 message_id 锚点再退 30 条）；测试缺口登记在此。"
+    "evidence": "64 行、0 个内部依赖、1 处 import（qq/index.js:18）、0 个测试直接引用（grep \\.quote\\( 在 test/ 命中 0 处）；生产消费者是 src/chat/quote.js:24 的 channel.quote。核心是归属校验：30-43 行先用 get_msg 取原消息，再比对 message_type/group_id/author/peer 与当前聊天，对不上才走 quoteFromHistory（10-24 行，先按 message_id 锚点再退 30 条）；测试缺口登记在此。T3（2026-12-01）补 test/qq-features.test.js：图片段可用地址判定（http/base64/file/盘符）、需要回查的条件、同群直取、明确别群直接拒绝、归属不明回查历史（锚点 5 → 退回 30）、旧版直发记录不开放、私聊作者/对端判定、图片不可用时用历史补齐。"
   },
   {
     "path": "src/channels/qq/features/qzone-social/index.js",
