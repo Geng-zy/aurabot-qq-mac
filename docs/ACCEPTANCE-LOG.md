@@ -5611,3 +5611,21 @@ hub.js 已落七刀（1434 → 1229）
 tag v1.7.48；dsh-aurabot-qq-1.7.48.tgz 19,772,186 字节
      sha256 b519983834bc52f98d6ef5084a92677360fa1c521ddb89f568fedff58c3884e0
 ```
+
+### 补充：1.7.48 的 CI —— macOS 取消从「偶发」变成「稳定复现」
+
+| run | 首次 | 重跑一次 |
+|---|---|---|
+| main `46424925635` | macOS cancelled | macOS **success**（其余全绿） |
+| tag `46424931827` | macOS cancelled | macOS **又 cancelled**；ubuntu / ui-smoke / release-check 全绿 |
+
+同一天第四、第五次 macOS 取消，且每次 `steps` 为空、时点在 15m 前后 —— 与「GitHub 托管 macOS 分钟配额用尽」
+的表现一致，不是我们的代码或工作流配置（`timeout-minutes: 30`）。
+
+现状判断：tag `v1.7.48` 与 main HEAD 指向**同一个提交** `dac78dd`，该提交的 macOS 全量测试已在 main run 通过；
+tag run 的 macOS 属同一份树的重复验证。因此不阻塞发布结论，但**不把它记为绿**。
+
+可选处置（等你定，不擅自改闸门）：
+1. 保持现状：macOS 取消就重跑，跑不动就靠同一提交的 main run 背书；
+2. 调整矩阵：macOS 只在 main/PR 上跑，tag 只跑 ubuntu 全量 + ui-smoke + release-check（同一提交已有 macOS 记录）；
+3. 精简 macOS 上的用例集（只跑 e2e + 协议层），全量留给 ubuntu。
