@@ -4,16 +4,16 @@
 事实（行数、依赖、被依赖、测试引用）来自 `git ls-files` + 源码解析；结论来自 `docs/repo-audit/*.json`。
 口径见 [REFACTOR-PLAN.md](REFACTOR-PLAN.md)；宿主兼容判定见 [HOST-COMPAT.md](HOST-COMPAT.md)。
 
-纳入清单的文件：**1011**（受版本控制 + 未提交的新文件）；其中自有代码（src / client 片段 / 脚本）**481**。
+纳入清单的文件：**1013**（受版本控制 + 未提交的新文件）；其中自有代码（src / client 片段 / 脚本）**483**。
 
 | 结论 | 文件数 |
 |---|---|
-| 保留 | 704 |
+| 保留 | 708 |
 | 待审 | 214 |
 | 保留·补文档 | 40 |
 | 保留·生成物 | 39 |
 | 第三方 | 7 |
-| 拆分 | 7 |
+| 拆分 | 5 |
 
 列说明：**被依赖**＝有多少个仓内文件 import 它；**测试引用**＝有多少个测试文件提到它（不是覆盖率，只是线索）。
 
@@ -26,7 +26,7 @@
 | `assets/panel-sea.jpg` | asset | assets | — | 0 | 0 | 保留 | asset | 位图 148399 字节；被 src/features/avatar-routes.js:20 读作面板背景（`join(root, 'assets', 'panel-sea.jpg')`，路由 /panel/sea），属运行时资产 |
 | `assets/platform-architecture.svg` | asset | assets | 43 | 0 | 0 | 保留 | asset | 43 行 SVG / 4381 字节；README.md:21 与 README_EN.md:21 用作「平台架构」示意图 |
 | `assets/platform-banner.svg` | asset | assets | 57 | 0 | 0 | 保留 | asset | 57 行 SVG / 3770 字节；README.md:3 与 README_EN.md:3 的页首 banner |
-| `CHANGELOG.md` | config | root | 3123 | 0 | 0 | 保留 | repo | 随发布更新（行数见清单「行」列）：顶部 `## 1.6.31`（L5）的修复条目对应工作区未提交的 src/voice/duration.js + src/voice/tts.js + src/chat/voice-file.js；L10「全量 1572 个测试通过（新增 10 个音频时长/空音频用例）」与本次实测 `ℹ tests 1572 / pass 1572` 一致；上一条 1.6.30 记的是 1562（L17） |
+| `CHANGELOG.md` | config | root | 3138 | 0 | 0 | 保留 | repo | 随发布更新（行数见清单「行」列）：顶部 `## 1.6.31`（L5）的修复条目对应工作区未提交的 src/voice/duration.js + src/voice/tts.js + src/chat/voice-file.js；L10「全量 1572 个测试通过（新增 10 个音频时长/空音频用例）」与本次实测 `ℹ tests 1572 / pass 1572` 一致；上一条 1.6.30 记的是 1562（L17） |
 | `client/client.js` | client-build | client | 6436 | 0 | 0 | 保留·生成物 | client-shell | 随发布更新（行数见清单「行」列）：由 scripts/build-client.mjs 第 7–12 行读取 client.template.js 与 client/parts/*.js（按文件名排序）拼接产出，client/README.md 第 12 行要求必须提交；锁：client-build.test.js 逐个片段校验函数名已拼进 client.js，并断言 parts 数量 ≥100，并断言产物无未展开的 @include；手改会在下次 npm run build:client 被覆盖，唯一修法是改片段再重建；本文件不进 104 片段的分组讨论 |
 | `client/client.template.js` | client-template | client | 51 | 0 | 2 | 保留 | client-shell | 2026-11-29 R1 第一刀：原本 280 行里 145 行是空行、89 行是常量与小工具；现在模板只留 loader 头 + `@include parts` + `__panelTest`/`apply`/`inject`/`AurabotPage`/`WhaleIcon` 导出（51 行），常量与共享小工具搬到 client/parts/00util.js（88 行，文件名排序在最前，先于 0tokens.js 与所有页面片段）。等价性用「新旧 client.js 去空行去缩进后的行多重集」比对：旧行全在新包里，仅多一行指路注释；再跑 client/panel/ui 测试 32 条 + 全量 1778 条 + ui-shot（28 页 + 29 页 × 3 态）全绿。 |
 | `client/parts/00util.js` | client-part | client | 88 | 0 | 0 | 保留 | client-panel | 88 行：面板脚本的常量与共享小工具（inject/PANEL_ID/API/两个仓库地址、get/post/clipboard、clone/setPath/getPath、fmtTokens/fmtCost、chatLabel、北京时间与下次变化、pct、REACT_MOOD_BANDS、cx、变调 pitch*、timeAgo）。从 client.template.js 搬出来，构建时按文件名排序最先拼接，所以任何页面片段在模块求值期使用这些符号都安全；有 test/client-build.test.js 与全量面板测试兜底。 |
@@ -607,7 +607,7 @@
 | `src/core/module-state.js` | source | core | 13 | 2 | 0 | 保留 | core-modules | 13 行；0 内部依赖；被 src/core/modules.js:17 引用，并被 src/core/module-panel.js 的 JSDoc 类型引用；无直接测试（不改变 state 结构即无行为）。保留理由：它是打断 api/registry/loader/panel 四个工厂循环 import 的最小共享容器，删除测试过不了——删掉后 6 个 Map 必须回到 modules.js 或各工厂互相 import。实际内容为 6 个 Map（live/errors/routes/listeners/revisions/userSeen）+ generation 计数；docs/P2-MIGRATION.md 第 1 节把 live/errors/routes/listeners/revisions/generation/userSeen/syncing 并列为 8 项共享状态，其中 syncing 实际是 module-loader.js:13 的局部变量，state 里只有 6 个 Map + generation |
 | `src/core/modules.js` | source | core | 199 | 5 | 4 | 保留 | core-modules | 199 行（docs/P2-MIGRATION.md:9 记的 186 行已过时）；内部依赖 8 个（store、tools/tools、module-state、module-panel、module-api、module-registry、module-loader、module-code）；被 src/host.js:39、src/core/community.js:16、test/module-lifecycle.test.js:8 引用；测试 4 个文件（module-lifecycle 14 test、modules 25 test、community 16 test、subagent-delegation）。深层接口成立：createModules 收 7 项、返回 30 个键（boot/sync/reload/stop/dispose/status/create/fork/promptFor/panelSource/use/has/running/generation/capabilitiesOf/emit/claim/filter/filterSync/buildTools/listen/contextFor/rules/commands/dshTools/builtinOff/handle/hasRoute/routeAccess/dir），generation 只在 start(31)、startSync(59)、stop(77) 三处自增，唯一出口 src/host.js:381 toolsGeneration，实际比较点在 src/chat/mount.js:62（工具闭包过期即重挂） |
 | `src/core/net.js` | source | core | 234 | 17 | 1 | 保留 | core-runtime | 234 行；0 内部依赖（只用 node:dns/node:net/node:fs）；被 14 个 src 文件引用（src/chat/hub.js:18、src/features/imagegen.js:8、src/song/studio.js:4、src/channels/qq/features/actions.js:1 等）；被 test/security.test.js 覆盖 SSRF/协议/大小限制分支；导出 9 个 |
-| `src/core/offpeak.js` | source | core | 105 | 3 | 1 | 保留 | core-base | 105 行；0 内部依赖；被 src/core/usage.js:11、src/host.js:36 引用；被 test/offpeak.test.js 覆盖峰谷边界（含节假日集合）；导出 5 个（beijingDayKey/isPeak 等纯计算） |
+| `src/core/offpeak.js` | source | core | 105 | 4 | 1 | 保留 | core-base | 105 行；0 内部依赖；被 src/core/usage.js:11、src/host.js:36 引用；被 test/offpeak.test.js 覆盖峰谷边界（含节假日集合）；导出 5 个（beijingDayKey/isPeak 等纯计算） |
 | `src/core/persona-limits.js` | source | core | 8 | 2 | 0 | 保留 | core-config | 8 行；人格卡字数上限常量（MAX_PERSONA_CHARS=12000）；被 src/persona/personas.js（校验）与 src/mind/self/index.js（截断）引用；下沉到 core 后消除了 mind→persona 这唯一一条上行依赖；persona 仍 re-export 保持对外契约。 |
 | `src/core/python.js` | source | core | 197 | 7 | 2 | 保留 | core-data | 197 行；内部依赖 1 个（./zip.js:12 readZip）；被 4 个 src 文件引用（src/features/local-image.js:8、src/song/studio.js:14、src/mind-adapter/install.js:16、src/voice/tts.js:84 动态 import）；被 test/macos.test.js:17、test/song.test.js:19 覆盖；导出 15 个（uv 安装、镜像选择、解压等） |
 | `src/core/qzone-audience.js` | source | core | 51 | 2 | 0 | 保留 | core-policy | 51 行；空间日记可见范围常量与归一化，0 内部依赖；config 归一化直接引用，QQ 日记功能经兼容出口使用；test/diary-audience.test.js 覆盖可见范围。 |
@@ -617,7 +617,8 @@
 | `src/core/tasks.js` | source | core | 137 | 3 | 2 | 保留 | core-runtime | 137 行；内部依赖 3 个（./store.js:2、../channels/ids.js:3、../tools/tools.js:4）；被 src/host.js:33 引用；被 test/creative-tasks.test.js:7、test/song.test.js:8 覆盖；导出 1 个工厂 createTasks。1 处 core→channels 反向依赖（../channels/ids.js 本身 0 import，是可下移的纯函数） |
 | `src/core/text.js` | source | core | 13 | 7 | 1 | 保留 | core-base | 13 行；0 内部依赖；被 6 个文件引用（src/chat/hub.js:29、src/core/llm.js:4、src/host/prompt-vars.js:7、src/channels/qq/features/diary/sources.js:8 等）；被 test/text.test.js:3 覆盖 #151 代理字符截断；导出 3 个（cleanText/clipText/cleanContent） |
 | `src/core/tokens.js` | source | core | 54 | 3 | 0 | 保留 | core-usage | 54 行；token 估算（estimateTokens）与每日预算 createBudget（依赖注入的 store）；0 内部依赖；被 mind 的 inner/outreach 与 mind-adapter 使用；原路径 src/mind/budget.js 保留兼容出口。 |
-| `src/core/usage.js` | source | core | 407 | 5 | 2 | 拆分 | core-base | 407 行（>300）；内部依赖 2 个（./store.js:10、./offpeak.js:11）；被 src/host.js:34、src/chat/hub.js:70、src/core/llm.js:5 引用；被 test/usage.test.js（15 test）、test/usage-accounting.test.js 覆盖；导出 11 个。拆因：三层职责同文件——定价表与单价（DEFAULT_PRICING 27、priceOf 109）、记账落盘与初始化（initUsage 297、recordUsage 332）、聚合报表与成本（moduleOf 185、costOf 202、usageReport 369） |
+| `src/core/usage-pricing.js` | source | core | 196 | 1 | 0 | 保留 | core-usage | 196 行：价目表（元/百万 tokens，含 DeepSeek 峰谷价与 LiteLLM 折算）、模型匹配（完整名 → match 正则）、priceOf/costOf、工具→模块映射与标签。纯查表，从 core/usage.js 拆出；由 setPricing() 注入配置。 |
+| `src/core/usage.js` | source | core | 234 | 5 | 2 | 保留 | core-base | R3 第二刀：407 → 234 行。价目表、模型匹配、花费换算、工具→模块映射搬到 core/usage-pricing.js（196 行），本文件保留存储（usage.json 落盘、90 天裁剪、延迟写）、initUsage/recordUsage、聚合与 usageReport。pricing/holidays 通过 setPricing() 注入；导出面用 re-export 保持不变（host.js、hub.js、usage-accounting 无需改动）。 |
 | `src/core/wav.js` | source | core | 60 | 2 | 0 | 保留 | core-media | 60 行；WAV 解析（parseWav）与转 16k 单声道（toMono16k），0 内部依赖；core/media 与 core/img 链路直接用，voice/asr 经兼容出口使用；test/voice-asr.test.js 覆盖。 |
 | `src/core/workspace-move.js` | source | core | 99 | 2 | 1 | 保留 | core-data | 99 行；0 内部依赖；被 src/host.js:25 引用；被 test/workspace-move.test.js 覆盖（复制校验、符号链接拦截、失败回滚）；导出 2 个（realWorkspace/moveWorkspace） |
 | `src/core/zip.js` | source | core | 121 | 5 | 1 | 保留 | core-data | 121 行；0 内部依赖；被 src/core/python.js:12、src/song/studio.js:13 引用；无直接测试，经 test/song.test.js（读模型 zip）与 test/macos.test.js（解压 uv 包）间接覆盖；导出 1 个 readZip。去重基线：grep 'readZip' 显示 src/core/community.js:71 是第二份独立实现（返回 Map、校验 CRC），合并方向是 community.js 改用本文件 |
@@ -787,7 +788,8 @@
 | `src/panel/route-kit.js` | source | src-root | 20 | 1 | 0 | 保留 | panel | 20 行；MIND_OFF 常量与 ok/fail 形状，被 5 个 src/features/mind-*-routes.js import（原各写一份）；心智相关 266 个测试覆盖调用方行为。 |
 | `src/persona/personas.js` | source | persona | 169 | 13 | 11 | 保留 | persona | 169 行；内部依赖 2 个（../core/store.js:8、../channels/qq/faces.js:9）；被 src/host.js:38、src/host/prompt-vars.js:8、src/mind/self/index.js:9 引用；测试 11 个文件（test/personas.test.js、test/faces.test.js、test/freedom.test.js、test/pure.test.js、test/output-guard.test.js 等）；导出 9 个。1 处 persona→channels 反向依赖（faces.js 只提供 FACE_EXAMPLES 常量）需随 B5 下移｜1.6.42：MAX_PERSONA_CHARS 下沉到 core/persona-limits.js（消除 mind→persona 的上行依赖），personas.js 仍 re-export。 |
 | `src/security/approval.js` | source | security | 111 | 4 | 3 | 保留 | security | 111 行；0 内部依赖；仅被 src/host.js:41 引用；被 test/approval-relay.test.js、test/her-voice.test.js、test/security-channel-conflict.test.js 覆盖（排队一次问一条、超时按 unavailable、网页先答收掉 QQ 问题、dispose 结清队列）；导出 1 个工厂，返回 6 个方法 |
-| `src/security/danger-rules.js` | source | security | 413 | 1 | 0 | 拆分 | security | 413 行（>300）；0 内部依赖（纯函数，不碰 QQ 与配置）；仅被 src/security/danger.js:4 引用（第 6 行再 re-export isDangerousCommand）；无直接测试文件，经 test/danger-rules.test.js（9 test，从 danger.js 引入）覆盖；导出 1 个。拆因：文件里是两件事——纯 shell 解析器（TOKEN_RE 70、splitSegments 92、commandIndex 130、commandSubs 207、skipFlags 253、scanMentions 265、stripHereStrings 332）与危险规则表（EXEC_RULES 32、MENTION_WORDS 51、AURABOT_MODULES_* 59-62、PARTED_READ_ONLY/WRITE 67-68）；拆开后解析器可单独单测，规则表可独立审阅 |
+| `src/security/danger-parse.js` | source | security | 64 | 1 | 0 | 保留 | security-rules | 64 行：危险命令判定用的命令串切分（token 化、去引号、取 basename、按 ; | && 分段、sudo/env 前缀跳过与参数标志表）。纯字符串处理，从 security/danger-rules.js 拆出，可独立测试。 |
+| `src/security/danger-rules.js` | source | security | 355 | 1 | 0 | 保留 | security | R3 第三刀：413 → 355 行。命令串切分工具（TOKEN_RE/unquote/baseName/splitSegments/PREFIX_WORDS/PREFIX_ARG_FLAGS）搬到 security/danger-parse.js（64 行），本文件保留规则表与 isDangerousCommand 判定。 |
 | `src/security/danger.js` | source | security | 159 | 5 | 4 | 保留 | security | 159 行；内部依赖 2 个（../chat/access.js:3 isOwner、./danger-rules.js:4）；仅被 src/host.js:68 引用；被 4 个测试覆盖（test/danger-rules.test.js 9 test、test/danger-guard.test.js、test/long-tasks.test.js、test/security-channel-conflict.test.js）；导出 2 个（safeOwnedSession/createDangerGuard）。1 处 security→chat 反向依赖：../chat/access.js 自身只 import 0 依赖的 channels/ids.js，属可下移的纯策略模块 |
 | `src/security/leak-guard.js` | source | security | 204 | 5 | 2 | 保留 | security | 204 行；0 内部依赖（只用 node:async_hooks 的 AsyncLocalStorage）；被 src/chat/hub.js:22、src/chat/hub.js:35、src/chat/reply.js:12、src/host/prompt-vars.js:6 引用；被 test/leak-guard.test.js、test/output-guard.test.js 覆盖；导出 9 个（normalizeForMatch/withPromptCapture/currentPromptSources/captureSystemPrompt/contextInjectionRanges/memoryPromptRanges/promptFingerprint/promptTextRanges/PROMPT_MATCH_LENGTH） |
 | `src/song/fetch_file.py` | source | song | 221 | 0 | 0 | 保留 | song-source | 221 行；0 import（Python），被 src/song/studio.js:45 FETCH_SCRIPT 拼绝对路径后 spawn 调用，test/modules.test.js:195 断言源码里保留 new URL('song/fetch_file.py', globalThis.aurabot.src) 的等价形式；0 测试直接执行；职责：带 sha256 校验的多源下载（备源切换 + 断点）。 |

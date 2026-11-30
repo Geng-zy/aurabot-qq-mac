@@ -178,8 +178,8 @@
     "path": "src/core/usage.js",
     "area": "core",
     "owner": "core-base",
-    "verdict": "split",
-    "evidence": "407 行（>300）；内部依赖 2 个（./store.js:10、./offpeak.js:11）；被 src/host.js:34、src/chat/hub.js:70、src/core/llm.js:5 引用；被 test/usage.test.js（15 test）、test/usage-accounting.test.js 覆盖；导出 11 个。拆因：三层职责同文件——定价表与单价（DEFAULT_PRICING 27、priceOf 109）、记账落盘与初始化（initUsage 297、recordUsage 332）、聚合报表与成本（moduleOf 185、costOf 202、usageReport 369）"
+    "verdict": "keep",
+    "evidence": "R3 第二刀：407 → 234 行。价目表、模型匹配、花费换算、工具→模块映射搬到 core/usage-pricing.js（196 行），本文件保留存储（usage.json 落盘、90 天裁剪、延迟写）、initUsage/recordUsage、聚合与 usageReport。pricing/holidays 通过 setPricing() 注入；导出面用 re-export 保持不变（host.js、hub.js、usage-accounting 无需改动）。"
   },
   {
     "path": "src/core/workspace-move.js",
@@ -241,8 +241,8 @@
     "path": "src/security/danger-rules.js",
     "area": "security",
     "owner": "security",
-    "verdict": "split",
-    "evidence": "413 行（>300）；0 内部依赖（纯函数，不碰 QQ 与配置）；仅被 src/security/danger.js:4 引用（第 6 行再 re-export isDangerousCommand）；无直接测试文件，经 test/danger-rules.test.js（9 test，从 danger.js 引入）覆盖；导出 1 个。拆因：文件里是两件事——纯 shell 解析器（TOKEN_RE 70、splitSegments 92、commandIndex 130、commandSubs 207、skipFlags 253、scanMentions 265、stripHereStrings 332）与危险规则表（EXEC_RULES 32、MENTION_WORDS 51、AURABOT_MODULES_* 59-62、PARTED_READ_ONLY/WRITE 67-68）；拆开后解析器可单独单测，规则表可独立审阅"
+    "verdict": "keep",
+    "evidence": "R3 第三刀：413 → 355 行。命令串切分工具（TOKEN_RE/unquote/baseName/splitSegments/PREFIX_WORDS/PREFIX_ARG_FLAGS）搬到 security/danger-parse.js（64 行），本文件保留规则表与 isDangerousCommand 判定。"
   },
   {
     "path": "src/security/danger.js",
@@ -264,5 +264,19 @@
     "owner": "core-tools",
     "verdict": "keep",
     "evidence": "36 行；0 内部依赖；被 16 个 src 文件引用（src/channels/qq/features/ 7 处、src/modules/ 4 处、src/core/modules.js:16、src/core/bridge.js:11、src/core/tasks.js:4、src/mind-adapter/index.js:19、src/mind-adapter/inspection.js:3）；被 test/imagegen-blocks.test.js 覆盖产出形状（parameters/output.render）；导出 4 个（defineTool/str/int/bool）。文件头 1-4 行写明为什么不直接 re-export DSH 的 defineTool，删除测试过不了：删掉后 16 个调用点各写一遍 JSON Schema 适配与错误包装"
+  },
+  {
+    "path": "src/core/usage-pricing.js",
+    "area": "core",
+    "owner": "core-usage",
+    "verdict": "keep",
+    "evidence": "196 行：价目表（元/百万 tokens，含 DeepSeek 峰谷价与 LiteLLM 折算）、模型匹配（完整名 → match 正则）、priceOf/costOf、工具→模块映射与标签。纯查表，从 core/usage.js 拆出；由 setPricing() 注入配置。"
+  },
+  {
+    "path": "src/security/danger-parse.js",
+    "area": "security",
+    "owner": "security-rules",
+    "verdict": "keep",
+    "evidence": "64 行：危险命令判定用的命令串切分（token 化、去引号、取 basename、按 ; | && 分段、sudo/env 前缀跳过与参数标志表）。纯字符串处理，从 security/danger-rules.js 拆出，可独立测试。"
   }
 ]

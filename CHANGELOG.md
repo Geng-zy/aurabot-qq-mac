@@ -2,6 +2,21 @@
 
 1.2.1 起为 macOS 分支的版本记录。1.2.0 及以前的条目是沿用的上游历史，供查阅来源和旧版本变动。
 
+## 1.7.39
+
+### 重构：用量计费与危险命令切分各自独立（验收 R3 第二、三刀）
+
+| 文件 | 行数 | 拆法 |
+|---|---|---|
+| `src/core/usage.js` | 407 → **234** | 价目表 / 模型匹配 / `priceOf` / `costOf` / 工具→模块映射 → `src/core/usage-pricing.js`（196 行）；本文件只留落盘、裁剪、`initUsage`/`recordUsage`、聚合与 `usageReport` |
+| `src/security/danger-rules.js` | 413 → **355** | 命令串切分（`TOKEN_RE`/`unquote`/`baseName`/`splitSegments`/前缀词与参数标志表）→ `src/security/danger-parse.js`（64 行）；本文件只留规则表与 `isDangerousCommand` |
+
+- 两个模块的对外接口都用 re-export 保持：`host.js`、`hub.js`、`usage-accounting` 与全部危险命令测试零改动。
+- 拆分中的真问题（都由测试当场发现）：`file`/`dayKey` 被误搬到 pricing 模块、`state`/`saveTimer` 一起被带走、
+  `pricing`/`holidays` 的私有三处引用。现改为：可变状态留在 `usage.js`，价目与节假日用 `setPricing()` 注入，
+  `usageReport` 的币种取注入时记下的那份。
+- 回归：1783 个测试通过；语法 674 文件；oxlint 0 error；清单 483 文件 / 0 待审。
+
 ## 1.7.38
 
 ### 重构：persona 路由并入杂项、图片边界并入文件策略（验收 R3 第一刀）
