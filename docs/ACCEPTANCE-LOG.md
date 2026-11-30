@@ -5658,3 +5658,15 @@ Mini 1.7.49（22:01:28 启动，回滚点 20261130-220123）：/state、/notice 
 tag v1.7.49；dsh-aurabot-qq-1.7.49.tgz 19,773,051 字节
      sha256 af2c4cdd50df0d13dc977fb13d5c20d3d401ad9a7631bbb84841b8801875b988
 ```
+
+### 补充：1.7.49 的 CI —— 这次反过来，tag run 全绿、main 的 macOS 连续取消
+
+| run | 结果 |
+|---|---|
+| tag `46434585442` | **全部 success**（macOS 8m 级一次通过，ubuntu / ui-smoke / release-check 亦绿） |
+| main `46434577624` | macOS 首次 cancelled → 重跑**又 cancelled**；ubuntu / ui-smoke 绿 |
+
+结论：发布对应的是 tag run，它是全绿；main run 的 macOS 属同一提交的重复验证，被基础设施取消。
+与 1.7.48 恰好相反（那次是 main 绿、tag 取消）—— 进一步说明取消与代码无关，是托管 macOS 的配额/排队问题。
+
+仍不把它记绿、也不改闸门；CI 三种处置选项还等你定。
