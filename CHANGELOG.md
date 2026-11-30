@@ -2,6 +2,20 @@
 
 1.2.1 起为 macOS 分支的版本记录。1.2.0 及以前的条目是沿用的上游历史，供查阅来源和旧版本变动。
 
+## 1.7.40
+
+### 重构：调试会话从挂载模块独立出去（验收 R3 第四刀）
+
+- `src/chat/mount.js` 199 → **167 行**：调试会话的创建与首次开场白搬到 `src/chat/mount-debug.js`（45 行，
+  `createDebugSession(...)` 工厂），挂载模块只剩 `mount` / `unmount` 与工具作用域。
+- **拆分时踩到一个真 bug 并修好**：生成的工厂漏了 `return ensureDebugSession`，于是
+  `hub.ensureDebugSession` 变成 `undefined` ——「新建调试会话」按钮会直接报 `is not a function`。
+  `test/session-mode.test.js` 抓到（`api.hub.ensureDebugSession is not a function`），
+  并在该用例开头补了一条前置断言 `typeof api.hub.ensureDebugSession === 'function'` 长期钉住。
+- 验证路径也记下：这个函数由 `/aurabot/api/debug/session` 调用，还挂在 `host/panel-save.js` 的保存流程与
+  `host.js` 的启动检查上，三处都依赖它存在。
+- 回归：1783 个测试通过；语法 675 文件；oxlint 0 error；清单 484 文件（+1）/ 0 待审。
+
 ## 1.7.39
 
 ### 重构：用量计费与危险命令切分各自独立（验收 R3 第二、三刀）

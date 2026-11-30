@@ -66,6 +66,8 @@ test('老数据（没有 mode / sessions）继续用原会话，不新建', asyn
 })
 
 test('切到调试再切回来，各自接回原来的会话', async () => {
+  // 2026-11-30：mount-debug 拆分时工厂漏了 return，hub 上这个函数变成 undefined —— 这条断言先把它钉住
+  assert.equal(typeof api.hub.ensureDebugSession, 'function', 'hub 必须暴露 ensureDebugSession')
   const A = entry().sessionId
 
   api.setConfig({ ...api.getConfig(), debug: true, dryRun: true })

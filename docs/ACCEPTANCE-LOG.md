@@ -5361,3 +5361,32 @@ today/yesterday/last7/last30 且 currency=元；配置逐字段一致。
 观察：`sudo dd if=/dev/zero of=/dev/disk0` 被判「放行」—— 这是 1.7.38 就有的既有策略，不是本次拆分引入；
      已记入遗留问题清单，留待策略批次单独评估，不在重构批里悄悄改行为。
 ```
+
+---
+
+## 重构：调试会话独立成模块（1.7.40，验收 R3 第四刀）
+
+`src/chat/mount.js` 199 → **167 行**；调试会话的创建与首次开场白搬到 `src/chat/mount-debug.js`（45 行，`createDebugSession` 工厂）。
+
+**拆分踩到的真 bug（已修，并加了长期护栏）**：生成的工厂漏了 `return ensureDebugSession`，
+导致 `hub.ensureDebugSession` 变成 `undefined` —— 面板「新建调试会话」会直接 `is not a function`。
+`test/session-mode.test.js` 抓到，并在该用例开头补了前置断言 `typeof api.hub.ensureDebugSession === 'function'`。
+
+**调用方三处（都已核对）**：`/aurabot/api/debug/session`（features/panel-routes.js:35）、
+`host/panel-save.js:20` 的保存流程、`host.js:486` 的启动检查。
+
+**Mini 1.7.40（13:17:34 启动）**：
+
+```text
+/aurabot/api/state          → 200
+/aurabot/api/debug/session  → 200，响应 {"ok":false,"message":"没开调试模式"}（调试关闭时的正确语义）
+/aurabot/api/usage          → 200
+配置逐字段一致 · 回滚点 ~/aurabot-release-backups/20261130-131729
+```
+
+```text
+全量 1783 passed / 0 failed（连跑两次，第二次为修 bug 后的完整回归）
+语法 675 文件 · oxlint 0 error（289 warning）· 清单 484 文件（+1）/ 0 待审
+tag v1.7.40；dsh-aurabot-qq-1.7.40.tgz 19,761,071 字节
+     sha256 fdef78c54b5cab1b46f77df2c4b30b3fff237d39cda76aab98765f075884148f
+```

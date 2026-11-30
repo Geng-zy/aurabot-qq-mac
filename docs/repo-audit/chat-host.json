@@ -157,8 +157,8 @@
     "path": "src/chat/mount.js",
     "area": "chat",
     "owner": "chat-session",
-    "verdict": "split",
-    "evidence": "189 行；会话挂载：工具闸、上下文注入、Purge 收窄、执行期 guard。B18 起把「豁免收窄/收窄名单/挂载指纹」抽成纯函数 chat/mount-plan.js（可直测），mount 只负责把事实递进去并按结果做副作用；e2e 109 + chat-wiring + mount-plan 6 个用例覆盖。"
+    "verdict": "keep",
+    "evidence": "167 行：会话挂载与卸载（mount/unmount）—— 建工具作用域、权限门、慢工具提示、注销 disposer、忘掉预设。2026-11-30 R3 第四刀：调试会话的创建与开场白搬到 chat/mount-debug.js（45 行）。"
   },
   {
     "path": "src/chat/notify-events.js",
@@ -397,5 +397,12 @@
     "owner": "chat-session",
     "verdict": "keep",
     "evidence": "46 行；唯一 importer src/chat/hub.js（L1339）；内部依赖 0、注入依赖 12 个；0 个直接测试，test/system-session-backoff.test.js 覆盖工作区挂载失败与退避（ensureWorkspace/workspacePathOf）；docs/SESSION-HANDOFF.md:424 记『工作区/平台/标题』。L37 重写了 src/chat/access.js:7-14 的平台 owner 解析（重复实现之一）。"
+  },
+  {
+    "path": "src/chat/mount-debug.js",
+    "area": "chat",
+    "owner": "chat-hub",
+    "verdict": "keep",
+    "evidence": "45 行：createDebugSession —— 调试模式下建一条调试会话、首次开场白（只进日志不发 QQ）、失败时释放占位。从 chat/mount.js 拆出；由 createMount 拼进返回值。拆分时漏了 return 导致 hub 上该函数为 undefined，已由 test/session-mode.test.js 的前置断言钉住。"
   }
 ]
