@@ -5462,3 +5462,29 @@ tag v1.7.42；dsh-aurabot-qq-1.7.42.tgz 19,764,658 字节
 tag v1.7.43；dsh-aurabot-qq-1.7.43.tgz 19,767,112 字节
      sha256 933ab776716df50d06fbdd061aa4538f74f0003a75e85e463c3f3a4962fa210a
 ```
+
+---
+
+## 重构：图片准入从会话中枢摘出（1.7.44，验收 R3 第九刀）
+
+`src/chat/hub.js` 1372 → **1350 行**；`admit(content)` 搬到 `src/chat/image-admission.js`（31 行）。
+
+策略原样保留（三条路径都对照过原文）：
+
+```text
+1) 正常：交给 DSH attachments 的 admitPromptContent
+2) TOO_MANY_IMAGES / IMAGES_TOO_LARGE：只留第一张 + 补一句「这次只交给你第一张图片…」
+3) 其它失败：降级为「这次的 N 张图片未能交给你查看，可请对方重发」
+```
+
+依赖收窄到四个：`optionalService` / `withoutImageBlocks` / `log` / `redact`，不碰任何会话状态。
+
+**Mini 1.7.44（16:17:47 启动，回滚点 20261130-161742）**：`/state`、`/usage` 全 200；配置一致；
+在本机直接跑该模块：无图输入原样返回 `[{"type":"text","text":"hi"}]`。
+
+```text
+全量 1783 passed / 0 failed · 语法 680 文件 · oxlint 0 error（295 warning）· 清单 489 文件（+1）/ 0 待审
+hub.js 已落三刀（1434 → 1350），审计仍记 split
+tag v1.7.44；dsh-aurabot-qq-1.7.44.tgz 19,768,090 字节
+     sha256 2c13112eb9e8abaa261c21a39af94ccee6478c7c3176fd6ad553f7ea0206f3ce
+```

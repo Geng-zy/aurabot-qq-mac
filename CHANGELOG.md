@@ -2,6 +2,17 @@
 
 1.2.1 起为 macOS 分支的版本记录。1.2.0 及以前的条目是沿用的上游历史，供查阅来源和旧版本变动。
 
+## 1.7.44
+
+### 重构：图片准入从会话中枢摘出（验收 R3 第九刀）
+
+- `src/chat/hub.js` 1372 → **1350 行**：`admit(content)` 整块搬到 `src/chat/image-admission.js`（31 行）。
+- 策略原样保留：先交给 DSH 的 attachments 服务校验；`TOO_MANY_IMAGES` / `IMAGES_TOO_LARGE` 时**只留第一张**继续这一轮
+  并补一句说明；其余失败降级为「这次的 N 张图片未能交给你查看」。目的是不让整轮请求被拒（那样她一个字都回不了）。
+- 依赖收得很窄：`optionalService` / `withoutImageBlocks` / `log` / `redact` 四个，不碰会话状态。
+- 回归：1783 个测试通过；语法 680 文件；oxlint 0 error；清单 489 文件（+1）/ 0 待审。
+- 审计对 `hub.js` 仍记 **split**（已落三刀，剩余编排主体），不假装做完。
+
 ## 1.7.43
 
 ### 重构：会话中枢先摘两刀（typing 心跳、补历史）（验收 R3 第七、八刀）

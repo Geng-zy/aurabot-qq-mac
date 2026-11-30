@@ -65,6 +65,7 @@ import { IMAGE_SOURCE_PREFIX, flatHistory, keyOf, withoutImageBlocks } from './h
 import { createAgentResolve } from './agent-resolve.js'
 import { createModelTarget } from './model-target.js'
 import { createHistorySeeding } from './history-seed.js'
+import { createImageAdmission } from './image-admission.js'
 import { createTypingIndicator } from './typing-indicator.js'
 import { createMount } from './mount.js'
 import { createRunSubagentTurn } from './run-subagent-turn.js'
@@ -586,31 +587,8 @@ export function createHub({ dsh, getConfig, log, channels, onebot, outbox, stick
   function drainAttention() { return attentionRanking.drain() }
 
 
-  async function admit(content) {
-    const images = content.filter((part) => part.type === 'image')
-    if (!images.length) return content
-    const att = optionalService('attachments')
-    const nonImages = withoutImageBlocks(content)
-    if (typeof att?.admitPromptContent === 'function') {
-      try {
-        return await att.admitPromptContent(content)
-      } catch (error) {
-        const code = String(error?.code || '')
-        log.warn(`DSH 图片准入失败${code ? `（${code}）` : ''}：`, redact(error?.message || String(error)))
-        // DSH 对整批图片原子校验。数量或总大小超限时，留一张可查看的图继续这一轮。
-        if (images.length > 1 && ['TOO_MANY_IMAGES', 'IMAGES_TOO_LARGE'].includes(code)) {
-          try {
-            const first = images[0]
-            const reduced = withoutImageBlocks(content, first)
-            const admitted = await att.admitPromptContent(reduced)
-            return [...admitted, { type: 'text', text: '（这次只交给你第一张图片，其余图片超出宿主的单次限制。）' }]
-          } catch {}
-        }
-      }
-    }
-    return [...nonImages, { type: 'text', text: `（这次的 ${images.length} 张图片未能交给你查看，可请对方重发。）` }]
-  }
-
+  // 图片准入在 chat/image-admission.js（纯准入策略，不碰会话状态）。
+  const admit = createImageAdmission({ optionalService, withoutImageBlocks, log, redact })
   // 私聊里等她回复时，在 QQ 上显示「对方正在输入…」（模型慢的时候让人知道她在想）
   // 「对方正在输入」在 chat/typing-indicator.js；这里只做惰性委托（startTyping 需要在
   // disposed / channelOf 就绪后才用到，且 stopTyping 会在 dispose 时被调用）。
