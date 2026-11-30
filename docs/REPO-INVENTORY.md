@@ -4,16 +4,16 @@
 事实（行数、依赖、被依赖、测试引用）来自 `git ls-files` + 源码解析；结论来自 `docs/repo-audit/*.json`。
 口径见 [REFACTOR-PLAN.md](REFACTOR-PLAN.md)；宿主兼容判定见 [HOST-COMPAT.md](HOST-COMPAT.md)。
 
-纳入清单的文件：**1015**（受版本控制 + 未提交的新文件）；其中自有代码（src / client 片段 / 脚本）**485**。
+纳入清单的文件：**1016**（受版本控制 + 未提交的新文件）；其中自有代码（src / client 片段 / 脚本）**486**。
 
 | 结论 | 文件数 |
 |---|---|
-| 保留 | 712 |
+| 保留 | 714 |
 | 待审 | 214 |
 | 保留·补文档 | 40 |
 | 保留·生成物 | 39 |
 | 第三方 | 7 |
-| 拆分 | 3 |
+| 拆分 | 2 |
 
 列说明：**被依赖**＝有多少个仓内文件 import 它；**测试引用**＝有多少个测试文件提到它（不是覆盖率，只是线索）。
 
@@ -26,7 +26,7 @@
 | `assets/panel-sea.jpg` | asset | assets | — | 0 | 0 | 保留 | asset | 位图 148399 字节；被 src/features/avatar-routes.js:20 读作面板背景（`join(root, 'assets', 'panel-sea.jpg')`，路由 /panel/sea），属运行时资产 |
 | `assets/platform-architecture.svg` | asset | assets | 43 | 0 | 0 | 保留 | asset | 43 行 SVG / 4381 字节；README.md:21 与 README_EN.md:21 用作「平台架构」示意图 |
 | `assets/platform-banner.svg` | asset | assets | 57 | 0 | 0 | 保留 | asset | 57 行 SVG / 3770 字节；README.md:3 与 README_EN.md:3 的页首 banner |
-| `CHANGELOG.md` | config | root | 3164 | 0 | 0 | 保留 | repo | 随发布更新（行数见清单「行」列）：顶部 `## 1.6.31`（L5）的修复条目对应工作区未提交的 src/voice/duration.js + src/voice/tts.js + src/chat/voice-file.js；L10「全量 1572 个测试通过（新增 10 个音频时长/空音频用例）」与本次实测 `ℹ tests 1572 / pass 1572` 一致；上一条 1.6.30 记的是 1562（L17） |
+| `CHANGELOG.md` | config | root | 3178 | 0 | 0 | 保留 | repo | 随发布更新（行数见清单「行」列）：顶部 `## 1.6.31`（L5）的修复条目对应工作区未提交的 src/voice/duration.js + src/voice/tts.js + src/chat/voice-file.js；L10「全量 1572 个测试通过（新增 10 个音频时长/空音频用例）」与本次实测 `ℹ tests 1572 / pass 1572` 一致；上一条 1.6.30 记的是 1562（L17） |
 | `client/client.js` | client-build | client | 6436 | 0 | 0 | 保留·生成物 | client-shell | 随发布更新（行数见清单「行」列）：由 scripts/build-client.mjs 第 7–12 行读取 client.template.js 与 client/parts/*.js（按文件名排序）拼接产出，client/README.md 第 12 行要求必须提交；锁：client-build.test.js 逐个片段校验函数名已拼进 client.js，并断言 parts 数量 ≥100，并断言产物无未展开的 @include；手改会在下次 npm run build:client 被覆盖，唯一修法是改片段再重建；本文件不进 104 片段的分组讨论 |
 | `client/client.template.js` | client-template | client | 51 | 0 | 2 | 保留 | client-shell | 2026-11-29 R1 第一刀：原本 280 行里 145 行是空行、89 行是常量与小工具；现在模板只留 loader 头 + `@include parts` + `__panelTest`/`apply`/`inject`/`AurabotPage`/`WhaleIcon` 导出（51 行），常量与共享小工具搬到 client/parts/00util.js（88 行，文件名排序在最前，先于 0tokens.js 与所有页面片段）。等价性用「新旧 client.js 去空行去缩进后的行多重集」比对：旧行全在新包里，仅多一行指路注释；再跑 client/panel/ui 测试 32 条 + 全量 1778 条 + ui-shot（28 页 + 29 页 × 3 态）全绿。 |
 | `client/parts/00util.js` | client-part | client | 88 | 0 | 0 | 保留 | client-panel | 88 行：面板脚本的常量与共享小工具（inject/PANEL_ID/API/两个仓库地址、get/post/clipboard、clone/setPath/getPath、fmtTokens/fmtCost、chatLabel、北京时间与下次变化、pct、REACT_MOOD_BANDS、cx、变调 pitch*、timeAgo）。从 client.template.js 搬出来，构建时按文件名排序最先拼接，所以任何页面片段在模块求值期使用这些符号都安全；有 test/client-build.test.js 与全量面板测试兜底。 |
@@ -542,7 +542,8 @@
 | `src/chat/notify-events.js` | source | chat | 62 | 1 | 0 | 保留 | chat-ingest | 62 行；唯一 importer src/chat/hub.js（L1290）；内部依赖 0、注入依赖 13 个；0 个直接测试，经 test/e2e.test.js 的戳一戳/通知路径间接覆盖；docs/SESSION-HANDOFF.md:421 记『通知/戳一戳』。L14-16 重写了 src/chat/access.js:7-19 的 owner 与白名单解析（重复实现之一）。 |
 | `src/chat/on-delivered.js` | source | chat | 23 | 1 | 0 | 保留 | chat-output | 23 行；唯一 importer src/chat/hub.js（L387）；内部依赖 0、注入依赖 8 个；0 个直接测试；test/hub-lifecycle.test.js:115 的假网关返回 message_id，回执路径经 sendSegments→onDelivered 执行，未单独断言；docs/SESSION-HANDOFF.md:429 记『回执记账』。 |
 | `src/chat/on-message.js` | source | chat | 307 | 1 | 0 | 保留 | chat-ingest | 307 行：一条入站消息的主流程（self/dispose 守卫、头衔过滤、白名单、私聊来源记录、群缓冲、语音转写、管理员命令、开关/静音/厌恶、挂载钩子、群聊接话决策、文本归一）。2026-11-30 R3 第五刀：「偷表情」整块搬到 chat/sticker-collect.js。剩余可拆点是群聊接话决策（约 100 行，与 26 个局部量耦合），留待后续。 |
-| `src/chat/output-guard.js` | source | chat | 90 | 3 | 1 | 保留 | chat-output | 90 行；importer 3（src/chat/hub.js L16、src/chat/reply.js:14、test/chat-final-reply.test.js）；内部依赖 0；test/chat-final-reply.test.js 与 test/output-guard.test.js 直接覆盖 guardReply/extractReply/codeFences；docs/SESSION-HANDOFF.md 记录提示词标记约定。 |
+| `src/chat/outbound-clean.js` | source | chat | 390 | 1 | 0 | 保留 | chat-output | 390 行：出站文本清洗 —— stripMarkdown / stripModelArtifacts / stripToolText / cleanOutboundText / cleanOutboundSegments / capOutboundText（1500 字上限），以及工具调用范围识别（codeRanges、balancedSpans、parseJsonLoose、rangeExempt）与提示词泄漏判定（leak-guard 的四个入口）。从 chat/reply.js 拆出。 |
+| `src/chat/output-guard.js` | source | chat | 90 | 4 | 1 | 保留 | chat-output | 90 行；importer 3（src/chat/hub.js L16、src/chat/reply.js:14、test/chat-final-reply.test.js）；内部依赖 0；test/chat-final-reply.test.js 与 test/output-guard.test.js 直接覆盖 guardReply/extractReply/codeFences；docs/SESSION-HANDOFF.md 记录提示词标记约定。 |
 | `src/chat/privileged-tools.js` | source | chat | 14 | 1 | 0 | 保留·补文档 | chat-access | 14 行；唯一 importer src/chat/hub.js（L74）；内部依赖 0；0 个直接测试，仅经 test/group-owner-tools.test.js 的群管路径间接覆盖；死导出 1 个：PRIVILEGED_QQ_TOOLS 除本文件外 0 引用（grep -rn PRIVILEGED_QQ_TOOLS src/ test/ scripts/ → 仅 src/chat/privileged-tools.js）。 |
 | `src/chat/quote-format.js` | source | chat | 37 | 1 | 0 | 保留 | chat-output | 37 行；唯一 importer src/chat/hub.js（L47）；内部依赖 0；0 个直接测试，经 test/sl-gaps.test.js 的引用消息路径间接覆盖；docs/SESSION-HANDOFF.md:427 记『引用文字格式』。死导出 2 个：quoteBody、quoteWhen 除本文件外 0 引用（grep -rn quoteWhen src/ test/ scripts/ → 仅 src/chat/quote-format.js）。 |
 | `src/chat/quote.js` | source | chat | 49 | 1 | 0 | 保留 | chat-ingest | 49 行；唯一 importer src/chat/hub.js（L498）；内部依赖 0、注入依赖 4 个；0 个直接测试（grep -rn quotedInfo test/ → 0 命中）；docs/SESSION-HANDOFF.md:430 记『引用解析』；L47 把 cache 挂在函数对象上供 hub 复用（hub.js:499）。 |
@@ -550,7 +551,7 @@
 | `src/chat/reference.js` | source | chat | 41 | 1 | 0 | 保留 | chat-ingest | 41 行；唯一 importer src/chat/hub.js（L501）；内部依赖 0、注入依赖 13 个；0 个直接 import，行为由 test/imagegen-img2img.test.js:210-265 断言（hub.referenceImage 的 quote/recent 两条来源与两条报错文案）；docs/SESSION-HANDOFF.md:425 记『引用图片/最近媒体』。 |
 | `src/chat/reply-journal.js` | source | chat | 30 | 1 | 0 | 保留 | chat-output | 30 行；唯一 importer src/chat/hub.js（L447）；内部依赖 0、注入依赖 13 个；0 个直接测试，test/interim-log.test.js:79-95 断言 recordReply→logChat 写出的 chatlog 文本；docs/SESSION-HANDOFF.md:428 记『回复流水』。 |
 | `src/chat/reply-style.js` | source | chat | 28 | 3 | 1 | 保留 | chat-output | 28 行；importer 3（src/chat/hub.js L14、src/mind-adapter/index.js、test/pure.test.js）；内部依赖 0；test/pure.test.js:4 直接覆盖 isFoodTopic/polishChatProse；纯函数。 |
-| `src/chat/reply.js` | source | chat | 576 | 18 | 11 | 拆分 | chat-output | 576 行（>300）；importer 19（src/chat/{hub,chat-log}.js、src/core/bridge.js、src/mind-adapter/index.js、src/channels/qq/features/{qq-api,qq-tools,diary/qzone,qzone-social/social}.js + 11 个测试）；内部依赖 3 个；11 个直接测试（test/reply.test.js、test/dsml-leak.test.js、test/html-fragments.test.js、test/leak-guard.test.js 等）。16 个导出扛 5 类职责：Markdown/内部标记清洗（L19-118）、工具调用文本剥离（L186-295）、出站清洗与分段封顶（L307-396）、parseReply 拆气泡（L399-510）、流水与回执叙述（L517-561）。docs/SESSION-HANDOFF.md 未记其接口。 |
+| `src/chat/reply.js` | source | chat | 195 | 18 | 11 | 保留 | chat-output | 195 行：把模型一轮回复拆成要发的消息 —— parseReply（||| 分气泡、<voice>/<sticker:poke>/<reply:编号>）、capBubbles、splitLines、itemsToLine、deliveredItems、wantsVoice、bubbleDelay。2026-11-30 R3 第六刀：出站文本清洗搬到 chat/outbound-clean.js；清洗接口从这里 re-export，hub/chat-log/mind-adapter 的 import 不用改。 |
 | `src/chat/run-subagent-turn.js` | source | chat | 97 | 1 | 0 | 保留 | chat-turn | 97 行；唯一 importer src/chat/hub.js（L1305）；内部依赖 0、注入依赖 10 个；0 个直接测试，经 test/subagent-delegation.test.js 间接覆盖；docs/SESSION-HANDOFF.md:417 记『子代理回合』，docs/HOST-COMPAT.md:34-35 记录 stopReason/消息块两个宿主符号。 |
 | `src/chat/run-system-turn.js` | source | chat | 74 | 1 | 0 | 保留 | chat-turn | 74 行；唯一 importer src/chat/hub.js（L1310）；内部依赖 0、注入依赖 22 个；0 个直接测试，经 test/system-turn-recovery.test.js、test/system-session-backoff.test.js 间接覆盖；docs/SESSION-HANDOFF.md:420 记『系统回合』。文件尾部 L69-73 是孤立的注释段（描述的函数在 hub.js L990-1009），无对应代码。 |
 | `src/chat/send-file.js` | source | chat | 76 | 1 | 0 | 保留·补文档 | chat-transport | 76 行；唯一 importer src/chat/hub.js（L421）；内部依赖 1 个（chat/file-policy.js）、注入依赖 12 个；0 个直接测试，经 test/qq-tools-file.test.js、test/send-fallback.test.js 间接覆盖；docs/SESSION-HANDOFF.md:437 只在『更早还拆过』名单里出现、无职责说明。 |

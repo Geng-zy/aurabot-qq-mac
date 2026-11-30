@@ -241,8 +241,8 @@
     "path": "src/chat/reply.js",
     "area": "chat",
     "owner": "chat-output",
-    "verdict": "split",
-    "evidence": "576 行（>300）；importer 19（src/chat/{hub,chat-log}.js、src/core/bridge.js、src/mind-adapter/index.js、src/channels/qq/features/{qq-api,qq-tools,diary/qzone,qzone-social/social}.js + 11 个测试）；内部依赖 3 个；11 个直接测试（test/reply.test.js、test/dsml-leak.test.js、test/html-fragments.test.js、test/leak-guard.test.js 等）。16 个导出扛 5 类职责：Markdown/内部标记清洗（L19-118）、工具调用文本剥离（L186-295）、出站清洗与分段封顶（L307-396）、parseReply 拆气泡（L399-510）、流水与回执叙述（L517-561）。docs/SESSION-HANDOFF.md 未记其接口。"
+    "verdict": "keep",
+    "evidence": "195 行：把模型一轮回复拆成要发的消息 —— parseReply（||| 分气泡、<voice>/<sticker:poke>/<reply:编号>）、capBubbles、splitLines、itemsToLine、deliveredItems、wantsVoice、bubbleDelay。2026-11-30 R3 第六刀：出站文本清洗搬到 chat/outbound-clean.js；清洗接口从这里 re-export，hub/chat-log/mind-adapter 的 import 不用改。"
   },
   {
     "path": "src/chat/run-subagent-turn.js",
@@ -411,5 +411,12 @@
     "owner": "chat-ondemand",
     "verdict": "keep",
     "evidence": "28 行：collectStickers —— 按 collectMode（auto 全收 / ask 她挑 / owner 只听管理员）决定是否收下别人发的表情，返回本次可能收的编号；只听管理员时对非管理员静默清零。从 chat/on-message.js 拆出。"
+  },
+  {
+    "path": "src/chat/outbound-clean.js",
+    "area": "chat",
+    "owner": "chat-output",
+    "verdict": "keep",
+    "evidence": "390 行：出站文本清洗 —— stripMarkdown / stripModelArtifacts / stripToolText / cleanOutboundText / cleanOutboundSegments / capOutboundText（1500 字上限），以及工具调用范围识别（codeRanges、balancedSpans、parseJsonLoose、rangeExempt）与提示词泄漏判定（leak-guard 的四个入口）。从 chat/reply.js 拆出。"
   }
 ]

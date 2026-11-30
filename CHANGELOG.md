@@ -2,6 +2,20 @@
 
 1.2.1 起为 macOS 分支的版本记录。1.2.0 及以前的条目是沿用的上游历史，供查阅来源和旧版本变动。
 
+## 1.7.42
+
+### 重构：出站文本清洗与回复解析分开（验收 R3 第六刀）
+
+- `src/chat/reply.js` 576 → **195 行**：清洗部分（`stripMarkdown` / `stripModelArtifacts` / `stripToolText` /
+  `cleanOutboundText` / `cleanOutboundSegments` / `capOutboundText`，含工具调用范围识别与提示词泄漏判定）
+  搬到 `src/chat/outbound-clean.js`（390 行）；reply.js 只留解析与投递（`parseReply` / `splitLines` / `itemsToLine` /
+  `deliveredItems` / `wantsVoice` / `bubbleDelay`）。
+- 清洗接口从 reply.js 原样 re-export：`hub.js`、`chat-log.js`、`mind-adapter` 的 import 一行都不用改。
+- 拆分中被测试抓到两处漏 import（`currentPromptSources` 等四个 leak-guard 入口、`codeFences`），
+  补在各自真正需要的一侧；`codeRanges` / `insideCode` 也随解析侧需要改为导出。
+- 回归：1783 个测试通过（含 reply 专项 30 条、e2e、send-fallback）；语法 677 文件；oxlint 0 error；
+  清单 486 文件（+1）/ 0 待审。仓库层面 split/merge 只剩 **2 项**（`host.js`、`chat/hub.js`）。
+
 ## 1.7.41
 
 ### 重构：「偷表情」从入站主流程挪出去（验收 R3 第五刀）

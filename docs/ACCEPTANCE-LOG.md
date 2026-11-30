@@ -5414,3 +5414,27 @@ Mini 1.7.41（14:24:59 启动，回滚点 20261130-142452）：/state、/sticker
 tag v1.7.41；dsh-aurabot-qq-1.7.41.tgz 19,762,403 字节
      sha256 5458be09f82d1f10848f73334bd6ac10363a5a71b406ecf925d756b0d0e26e04
 ```
+
+---
+
+## 重构：出站清洗与回复解析分开（1.7.42，验收 R3 第六刀）
+
+| 文件 | 行数 | 内容 |
+|---|---|---|
+| `src/chat/reply.js` | 576 → **195** | 解析与投递：`parseReply`（`|||` 分气泡、`<voice>`/`<sticker:>`/`<poke>`/`<reply:编号>`）、`splitLines`、`itemsToLine`、`deliveredItems`、`wantsVoice`、`bubbleDelay` |
+| `src/chat/outbound-clean.js`（新） | **390** | 清洗：`stripMarkdown`、`stripModelArtifacts`、`stripToolText`、`cleanOutboundText`、`cleanOutboundSegments`、`capOutboundText`，含工具调用范围识别与提示词泄漏判定 |
+
+清洗接口从 reply.js 原样 re-export → `hub.js` / `chat-log.js` / `mind-adapter` 的 import 一行未改。
+
+**拆分中被测试抓到两处漏 import**：`currentPromptSources` 等四个 leak-guard 入口应在清洗侧、
+`codeFences` 解析侧也要用；`codeRanges`/`insideCode` 随解析侧需要改为导出。补齐后 reply 专项 30 条恢复全绿。
+
+**Mini 1.7.42（15:04:49 启动，回滚点 20261130-150444）**：`/state`、`/logs`、`/usage` 全 200；配置一致；
+在本机直接跑清洗函数自测：`stripMarkdown('**你好** 呀')` → `"你好 呀"`。
+
+```text
+全量 1783 passed / 0 failed · 语法 677 文件 · oxlint 0 error（294 warning）· 清单 486 文件（+1）/ 0 待审
+仓库 split/merge 只剩 2 项：src/host.js、src/chat/hub.js
+tag v1.7.42；dsh-aurabot-qq-1.7.42.tgz 19,764,658 字节
+     sha256 454f0bd75259a04974533e4e6555268c23abf42ad1c28d05ac97c14248d93f8b
+```
