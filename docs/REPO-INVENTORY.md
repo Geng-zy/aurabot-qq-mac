@@ -4,11 +4,11 @@
 事实（行数、依赖、被依赖、测试引用）来自 `git ls-files` + 源码解析；结论来自 `docs/repo-audit/*.json`。
 口径见 [REFACTOR-PLAN.md](REFACTOR-PLAN.md)；宿主兼容判定见 [HOST-COMPAT.md](HOST-COMPAT.md)。
 
-纳入清单的文件：**1021**（受版本控制 + 未提交的新文件）；其中自有代码（src / client 片段 / 脚本）**491**。
+纳入清单的文件：**1022**（受版本控制 + 未提交的新文件）；其中自有代码（src / client 片段 / 脚本）**492**。
 
 | 结论 | 文件数 |
 |---|---|
-| 保留 | 719 |
+| 保留 | 720 |
 | 待审 | 214 |
 | 保留·补文档 | 40 |
 | 保留·生成物 | 39 |
@@ -26,7 +26,7 @@
 | `assets/panel-sea.jpg` | asset | assets | — | 0 | 0 | 保留 | asset | 位图 148399 字节；被 src/features/avatar-routes.js:20 读作面板背景（`join(root, 'assets', 'panel-sea.jpg')`，路由 /panel/sea），属运行时资产 |
 | `assets/platform-architecture.svg` | asset | assets | 43 | 0 | 0 | 保留 | asset | 43 行 SVG / 4381 字节；README.md:21 与 README_EN.md:21 用作「平台架构」示意图 |
 | `assets/platform-banner.svg` | asset | assets | 57 | 0 | 0 | 保留 | asset | 57 行 SVG / 3770 字节；README.md:3 与 README_EN.md:3 的页首 banner |
-| `CHANGELOG.md` | config | root | 3229 | 0 | 0 | 保留 | repo | 随发布更新（行数见清单「行」列）：顶部 `## 1.6.31`（L5）的修复条目对应工作区未提交的 src/voice/duration.js + src/voice/tts.js + src/chat/voice-file.js；L10「全量 1572 个测试通过（新增 10 个音频时长/空音频用例）」与本次实测 `ℹ tests 1572 / pass 1572` 一致；上一条 1.6.30 记的是 1562（L17） |
+| `CHANGELOG.md` | config | root | 3240 | 0 | 0 | 保留 | repo | 随发布更新（行数见清单「行」列）：顶部 `## 1.6.31`（L5）的修复条目对应工作区未提交的 src/voice/duration.js + src/voice/tts.js + src/chat/voice-file.js；L10「全量 1572 个测试通过（新增 10 个音频时长/空音频用例）」与本次实测 `ℹ tests 1572 / pass 1572` 一致；上一条 1.6.30 记的是 1562（L17） |
 | `client/client.js` | client-build | client | 6436 | 0 | 0 | 保留·生成物 | client-shell | 随发布更新（行数见清单「行」列）：由 scripts/build-client.mjs 第 7–12 行读取 client.template.js 与 client/parts/*.js（按文件名排序）拼接产出，client/README.md 第 12 行要求必须提交；锁：client-build.test.js 逐个片段校验函数名已拼进 client.js，并断言 parts 数量 ≥100，并断言产物无未展开的 @include；手改会在下次 npm run build:client 被覆盖，唯一修法是改片段再重建；本文件不进 104 片段的分组讨论 |
 | `client/client.template.js` | client-template | client | 51 | 0 | 2 | 保留 | client-shell | 2026-11-29 R1 第一刀：原本 280 行里 145 行是空行、89 行是常量与小工具；现在模板只留 loader 头 + `@include parts` + `__panelTest`/`apply`/`inject`/`AurabotPage`/`WhaleIcon` 导出（51 行），常量与共享小工具搬到 client/parts/00util.js（88 行，文件名排序在最前，先于 0tokens.js 与所有页面片段）。等价性用「新旧 client.js 去空行去缩进后的行多重集」比对：旧行全在新包里，仅多一行指路注释；再跑 client/panel/ui 测试 32 条 + 全量 1778 条 + ui-shot（28 页 + 29 页 × 3 态）全绿。 |
 | `client/parts/00util.js` | client-part | client | 88 | 0 | 0 | 保留 | client-panel | 88 行：面板脚本的常量与共享小工具（inject/PANEL_ID/API/两个仓库地址、get/post/clipboard、clone/setPath/getPath、fmtTokens/fmtCost、chatLabel、北京时间与下次变化、pct、REACT_MOOD_BANDS、cx、变调 pitch*、timeAgo）。从 client.template.js 搬出来，构建时按文件名排序最先拼接，所以任何页面片段在模块求值期使用这些符号都安全；有 test/client-build.test.js 与全量面板测试兜底。 |
@@ -534,7 +534,7 @@
 | `src/chat/history-seed.js` | source | chat | 66 | 1 | 0 | 保留 | chat-hub | 66 行：createHistorySeeding —— 新会话第一次说话时接管心智记忆（carryOver）并按需拉渠道历史（最多 50 条、默认 20），带并发去重与失败重试标记；reset() 供卸载清表。 |
 | `src/chat/html-fragments.js` | source | chat | 203 | 2 | 1 | 保留 | chat-output | 203 行；importer 2（src/chat/reply.js:13、test/html-fragments.test.js）；内部依赖 0；test/html-fragments.test.js 直接覆盖 fenceRanges/stripLineTags/stripHtmlFragments/cuts 坐标映射。 |
 | `src/chat/hub-pure.js` | source | chat | 45 | 2 | 1 | 保留 | chat-hub | 45 行；从 chat/hub.js 搬出的纯函数（不碰 Map/网络/配置）：withoutImageBlocks 只留指定图片并连带其来源标记、keyOf 生成模型身份键、flatHistory 把网关历史压成「谁：说了什么」（单条截断 120 字）；IMAGE_SOURCE_PREFIX 常量随之下沉。被 hub.js 引用；新增 test/chat-hub-pure.test.js 5 个直接用例。 |
-| `src/chat/hub.js` | source | chat | 1292 | 22 | 24 | 拆分 | chat | 1434 → **1292** 行（已落五刀：typing 心跳、补历史、图片准入、上下文备注、会话/轮次归属）。剩余：createHub 编排主体（会话创建与恢复、引用消息、子智能体委派、发送落盘、注意力队列接线、pushToSession 其余、dispose 编排）。仍记 split。 |
+| `src/chat/hub.js` | source | chat | 1249 | 22 | 24 | 拆分 | chat | 1434 → **1249** 行（已落六刀：typing 心跳、补历史、图片准入、上下文备注、会话/轮次归属、贴表情）。剩余：createHub 编排主体（会话创建与恢复、引用消息、子智能体委派、发送落盘、注意力接线、pushToSession 其余、dispose 编排 ~50 行）。仍记 split；dispose 与 40 个局部量耦合，硬抽会造出巨型参数对象，故留着。 |
 | `src/chat/image-admission.js` | source | chat | 31 | 1 | 0 | 保留 | chat-hub | 31 行：createImageAdmission —— 图片交给 DSH attachments 准入；数量/总大小超限时只留第一张并注明，全失败退化成文字提示，避免整轮请求被拒。 |
 | `src/chat/images.js` | source | chat | 40 | 1 | 0 | 保留 | chat-ingest | 40 行；唯一 importer src/chat/hub.js（L510）；内部依赖 2 个（core/image-info、core/img）、注入依赖 7 个；0 个直接测试（grep -rn imagesOf test/ → 0 命中）；docs/SESSION-HANDOFF.md:426 记『图片下载/缩小/动图说明』。 |
 | `src/chat/mentions.js` | source | chat | 94 | 2 | 1 | 保留 | chat-output | 94 行；importer 2（src/chat/hub.js L28、test/mentions.test.js）；内部依赖 0；test/mentions.test.js 直接覆盖 expandMentions/hasMention；死导出 2 个：memberNames、resolveMember 除本文件外 0 引用（grep -rn memberNames src/ test/ scripts/ → 仅 src/chat/mentions.js）。 |
@@ -550,6 +550,7 @@
 | `src/chat/privileged-tools.js` | source | chat | 14 | 1 | 0 | 保留·补文档 | chat-access | 14 行；唯一 importer src/chat/hub.js（L74）；内部依赖 0；0 个直接测试，仅经 test/group-owner-tools.test.js 的群管路径间接覆盖；死导出 1 个：PRIVILEGED_QQ_TOOLS 除本文件外 0 引用（grep -rn PRIVILEGED_QQ_TOOLS src/ test/ scripts/ → 仅 src/chat/privileged-tools.js）。 |
 | `src/chat/quote-format.js` | source | chat | 37 | 1 | 0 | 保留 | chat-output | 37 行；唯一 importer src/chat/hub.js（L47）；内部依赖 0；0 个直接测试，经 test/sl-gaps.test.js 的引用消息路径间接覆盖；docs/SESSION-HANDOFF.md:427 记『引用文字格式』。死导出 2 个：quoteBody、quoteWhen 除本文件外 0 引用（grep -rn quoteWhen src/ test/ scripts/ → 仅 src/chat/quote-format.js）。 |
 | `src/chat/quote.js` | source | chat | 49 | 1 | 0 | 保留 | chat-ingest | 49 行；唯一 importer src/chat/hub.js（L498）；内部依赖 0、注入依赖 4 个；0 个直接测试（grep -rn quotedInfo test/ → 0 命中）；docs/SESSION-HANDOFF.md:430 记『引用解析』；L47 把 cache 挂在函数对象上供 hub 复用（hub.js:499）。 |
+| `src/chat/react-sticker.js` | source | chat | 53 | 1 | 0 | 保留 | chat-hub | 53 行：createReactSticker（maybeReact）—— 贴表情的闸门（总开关/试运行/开关/概率/每小时上限）、心智意愿、按渠道能力挑表情、编号超三位跳过，并记进她的经历。从 chat/hub.js 拆出；直接调用验证四条路径。 |
 | `src/chat/recent-media.js` | source | chat | 61 | 1 | 0 | 保留 | chat-ingest | 61 行；唯一 importer src/chat/hub.js（L184）；内部依赖 1 个（core/store）、注入依赖 2 个；0 个直接测试，经 test/recent-media.test.js 间接覆盖；docs/OVERLAP-AUDIT.md:44 记录『保留短期引用缓存』的结论。 |
 | `src/chat/reference.js` | source | chat | 41 | 1 | 0 | 保留 | chat-ingest | 41 行；唯一 importer src/chat/hub.js（L501）；内部依赖 0、注入依赖 13 个；0 个直接 import，行为由 test/imagegen-img2img.test.js:210-265 断言（hub.referenceImage 的 quote/recent 两条来源与两条报错文案）；docs/SESSION-HANDOFF.md:425 记『引用图片/最近媒体』。 |
 | `src/chat/reply-journal.js` | source | chat | 30 | 1 | 0 | 保留 | chat-output | 30 行；唯一 importer src/chat/hub.js（L447）；内部依赖 0、注入依赖 13 个；0 个直接测试，test/interim-log.test.js:79-95 断言 recordReply→logChat 写出的 chatlog 文本；docs/SESSION-HANDOFF.md:428 记『回复流水』。 |

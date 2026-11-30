@@ -130,7 +130,7 @@
     "area": "chat",
     "owner": "chat",
     "verdict": "split",
-    "evidence": "1434 → **1292** 行（已落五刀：typing 心跳、补历史、图片准入、上下文备注、会话/轮次归属）。剩余：createHub 编排主体（会话创建与恢复、引用消息、子智能体委派、发送落盘、注意力队列接线、pushToSession 其余、dispose 编排）。仍记 split。"
+    "evidence": "1434 → **1249** 行（已落六刀：typing 心跳、补历史、图片准入、上下文备注、会话/轮次归属、贴表情）。剩余：createHub 编排主体（会话创建与恢复、引用消息、子智能体委派、发送落盘、注意力接线、pushToSession 其余、dispose 编排 ~50 行）。仍记 split；dispose 与 40 个局部量耦合，硬抽会造出巨型参数对象，故留着。"
   },
   {
     "path": "src/chat/images.js",
@@ -453,5 +453,12 @@
     "owner": "chat-hub",
     "verdict": "keep",
     "evidence": "61 行：createSessionOwnership —— 六个纯查询（ownerPrivateChat / turnHasOwner / turnSenders / turnSendersAllOwner / chatOfSession / isOwnedSession），依赖注入后可单测：直接调用返回 true/[\"1\"]/private:1 等预期值。"
+  },
+  {
+    "path": "src/chat/react-sticker.js",
+    "area": "chat",
+    "owner": "chat-hub",
+    "verdict": "keep",
+    "evidence": "53 行：createReactSticker（maybeReact）—— 贴表情的闸门（总开关/试运行/开关/概率/每小时上限）、心智意愿、按渠道能力挑表情、编号超三位跳过，并记进她的经历。从 chat/hub.js 拆出；直接调用验证四条路径。"
   }
 ]
