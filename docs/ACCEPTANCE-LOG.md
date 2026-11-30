@@ -5629,3 +5629,32 @@ tag run 的 macOS 属同一份树的重复验证。因此不阻塞发布结论�
 1. 保持现状：macOS 取消就重跑，跑不动就靠同一提交的 main run 背书；
 2. 调整矩阵：macOS 只在 main/PR 上跑，tag 只跑 ubuntu 全量 + ui-smoke + release-check（同一提交已有 macOS 记录）；
 3. 精简 macOS 上的用例集（只跑 e2e + 协议层），全量留给 ubuntu。
+
+---
+
+## 重构：审批/提问上报从组合根拆出（1.7.49，验收 R3 第十四刀）
+
+`src/host.js` 666 → **588 行**：
+
+| 新模块 | 行数 | 内容 |
+|---|---|---|
+| `src/host/notice-compose.js` | 44 | 按 sessionId 反查工作区、把审批/提问写成 facts 交给她用自己的话说，10 秒节流（没说出去的留队列重试） |
+| `src/host/notice-handlers.js` | 52 | `notifyApproval` / `noticeQuestion`：只上报不代答；`tool/call` 认 `ask_user_question`、`tool/result` 撤销待发 |
+
+**同批自查修掉三处回归**（都由「抽出后先直接调用」和 e2e 抓到）：
+
+```text
+1) noticeCompose 仍引用 host 作用域的 hub        → 显式注入
+2) notifyApproval 仍引用 host 的活配置 cfg       → 改 getConfig()（否则审批上报被静默挡掉）
+3) 两个新模块的 import 忘加进 src/host.js        → e2e 110 条直接 createNoticeComposer is not defined
+```
+
+直接调用验证：`workspaceOfSession → /Users/x/proj`、`noticeCompose` 首轮 true / 次轮节流 false、
+handlers 产生 `approval` + `question` 入队与 `cancel` 撤销、试运行下不产生事件。
+
+```text
+全量 1783 passed / 0 failed · e2e 110 单独复核 · 语法 686 文件 · oxlint 0 error（295 warning）· 清单 495 文件（+2）/ 0 待审
+Mini 1.7.49（22:01:28 启动，回滚点 20261130-220123）：/state、/notice 全 200；配置一致；上报文案本机自测 true true
+tag v1.7.49；dsh-aurabot-qq-1.7.49.tgz 19,773,051 字节
+     sha256 af2c4cdd50df0d13dc977fb13d5c20d3d401ad9a7631bbb84841b8801875b988
+```

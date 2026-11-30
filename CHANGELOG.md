@@ -2,6 +2,21 @@
 
 1.2.1 起为 macOS 分支的版本记录。1.2.0 及以前的条目是沿用的上游历史，供查阅来源和旧版本变动。
 
+## 1.7.49
+
+### 重构：审批/提问上报从组合根拆出（验收 R3 第十四刀）＋ 三处自查回归
+
+- `src/host.js` 666 → **588 行**：审批/提问上报拆成两个小模块 ——
+  `src/host/notice-compose.js`（44 行：按 sessionId 反查工作区、把审批/提问写成 facts 交给她用自己的话说，带 10 秒节流）与
+  `src/host/notice-handlers.js`（52 行：`notifyApproval` / `noticeQuestion`，只上报不代答）。
+- **同批自查修掉三处**（都由「抽出后先直接调用」和 e2e 当场抓到）：
+  1. `noticeCompose` 里仍引用 host 作用域的 `hub` → 改为显式注入；
+  2. `notifyApproval` 里仍引用 host 的活配置 `cfg` → 改为 `getConfig()`（否则审批上报会被静默挡掉）；
+  3. 两个新模块的 import 忘了加进 `src/host.js` → e2e 110 条直接 `createNoticeComposer is not defined`。
+- 直接调用验证：`workspaceOfSession → /Users/x/proj`、`noticeCompose` 首轮 true/次轮节流 false、
+  handlers 产生 `approval` 与 `question` 两条入队 + `cancel` 一条撤销、试运行下不产生事件。
+- 回归：1783 个测试通过；e2e 110 条单独复核；语法 686 文件；oxlint 0 error；清单 495 文件（+2）/ 0 待审。
+
 ## 1.7.48
 
 ### 重构：面板调试对话摘出（验收 R3 第十三刀）＋ 又一次自己造的初始化顺序回归

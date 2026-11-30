@@ -4,7 +4,7 @@
     "area": "host",
     "owner": "host",
     "verdict": "split",
-    "evidence": "664 行（1.6.32 已执行第一刀：路由表进 src/host/routes.js、云备份定时器进 backup-schedule.js、心智装配进 mind.js、头像进 avatar.js，855 → 664）；剩余主体是组合根装配与 setConfig 的跨子系统副作用；被 14 个测试 import。"
+    "evidence": "666 → **588** 行（2026-11-30 R3 第十四刀：审批/提问上报的文案与入口拆到 host/notice-compose.js 与 host/notice-handlers.js）。剩余：组合根本体（依赖装配、平台连接、模块加载、启动与看门狗、面板接口递依赖）。仍记 split；剩余部分本质是「把 40 个依赖连起来」，继续拆只会得到互相转发的中转文件。"
   },
   {
     "path": "src/host/http.js",
@@ -467,5 +467,19 @@
     "owner": "chat-hub",
     "verdict": "keep",
     "evidence": "35 行：createDebugSay —— 面板调试对话（走正常管理员私聊链路，不发 QQ、不写心智，回复只回面板），含未开调试/未填 QQ/空文本三条前置与超时等待；debugWaiters 由 hub 传入并在卸载时清理。hub 侧惰性构造（isBusy 等更靠后才初始化，提前读会踩 TDZ）。"
+  },
+  {
+    "path": "src/host/notice-compose.js",
+    "area": "host",
+    "owner": "host-core",
+    "verdict": "keep",
+    "evidence": "44 行：createNoticeComposer —— 按 sessionId 反查工作区、把审批/提问写成 facts 交给她用自己的话说，带 10 秒节流（没说出去的留队列重试）。从 src/host.js 拆出；直接调用验证 workspaceOfSession 与 compose 节流。"
+  },
+  {
+    "path": "src/host/notice-handlers.js",
+    "area": "host",
+    "owner": "host-core",
+    "verdict": "keep",
+    "evidence": "52 行：createNoticeHandlers —— notifyApproval / noticeQuestion（只上报不代答；tool/call 认 ask_user_question、tool/result 撤销待发）。从 src/host.js 拆出；直接调用验证 approval 与 question 两条入队、cancel 一条撤销。"
   }
 ]

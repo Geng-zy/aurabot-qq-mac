@@ -39,6 +39,8 @@ import { createModules, API_VERSION } from './core/modules.js'
 import { createCommunity } from './core/community.js'
 import { createApprovalRelay } from './security/approval.js'
 import { createNoticeRelay, normalizeWorkspace } from './features/notice.js'
+import { createNoticeComposer } from './host/notice-compose.js'
+import { createNoticeHandlers } from './host/notice-handlers.js'
 import { createHerVoice } from './features/her-voice.js'
 import { applyPendingRestore, cancelPendingSessions, cancelRestore, createBackup, inspectBackup, listBackups, pendingModules, pendingRestore, pendingSessions, retryPendingSessions, setPendingModules, stageReceivedBackup, stageRestore, pruneLocalBackups, prunePreRestore } from './core/backup.js'
 import { pushBackup, listWebdavBackups, downloadWebdavBackup } from './core/backup-push.js'
@@ -486,91 +488,11 @@ export function apply(ctx) {
     if (getConfig().debug) hub.ensureDebugSession().catch((error) => log.warn('建调试会话失败：', error.message))
   })
 
-  // ---------- 审批 / 提问：DSH 要人处理时，她在 QQ 里跟你说一声（移植自原项目 354160e）----------
-  // 只上报，不代答：DSH 界面照常弹，谁在电脑前谁点。按工作区分别开关（config.notice）。
-  function workspaceList() {
-    try {
-      const reg = ctx.workspaceRegistry || ctx.get?.('workspaceRegistry')
-      return reg?.list?.() || []
-    } catch { return [] }
-  }
-  function workspaceOfSession(sessionId) {
-    const sid = String(sessionId || '')
-    if (!sid) return ''
-    const hit = workspaceList().find((w) => (w?.sessionIds || []).some((x) => String(x) === sid))
-    return hit ? String(hit.path || '') : ''
-  }
-  const clock = (t) => {
-    const d = new Date(Number(t) || Date.now())
-    const p = (n) => String(n).padStart(2, '0')
-    return `${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`
-  }
-  // 上一次说这类事的时间：10 秒内不再说，连着进来几批时不刷屏（没说出去的留在队列里重试）
-  let lastNoticeAt = 0
-  /** 把攒下来的几件事交给她，用她自己的话说（facts 只给她看，不原样发出去）。 */
-  async function noticeCompose(items) {
-    const list = Array.isArray(items) ? items : []
-    if (!list.length || !hub) return false
-    if (Date.now() - lastNoticeAt < 10000) return false
-    const lines = list.map((it, i) => {
-      const title = String(it.title || '未命名').slice(0, 40)
-      const ws = workspaceOfSession(it.sessionId)
-      const where = `会话「${title}」` + (ws ? `，在 ${ws.split('/').filter(Boolean).pop()} 这个项目里` : '')
-      if (it.kind === 'approval') return `${i + 1}. [${clock(it.at)}] ${where}卡在「${it.tool || '某个工具'}」上，等他在 DSH 里点批准` + (it.reason ? `（原因：${String(it.reason).slice(0, 120)}）` : '')
-      const q = (it.questions || []).map((x) => x?.question).filter(Boolean)[0] || '有个问题'
-      return `${i + 1}. [${clock(it.at)}] ${where}在等他选：${String(q).slice(0, 80)}`
-    })
-    const facts = `他电脑上的 DSH 里有活卡住了，要他去 DSH 界面处理（现在 ${clock(Date.now())}；每一条是单独的一件事）：\n${lines.join('\n')}`
-    const done = await herVoice.tell({ facts, fallback: `DSH 里有 ${list.length} 件事在等你处理：\n` + lines.map((l) => l.replace(/等他/g, '等你')).join('\n') })
-    if (done) lastNoticeAt = Date.now()
-    return Boolean(done)
-  }
+  // 审批 / 提问上报在 host/notice-compose.js 与 host/notice-handlers.js（只上报、不代答）。
+  const { workspaceList, workspaceOfSession, noticeCompose } = createNoticeComposer({ ctx, herVoice, hub })
   const noticeRelay = createNoticeRelay({ getConfig, workspaceOf: workspaceOfSession, compose: noticeCompose, log })
-  async function notifyApproval(session, event) {
-    try {
-      if (!cfg.enabled || cfg.dryRun) return
-      const d = event.data || {}
-      const id = String(d.id || '')
-      if (!id) return
-      // 等一下看 QQ 有没有问：问了就不用再说一遍；没问（比如审批没走到插件）照常说，你不会什么都收不到
-      if (approvalRelay?.handles(session?.id)) {
-        await new Promise((r) => setTimeout(r, 1500))
-        if (approvalRelay.askedRecently()) return
-      }
-      let title = ''
-      try { title = String(session?.title || '').trim() } catch {}
-      if (!title) title = String(session?.id || '').slice(-8) // 会话事件里常常没带标题：用 id 后 8 位兜底
-      const queued = noticeRelay.announce('approval', { id, sessionId: session?.id, title, tool: d.toolName, reason: d.reason })
-      log.info(`审批上报：${d.toolName || '?'}（会话 ${String(session?.id || '').slice(-8) || '?'}）→ ${queued ? '已入队' : (noticeRelay.enabled('approval', session?.id) ? '重复/已在队列' : '被开关挡掉')}`)
-    } catch (error) {
-      log.debug?.('审批通知失败：', error.message)
-    }
-  }
-  // 要人选选项：从全局的 tool/call 事件认（user-questions/request 是 agent 级的，插件根 scope 收不到）
-  function noticeQuestion(session, event) {
-    try {
-      const d = event?.data || {}
-      const sid = String(session?.id || '')
-      if (!sid) return
-      if (event.type === 'tool/call' && d.name === 'ask_user_question' && d.callId) {
-        // 她自己在 QQ 聊天会话里问的，那边会话本身就会发出去，不用再报
-        if (hub?.chatOfSession?.(sid)) return
-        let qs = []
-        try { qs = JSON.parse(String(d.arguments || '{}')).questions || [] } catch {}
-        if (!Array.isArray(qs) || !qs.length) return
-        let title = ''
-        try { title = String(session?.title || '').trim() } catch {}
-        if (!title) title = sid.slice(-8)
-        const queued = noticeRelay.announce('question', { id: `q:${sid}:${d.callId}`, sessionId: sid, title, questions: qs })
-        log.info(`提问上报：${qs.length} 个问题（${title}）→ ${queued ? '已入队' : (noticeRelay.enabled('question', sid) ? '重复/已在队列' : '被开关挡掉')}`)
-      } else if (event.type === 'tool/result') {
-        const callId = d.message?.toolCallId ?? d.toolCallId
-        if (callId) noticeRelay.cancel(`q:${sid}:${callId}`) // 已有结果（包括错误）就撤掉待发提醒
-      }
-    } catch (error) {
-      log.debug?.('提问上报失败：', error.message)
-    }
-  }
+  const { notifyApproval, noticeQuestion } = createNoticeHandlers({ getConfig, log, hub, approvalRelay, noticeRelay })
+
 
   // ---------- 盯会话：一轮结束就发回 QQ ----------
   ctx.effect(() => {
