@@ -130,7 +130,7 @@
     "area": "chat",
     "owner": "chat",
     "verdict": "split",
-    "evidence": "1434 → **1340** 行（已落四刀：typing 心跳、补历史、图片准入、上下文备注）。剩余：createHub 编排主体（会话创建与恢复、引用消息与可见性判定、子智能体委派、发送落盘、注意力队列接线、pushToSession 其余部分）。仍记 split。"
+    "evidence": "1434 → **1292** 行（已落五刀：typing 心跳、补历史、图片准入、上下文备注、会话/轮次归属）。剩余：createHub 编排主体（会话创建与恢复、引用消息、子智能体委派、发送落盘、注意力队列接线、pushToSession 其余、dispose 编排）。仍记 split。"
   },
   {
     "path": "src/chat/images.js",
@@ -446,5 +446,12 @@
     "owner": "chat-hub",
     "verdict": "keep",
     "evidence": "20 行：applyContextNotes —— 交给她之前补两段读后即删的上下文备注（这个聊天刚发生的事、她之前在别处安排在这里发过的话）并加「管理员正在叫你」的回应要求。从 chat/hub.js 拆出。"
+  },
+  {
+    "path": "src/chat/session-ownership.js",
+    "area": "chat",
+    "owner": "chat-hub",
+    "verdict": "keep",
+    "evidence": "61 行：createSessionOwnership —— 六个纯查询（ownerPrivateChat / turnHasOwner / turnSenders / turnSendersAllOwner / chatOfSession / isOwnedSession），依赖注入后可单测：直接调用返回 true/[\"1\"]/private:1 等预期值。"
   }
 ]

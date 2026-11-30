@@ -5517,3 +5517,26 @@ tag v1.7.44；dsh-aurabot-qq-1.7.44.tgz 19,768,090 字节
 tag v1.7.45；dsh-aurabot-qq-1.7.45.tgz 19,768,900 字节
      sha256 76944b8d45c62239dc61c3a100b214be08b80957d35c306f6dbf44d2f41fc267
 ```
+
+---
+
+## 重构：会话/轮次归属判定独立成模块（1.7.46，验收 R3 第十一刀）
+
+`src/chat/hub.js` 1340 → **1292 行**；六个纯查询搬到 `src/chat/session-ownership.js`（61 行）：
+`ownerPrivateChat` / `turnHasOwner` / `turnSenders` / `turnSendersAllOwner` / `chatOfSession` / `isOwnedSession`。
+
+**按上一批的教训执行**：抽出后**先直接调用**新函数再跑测试。
+
+```text
+本机（开发机）直接调用：ownerPrivateChat → true · turnHasOwner → true · turnSenders → ["1"]
+                        turnSendersAllOwner → true · chatOfSession → private:1 · isOwnedSession → true
+Mini（安装后）再调一次：true true private:1
+```
+
+```text
+e2e 110 条单独复核通过 · 全量 1783 passed / 0 failed · 语法 682 文件 · oxlint 0 error（295 warning）
+清单 491 文件（+1）/ 0 待审；hub.js 已落五刀（1434 → 1292）
+Mini 1.7.46（19:02:41 启动，回滚点 20261130-190236）：/state、/usage 全 200，配置一致
+tag v1.7.46；dsh-aurabot-qq-1.7.46.tgz 19,770,117 字节
+     sha256 8951abb8435dc325be6989fe0af30c2a327d4c8f36fc3c2d66c03cde2a2dcf19
+```

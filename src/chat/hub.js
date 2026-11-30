@@ -67,6 +67,7 @@ import { createModelTarget } from './model-target.js'
 import { createHistorySeeding } from './history-seed.js'
 import { createImageAdmission } from './image-admission.js'
 import { applyContextNotes } from './context-notes.js'
+import { createSessionOwnership } from './session-ownership.js'
 import { createTypingIndicator } from './typing-indicator.js'
 import { createMount } from './mount.js'
 import { createRunSubagentTurn } from './run-subagent-turn.js'
@@ -838,59 +839,10 @@ export function createHub({ dsh, getConfig, log, channels, onebot, outbox, stick
    *  key：同一个模块有**多种**后台用途时用来分会话（如外部模块的不同后台用途）——
    *  不带 key 走 `<name>` 那条（向后兼容，老会话继续复用），带 key 走 `<name>:<key>`，
    *  于是工作区里各自一条会话、进度互不阻塞，也不会把两种提示词混进同一段上下文。 */
-  function ownerPrivateChat(sessionId) {
-    try {
-      const id = chatOfSession(sessionId)
-      const target = parseChat(id)
-      return target?.kind === 'private' && isOwner(getConfig(), target.id, id)
-    } catch { return false }
-  }
-
-  function turnHasOwner(sessionId) {
-    const st = turnState.get(sessionKey(sessionId))
-    if (st && st.directOwner) return true // 管理员在 DSH 面板里直接打字
-    const chatId = chatOfSession(sessionId)
-    if (st && [...st.senders].some((u) => isOwner(getConfig(), u, chatId))) return true
-    return ownerPrivateChat(sessionId)
-  }
-
-  /** 这一轮说话的人（QQ 号）。 */
-  function turnSenders(sessionId) {
-    return [...(turnState.get(sessionKey(sessionId))?.senders || [])]
-  }
-
-  function turnSendersAllOwner(sessionId) {
-    const st = turnState.get(sessionKey(sessionId))
-    if (st && st.directOwner && ownerPrivateChat(sessionId)) return true
-    if (!st || !st.senders.size) return ownerPrivateChat(sessionId)
-    const chatId = chatOfSession(sessionId)
-    return [...st.senders].every((u) => isOwner(getConfig(), u, chatId))
-  }
-
-  function chatOfSession(sessionId) {
-    const key = sessionKey(sessionId)
-    const live = sessionToChat.get(key)
-    if (live) return live
-    // 重启后会话还没被第一条消息唤醒时，内存映射是空的：退回持久化的 聊天→会话 映射（#90 兜底要用）
-    try {
-      for (const [chatId, entry] of Object.entries(map().chats || {})) {
-        if (!entry) continue
-        if (entry.sessionId && sessionKey(entry.sessionId) === key) return chatId
-      }
-    } catch {}
-    return ''
-  }
-
-  /**
-   * 这个 DSH 会话是不是 aurabot 自己开出来的（由 QQ 聊天映射过来）。
-   * 管理员自己在 DSH 面板 / CLI 里开的会话不算——危险命令守卫是进程级钩子，
-   * 会收到同一个 DSH 进程里所有会话的工具调用，得能把它们区分开。
-   */
-  function isOwnedSession(sessionId) {
-    if (chatOfSession(sessionId)) return true
-    // 刚挂上还没落盘时 chatOfSession 查不到，再看一眼 mounted
-    return mounted.has(sessionKey(sessionId))
-  }
+  // 会话/轮次归属判定在 chat/session-ownership.js（纯查询，不写状态）。
+  const { ownerPrivateChat, turnHasOwner, turnSenders, turnSendersAllOwner, chatOfSession, isOwnedSession } = createSessionOwnership({
+    getConfig, isOwner, parseChat, turnState, sessionKey, sessionToChat, map, mounted,
+  })
 
   /**
    * 面板里的调试对话（来自原项目 f476866，改成走正常的管理员私聊链路）：

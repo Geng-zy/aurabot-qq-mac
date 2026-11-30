@@ -2,6 +2,18 @@
 
 1.2.1 起为 macOS 分支的版本记录。1.2.0 及以前的条目是沿用的上游历史，供查阅来源和旧版本变动。
 
+## 1.7.46
+
+### 重构：会话/轮次归属判定独立成模块（验收 R3 第十一刀）
+
+- `src/chat/hub.js` 1340 → **1292 行**：六个纯查询（`ownerPrivateChat` / `turnHasOwner` / `turnSenders` /
+  `turnSendersAllOwner` / `chatOfSession` / `isOwnedSession`）搬到 `src/chat/session-ownership.js`（61 行，
+  `createSessionOwnership(...)` 工厂，依赖注入）。
+- 这一刀按上一批的教训执行：**抽出后先直接调用**新函数验证（`ownerPrivateChat('s1') → true`、
+  `turnSenders → ["1"]`、`chatOfSession → private:1`、`isOwnedSession → true`），再跑 e2e（110 条）与全量。
+- 回归：1783 个测试通过；e2e 110 条单独复核通过；语法 682 文件；oxlint 0 error；清单 491 文件（+1）/ 0 待审。
+- 审计对 `hub.js` 仍记 **split**（已落五刀，剩余编排名主体：会话创建与恢复、引用消息、子智能体委派、发送落盘、注意力接线、dispose）。
+
 ## 1.7.45
 
 ### 重构：上下文备注从会话中枢摘出（验收 R3 第十刀）＋ 一次自我抓出的严重回归
