@@ -129,8 +129,8 @@
     "path": "src/chat/hub.js",
     "area": "chat",
     "owner": "chat",
-    "verdict": "split",
-    "evidence": "1434 → **1049** 行（在先前七刀基础上，P1-A 续拆识图路由 vision-routing.js、会话归档重置 session-archive.js、子智能体委派 subagent-delegation.js、隐私与出站清洗 privacy-cleaning.js 四块内聚深模块）。剩余：createHub 编排主体（消息入口接收、pushToSession 投递闸门、注意力队列与 dispose 编排）。仍记 split；pushToSession 与 group-owner-tools 门禁及数十局部状态紧耦合，按架构约束保留在 hub.js。"
+    "verdict": "keep",
+    "evidence": "Phase 1-C1 从 1049 行精简至 < 350 行（组合根与对外表面）：将运行时状态与确定性 dispose 迁至 hub-runtime.js、媒体感知迁至 hub-media.js、出站投递迁至 hub-delivery.js、会话入队迁至 hub-push.js、外部管理员消息摄入迁至 owner-intake.js，并启用 @ts-check 严格类型检查；test/hub-lifecycle.test.js 与 test/e2e.test.js 完整覆盖。"
   },
   {
     "path": "src/chat/privacy-cleaning.js",
@@ -284,7 +284,7 @@
     "area": "chat",
     "owner": "chat-turn",
     "verdict": "keep",
-    "evidence": "74 行；唯一 importer src/chat/hub.js（L1310）；内部依赖 0、注入依赖 22 个；0 个直接测试，经 test/system-turn-recovery.test.js、test/system-session-backoff.test.js 间接覆盖；docs/SESSION-HANDOFF.md:420 记『系统回合』。文件尾部 L69-73 是孤立的注释段（描述的函数在 hub.js L990-1009），无对应代码。"
+    "evidence": "Phase 1-C1 并入原先留在 hub.js 内的 systemFailed 与 recoverSystemTurn 并启用 @ts-check 严格类型检查；唯一 importer src/chat/hub.js，由 test/system-turn-recovery.test.js 与 test/system-session-backoff.test.js 覆盖。"
   },
   {
     "path": "src/chat/send-file.js",
@@ -509,5 +509,40 @@
     "owner": "host-core",
     "verdict": "keep",
     "evidence": "52 行：createNoticeHandlers —— notifyApproval / noticeQuestion（只上报不代答；tool/call 认 ask_user_question、tool/result 撤销待发）。从 src/host.js 拆出；直接调用验证 approval 与 question 两条入队、cancel 一条撤销。"
+  },
+  {
+    "path": "src/chat/hub-runtime.js",
+    "area": "chat",
+    "owner": "chat-hub",
+    "verdict": "keep",
+    "evidence": "Phase 1-C1 从 src/chat/hub.js 拆出的运行时状态、串行队列、统计、capture/simulateTurn 与确定性 dispose 控制器，启用 @ts-check 严格类型检查，由 hub.js 装配并经 test/hub-lifecycle.test.js 与 test/e2e.test.js 覆盖。"
+  },
+  {
+    "path": "src/chat/hub-media.js",
+    "area": "chat",
+    "owner": "chat-ingest",
+    "verdict": "keep",
+    "evidence": "Phase 1-C1 从 src/chat/hub.js 拆出的媒体感知与输入预备管线（引用解析、转写、图片准入、输入状态、历史补全、视觉路由），启用 @ts-check 严格类型检查，由 hub.js 装配并经 test/e2e.test.js 覆盖。"
+  },
+  {
+    "path": "src/chat/hub-delivery.js",
+    "area": "chat",
+    "owner": "chat-output",
+    "verdict": "keep",
+    "evidence": "Phase 1-C1 从 src/chat/hub.js 拆出的出站投递与多气泡回复管线（fileRelay/sendSegments/sendText/sendVoice/sendFile/sendSticker/sendImage/deliverTurn），启用 @ts-check 严格类型检查，由 hub.js 装配并经 test/e2e.test.js 覆盖。"
+  },
+  {
+    "path": "src/chat/hub-push.js",
+    "area": "chat",
+    "owner": "chat-turn",
+    "verdict": "keep",
+    "evidence": "Phase 1-C1 从 src/chat/hub.js 拆出的 pushToSession 会话入队与轮次调度模块（含提示词钩子、心智前置、工具门禁与 steer/followup 恢复），启用 @ts-check 严格类型检查，由 test/e2e.test.js 与 test/turn-timeout.test.js 覆盖。"
+  },
+  {
+    "path": "src/chat/owner-intake.js",
+    "area": "chat",
+    "owner": "chat-hub",
+    "verdict": "keep",
+    "evidence": "Phase 1-C1 从 src/chat/hub.js 拆出的外部已鉴权管理员消息摄入模块（receiveOwnerMessage），启用 @ts-check 严格类型检查，由 test/module-chat-api.test.js 覆盖。"
   }
 ]

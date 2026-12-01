@@ -145,6 +145,9 @@ export function createMount({ CHAT_STYLE_INSTRUCTION, CODE_INSTRUCTION, DIRECT_R
     mounts.add(rec)
   }
 
+  /** 群聊本机工具按「这一轮说话的人」开合：全是管理员就放开，掺了别人就收回去。 */
+  const applyTurnToolGate = (key, sessionId) => toolScope.applyGate(key, turnSendersAllOwner(sessionId))
+
   // ---------- 发到 QQ ----------
-  return { ensureDebugSession, unmount, mount }
+  return { ensureDebugSession, unmount, mount, applyTurnToolGate }
 }

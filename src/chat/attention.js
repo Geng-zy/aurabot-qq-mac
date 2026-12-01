@@ -227,12 +227,12 @@ export function createAttentionQueue({ MAX_MESSAGE_IMAGES, RANK, askModel, atten
  *
  * @param {object} d
  * @param {(p: object) => boolean} d.ownerIn 这条待回复里有没有管理员
- * @param {() => object|null} d.getMind 心智核心（拿 attention 设置）
+ * @param {() => object|null|undefined} d.getMind 心智核心（拿 attention 设置）
  * @param {Map<string, object>} d.attentionQueue 等待中的聊天
- * @param {Map<string, object>} d.busy 正在回复的聊天（chatId → runToken）
+ * @param {Map<string, number>} d.busy 正在回复的聊天（chatId → runToken）
  * @param {Map<string, object>} d.pending 每个聊天待合并的消息
  * @param {(chatId: string) => void} d.flush 把某个聊天放行
- * @param {boolean} d.isBusy 有没有聊天正在回（system:* 不算）
+ * @param {(chatId: string) => boolean} d.isBusy 有没有聊天正在回（system:* 不算）
  * @param {() => boolean} d.isDisposed
  */
 export function createAttentionRanking({ ownerIn, getMind, attentionQueue, busy, pending, flush, isBusy, isDisposed }) {
