@@ -153,7 +153,8 @@ function ExtPanel({ m, settings, draftSettings, setSettings, toast, reload }: {
         sandbox="allow-scripts"
         srcDoc={doc}
         title={m.name || m.id}
-        style={{ width: '100%', height, border: 0, background: 'transparent' }}
+        className="ab-panel-iframe"
+        style={{ height }}
       />
     </PanelBoundary>
   )
@@ -209,7 +210,7 @@ export function ExtPage({ st, draft, setDraft, toast, reload, mod, embedded }: {
           ))}
           {(m.settings || []).length ? <div className="ab-small ab-muted">改完点下面的「保存设置」。</div> : null}
           {(m.errors || []).length ? (
-            <details className="ab-param-details" style={{ marginTop: 8 }}>
+            <details className="ab-param-details ab-mt-2">
               <summary>{'最近 ' + (m.errors || []).length + ' 条报错'}</summary>
               <div className="ab-list">
                 {(m.errors || []).slice(0, 5).map((e: any, i: number) => (
@@ -283,10 +284,10 @@ function ModuleRow({ m, draft, setModules, toast, reload }: {
         {m.description ? <div className="ds">{m.description}</div> : null}
         {what ? <div className="what">{what}</div> : null}
         {errs.length ? (
-          <div className="ab-note err" style={{ marginTop: 6 }}>
-            <div style={{ cursor: 'pointer' }} onClick={() => setOpen(!open)}>
+          <div className="ab-note err ab-mt-2">
+            <button type="button" className="ab-link ab-mod-err" onClick={() => setOpen(!open)}>
               {(open ? '▾ ' : '▸ ') + errs.length + ' 条报错：' + String(errs[0].message).split('\n')[0].slice(0, 120)}
-            </div>
+            </button>
             {open ? (
               <div className="ab-code">
                 {errs.map((e: any) => (e.at ? new Date(e.at).toLocaleTimeString() + ' ' : '') + (e.label || '') + '：' + e.message).join('\n\n')}
@@ -327,7 +328,7 @@ function ModuleRow({ m, draft, setModules, toast, reload }: {
       <div className="side">
         <Switch on={m.enabled} onChange={(v) => setMod({ enabled: v })} title={m.enabled ? '关掉这个模块' : '打开这个模块'} />
         {m.builtin && m.hasUser ? (
-          <label className="ab-small ab-muted" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+          <label className="ab-small ab-muted ab-checkline">
             用内置的
             <Switch on={m.useBuiltin} onChange={(v) => setMod({ useBuiltin: v })} />
           </label>
@@ -369,7 +370,7 @@ function Simulate({ toast }: { toast: ToastFn }) {
   }
   const sentList = (sent: any[]) => (sent && sent.length
     ? <div className="ab-code">{sent.map((s) => '→ ' + s.chatId + '：' + s.text).join('\n')}</div>
-    : <div className="ab-small ab-muted" style={{ marginTop: 6 }}>没有发出任何消息</div>)
+    : <div className="ab-small ab-muted ab-mt-2">没有发出任何消息</div>)
   return (
     <Card
       fold="modules-simulate"
@@ -392,7 +393,7 @@ function Simulate({ toast }: { toast: ToastFn }) {
         <Btn kind="primary" small={true} disabled={!text.trim() && !reply.trim()} onClick={run}>模拟</Btn>
       </div>
       {out ? (
-        <div style={{ marginTop: 8 }}>
+        <div className="ab-mt-2">
           {out.steps.map((s: string, i: number) => <div key={i} className="ab-small">{'· ' + s}</div>)}
           {sentList(out.sent)}
         </div>
@@ -408,17 +409,16 @@ function Simulate({ toast }: { toast: ToastFn }) {
             />
           </Row>
           {cur && cur.parameters && Object.keys(cur.parameters.properties || {}).length ? (
-            <div className="ab-small ab-muted" style={{ margin: '0 0 6px' }}>
+            <div className="ab-small ab-muted ab-mb-2">
               {'参数：' + Object.entries(cur.parameters.properties).map(([k, v]: [string, any]) => k + (v.description ? '（' + v.description + '）' : '')).join('；')}
             </div>
           ) : null}
           <textarea
-            className="ab-textarea"
-            style={{ minHeight: 50, fontFamily: 'ui-monospace,Consolas,monospace' }}
+            className="ab-textarea ab-textarea-mono"
             value={args}
             onChange={(e) => setArgs(e.target.value)}
           />
-          <div className="ab-flex" style={{ marginTop: 6 }}>
+          <div className="ab-flex ab-mt-2">
             <Btn small={true} onClick={call} disabled={!tool}>调用</Btn>
           </div>
           {tout ? (
@@ -482,7 +482,7 @@ export function Modules({ st, draft, toast, reload, go }: {
         desc="ta的每项本事都是一个模块：能单独关掉；能复制一份来改，改了就替换内置的；也能自己写新模块，让ta学会你想要的任何事。自己写的东西放在下面这个文件夹，插件升级不会动；改完保存几秒内自动生效，不用重启。不会写代码？点「复制给 DSH」，粘给 DSH，说你想要什么。"
       >
         <div className="ab-flex">
-          <code className="ab-small" style={{ wordBreak: 'break-all', flex: 1 }}>{data.dir}</code>
+          <code className="ab-small ab-code-path">{data.dir}</code>
           <Btn small={true} onClick={() => post('/modules/open').then((r) => toast(r.message))}>打开文件夹</Btn>
           <Btn small={true} onClick={() => copy(data.prompt, toast, '修改提示词复制好了，粘给 DSH，把【】里那句换成你想要的')}>复制给 DSH</Btn>
           <Btn small={true} kind="ghost" onClick={async () => { const r = await post('/modules/reload', {}); setModules(r.list); toast(r.message) }}>重新检查</Btn>
@@ -511,7 +511,7 @@ export function Modules({ st, draft, toast, reload, go }: {
         </Card>
       ) : null}
       {platformFeatures.length ? (
-        <div className="ab-note" style={{ marginBottom: 2 }}>
+        <div className="ab-note ab-mb-1">
           QQ 平台功能（群管、联系人、资料、空间日记、语音、基础 QQ 工具）随 QQ 连接加载，不再作为通用模块显示；相关开关在 QQ 页面。
         </div>
       ) : null}
@@ -522,8 +522,8 @@ export function Modules({ st, draft, toast, reload, go }: {
         <div>{builtin.map((m: any) => <ModuleRow key={m.id} m={m} {...props} />)}</div>
       </Card>
       <details className="ab-card">
-        <summary style={{ cursor: 'pointer', fontWeight: 620 }}>写模块的工具</summary>
-        <p className="ab-desc" style={{ marginTop: 8 }}>自己写模块或排查问题时才用得上。</p>
+        <summary className="ab-details-summary">写模块的工具</summary>
+        <p className="ab-desc ab-mt-2">自己写模块或排查问题时才用得上。</p>
         <div className="ab-grid">
           <Card
             fold="modules-create"
@@ -531,7 +531,7 @@ export function Modules({ st, draft, toast, reload, go }: {
             desc="从模板建一个能直接跑的例子（关键词自动回复 + 一个命令 + 一个工具），在它上面改。id 用小写英文，比如 weather。想改内置的本事，用下面内置模块那一行的「复制一份来改」。"
           >
             <div className="ab-flex">
-              <input className="ab-input" style={{ maxWidth: 180 }} placeholder="id，如 weather" value={newId} onChange={(e) => setNewId(e.target.value.toLowerCase())} />
+              <input className="ab-input ab-input-mid" placeholder="id，如 weather" value={newId} onChange={(e) => setNewId(e.target.value.toLowerCase())} />
               <input className="ab-input" placeholder="名字，如 查天气" value={newName} onChange={(e) => setNewName(e.target.value)} />
               <Btn kind="primary" small={true} disabled={!newId.trim()} onClick={create}>新建</Btn>
             </div>

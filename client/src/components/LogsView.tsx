@@ -50,8 +50,8 @@ export function RecentLogs({ go }: { go: (tab: string) => void }) {
       {items === null ? <Empty icon="⏳" text="加载中…" />
         : items.length === 0 ? <p className="ab-muted ab-small">暂无日志</p>
         : (
-          <div className="ab-logs" style={{ maxHeight: 240 }}>
-            {items.slice().reverse().map((e, i) => <LogLine key={i} e={e} />)}
+          <div className="ab-logs compact">
+            {items.toReversed().map((e, i) => <LogLine key={i} e={e} />)}
           </div>
         )}
     </Card>

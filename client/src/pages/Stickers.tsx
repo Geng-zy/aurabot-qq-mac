@@ -35,42 +35,42 @@ function FaceMapCard() {
   }
   return (
     <Card title={'可用映射' + (all.length ? '（' + all.length + ' 条）' : '')} desc="两种编号混着用都行。点一行复制编号，填进贴表情或让她自己挑。">
-      <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 8, flexWrap: 'wrap' }}>
+      <div className="ab-flex ab-gap-2 ab-mb-2 ab-wrap">
         <Seg
           value={kind}
           options={[{ value: 'all', label: '全部' }, { value: 'face', label: 'QQ 表情 ' + faces.length }, { value: 'emoji', label: 'emoji ' + emojis.length }]}
           onChange={setKind}
         />
-        <input className="ab-input sm" placeholder="搜名字或编号" value={q} onChange={(e) => setQ(e.target.value)} style={{ width: 180 }} />
-        {copied ? <span className="ab-small" style={{ color: 'var(--ab-ok)' }}>{'已复制 ' + copied}</span> : null}
+        <input className="ab-input sm ab-input-sm" placeholder="搜名字或编号" value={q} onChange={(e) => setQ(e.target.value)} />
+        {copied ? <span className="ab-small ab-ok-text">{'已复制 ' + copied}</span> : null}
       </div>
       {data === null ? <div className="ab-muted ab-small">正在读表情目录…</div>
         : rows.length === 0 ? <div className="ab-muted ab-small">没有匹配的</div>
         : (
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(148px, 1fr))', gap: 6, maxHeight: 260, overflow: 'auto', paddingRight: 4 }}>
+          <div className="ab-emoji-grid">
             {rows.map((x) => (
               <button
                 key={x.kind + x.id}
                 type="button"
+                className="ab-emoji-chip"
                 title={'复制 ' + x.id}
                 onClick={() => doCopy(x)}
-                style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'center', font: 'inherit', fontSize: 12, padding: '4px 8px', borderRadius: 6, border: '1px solid rgba(127,127,127,.22)', background: 'rgba(127,127,127,.06)', color: 'inherit', cursor: 'pointer', textAlign: 'left' }}
               >
-                <span style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
+                <span className="ab-emoji-name">
                   {x.kind === 'face' ? (
                     <img
+                      className="ab-emoji-icon"
                       src={QFACE_IMG(x.id)}
                       alt=""
                       width={18}
                       height={18}
                       loading="lazy"
-                      style={{ flex: '0 0 auto', width: 18, height: 18, objectFit: 'contain' }}
                       onError={(e) => { e.currentTarget.style.visibility = 'hidden' }}
                     />
                   ) : null}
-                  <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{x.kind === 'emoji' ? x.label : x.name}</span>
+                  <span>{x.kind === 'emoji' ? x.label : x.name}</span>
                 </span>
-                <span style={{ fontFamily: 'ui-monospace, Consolas, monospace', opacity: 0.75 }}>{x.id}</span>
+                <span className="ab-emoji-code">{x.id}</span>
               </button>
             ))}
           </div>
@@ -105,9 +105,9 @@ function StickerCell({ it, onChanged, toast, picking, selected, onToggle }: {
       title={picking ? (selected ? '再点一下取消选中' : '点一下选中这张') : undefined}
     >
       <img src={API + '/sticker/image?md5=' + it.md5} alt={it.name || '表情'} loading="lazy" />
-      {it.variantOf ? <span className="ab-badge" title="同名表情的变体" style={{ position: 'absolute', left: 6, top: 6 }}>变体</span> : null}
+      {it.variantOf ? <span className="ab-badge ab-sticker-tag-left" title="同名表情的变体">变体</span> : null}
       {picking ? <span className="ck">{selected ? '✓' : ''}</span> : null}
-      {it.primary ? <span className="ab-badge" title="同名表情的主图" style={{ position: 'absolute', right: 6, top: 6 }}>主图</span> : null}
+      {it.primary ? <span className="ab-badge ab-sticker-tag-right" title="同名表情的主图">主图</span> : null}
       <input
         className="nm"
         value={name}
@@ -258,12 +258,12 @@ export function Stickers({ draft, setDraft, toast }: { draft: any; setDraft: (v:
     <Btn key="del" small={true} kind="danger" disabled={!picked.length} onClick={dropPicked}>删除所选</Btn>,
     <Btn key="end" small={true} kind="ghost" onClick={() => { setPicking(false); setPicked([]) }}>取消多选</Btn>,
   ] : [
-    <input key="file" ref={fileRef} type="file" accept="image/*" multiple={true} style={{ display: 'none' }} onChange={(e) => { void upload(e.target.files); e.target.value = '' }} />,
-    <input key="name" className="ab-input sm" style={{ width: 140 }} placeholder="名字（可不填）" value={newName} onChange={(e) => setNewName(e.target.value)} />,
+    <input key="file" ref={fileRef} type="file" accept="image/*" multiple={true} className="ab-hidden-input" onChange={(e) => { void upload(e.target.files); e.target.value = '' }} />,
+    <input key="name" className="ab-input sm ab-input-sm" placeholder="名字（可不填）" value={newName} onChange={(e) => setNewName(e.target.value)} />,
     <Btn key="up" small={true} onClick={() => fileRef.current && fileRef.current.click()}>＋ 上传</Btn>,
     <Btn key="imp" small={true} title="把机器人号 QQ「我喜欢的」里已有的表情导进来" onClick={async () => { toast('正在从 QQ 收藏导入…'); const r = await post('/sticker/import-qq'); toast(r.message, r.ok === false ? 'err' : 'ok'); void load() }}>从 QQ 收藏导入</Btn>,
     <Btn key="ai" small={true} kind="primary" disabled={jobRunning} title="用「起名用的模型」看图（默认跟随聊天模型），给还没有名字或标签的表情起名字、打标签（后台跑，可以关掉面板）" onClick={startCaption}>AI 补全标签</Btn>,
-    <label key="redo" className="ab-small ab-muted" title="勾上以后连已经有名字的也重新起一遍（会重新花模型调用）">
+    <label key="redo" className="ab-small ab-muted ab-checkline" title="勾上以后连已经有名字的也重新起一遍（会重新花模型调用）">
       <input type="checkbox" checked={redoAll} onChange={(e) => setRedoAll(e.target.checked)} /> 全部重做
     </label>,
     <Btn key="pick" small={true} kind="ghost" onClick={() => { setPicking(true); setPicked([]) }}>多选</Btn>,
@@ -307,13 +307,13 @@ export function Stickers({ draft, setDraft, toast }: { draft: any; setDraft: (v:
             onChange={pickCaptionModel}
           />
           {models === null ? <span className="ab-muted ab-small"> 正在查模型…</span> : null}
-          {cmHit && cmHit.vision === false ? <span className="ab-small" style={{ color: 'var(--ab-warn)' }}> 这个模型看不了图，起名会被跳过</span> : null}
+          {cmHit && cmHit.vision === false ? <span className="ab-small ab-warn-text"> 这个模型看不了图，起名会被跳过</span> : null}
         </Row>
       </Card>
       <Card title={'表情库' + (items ? '（' + items.length + ' 张）' : '')} right={<div className="ab-flex">{bar}</div>}>
         {job ? (
-          <div className="ab-flex" style={{ margin: '0 0 10px' }}>
-            {job.running ? <i key="s" className="ab-spin" /> : <span key="k" style={{ color: job.failed ? 'var(--ab-warn)' : 'var(--ab-ok)' }}>✓</span>}
+          <div className="ab-flex ab-mb-3">
+            {job.running ? <i key="s" className="ab-spin" /> : <span key="k" className={job.failed ? 'ab-warn-text' : 'ab-ok-text'}>✓</span>}
             <span key="t" className="ab-small">
               {job.running
                 ? 'AI 起名中 ' + (job.done || 0) + ' / ' + (job.total || 0) + (job.model ? '（' + job.model + '）' : '') + (job.last ? '，刚起好「' + job.last + '」' : '')
@@ -339,20 +339,20 @@ export function Stickers({ draft, setDraft, toast }: { draft: any; setDraft: (v:
           <Range min={0} max={100} value={pct(draft.stickers.reactChance ?? 0.15)} onChange={(v) => setDraft(setPath(draft, 'stickers.reactChance', v / 100))} fmt={(v) => v + '%'} />
         </Row>
         <Row label="概率表" hint="实际概率 = 拖拽条的值 × 心情系数（心情越高越爱贴；超过 100% 就是必贴）">
-          <table style={{ borderCollapse: 'collapse', fontSize: 12, marginTop: 2 }}>
+          <table className="ab-mood-table">
             <thead>
               <tr>
-                <td style={{ padding: '3px 16px 3px 0', opacity: 0.55, fontWeight: 500 }}>心情</td>
-                <td style={{ padding: '3px 16px 3px 0', opacity: 0.55, fontWeight: 500, textAlign: 'right' }}>系数</td>
-                <td style={{ padding: '3px 0', opacity: 0.55, fontWeight: 500, textAlign: 'right' }}>实际概率</td>
+                <td>心情</td>
+                <td className="ab-right">系数</td>
+                <td className="ab-right">实际概率</td>
               </tr>
             </thead>
             <tbody>
               {REACT_MOOD_BANDS.map(([label, mult]) => (
                 <tr key={label}>
-                  <td style={{ padding: '3px 16px 3px 0', opacity: 0.8 }}>{label}</td>
-                  <td style={{ padding: '3px 16px 3px 0', opacity: 0.55, textAlign: 'right' }}>{mult + '×'}</td>
-                  <td style={{ padding: '3px 0', textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{Math.min(100, Math.round(reactBase * mult * 1000) / 10) + '%'}</td>
+                  <td>{label}</td>
+                  <td className="ab-right">{mult + '×'}</td>
+                  <td className="ab-right">{Math.min(100, Math.round(reactBase * mult * 1000) / 10) + '%'}</td>
                 </tr>
               ))}
             </tbody>

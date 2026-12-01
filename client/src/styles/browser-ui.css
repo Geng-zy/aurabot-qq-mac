@@ -1,10 +1,14 @@
-/* 浏览器自身那几块也要跟着配色走：选区、插入符、滚动条。 */
+/* 浏览器原生 UI 适配：选区、插入符、滚动条、主题色与减弱动效。 */
 .ab-root::selection,.ab-root *::selection{background:var(--ab-foam-2);color:var(--ab-text)}
-.ab-root{caret-color:var(--ab-sea);scrollbar-width:thin;scrollbar-color:var(--ab-line-2) transparent}
-.ab-root::-webkit-scrollbar{width:10px;height:10px}
-.ab-root::-webkit-scrollbar-thumb{background:var(--ab-line-2);border-radius:8px;border:2px solid transparent;background-clip:content-box}
-.ab-root::-webkit-scrollbar-thumb:hover{background:var(--ab-dim);background-clip:content-box}
-.ab-root::-webkit-scrollbar-track{background:transparent}
+.ab-root{caret-color:var(--ab-sea);accent-color:var(--ab-sea);scrollbar-color:var(--ab-line-2) transparent}
+@supports not (scrollbar-color:auto){
+  .ab-root{scrollbar-width:auto}
+  .ab-root::-webkit-scrollbar{width:10px;height:10px}
+  .ab-root::-webkit-scrollbar-thumb{background:var(--ab-line-2);border-radius:8px;border:2px solid transparent;background-clip:content-box}
+  .ab-root::-webkit-scrollbar-thumb:hover{background:var(--ab-dim);background-clip:content-box}
+  .ab-root::-webkit-scrollbar-track{background:transparent}
+}
 @media (prefers-reduced-motion:reduce){
-  .ab-root *,.ab-root *::before,.ab-root *::after{animation-duration:1ms !important;animation-iteration-count:1 !important;transition-duration:1ms !important}
+  .ab-root *,.ab-root *::before,.ab-root *::after{animation:none!important;transition-duration:.01ms!important}
+  .ab-root :is(details.ab-card,.ab-feed-help)::details-content{transition:none!important;animation:none!important}
 }

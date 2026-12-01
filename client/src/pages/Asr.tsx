@@ -51,7 +51,7 @@ export function Asr({ draft, setDraft, toast }: { draft: any; setDraft: (v: any)
             {f.text('voice.asrApi.baseUrl', { size: 'wide', placeholder: ph('https://api.siliconflow.cn/v1', 'https://api.openai.com/v1', 'http://127.0.0.1:8000/v1') })}
           </Row>,
           <Row key="m" label="模型" hint="留空用预置：硅基 FunAudioLLM/SenseVoiceSmall（免费），OpenAI whisper-1">
-            <div style={{ flex: 1 }}>
+            <div className="ab-flex-1">
               {f.text('voice.asrApi.model', { size: 'wide', placeholder: ph('FunAudioLLM/SenseVoiceSmall', 'whisper-1', 'whisper-1') })}
               <ModelPicker kind="asr" keyFrom="asr" toast={toast} baseUrl={a.baseUrl || ph('https://api.siliconflow.cn/v1', 'https://api.openai.com/v1', '')} apiKey={a.apiKey} value={a.model} onPick={(m) => setDraft(setPath(draft, 'voice.asrApi.model', m))} />
             </div>

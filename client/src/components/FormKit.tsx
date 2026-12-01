@@ -38,10 +38,9 @@ export function useField(draft: any, setDraft: (next: any) => void) {
     ),
     area: (path: string, props?: { size?: string; rows?: number; placeholder?: string }) => (
       <textarea
-        className={cx('ab-input', props && props.size)}
+        className={cx('ab-input ab-textarea-mono', props && props.size)}
         rows={(props && props.rows) || 3}
         spellCheck={false}
-        style={{ fontFamily: 'ui-monospace, Consolas, monospace', fontSize: 12, lineHeight: 1.5, resize: 'vertical' }}
         value={getPath(draft, path) ?? ''}
         placeholder={props && props.placeholder}
         onChange={(e) => setDraft(setPath(draft, path, e.target.value))}
@@ -114,13 +113,12 @@ export function ModelPicker({ kind, baseUrl, apiKey, keyFrom, value, onPick, toa
   }
   const list = res ? (all ? [...res.models, ...res.others] : res.models).filter((m) => !q || m.toLowerCase().includes(q.toLowerCase())) : []
   return (
-    <div style={{ marginTop: 6 }}>
-      <div className="ab-flex" style={{ gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
+    <div className="ab-model-box">
+      <div className="ab-flex ab-model-bar">
         <Btn small={true} disabled={busy} onClick={load}>{busy ? '获取中…' : res ? '重新获取' : '获取可用模型'}</Btn>
         {res ? (
           <input
-            className="ab-input"
-            style={{ flex: '1 1 160px', minWidth: 120 }}
+            className="ab-input ab-model-filter"
             placeholder={'在 ' + (all ? res.models.length + res.others.length : res.models.length) + ' 个模型里找'}
             value={q}
             onChange={(e) => setQ(e.target.value)}
@@ -132,19 +130,19 @@ export function ModelPicker({ kind, baseUrl, apiKey, keyFrom, value, onPick, toa
         {res ? <Btn small={true} kind="ghost" onClick={() => setRes(null)}>收起</Btn> : null}
       </div>
       {res ? (
-        <div style={{ maxHeight: 220, overflowY: 'auto', marginTop: 6, border: '1px solid var(--ab-line)', borderRadius: 8 }}>
+        <div className="ab-model-list" role="listbox" aria-label="可用模型列表">
           {list.length ? list.slice(0, 200).map((m) => (
-            <div
+            <button
               key={m}
+              type="button"
+              role="option"
+              aria-selected={m === value}
               onClick={() => { onPick(m); toast('选了 ' + m, 'ok') }}
-              style={{
-                padding: '6px 10px', cursor: 'pointer', fontSize: 12.5, wordBreak: 'break-all',
-                background: m === value ? 'var(--ab-hover)' : 'transparent', fontWeight: m === value ? 600 : 400,
-              }}
+              className={cx('ab-model-opt', m === value && 'on')}
             >
               {m === value ? '✓ ' + m : m}
-            </div>
-          )) : <div className="ab-muted ab-small" style={{ padding: 8 }}>没有对得上的</div>}
+            </button>
+          )) : <div className="ab-muted ab-small ab-model-empty">没有对得上的</div>}
         </div>
       ) : null}
     </div>

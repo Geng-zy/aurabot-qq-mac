@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { get, post } from '../lib/api'
-import { cx, type ToastFn } from '../lib/format'
+import { cx, isEnterSubmit, type ToastFn } from '../lib/format'
 import { Btn, Card, Row, Select, Switch } from '../components/Primitives'
 import { Empty, ErrorBlock, Skeleton } from '../components/StateViews'
 import { MindLocalModel } from './MindInner'
@@ -30,9 +30,9 @@ export function MindInput({ value, label, number, min, max, step, unit, onCommit
     }
   }
   return (
-    <span className={cx('ab-flex', number && 'ab-number-ctl')} style={{ gap: 6 }}>
+    <span className={cx('ab-flex ab-gap-1', number && 'ab-number-ctl')}>
       <input
-        className={cx('ab-input', invalid && 'bad')}
+        className={cx('ab-input', number ? 'ab-input-xs' : 'ab-input-md', invalid && 'bad')}
         type={number ? 'number' : 'text'}
         aria-label={label}
         aria-invalid={invalid ? 'true' : 'false'}
@@ -41,10 +41,9 @@ export function MindInput({ value, label, number, min, max, step, unit, onCommit
         min={min}
         max={max}
         step={step}
-        style={{ width: number ? 120 : 280 }}
         onChange={(e) => setV(e.target.value)}
         onBlur={commit}
-        onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }}
+        onKeyDown={(e) => { if (isEnterSubmit(e)) (e.target as HTMLInputElement).blur() }}
       />
       {unit ? <span className="ab-muted">{unit}</span> : null}
     </span>

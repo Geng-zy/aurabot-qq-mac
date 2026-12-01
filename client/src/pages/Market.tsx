@@ -36,15 +36,15 @@ function ModuleTutorial({ toast }: { toast: ToastFn }) {
   }
   return (
     <details className="ab-card" onToggle={open}>
-      <summary style={{ cursor: 'pointer', fontWeight: 620 }}>想自己写一个模块？</summary>
-      <p className="ab-desc" style={{ marginTop: 8 }}>从零写一个模块，或者改现有模块。不会写代码也行：复制教程给 DSH，告诉它你想要什么。</p>
-      <div className="ab-flex" style={{ marginBottom: 10 }}>
+      <summary className="ab-details-summary">想自己写一个模块？</summary>
+      <p className="ab-desc ab-mt-2">从零写一个模块，或者改现有模块。不会写代码也行：复制教程给 DSH，告诉它你想要什么。</p>
+      <div className="ab-flex ab-mb-3">
         <Btn small={true} kind="primary" disabled={!text} onClick={() => copy(text, toast, '写模块教程复制好了')}>复制教程</Btn>
         <a className="ab-small" href={TUTORIAL_URL} target="_blank" rel="noreferrer">在 GitHub 上看</a>
       </div>
       {err ? <div className="ab-note warn">{err}</div> : null}
       {text ? (
-        <pre className="ab-small" style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word', maxHeight: 420, overflow: 'auto', margin: 0 }}>
+        <pre className="ab-pre-scroll">
           {text}
         </pre>
       ) : (err ? null : <div className="ab-small ab-muted">加载中…</div>)}
@@ -93,13 +93,13 @@ export function Market({ st, toast, reload, go }: {
   const progText = (word: string) => (prog ? stageText() : word + '中…')
   const STAGE_BAR: Record<string, number> = { index: 10, install: 90, start: 95 }
   const progBar = prog ? (
-    <div className="ab-card" style={{ marginBottom: 12 }}>
-      <div className="ab-flex" style={{ justifyContent: 'space-between' }}>
+    <div className="ab-card ab-mb-3">
+      <div className="ab-flex ab-between">
         <b>{'正在安装「' + (prog.name || prog.id) + '」'}</b>
         <span className="ab-muted ab-small">{stageText()}</span>
       </div>
-      <div style={{ height: 6, borderRadius: 3, background: 'var(--ab-foam-2)', marginTop: 8, overflow: 'hidden' }}>
-        <div style={{ height: '100%', width: (STAGE_BAR[prog.stage] || Math.max(12, 10 + percent * 0.8)) + '%', background: 'var(--ab-sea)', transition: 'width .3s' }} />
+      <div className="ab-market-bar">
+        <i style={{ width: (STAGE_BAR[prog.stage] || Math.max(12, 10 + percent * 0.8)) + '%' }} />
       </div>
     </div>
   ) : null
@@ -172,7 +172,7 @@ export function Market({ st, toast, reload, go }: {
       : ''
     const note = [m.delisted ? '已从市场下架' : '', m.foreign ? '有同名的自己写的文件夹，不会覆盖' : '', originNote, m.blocked].filter(Boolean).join(' · ')
     return (
-      <div key={m.id} className="ab-card" style={{ display: 'flex', flexDirection: 'column' }}>
+      <div key={m.id} className="ab-card ab-market-card">
         <h3>
           {m.name}
           {MODULE_REPOS[m.registry] ? (
@@ -183,10 +183,10 @@ export function Market({ st, toast, reload, go }: {
         <div className="ab-small ab-muted">
           {'v' + (m.installed || m.version) + (m.update ? ' → v' + m.version : '') + (CATEGORY_LABEL[m.category] ? ' · ' + CATEGORY_LABEL[m.category] : '') + (m.author ? ' · ' + m.author : '') + (m.license ? ' · ' + m.license : '')}
         </div>
-        <p className="ab-desc" style={{ margin: '8px 0' }}>{m.description}</p>
-        {capText(m).length ? <div className="ab-small ab-muted" style={{ marginBottom: 10 }}>{'会用到：' + capText(m).join('、')}</div> : null}
-        {note ? <div className="ab-note warn" style={{ marginBottom: 10 }}>{note}</div> : null}
-        <div className="ab-flex" style={{ marginTop: 'auto' }}>
+        <p className="ab-desc ab-my-2">{m.description}</p>
+        {capText(m).length ? <div className="ab-small ab-muted ab-mb-3">{'会用到：' + capText(m).join('、')}</div> : null}
+        {note ? <div className="ab-note warn ab-mb-3">{note}</div> : null}
+        <div className="ab-flex ab-market-foot">
           {!m.installed && !m.foreign && !m.delisted ? (
             <Btn small={true} kind="primary" disabled={Boolean(busy || m.blocked)} onClick={() => askInstall(m)}>
               {busy === m.id ? progText('安装') : '安装'}
@@ -214,15 +214,15 @@ export function Market({ st, toast, reload, go }: {
     <div className="ab-grid">
       {pending ? (
         <Card title={pending.kind === 'uninstall' ? '卸载「' + pending.m.name + '」' : (pending.kind === 'update' ? '更新「' : '安装「') + pending.m.name + '」'}>
-          <p className="ab-muted ab-small" style={{ margin: '0 0 8px' }}>{pending.why || '装好以后可以在「模块管理」里开关它。'}</p>
+          <p className="ab-muted ab-small ab-mb-2">{pending.why || '装好以后可以在「模块管理」里开关它。'}</p>
           {pending.kind === 'uninstall' ? (
-            <div className="ab-flex" style={{ gap: 8, flexWrap: 'wrap' }}>
+            <div className="ab-flex ab-gap-2 ab-wrap">
               <Btn small={true} kind="primary" onClick={() => doRemove(false)}>卸载，保留数据</Btn>
               <Btn small={true} onClick={() => doRemove(true)}>卸载并清掉数据</Btn>
               <Btn small={true} kind="ghost" onClick={() => setPending(null)}>取消</Btn>
             </div>
           ) : (
-            <div className="ab-flex" style={{ gap: 8 }}>
+            <div className="ab-flex ab-gap-2">
               <Btn small={true} kind="primary" onClick={doInstall}>{pending.kind === 'update' ? '更新' : '安装'}</Btn>
               <Btn small={true} kind="ghost" onClick={() => setPending(null)}>取消</Btn>
             </div>
@@ -243,7 +243,7 @@ export function Market({ st, toast, reload, go }: {
           {chip('update', '可更新')}
         </div>
         {cats.length > 1 ? (
-          <div className="ab-flex" style={{ marginTop: 10 }}>
+          <div className="ab-flex ab-mt-3">
             {[''].concat(cats).map((c) => (
               <button key={c || 'any'} type="button" className={cx('ab-chip', cat === c && 'on')} onClick={() => setCat(c)}>
                 {c ? CATEGORY_LABEL[c] || c : '全部分类'}
@@ -252,7 +252,7 @@ export function Market({ st, toast, reload, go }: {
           </div>
         ) : null}
         {((data && data.revoked) || []).map((r: any) => (
-          <div key={r.id} className="ab-note err" style={{ marginTop: 10 }}>
+          <div key={r.id} className="ab-note err ab-mt-3">
             {'「' + r.id + '」' + r.version + ' 已撤回：' + r.reason + '。建议关闭或卸载。'}
           </div>
         ))}
@@ -260,12 +260,12 @@ export function Market({ st, toast, reload, go }: {
       {!data ? <Empty icon="⏳" text="加载中…" /> : null}
       {data && data.ok === false ? <div className="ab-note warn">{'模块库打不开：' + data.message}</div> : null}
       {data?.partial ? <div className="ab-note warn">部分模块库暂时无法访问，当前列表可能不完整。</div> : null}
-      {data?.referenceUnavailable ? <div className="ab-muted ab-small" style={{ marginTop: 6 }}>上游参考库暂时读不到，不影响本分支模块安装。</div> : null}
+      {data?.referenceUnavailable ? <div className="ab-muted ab-small ab-mt-2">上游参考库暂时读不到，不影响本分支模块安装。</div> : null}
       {data && data.ok !== false && !shown.length ? (
         <Empty icon="🐟" text={list.length ? '没有符合条件的模块' : '市场里还没有模块'} />
       ) : null}
       {shown.length ? (
-        <div className="ab-grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))' }}>
+        <div className="ab-grid ab-market-grid">
           {shown.map(card)}
         </div>
       ) : null}

@@ -33,7 +33,9 @@ export const AB_CONFIRM = {
       options: opts.options || null,
     }
     emit()
-    return new Promise((resolve) => { resolver = resolve })
+    const { promise, resolve } = Promise.withResolvers<any>()
+    resolver = resolve
+    return promise
   },
   answer(value: unknown): void {
     const done = resolver

@@ -129,8 +129,8 @@ export function MindMemory({ toast, privacy }: { toast: ToastFn; privacy?: React
         {privacy}
       </div>
       <Card fold="memory-entries" title="她记得的事" collapseAtEnd={(items?.length || 0) > 5}>
-        <div className="ab-flex" style={{ gap: 8, marginBottom: 10, flexWrap: 'wrap' }}>
-          <input className="ab-input" placeholder="按字找（大意、细节、原始记录）" value={q} onChange={(e) => setQ(e.target.value)} style={{ flex: 1, minWidth: 160 }} />
+        <div className="ab-flex ab-gap-2 ab-mb-3 ab-wrap">
+          <input className="ab-input ab-grow-sm" placeholder="按字找（大意、细节、原始记录）" value={q} onChange={(e) => setQ(e.target.value)} />
           <Seg value={status} onChange={setStatus} options={[{ value: 'live', label: '记得的' }, { value: 'archived', label: '想不起来的' }]} />
           <Select value={kind} onChange={setKind} options={[{ value: '', label: '全部种类' }, ...Object.entries(MIND_KIND).map(([value, label]) => ({ value, label }))]} />
         </div>
@@ -160,7 +160,7 @@ export function MindMemory({ toast, privacy }: { toast: ToastFn; privacy?: React
                     {m.detail ? <div className="ab-muted ab-small">{m.detail}</div> : null}
                     {m.original ? <div className="ab-muted ab-small" title="她看不到原始记录；这里给你对照">{'原来记的：' + m.original.gist}</div> : null}
                   </div>
-                  <div className="ab-flex" style={{ gap: 6 }}>
+                  <div className="ab-flex ab-gap-1">
                     <Btn small={true} onClick={() => toggleRelated(m.id)}>{relation?.id === m.id ? '收起关联' : '查看关联'}</Btn>
                     <Btn small={true} onClick={() => act('/mind/memory/boost', m.id)}>加强</Btn>
                     {m.canShare ? <Btn small={true} onClick={() => setShare({ id: m.id, text: '', kind: 'group', target: '' })} disabled={sharing}>允许分享</Btn> : null}
@@ -280,20 +280,20 @@ export function Mood({ draft, setDraft, toast }: { draft: any; setDraft: (v: any
         {!offline ? <Row label="向量服务密钥" hint="只存在本机，不会显示出来。按意思想起相近的事（向量）和精排（「设置 → 记忆」里打开）都用它">{f.secret('mind.embedKey')}</Row> : null}
         {!offline && ms ? (
           <Row label="向量模型" hint={'现在用的：' + (ms['memory.embedModel'] || '—') + '。换了以后，旧记忆她每晚睡觉时分批重新算'}>
-            <div style={{ flex: 1 }}>
+            <div className="ab-flex-1">
               <ModelPicker kind="embedding" keyFrom="mind" toast={toast} baseUrl={ms['memory.embedUrl']} apiKey={mc.embedKey} value={ms['memory.embedModel']} onPick={(m) => pickMind('memory.embedModel', m)} />
             </div>
           </Row>
         ) : null}
         {!offline && ms ? (
           <Row label="精排模型" hint={'现在用的：' + (ms['memory.rerankModel'] || '—') + (ms['memory.rerank'] ? '' : '（精排没开，在「设置 → 记忆」打开）')}>
-            <div style={{ flex: 1 }}>
+            <div className="ab-flex-1">
               <ModelPicker kind="rerank" keyFrom="mind" toast={toast} baseUrl={ms['memory.embedUrl']} apiKey={mc.embedKey} value={ms['memory.rerankModel']} onPick={(m) => pickMind('memory.rerankModel', m)} />
             </div>
           </Row>
         ) : null}
         {vp && vp.backend === backend && vp.total ? (
-          <div className="ab-muted ab-small" style={{ marginTop: 6 }}>
+          <div className="ab-muted ab-small ab-mt-2">
             {vp.done >= vp.total
               ? '全部 ' + vp.total + ' 条记忆都算好了（' + vp.model + '）。'
               : '已经按意思算好 ' + vp.done + ' / ' + vp.total + ' 条（' + vp.model + '）。换过向量模型或刚填密钥时，剩下的她每晚睡觉时分批算，没算到的照常按字找。'}

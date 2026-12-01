@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { get, post } from '../lib/api'
 import { useConfirm } from '../lib/confirmBus'
-import type { ToastFn } from '../lib/format'
+import { isEnterSubmit, type ToastFn } from '../lib/format'
 import { Btn, Card, Row, Select } from '../components/Primitives'
 import { Empty, ErrorBlock, Skeleton } from '../components/StateViews'
 
@@ -132,7 +132,7 @@ export function Knowledge({ toast }: { toast: ToastFn }) {
     <tr key={f.path}>
       <td>
         {renaming && renaming.path === f.path ? (
-          <div className="ab-flex" style={{ gap: 6 }}>
+          <div className="ab-flex ab-gap-1">
             <input className="ab-input sm" value={renaming.value} onChange={(e) => setRenaming({ path: f.path, value: e.target.value })} />
             <Btn small={true} onClick={async () => {
               const r = await post('/knowledge/rename', { path: f.path, title: renaming.value })
@@ -156,7 +156,7 @@ export function Knowledge({ toast }: { toast: ToastFn }) {
           onChange={(e) => setEdit({ ...edit, [f.path]: e.target.value })}
         />
       </td>
-      <td style={{ textAlign: 'right' }}>
+      <td className="ab-right">
         <Btn small={true} onClick={() => save(f.path)}>保存</Btn>
         <Btn small={true} kind="ghost" onClick={() => setRenaming({ path: f.path, value: f.title })}>改名</Btn>
         <Btn small={true} kind="danger" onClick={async () => {
@@ -175,7 +175,7 @@ export function Knowledge({ toast }: { toast: ToastFn }) {
         title="知识库文件"
         desc="data/knowledge 下的 Markdown / 文本。scope 控制哪些会话能读。"
         right={(
-          <span className="ab-flex" style={{ gap: 6 }}>
+          <span className="ab-flex ab-gap-1">
             <Select value={folderFilter} onChange={setFolderFilter} width={170} options={[{ value: '', label: '全部目录' }, ...folders.map((f) => ({ value: f, label: f }))]} />
             <Btn small={true} kind="ghost" onClick={load}>刷新</Btn>
           </span>
@@ -191,35 +191,38 @@ export function Knowledge({ toast }: { toast: ToastFn }) {
               action="写第一篇笔记"
               onAction={() => { const box = document.getElementById('ab-knowledge-new'); box?.scrollIntoView({ block: 'center' }); (box?.querySelector('input,textarea') as HTMLElement | null)?.focus() }}
             />
-          ) : <table className="ab-table"><tbody>{rows}</tbody></table>}
+          ) : <div className="ab-scroll-table"><table className="ab-table"><tbody>{rows}</tbody></table></div>}
       </Card>
       <Card title="全文搜索" desc="在 knowledge/raw 和 notes 里按关键词搜，返回命中的文件和片段。">
-        <div className="ab-flex" style={{ gap: 8 }}>
-          <input className="ab-input" style={{ flex: 1 }} value={q} placeholder="搜资料、笔记、设定…" onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') void search() }} />
+        <div className="ab-flex ab-gap-2">
+          <input className="ab-input ab-flex-1" value={q} placeholder="搜资料、笔记、设定…" onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (isEnterSubmit(e)) void search() }} />
           <Btn small={true} onClick={() => search(true)}>搜索</Btn>
         </div>
         {hits.length ? (
-          <div style={{ marginTop: 8 }}>
+          <div className="ab-mt-2">
             {hits.map((x, i) => (
-              <button key={i} type="button" className="ab-link" style={{ display: 'block', textAlign: 'left', marginTop: 6 }} onClick={() => preview(x.path)}>
+              <button key={i} type="button" className="ab-link ab-link-hit" onClick={() => preview(x.path)}>
                 <b>{x.path}</b>
                 <div className="ab-muted ab-small">{mark(x.snippet)}</div>
               </button>
             ))}
           </div>
         ) : null}
-        {hasMore ? <div style={{ marginTop: 8 }}><Btn small={true} onClick={() => search(false)}>加载更多</Btn></div> : null}
+        {hasMore ? <div className="ab-mt-2"><Btn small={true} onClick={() => search(false)}>加载更多</Btn></div> : null}
       </Card>
-      <Card title="写一篇笔记" desc="写进 knowledge/notes，之后可以检索。scope 控制哪些会话能读。">
-        <div className="ab-note" style={{ marginBottom: 8 }}>{`导入范围预览：${note.scope || 'all'}（文件自带 scope 优先；导入前可在下面修改）`}</div>
+      <Card id="ab-knowledge-new" title="写一篇笔记" desc="写进 knowledge/notes，之后可以检索。scope 控制哪些会话能读。">
+        <div className="ab-note ab-mb-2">{`导入范围预览：${note.scope || 'all'}（文件自带 scope 优先；导入前可在下面修改）`}</div>
         <Row label="标题"><input className="ab-input wide" value={note.title} placeholder="例如：九群设定" onChange={(e) => setNote({ ...note, title: e.target.value })} /></Row>
         <Row label="scope"><input className="ab-input wide" value={note.scope} placeholder="all / private / group / qq:group:9" onChange={(e) => setNote({ ...note, scope: e.target.value })} /></Row>
         <Row label="正文"><textarea className="ab-input wide" rows={5} value={note.content} placeholder="Markdown 正文" onChange={(e) => setNote({ ...note, content: e.target.value })} /></Row>
-        <div className="ab-flex" style={{ marginTop: 8 }}>
-          <input type="file" accept=".md,.txt,text/markdown,text/plain" onChange={importFile} />
-          <label className="ab-btn ab-btn-small" style={{ cursor: 'pointer' }}>
+        <div className="ab-flex ab-mt-2 ab-wrap">
+          <label className="ab-file-btn">
+            导入文件
+            <input type="file" accept=".md,.txt,text/markdown,text/plain" className="ab-hidden-input" onChange={importFile} />
+          </label>
+          <label className="ab-file-btn">
             导入文件夹
-            <input type="file" webkitdirectory="" multiple={true} style={{ display: 'none' }} onChange={importFolder} />
+            <input type="file" webkitdirectory="" multiple={true} className="ab-hidden-input" onChange={importFolder} />
           </label>
           <Btn small={true} onClick={async () => {
             const r = await post('/knowledge/note', note)
@@ -230,9 +233,9 @@ export function Knowledge({ toast }: { toast: ToastFn }) {
       </Card>
       {open ? (
         <Card title={open.path} right={<Btn small={true} kind="ghost" onClick={() => { readSeq.current++; setOpen(null) }}>关闭</Btn>}>
-          <pre style={{ whiteSpace: 'pre-wrap', maxHeight: 460, overflow: 'auto', fontSize: 12.5 }}>{open.text}</pre>
-          {open.total ? <div className="ab-small ab-muted" style={{ marginTop: 6 }}>{`已显示 ${String(open.text || '').length} / ${open.total} 字` + (open.truncated ? '，还有后续内容' : '，已到结尾')}</div> : null}
-          {open.truncated ? <div style={{ marginTop: 6 }}><Btn small={true} onClick={loadMore}>加载更多</Btn></div> : null}
+          <pre className="ab-pre-scroll">{open.text}</pre>
+          {open.total ? <div className="ab-small ab-muted ab-mt-2">{`已显示 ${String(open.text || '').length} / ${open.total} 字` + (open.truncated ? '，还有后续内容' : '，已到结尾')}</div> : null}
+          {open.truncated ? <div className="ab-mt-2"><Btn small={true} onClick={loadMore}>加载更多</Btn></div> : null}
         </Card>
       ) : null}
       {confirm.node}

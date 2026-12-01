@@ -39,7 +39,7 @@ export function StarMap({ onPick, q }: { onPick: (id: string) => void; q?: strin
         return [p.id, { x: pt.x, y: pt.y, p }]
       }))
     } else {
-      const left = [...people].sort((a, b) => Number(b.owner) - Number(a.owner) || b.closeness - a.closeness)
+      const left = people.toSorted((a: any, b: any) => Number(b.owner) - Number(a.owner) || b.closeness - a.closeness)
       order = [left.shift()]
       while (left.length) {
         const last = order[order.length - 1].id
@@ -102,11 +102,10 @@ export function StarMap({ onPick, q }: { onPick: (id: string) => void; q?: strin
           return (
             <g
               key={p.id}
-              className="person-node"
+              className="person-node ab-clickable"
               tabIndex={0}
               role="button"
               aria-label={personLabel}
-              style={{ cursor: 'pointer' }}
               opacity={dim ? 0.25 : 1}
               onClick={() => onPick(p.id)}
               onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onPick(p.id) } }}

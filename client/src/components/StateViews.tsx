@@ -105,7 +105,7 @@ export class TabBoundary extends React.Component<{ onHome?: () => void; children
     return (
       <Card title="这一页出错了">
         <div className="ab-note err">{String((err && err.message) || err)}</div>
-        <div className="ab-small ab-muted" style={{ margin: '8px 0' }}>别的页面不受影响。把这段报错截图发给作者就行。</div>
+        <div className="ab-small ab-muted ab-tab-hint">别的页面不受影响。把这段报错截图发给作者就行。</div>
         <div className="ab-flex">
           <Btn small={true} kind="primary" onClick={() => this.props.onHome && this.props.onHome()}>回到概览</Btn>
           <Btn small={true} kind="ghost" onClick={() => this.setState({ error: null })}>再试一次</Btn>
@@ -118,11 +118,11 @@ export class TabBoundary extends React.Component<{ onHome?: () => void; children
 export function MissingPrimitivesPage({ error }: { error?: unknown }) {
   const err = error as { message?: string } | null
   return (
-    <div style={{ padding: '28px', maxWidth: '720px', margin: '0 auto', lineHeight: 1.7, color: 'var(--ab-text, CanvasText)' }}>
-      <h1 style={{ fontSize: '22px', margin: '0 0 12px' }}>AuraBot 界面需要 DSH UI primitives</h1>
+    <div className="ab-missing-page">
+      <h1>AuraBot 界面需要 DSH UI primitives</h1>
       <p>当前 DSH 没有提供 <code>client-ui-primitives</code>，所以面板不能加载。</p>
       <p>请把 DeepSeek Harness 升级到 <b>0.2.2-rc.3 或更新版本</b>，然后重启 DSH。</p>
-      <p style={{ color: 'var(--ab-sub, GrayText)', fontSize: '13px', wordBreak: 'break-word' }}>{String(err?.message || err || '')}</p>
+      <p className="ab-missing-page-err">{String(err?.message || err || '')}</p>
     </div>
   )
 }

@@ -58,7 +58,7 @@ export function Switch({ on, onChange, disabled, title, label }: {
   return <p.Switch checked={!!on} onChange={onChange} label={label || title || '开关'} disabled={!!disabled} title={title} />
 }
 
-export function Card({ title, desc, icon, right, children, className, fold, section, onToggle, collapseAtEnd }: {
+export function Card({ title, desc, icon, right, children, className, fold, section, id, onToggle, collapseAtEnd }: {
   title?: React.ReactNode
   desc?: React.ReactNode
   icon?: React.ReactNode
@@ -67,12 +67,13 @@ export function Card({ title, desc, icon, right, children, className, fold, sect
   className?: string
   fold?: string
   section?: string
+  id?: string
   onToggle?: (e: any) => void
   collapseAtEnd?: boolean
 }) {
   if (fold) {
     return (
-      <details className={cx('ab-card ab-fold', className)} id={'ab-section-' + fold} onToggle={onToggle}>
+      <details className={cx('ab-card ab-fold', className)} id={id ?? 'ab-section-' + fold} onToggle={onToggle}>
         <summary className="ab-fold-summary">
           {navIcon('chevron')}
           <span>{icon}{title}</span>
@@ -105,7 +106,7 @@ export function Card({ title, desc, icon, right, children, className, fold, sect
   return (
     <div
       className={cx('ab-card', section && 'ab-anchor', className)}
-      id={section ? 'ab-section-' + section : undefined}
+      id={id ?? (section ? 'ab-section-' + section : undefined)}
       tabIndex={section ? -1 : undefined}
     >
       {title ? (
@@ -433,8 +434,8 @@ export function Meter({ label, value, hint, warn, compact, icon }: {
   }
   return (
     <Row label={label} hint={hint}>
-      <div className="ab-flex" style={{ gap: 8, minWidth: 220 }}>
-        <div className="ab-mood" style={{ flex: 1 }}>
+      <div className="ab-trait-ctl">
+        <div className="ab-mood ab-flex-1">
           <i style={{ width: Math.max(3, pctv) + '%', background: warn ? 'var(--ab-warn)' : undefined }} />
         </div>
         <span className="ab-muted ab-small">{pctv + '%'}</span>
@@ -493,8 +494,7 @@ export function ListArea({ value, onChange, placeholder, numbers }: {
   return (
     <div className="ab-listarea">
       <textarea
-        className={cx('ab-textarea', bad.length > 0 && 'bad')}
-        style={{ minHeight: 60 }}
+        className={cx('ab-textarea ab-listarea-input', bad.length > 0 && 'bad')}
         placeholder={placeholder}
         value={text}
         aria-invalid={bad.length ? 'true' : 'false'}
@@ -547,35 +547,69 @@ export function ConfirmInline({ question, hint, confirmLabel = '继续', onConfi
 
 export function GlobalConfirmHost() {
   const [state, setState] = useState(AB_CONFIRM.current())
+  const dialogRef = useRef<HTMLDialogElement | null>(null)
   const firstRef = useRef<HTMLSpanElement | null>(null)
+  const pressedOutsideRef = useRef(false)
+  const titleId = useSafeId() + '-confirm-title'
   useEffect(() => AB_CONFIRM.subscribe(setState), [])
   useEffect(() => {
+    const dialog = dialogRef.current
     if (!state) return
+    if (dialog && typeof dialog.showModal === 'function' && !dialog.open) {
+      try { dialog.showModal() } catch {}
+    }
     firstRef.current?.focus()
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') AB_CONFIRM.answer(state.options ? null : false) }
-    document.addEventListener('keydown', onKey)
-    return () => document.removeEventListener('keydown', onKey)
+    return () => {
+      if (dialog && typeof dialog.close === 'function' && dialog.open) {
+        try { dialog.close() } catch {}
+      }
+    }
   }, [state])
   if (!state) return null
+  const dismissValue = state.options ? null : false
   return (
-    <div className="ab-confirm-sheet" role="alertdialog" aria-label={state.question}>
-      <b>{state.question}</b>
+    <dialog
+      ref={dialogRef}
+      className="ab-confirm-sheet"
+      aria-labelledby={titleId}
+      onCancel={(e) => {
+        e.preventDefault()
+        AB_CONFIRM.answer(dismissValue)
+      }}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') {
+          e.preventDefault()
+          AB_CONFIRM.answer(dismissValue)
+        }
+      }}
+      onPointerDown={(e) => {
+        const rect = e.currentTarget.getBoundingClientRect()
+        pressedOutsideRef.current = e.clientX < rect.left || e.clientX > rect.right || e.clientY < rect.top || e.clientY > rect.bottom
+      }}
+      onPointerUp={(e) => {
+        if (!pressedOutsideRef.current) return
+        pressedOutsideRef.current = false
+        const rect = e.currentTarget.getBoundingClientRect()
+        if (e.clientX < rect.left || e.clientX > rect.right || e.clientY < rect.top || e.clientY > rect.bottom) {
+          AB_CONFIRM.answer(dismissValue)
+        }
+      }}
+    >
+      <h2 id={titleId} className="ab-confirm-title">{state.question}</h2>
       {state.hint ? <small>{state.hint}</small> : null}
       <div className="ab-confirm-actions">
+        <span ref={state.options ? undefined : firstRef} tabIndex={-1} className="ab-confirm-focus">
+          <Btn small={true} kind="ghost" onClick={() => AB_CONFIRM.answer(dismissValue)}>{state.cancelLabel}</Btn>
+        </span>
         {state.options
           ? state.options.map((o, i) => (
             <span key={o.value} ref={i === 0 ? firstRef : undefined} tabIndex={-1} className="ab-confirm-focus">
               <Btn small={true} kind={i === 0 ? 'primary' : 'ghost'} onClick={() => AB_CONFIRM.answer(o.value)}>{o.label}</Btn>
             </span>
           ))
-          : (
-            <span ref={firstRef} tabIndex={-1} className="ab-confirm-focus">
-              <Btn small={true} kind="primary" onClick={() => AB_CONFIRM.answer(true)}>{state.confirmLabel}</Btn>
-            </span>
-          )}
-        <Btn small={true} kind="ghost" onClick={() => AB_CONFIRM.answer(state.options ? null : false)}>{state.cancelLabel}</Btn>
+          : <Btn small={true} kind="primary" onClick={() => AB_CONFIRM.answer(true)}>{state.confirmLabel}</Btn>}
       </div>
-    </div>
+    </dialog>
   )
 }
 

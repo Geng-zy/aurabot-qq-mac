@@ -87,13 +87,13 @@ export function Wizard({ st, draft, setDraft, save, toast, reload, onClose }: {
         <Btn small={true} onClick={async () => { const r = await get('/onebot/test'); toast(r.message) }}>测试连接</Btn>
       </div>
       {conn && login ? (
-        <div className="ab-note" style={{ marginTop: 10 }}>
+        <div className="ab-note ab-mt-3">
           {login.uin === st.config.botQQ
             ? '✓ 连上了：' + login.nickname + '（' + login.uin + '）'
             : '⚠ 连上的是 ' + login.uin + '，不是机器人号'}
         </div>
       ) : (
-        <div className="ab-muted ab-small" style={{ marginTop: 10 }}>点「连接」后稍等几秒，连上了这里会显示。</div>
+        <div className="ab-muted ab-small ab-mt-3">点「连接」后稍等几秒，连上了这里会显示。</div>
       )}
     </div>,
     <div key="done">
@@ -106,7 +106,7 @@ export function Wizard({ st, draft, setDraft, save, toast, reload, onClose }: {
           { value: 'live', label: '直接上线', desc: '马上开始真的回 QQ 消息' },
         ]}
       />
-      <div className="ab-flex" style={{ marginTop: 12 }}>
+      <div className="ab-flex ab-mt-3">
         <Btn
           small={true}
           onClick={async () => {
@@ -122,17 +122,17 @@ export function Wizard({ st, draft, setDraft, save, toast, reload, onClose }: {
     </div>,
   ][step]
   return (
-    <div className="ab-card" style={{ padding: '20px 22px' }}>
-      <div className="ab-flex" style={{ marginBottom: 6 }}>
-        <h3 style={{ margin: 0, fontSize: 16 }}>设置向导</h3>
+    <div className="ab-card ab-wiz-card">
+      <div className="ab-flex ab-mb-2">
+        <h3 className="ab-wiz-title">设置向导</h3>
         <span className="ab-muted ab-small">{'第 ' + (step + 1) + ' / ' + WIZ_STEPS.length + ' 步 · ' + WIZ_STEPS[step]}</span>
         <div className="ab-spacer" />
         {st.config.setupDone && onClose ? <Btn small={true} kind="ghost" onClick={onClose}>关闭向导</Btn> : null}
       </div>
       {!st.config.setupDone ? (
-        <details style={{ marginTop: 10 }}>
-          <summary className="ab-small">换电脑了？从备份恢复</summary>
-          <div style={{ marginTop: 10 }}><Backup toast={toast} /></div>
+        <details className="ab-details-card">
+          <summary className="ab-small ab-clickable">换电脑了？从备份恢复</summary>
+          <div className="ab-mt-3"><Backup toast={toast} /></div>
         </details>
       ) : null}
       <div className="ab-wiz-bar">
@@ -149,13 +149,13 @@ export function Wizard({ st, draft, setDraft, save, toast, reload, onClose }: {
         ))}
       </div>
       {verified && !st.config.setupDone ? (
-        <div className="ab-note" style={{ marginTop: 12 }}>
+        <div className="ab-note ab-mt-3">
           机器人号已经连接并核对通过。{' '}
           <Btn small={true} onClick={useExisting}>使用现有连接，进入面板</Btn>
         </div>
       ) : null}
-      <div style={{ minHeight: 220, marginTop: 14 }}>{body}</div>
-      <div className="ab-flex" style={{ marginTop: 16, borderTop: '1px solid var(--ab-line)', paddingTop: 12 }}>
+      <div className="ab-wiz-body">{body}</div>
+      <div className="ab-flex ab-wiz-foot">
         {step > 0 ? <Btn kind="ghost" onClick={() => go(step - 1)}>上一步</Btn> : null}
         <div className="ab-spacer" />
         {step < WIZ_STEPS.length - 1 ? (

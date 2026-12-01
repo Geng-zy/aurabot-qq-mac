@@ -113,32 +113,34 @@ export function Connect({ st, draft, setDraft, toast, reload, openWizard }: {
   }
 
   const diagView = diagErr ? (
-    <div style={{ marginTop: 10 }}>
+    <div className="ab-mt-3">
       <ErrorBlock title="诊断没跑起来" message={diagErr} hint="可能是插件正在重载；稍后再试一次。" onRetry={runDiag} />
     </div>
   ) : diag ? (
     diag.busy ? (
-      <div style={{ marginTop: 8 }}><Skeleton kind="row" rows={3} label="正在一项项检查" /></div>
+      <div className="ab-mt-2"><Skeleton kind="row" rows={3} label="正在一项项检查" /></div>
     ) : (
-      <div style={{ marginTop: 10 }} aria-live="polite">
+      <div className="ab-mt-3" aria-live="polite">
         {diag.problem ? <div className="ab-note warn">{diag.problem}</div> : <div className="ab-note">每一项都正常。</div>}
-        <table className="ab-table" style={{ marginTop: 6 }}>
-          <tbody>
-            {(diag.items || []).map((it: any, i: number) => (
-              <tr key={i}>
-                <td style={{ width: 24 }}>{it.ok === true ? '✓' : it.ok === false ? '✗' : '·'}</td>
-                <td>{it.label}</td>
-                <td>{it.detail}{it.ok === false && it.hint ? <div className="ab-small ab-muted">{it.hint}</div> : null}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <div className="ab-scroll-table ab-mt-2">
+          <table className="ab-table">
+            <tbody>
+              {(diag.items || []).map((it: any, i: number) => (
+                <tr key={i}>
+                  <td className="ab-col-icon">{it.ok === true ? '✓' : it.ok === false ? '✗' : '·'}</td>
+                  <td>{it.label}</td>
+                  <td>{it.detail}{it.ok === false && it.hint ? <div className="ab-small ab-muted">{it.hint}</div> : null}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </div>
     )
   ) : null
 
   const testBtns = (
-    <div className="ab-flex" style={{ marginTop: 10, gap: 12 }}>
+    <div className="ab-flex ab-mt-3 ab-gap-3">
       <Btn small={true} kind="primary" onClick={runDiag}>一键诊断</Btn>
       <Btn small={true} onClick={async () => { const r = await get('/onebot/test'); toast(r.message) }}>测试连接</Btn>
       <Btn small={true} onClick={async () => { const r = await post('/onebot/reconnect'); notify(toast, r); reload() }}>重新连接</Btn>
@@ -181,10 +183,10 @@ export function Connect({ st, draft, setDraft, toast, reload, openWizard }: {
           <span>HTTP</span><span>{st.onebot.endpoint.httpUrl || '—'}</span>
           <span>WebSocket</span><span>{st.onebot.endpoint.wsUrl || '—'}</span>
         </div>
-        {!conn && st.onebot.problem ? <div className="ab-note warn" style={{ marginTop: 10 }}>{st.onebot.problem}</div> : null}
+        {!conn && st.onebot.problem ? <div className="ab-note warn ab-mt-3">{st.onebot.problem}</div> : null}
         {testBtns}
         {diagView}
-        <div style={{ marginTop: 12 }}>
+        <div className="ab-mt-3">
           <Btn small={true} onClick={async () => { const r = await post('/test-send'); toast(r.message) }}>发一条 QQ 自测</Btn>
         </div>
       </Card>

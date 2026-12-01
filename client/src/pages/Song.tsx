@@ -1,7 +1,7 @@
 import React, { Fragment, useEffect, useState } from 'react'
 import { API, clipboard, exPath, get, post } from '../lib/api'
 import { useConfirm } from '../lib/confirmBus'
-import { cx, fmtBytes, fmtDur, setPath, timeAgo, type ToastFn } from '../lib/format'
+import { cx, fmtBytes, fmtDur, isEnterSubmit, setPath, timeAgo, type ToastFn } from '../lib/format'
 import { Btn, Card, Row, Select } from '../components/Primitives'
 import { ErrorBlock, Skeleton } from '../components/StateViews'
 import { notify, useField } from '../components/FormKit'
@@ -25,17 +25,17 @@ function RootPicker({ draft, setDraft, s }: { draft: any; setDraft: (v: any) => 
   }, [cur])
   const pick = (root: string) => setDraft(setPath(draft, 'song.root', root === s.defaultRoot ? '' : root))
   return (
-    <div style={{ width: '100%' }}>
-      <div className="ab-flex" style={{ gap: 8, width: '100%' }}>
-        <input className="ab-input" style={{ flex: '1 1 280px', minWidth: 0 }} value={val} placeholder={'留空 = 默认位置（' + s.defaultRoot + '）'} onChange={(e) => setDraft(setPath(draft, 'song.root', e.target.value))} />
+    <div className="ab-w-full">
+      <div className="ab-flex ab-gap-2 ab-w-full">
+        <input className="ab-input ab-grow-wide" value={val} placeholder={'留空 = 默认位置（' + s.defaultRoot + '）'} onChange={(e) => setDraft(setPath(draft, 'song.root', e.target.value))} />
         <Btn small={true} kind={val ? 'ghost' : 'primary'} onClick={() => pick(s.defaultRoot)}>{val ? '用默认位置' : '默认位置'}</Btn>
       </div>
       {chk ? (
-        <div className="ab-small" style={{ marginTop: 4, color: !chk.ok || chk.warn ? 'var(--ab-warn)' : 'var(--ab-sub)' }}>
+        <div className={cx('ab-small ab-mt-1', !chk.ok || chk.warn ? 'ab-warn-text' : 'ab-sub-text')}>
           {!chk.ok ? chk.message : ['装在 ' + cur, chk.freeGB !== null ? '这个磁盘还剩 ' + chk.freeGB + ' GB' : '', chk.warn].filter(Boolean).join('；')}
         </div>
       ) : null}
-      {val && val !== s.root && s.voices.length ? <div className="ab-muted ab-small" style={{ marginTop: 2 }}>换位置后，已导入的音色要重新导入（或把原来的 models 文件夹搬过去）</div> : null}
+      {val && val !== s.root && s.voices.length ? <div className="ab-muted ab-small ab-mt-1">换位置后，已导入的音色要重新导入（或把原来的 models 文件夹搬过去）</div> : null}
     </div>
   )
 }
@@ -54,28 +54,28 @@ function InstallProgress({ inst }: { inst: any }) {
           </div>
         ))}
       </div>
-      <div className="ab-flex" style={{ marginTop: 12 }}>
+      <div className="ab-flex ab-mt-3">
         <i className="ab-spin" />
         <b>{'第 ' + (inst.stepIndex + 1) + ' / ' + steps.length + ' 步：' + inst.step}</b>
         <div className="ab-spacer" />
         <span className="ab-muted ab-small">{'这一步 ' + fmtDur(now - inst.stepAt) + ' · 总共 ' + fmtDur(now - inst.startedAt)}</span>
       </div>
-      {inst.stepHint ? <div className="ab-muted ab-small" style={{ marginTop: 2 }}>{'预计：' + inst.stepHint}</div> : null}
+      {inst.stepHint ? <div className="ab-muted ab-small ab-mt-1">{'预计：' + inst.stepHint}</div> : null}
       {pr && pr.kind === 'download' ? (
         <div className="ab-install-dl">
           <div><small>已下载</small><b>{fmtBytes(pr.done)}</b></div>
-          <div><small>当前网速</small><b style={{ color: pr.speed < 20 * 1024 ? 'var(--ab-warn)' : undefined }}>{fmtBytes(pr.speed) + '/s'}</b></div>
-          {pr.speed < 20 * 1024 ? <div className="ab-small" style={{ color: 'var(--ab-warn)', flex: '1 1 220px' }}>很慢的话：打开「用国内镜像下载」后重新点安装（已下好的不会重下），或者开着代理</div> : null}
+          <div><small>当前网速</small><b className={pr.speed < 20 * 1024 ? 'ab-warn-text' : undefined}>{fmtBytes(pr.speed) + '/s'}</b></div>
+          {pr.speed < 20 * 1024 ? <div className="ab-small ab-warn-text ab-grow-wide">很慢的话：打开「用国内镜像下载」后重新点安装（已下好的不会重下），或者开着代理</div> : null}
         </div>
       ) : null}
       {pr && pr.kind === 'file' && pr.total ? (
-        <div style={{ marginTop: 10 }}>
+        <div className="ab-mt-3">
           <div className="ab-flex ab-small">
             <span>{pr.name}</span>
             <div className="ab-spacer" />
             <span>{fmtBytes(pr.done) + ' / ' + fmtBytes(pr.total) + '（' + Math.round((pr.done / pr.total) * 100) + '%）'}</span>
           </div>
-          <div className="ab-mood" style={{ marginTop: 4 }}><i style={{ width: Math.round((pr.done / pr.total) * 100) + '%' }} /></div>
+          <div className="ab-mood ab-mt-1"><i style={{ width: Math.round((pr.done / pr.total) * 100) + '%' }} /></div>
         </div>
       ) : null}
     </div>
@@ -132,27 +132,27 @@ function VoiceImport({ s, toast, onChange }: { s: any; toast: ToastFn; onChange:
           {busy ? <span><i className="ab-spin" />{' ' + busy}</span> : <span>把 .zip / .pth / .index 拖到这里，或者点击选择文件</span>}
         </div>
         {s.parts && !s.parts.separatorModel && (s.separatorLinks || []).length ? (
-          <div className="ab-note" style={{ marginTop: 10 }}>
+          <div className="ab-note ab-mt-3">
             <b>人声分离模型下不动？</b> 安装时会自动试好几个源（断了能接着下，太慢会换源）。实在不行，用浏览器或下载工具把下面还缺的文件下好（同一个文件名的几个地址是同一个文件，任选一个），拖进上面这个框就行，插件会核对文件对不对：
             {(s.separatorLinks || []).map((u: string) => (
-              <div key={u} className="ab-flex" style={{ marginTop: 4 }}>
-                <code className="ab-small" style={{ wordBreak: 'break-all', flex: 1 }}>{u}</code>
+              <div key={u} className="ab-flex ab-mt-1">
+                <code className="ab-small ab-code-path">{u}</code>
                 <Btn small={true} kind="ghost" onClick={() => { void clipboard(u).then(() => toast('复制了', 'ok'), () => toast('复制失败，手动选中复制吧', 'err')) }}>复制</Btn>
               </div>
             ))}
           </div>
         ) : null}
-        {s.voices.length && !s.enabled ? <div className="ab-note warn" style={{ marginTop: 10 }}>音色导入好了，但翻唱开关还没开（这一页最上面），打开并保存后ta才会唱。</div> : null}
-        {s.profileJob ? <div className={cx('ab-note', s.profileJob.ok === false && 'err')} style={{ marginTop: 10 }}>{(s.profileJob.running ? '⏳ ' : '') + '音色档案「' + s.profileJob.id + '」：' + s.profileJob.message}</div> : null}
-        {s.voices.length === 0 ? <div className="ab-muted ab-small" style={{ marginTop: 8 }}>还没有音色。</div> : (
-          <div className="ab-list" style={{ marginTop: 10 }}>
+        {s.voices.length && !s.enabled ? <div className="ab-note warn ab-mt-3">音色导入好了，但翻唱开关还没开（这一页最上面），打开并保存后ta才会唱。</div> : null}
+        {s.profileJob ? <div className={cx('ab-note ab-mt-3', s.profileJob.ok === false && 'err')}>{(s.profileJob.running ? '⏳ ' : '') + '音色档案「' + s.profileJob.id + '」：' + s.profileJob.message}</div> : null}
+        {s.voices.length === 0 ? <div className="ab-muted ab-small ab-mt-2">还没有音色。</div> : (
+          <div className="ab-list ab-mt-3">
             {s.voices.map((v: any) => (
               <Fragment key={v.id}>
                 <div className="ab-li">
                   <div className="body">
                     <b>{v.id}</b>
                     {v.hasIndex ? <span className="ab-muted ab-small"> · 带 index</span> : null}
-                    <span className="ab-small" style={{ color: v.hasProfile ? 'var(--ab-ok)' : 'var(--ab-sub)' }}>{v.hasProfile ? ' · 有音色档案' : ' · 没有音色档案（不定调、不校正音色）'}</span>
+                    <span className={cx('ab-small', v.hasProfile ? 'ab-ok-text' : 'ab-sub-text')}>{v.hasProfile ? ' · 有音色档案' : ' · 没有音色档案（不定调、不校正音色）'}</span>
                   </div>
                   <Btn small={true} kind="ghost" disabled={Boolean(s.profileJob && s.profileJob.running)} onClick={() => { setProfFor(profFor === v.id ? '' : v.id); setProfDir('') }}>
                     {profFor === v.id ? '收起' : v.hasProfile ? '重新生成档案' : '生成音色档案'}
@@ -165,14 +165,13 @@ function VoiceImport({ s, toast, onChange }: { s: any; toast: ToastFn; onChange:
                   }}>删除</Btn>
                 </div>
                 {profFor === v.id ? (
-                  <div className="ab-flex" style={{ margin: '6px 0 10px' }}>
+                  <div className="ab-flex ab-mt-2 ab-mb-3">
                     <input
-                      className="ab-input"
-                      style={{ flex: 1 }}
+                      className="ab-input ab-flex-1"
                       value={profDir}
                       placeholder={'「' + v.id + '」的数据集文件夹完整路径（本人的干声录音，wav / flac / mp3），如 ' + exPath('Downloads/数据集')}
                       onChange={(e) => setProfDir(e.target.value)}
-                      onKeyDown={(e) => e.key === 'Enter' && void buildProfile(v.id)}
+                      onKeyDown={(e) => { if (isEnterSubmit(e)) void buildProfile(v.id) }}
                     />
                     <Btn small={true} kind="primary" disabled={Boolean(s.profileJob && s.profileJob.running)} onClick={() => buildProfile(v.id)}>开始生成</Btn>
                   </div>
@@ -215,7 +214,7 @@ export function Song({ st, draft, setDraft, toast }: { st: any; draft: any; setD
     <div className="ab-grid">
       <Card title="翻唱" right={f.sw('song.enabled')} desc="让ta用自己的声音唱歌：点歌 → 从网易云下载 → 分离人声和伴奏 → 用 RVC 换成ta的声音 → 混音 → 发语音条。管理员在 QQ 里说「唱首歌」，或者发 /sing 歌名 都行。">
         <div className={cx('ab-note', s.ready ? '' : 'warn')}>{s.message}</div>
-        <div className="ab-checks" style={{ marginTop: 12 }}>
+        <div className="ab-checks ab-mt-3">
           {SONG_PARTS.map(([k, label]) => <div key={k} className={cx('ab-check', s.parts[k] && 'done')}><i>{s.parts[k] ? '✓' : '·'}</i>{label}</div>)}
           <div className={cx('ab-check', s.voices.length && 'done')} title={s.voices.map((v: any) => v.id).join('、')}>
             <i>{s.voices.length ? '✓' : '·'}</i>
@@ -223,14 +222,14 @@ export function Song({ st, draft, setDraft, toast }: { st: any; draft: any; setD
           </div>
         </div>
         {s.install.running ? null : (
-          <div style={{ marginTop: 12 }}>
+          <div className="ab-mt-3">
             <Row className="ab-block" label="装到哪里" hint="装完约 5 GB，音色模型也放这里。改了要先保存设置再点安装"><RootPicker draft={draft} setDraft={setDraft} s={s} /></Row>
             <Row label="下载源" hint="自动：安装前先测一下，官方源慢就用国内镜像（阿里云 / 南京大学 / npmmirror）">
               <Select value={draft.song.pypiMirror || 'auto'} width={220} onChange={(v) => setDraft(setPath(draft, 'song.pypiMirror', v))} options={[{ value: 'auto', label: '自动（推荐）' }, { value: 'cn', label: '一直用国内镜像' }, { value: 'off', label: '只用官方源' }]} />
             </Row>
           </div>
         )}
-        <div className="ab-flex" style={{ marginTop: 12 }}>
+        <div className="ab-flex ab-mt-3">
           <Btn kind="primary" small={true} disabled={s.install.running || (draft.song.root || '') !== (st.config.song.root || '')} onClick={async () => { const r = await post('/song/install'); toast(r.message); setTimeout(load, 800) }}>
             {s.install.running ? <Fragment><i className="ab-spin" /> 正在安装…</Fragment> : Object.values(s.parts).every(Boolean) ? '重新检查 / 修复安装' : '一键安装'}
           </Btn>
@@ -239,17 +238,17 @@ export function Song({ st, draft, setDraft, toast }: { st: any; draft: any; setD
           </span>
         </div>
         {s.install.running ? <InstallProgress inst={s.install} /> : null}
-        {s.install.ok === true && !s.install.running ? <div className="ab-note" style={{ marginTop: 8 }}>{'✓ ' + s.install.message}</div> : null}
+        {s.install.ok === true && !s.install.running ? <div className="ab-note ab-mt-2">{'✓ ' + s.install.message}</div> : null}
         {s.install.log.length ? (
-          <details style={{ marginTop: 8 }}>
-            <summary className="ab-muted ab-small" style={{ cursor: 'pointer' }}>详细日志</summary>
-            <div className="ab-logs" style={{ maxHeight: 180, marginTop: 6, padding: '8px 12px', whiteSpace: 'pre-wrap' }}>{s.install.log.slice(-20).join('\n')}</div>
+          <details className="ab-mt-2">
+            <summary className="ab-muted ab-small ab-clickable">详细日志</summary>
+            <div className="ab-logs ab-sec-logs">{s.install.log.slice(-20).join('\n')}</div>
           </details>
         ) : null}
         {s.install.ok === false && !s.install.running ? (
-          <div className="ab-note err" style={{ marginTop: 8 }}>
+          <div className="ab-note err ab-mt-2">
             <div>{s.install.message}</div>
-            <div className="ab-flex" style={{ marginTop: 8 }}>
+            <div className="ab-flex ab-mt-2">
               <Btn small={true} kind="primary" onClick={async () => { const r = await post('/song/install'); toast(r.message); setTimeout(load, 800) }}>再试一次</Btn>
               <Btn small={true} onClick={() => { void clipboard(['Aurabot ' + st.version + ' 翻唱安装失败', s.install.message, '', s.install.error || '', '', ...(s.install.log || []).slice(-30)].join('\n')).then(() => toast('报错复制好了，发给作者就行', 'ok'), () => toast('复制失败，展开「详细日志」手动复制吧', 'err')) }}>复制报错</Btn>
               <span className="ab-muted ab-small">已经下好的部分不会重下</span>
@@ -286,36 +285,38 @@ export function Song({ st, draft, setDraft, toast }: { st: any; draft: any; setD
       </Card>
       <Card fold="song-netease" title="网易云音乐" desc="不登录也能唱免费歌；会员歌、版权歌要填网易云的 Cookie。">
         <Row label="Cookie（MUSIC_U）" hint="电脑浏览器登录 music.163.com → F12 → 应用 / 存储 → Cookie → 复制 MUSIC_U 的值。只存在本机，不显示">{f.secret('song.neteaseCookie', { size: 'wide' })}</Row>
-        <div className="ab-flex" style={{ marginTop: 6 }}>
+        <div className="ab-flex ab-mt-2">
           <Btn small={true} onClick={async () => { const r = await get('/song/account'); setAcct(r) }}>检查登录</Btn>
-          {acct ? <span className="ab-small" style={{ color: acct.ok ? 'var(--ab-ok)' : 'var(--ab-warn)' }}>{acct.ok ? '已登录：' + acct.nickname + (acct.vip ? '（会员）' : '（不是会员，只能下免费歌）') : acct.message}</span> : null}
+          {acct ? <span className={cx('ab-small', acct.ok ? 'ab-ok-text' : 'ab-warn-text')}>{acct.ok ? '已登录：' + acct.nickname + (acct.vip ? '（会员）' : '（不是会员，只能下免费歌）') : acct.message}</span> : null}
         </div>
       </Card>
       <Card title="试唱" desc="搜一首歌让ta唱，做好会发到你的 QQ 私聊。">
-        <div className="ab-flex">
-          <input className="ab-input" style={{ flex: '1 1 260px' }} placeholder="歌名，可以带歌手：小幸运 田馥甄" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && void search()} />
+        <div className="ab-flex ab-wrap">
+          <input className="ab-input ab-grow-wide" placeholder="歌名，可以带歌手：小幸运 田馥甄" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (isEnterSubmit(e)) void search() }} />
           <Btn small={true} onClick={search} disabled={!q.trim()}>搜索</Btn>
           <span className="ab-muted ab-small">变调</span>
           <input className="ab-input sm" type="number" min={-24} max={24} value={pitch} onChange={(e) => setPitch(Number(e.target.value) || 0)} />
         </div>
-        {found === null ? null : found.length === 0 ? <div className="ab-muted" style={{ marginTop: 8 }}>没搜到</div> : (
-          <table className="ab-table" style={{ marginTop: 10 }}>
-            <tbody>
-              {found.map((x) => (
-                <tr key={x.id}>
-                  <td>{x.name}{x.vip ? <span className="ab-badge" style={{ marginLeft: 6 }}>会员</span> : null}</td>
-                  <td className="ab-muted">{x.artists}</td>
-                  <td className="ab-muted">{Math.floor(x.durationSec / 60) + ':' + String(x.durationSec % 60).padStart(2, '0')}</td>
-                  <td><Btn small={true} kind="primary" disabled={!s.ready || !draft.song.enabled} onClick={() => sing(x)}>唱给我听</Btn></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        {found === null ? null : found.length === 0 ? <div className="ab-muted ab-mt-2">没搜到</div> : (
+          <div className="ab-scroll-table ab-mt-3">
+            <table className="ab-table">
+              <tbody>
+                {found.map((x) => (
+                  <tr key={x.id}>
+                    <td>{x.name}{x.vip ? <span className="ab-badge ab-ml-1">会员</span> : null}</td>
+                    <td className="ab-muted">{x.artists}</td>
+                    <td className="ab-muted">{Math.floor(x.durationSec / 60) + ':' + String(x.durationSec % 60).padStart(2, '0')}</td>
+                    <td><Btn small={true} kind="primary" disabled={!s.ready || !draft.song.enabled} onClick={() => sing(x)}>唱给我听</Btn></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
-        {!draft.song.enabled ? <div className="ab-muted ab-small" style={{ marginTop: 8 }}>先打开上面的「翻唱」开关并保存。</div> : null}
-        {s.current ? <div className="ab-note" style={{ marginTop: 10 }}><i className="ab-spin" />{' 正在唱「' + s.current.title + '」：' + s.current.stage + (s.queue.length ? '（后面还有 ' + s.queue.length + ' 首）' : '')}</div> : null}
+        {!draft.song.enabled ? <div className="ab-muted ab-small ab-mt-2">先打开上面的「翻唱」开关并保存。</div> : null}
+        {s.current ? <div className="ab-note ab-mt-3"><i className="ab-spin" />{' 正在唱「' + s.current.title + '」：' + s.current.stage + (s.queue.length ? '（后面还有 ' + s.queue.length + ' 首）' : '')}</div> : null}
         {s.history.length ? (
-          <div className="ab-list" style={{ marginTop: 10 }}>
+          <div className="ab-list ab-mt-3">
             {s.history.map((x: any, i: number) => (
               <div key={i} className="ab-li">
                 <div className="meta">{timeAgo(x.at)}</div>

@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import { avatarSrc, get, post } from '../lib/api'
 import { PANEL_CACHE } from '../lib/cache'
-import { cx, fmtCost, fmtTokens, chatLabel, runMode, type ToastFn } from '../lib/format'
+import { cx, fmtCost, fmtTokens, chatLabel, isEnterSubmit, runMode, type ToastFn } from '../lib/format'
 import { modOn, navIcon } from '../lib/navData'
 import { Btn, Card } from '../components/Primitives'
 import { Empty, ErrorBlock, Skeleton } from '../components/StateViews'
@@ -34,7 +34,7 @@ function UpdateNotes({ st }: { st: any }) {
         <div className="ab-spacer" />
         <Btn small={true} kind="ghost" onClick={dismiss}>知道了</Btn>
       </div>
-      <div style={{ whiteSpace: 'pre-wrap', marginTop: 6 }}>{notes}</div>
+      <div className="ab-pre-wrap ab-mt-2">{notes}</div>
     </div>
   ) : null
 }
@@ -61,23 +61,22 @@ function DebugChat({ toast: _toast }: { toast?: ToastFn }) {
   return (
     <div>
       {msgs.length ? (
-        <div className="ab-list" style={{ maxHeight: 340, overflow: 'auto', marginBottom: 8 }}>
+        <div className="ab-list ab-scroll-md ab-mb-2">
           {msgs.map((m, i) => (
             <div key={i} className="ab-li">
               <div className="meta">{m.who === 'me' ? '你' : '她'}</div>
-              <div className="body" style={{ whiteSpace: 'pre-wrap' }}>{m.text}</div>
+              <div className="body">{m.text}</div>
             </div>
           ))}
         </div>
       ) : <Empty icon="💬" text="说点什么试试，比如「在吗」「今天心情怎么样」" />}
-      <div className="ab-flex" style={{ marginTop: 6 }}>
+      <div className="ab-flex ab-mt-2">
         <input
-          className="ab-input"
-          style={{ flex: 1 }}
+          className="ab-input ab-flex-1"
           value={text}
           placeholder="对她说…（回车发送）"
           onChange={(e) => setText(e.target.value)}
-          onKeyDown={(e) => { if (e.key === 'Enter') void say() }}
+          onKeyDown={(e) => { if (isEnterSubmit(e)) void say() }}
         />
         <Btn small={true} kind="primary" disabled={busy || !text.trim()} onClick={say}>{busy ? '她在想…' : '发送'}</Btn>
       </div>
@@ -243,13 +242,13 @@ export function Overview({ st, toast, go, connection, displayName = '大肥鱼',
         </div>
       ) : null}
       {cur && cur.unpricedCalls ? (
-        <div className="ab-note warn" style={{ marginTop: 12 }}>
+        <div className="ab-note warn ab-mt-3">
           {'有 ' + cur.unpricedCalls + ' 次调用没算进花费（' + fmtTokens(cur.unpricedTokens) + ' tokens）：'
             + (cur.unpricedModels || []).map((m: any) => m.model).join('、')
             + '。这些模型价格表里没有，在 config.usage.pricing 里加一条就会算进去。'}
         </div>
       ) : null}
-      <div className="ab-muted ab-small" style={{ marginTop: 12 }}>
+      <div className="ab-muted ab-small ab-mt-3">
         {'数据保留 ' + (usage.days || 90) + ' 天；聊天回合的 token 由 DSH 会话上报，后台任务由插件自己记。'}
       </div>
     </Card>

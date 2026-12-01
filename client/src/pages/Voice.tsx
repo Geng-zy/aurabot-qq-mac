@@ -29,7 +29,7 @@ function BreezeVoices({ b, draft, setDraft }: { b: any; draft: any; setDraft: (v
           <Btn small={true} kind="ghost" disabled={busy} onClick={load}>{busy ? '拉取中…' : (list ? '刷新' : '列出音色')}</Btn>
         </div>
       </Row>
-      {err ? <div className="ab-note warn" style={{ marginTop: 6 }}>{err}</div> : null}
+      {err ? <div className="ab-note warn ab-mt-2">{err}</div> : null}
     </div>
   )
 }
@@ -50,13 +50,13 @@ function BreezeQuota({ b, toast }: { b: any; toast: ToastFn }) {
   if (b?.mode === 'local') return <div className="ab-muted ab-small">本地自建模式：不查额度，也不用登录。</div>
   const when = st?.lastClaimAt ? new Date(st.lastClaimAt).toLocaleString() : ''
   return (
-    <div className="ab-note" style={{ marginTop: 8 }}>
+    <div className="ab-note ab-mt-2">
       {st ? [
         <div key="a">{st.online ? '云端在线' + (st.balance == null ? '' : '（额度 ' + st.balance + '）') : '云端离线' + (st.note ? '：' + st.note : '')}</div>,
         when ? <div key="b" className="ab-muted ab-small">{'上次领取：' + when + (st.lastTier ? '（' + st.lastTier + '）' : '')}</div> : null,
         !st.emailSet ? <div key="c" className="ab-muted ab-small">填了邮箱密码才能自动领每日额度。</div> : null,
       ] : <div className="ab-muted ab-small">正在查额度…</div>}
-      <div style={{ marginTop: 8 }}>
+      <div className="ab-mt-2">
         <Btn small={true} disabled={busy === 'claim' || !st?.emailSet} onClick={claim}>{busy === 'claim' ? '领取中…' : '领取今日额度'}</Btn>
       </div>
     </div>
@@ -109,7 +109,7 @@ export function Voice({ st, draft, setDraft, toast, reload }: { st: any; draft: 
       ) : null}
       <Card title="说话（文字转语音）" right={f.sw('voice.enabled')} desc="回复里写了 <voice>…</voice> 的部分会变成 QQ 语音条；对方明确要语音时一定发语音；短回复也有一定概率整条变语音。">
         {voiceDirty ? <div className="ab-note">语音设置有没保存的改动：点「生成」试听会直接用这一页现在的设置；真正聊天要点底部「保存设置」后才生效。</div> : null}
-        <div style={{ margin: '4px 0 12px' }}>
+        <div className="ab-mt-1 ab-mb-3">
           {f.choices('voice.engine', [
             { value: 'auto', label: '自动', desc: 'edge-tts 优先，不行用 macOS 自带语音' },
             { value: 'edge', label: '微软 edge-tts', desc: st.voice.edgeInstalled ? '在线，音色自然（已装好）' : '在线，音色自然（还没装）' },
@@ -151,7 +151,7 @@ export function Voice({ st, draft, setDraft, toast, reload }: { st: any; draft: 
         ] : null}
         {draft.voice.engine === 'breeze' ? [
           miss.length ? (
-            <div key="miss" className="ab-note warn" style={{ marginBottom: 8 }}>
+            <div key="miss" className="ab-note warn ab-mb-2">
               {'还差：' + miss.join('、') + '。不填的话说话会退回 macOS 自带语音（照常发声，只是不是 Breeze 的音色）。'}
               {localDown ? '本地模式要先把 breeze_infer 跑起来，地址填它的 /v1 前缀（例如 http://127.0.0.1:7860）。' : ''}
             </div>
@@ -203,7 +203,7 @@ export function Voice({ st, draft, setDraft, toast, reload }: { st: any; draft: 
             if (r.ok) setSrc('data:' + r.mime + ';base64,' + r.data)
             else toast(r.message)
           }}>生成</Btn>
-          {src ? <audio key={src} src={src} controls={true} autoPlay={true} style={{ height: 32 }} /> : null}
+          {src ? <audio key={src} className="ab-audio-ctl" src={src} controls={true} autoPlay={true} /> : null}
         </Row>
       </Card>
       <VoiceSongModel draft={draft} setDraft={setDraft} />

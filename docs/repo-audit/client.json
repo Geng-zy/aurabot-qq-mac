@@ -28,6 +28,13 @@
     "evidence": "296 行；前端共享 UI 原语与复合组件模块，通过 npm run typecheck 并由 scripts/build-client.mjs 编入 client/client.js，受 test/client-form-kit.test.js 与 test/panel-mind.test.js 覆盖。"
   },
   {
+    "path": "client/src/components/PersonaEditor.tsx",
+    "area": "client",
+    "owner": "client-components",
+    "verdict": "keep",
+    "evidence": "从 client/src/pages/Identity.tsx 拆分出的人格卡编辑器、头像上传与版本对比组件，通过 npm run typecheck 并编入 client/client.js。"
+  },
+  {
     "path": "client/src/components/Primitives.tsx",
     "area": "client",
     "owner": "client-components",

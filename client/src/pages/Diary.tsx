@@ -20,7 +20,7 @@ function QzoneSocial({ draft, setDraft, toast }: { draft: any; setDraft: (v: any
       <Row label="好友说说互动概率" hint="每条说说只判断一次">{f.percent('qzoneSocial.friendChance')}</Row>
       <Row label="你的说说互动概率">{f.percent('qzoneSocial.ownerChance')}</Row>
       <Row label="每天最多评论" hint="点赞不算">{f.range('qzoneSocial.maxPerDay', 0, 30, 1, (v) => v + ' 条')}</Row>
-      <div className="ab-flex" style={{ marginTop: 10 }}>
+      <div className="ab-flex ab-mt-3">
         <span className="ab-muted ab-small">
           {s ? '今天评论了 ' + s.count + ' 条' + (s.lastReplyCheck ? '，上次检查新评论 ' + timeAgo(s.lastReplyCheck) : '') + (s.lastRun ? '，上次逛空间 ' + timeAgo(s.lastRun) : '') : ''}
         </span>
@@ -28,7 +28,7 @@ function QzoneSocial({ draft, setDraft, toast }: { draft: any; setDraft: (v: any
         <Btn small={true} onClick={async () => { toast('ta去逛空间了…'); const r = await post('/qzone/social/run'); notify(toast, r); void load() }}>现在逛一次</Btn>
       </div>
       {s && s.history && s.history.length ? (
-        <div className="ab-list" style={{ marginTop: 10 }}>
+        <div className="ab-list ab-mt-3">
           {s.history.map((x: any, i: number) => (
             <div key={i} className="ab-li">
               <div className="meta">{timeAgo(x.at)}<br />{SOCIAL_KIND[x.kind] || x.kind}</div>
@@ -56,19 +56,19 @@ function DiaryAudience({ draft, setDraft, toast }: { draft: any; setDraft: (v: a
         <Select value={mode} options={AUDIENCE_OPTIONS} width={170} onChange={(v) => setDraft(setPath(draft, 'diary.visibility', v))} />
       </Row>
       {partial ? (
-        <div style={{ marginTop: 10 }}>
-          <div className="ab-flex" style={{ gap: 8, marginBottom: 8 }}>
+        <div className="ab-mt-3">
+          <div className="ab-flex ab-gap-2 ab-mb-2">
             <Btn small={true} kind="ghost" onClick={async () => {
               try { const r = await get('/diary/friends'); if (!r.ok) { toast(r.message || '读取好友失败'); return } setFriends(r.friends) } catch (e: any) { toast(e.message) }
             }}>从好友列表选择</Btn>
             <span className="ab-muted ab-small">{'已选 ' + selected.length + ' 人，只对之后发的说说生效'}</span>
           </div>
           {friends ? (
-            <div style={{ marginBottom: 8 }}>
+            <div className="ab-mb-2">
               <input className="ab-input" placeholder="搜索昵称或 QQ 号" value={query} onChange={(e) => setQuery(e.target.value)} />
-              <div style={{ maxHeight: 220, overflow: 'auto', marginTop: 6 }}>
+              <div className="ab-scroll-sm ab-mt-2">
                 {friends.filter((f) => (f.name + f.qq).toLowerCase().includes(query.toLowerCase())).map((f) => (
-                  <label key={f.qq} style={{ display: 'block', padding: '4px 2px' }}>
+                  <label key={f.qq} className="ab-checkrow">
                     <input type="checkbox" checked={selected.includes(f.qq)} onChange={() => toggle(f.qq)} />
                     {' ' + (f.name || '（无备注）') + '（' + f.qq + '）'}
                   </label>
@@ -76,8 +76,8 @@ function DiaryAudience({ draft, setDraft, toast }: { draft: any; setDraft: (v: a
               </div>
             </div>
           ) : null}
-          <textarea className="ab-textarea" style={{ minHeight: 64 }} placeholder="也可以直接填 QQ 号，一行一个" value={qqText} onChange={(e) => setDraft(setPath(draft, 'diary.audienceQQs', e.target.value))} />
-          <div className="ab-small ab-muted" style={{ marginTop: 6 }}>{mode === 'selected' ? '名单为空时不会发布，也不会退回公开。' : '这些好友看不到之后的说说。'}</div>
+          <textarea className="ab-textarea ab-textarea-sm" placeholder="也可以直接填 QQ 号，一行一个" value={qqText} onChange={(e) => setDraft(setPath(draft, 'diary.audienceQQs', e.target.value))} />
+          <div className="ab-small ab-muted ab-mt-2">{mode === 'selected' ? '名单为空时不会发布，也不会退回公开。' : '这些好友看不到之后的说说。'}</div>
         </div>
       ) : null}
     </div>
@@ -114,24 +114,24 @@ function DiaryMedia({ st, draft, setDraft, toast }: { st: any; draft: any; setDr
           <Row label="每篇最多配图">{f.num('diary.rich.maxImages', { min: 1, max: 4 })}</Row>
         </div>
       ) : null}
-      <div className="ab-small ab-muted" style={{ margin: '12px 0' }}>先保存设置再预览。预览不会发布、记入发布历史或消耗当天次数；「现在写一篇」会重新写作，遵守保存的可见范围。</div>
-      {unsaved ? <div className="ab-small" style={{ color: 'var(--ab-warn)', marginBottom: 8 }}>日记设置尚未保存，保存后可生成预览。</div> : null}
+      <div className="ab-small ab-muted ab-my-3">先保存设置再预览。预览不会发布、记入发布历史或消耗当天次数；「现在写一篇」会重新写作，遵守保存的可见范围。</div>
+      {unsaved ? <div className="ab-small ab-warn-text ab-mb-2">日记设置尚未保存，保存后可生成预览。</div> : null}
       <Btn kind="ghost" disabled={busy || unsaved} onClick={generate}>{busy ? '正在生成预览…' : '生成预览（不发布）'}</Btn>
       {preview ? (
-        <div className="ab-note" style={{ marginTop: 14 }}>
+        <div className="ab-note ab-mt-3">
           <div className="ab-small ab-muted">{'预览 · ' + preview.label + ' · 尚未发布'}</div>
-          <div style={{ whiteSpace: 'pre-wrap', margin: '10px 0' }}>{preview.text}</div>
-          <div className="ab-flex" style={{ flexWrap: 'wrap', alignItems: 'flex-start' }}>
+          <div className="ab-pre-wrap ab-my-2">{preview.text}</div>
+          <div className="ab-diary-figs">
             {(preview.media || []).map((image: any) => (
-              <figure key={image.id} style={{ margin: 0, width: 160 }}>
-                <img src={image.src} alt={image.caption || '日记配图'} style={{ width: '100%', maxHeight: 180, objectFit: 'contain', borderRadius: 10 }} />
-                <figcaption className="ab-small ab-muted">
+              <figure key={image.id} className="ab-diary-fig">
+                <img className="ab-diary-img" src={image.src} alt={image.caption || '日记配图'} />
+                <figcaption className="ab-small ab-muted ab-mt-1">
                   {image.kind === 'browsing' || image.sourceKind === 'browsing' ? image.platform + ' · ' + image.title : image.kind === 'local' ? '管理员指定图库 · ' + image.caption : '表情包 · ' + image.caption}
                 </figcaption>
               </figure>
             ))}
           </div>
-          {(preview.warnings || []).map((warning: string, i: number) => <div key={i} className="ab-small" style={{ color: 'var(--ab-warn)' }}>{warning}</div>)}
+          {(preview.warnings || []).map((warning: string, i: number) => <div key={i} className="ab-small ab-warn-text">{warning}</div>)}
         </div>
       ) : null}
     </Card>
@@ -152,14 +152,14 @@ function DiaryArchive({ st, draft, setDraft, toast }: { st: any; draft: any; set
   return (
     <Card fold="diary-archive" title="按日期归档浏览图" right={f.sw('diary.archive.enabled')} desc="默认关闭。每五分钟把已有的公开浏览配图保存一份，按浏览日期放入 20261031 这样的文件夹。不截取桌面或聊天。">
       <Row label="归档文件夹" hint="管理员主动指定的输出目录，留空不保存；每张图附来源说明文件">{f.text('diary.archive.folder', { placeholder: '请填写完整路径' })}</Row>
-      <div className="ab-small ab-muted" style={{ margin: '10px 0' }}>{status ? '已归档 ' + status.count + ' 张' + (status.lastAt ? ' · 最近收集 ' + new Date(status.lastAt).toLocaleString() : '') : '正在读取归档状态…'}</div>
-      {status?.error ? <div className="ab-small" style={{ color: 'var(--ab-warn)' }}>{status.error}</div> : null}
+      <div className="ab-small ab-muted ab-my-2">{status ? '已归档 ' + status.count + ' 张' + (status.lastAt ? ' · 最近收集 ' + new Date(status.lastAt).toLocaleString() : '') : '正在读取归档状态…'}</div>
+      {status?.error ? <div className="ab-small ab-warn-text">{status.error}</div> : null}
       <Btn kind="ghost" disabled={busy || unsaved || !draft.diary.archive?.enabled || !draft.diary.archive?.folder} onClick={async () => {
         setBusy(true)
         try { const result = await post('/diary/archive/collect', {}); toast(result.message || '归档完成'); await load() }
         finally { setBusy(false) }
       }}>{busy ? '正在收集…' : '现在收集浏览图'}</Btn>
-      <div className="ab-small ab-muted" style={{ marginTop: 8 }}>先保存设置。总开关关闭或试运行开启时不保存图片；归档本身不会发布到空间。要用作日记配图，另在上方启用指定图库。</div>
+      <div className="ab-small ab-muted ab-mt-2">先保存设置。总开关关闭或试运行开启时不保存图片；归档本身不会发布到空间。要用作日记配图，另在上方启用指定图库。</div>
     </Card>
   )
 }
@@ -225,8 +225,8 @@ export function Diary({ st, draft, setDraft, toast, go }: { st: any; draft: any;
                   <div className="meta">{new Date(d.at).toLocaleString()}<br />{d.deletedAt ? '已从空间删除' : d.dryRun ? '试运行' : d.ok ? (AUDIENCE_LABEL[d.visibility] || '已发布') : '失败'}</div>
                   <div className="body">
                     {d.text}
-                    {(d.warnings || []).map((warning: string, index: number) => <div key={index} className="ab-small" style={{ color: 'var(--ab-warn)' }}>{warning}</div>)}
-                    {d.error ? <div className="ab-small" style={{ color: 'var(--ab-err)' }}>{d.error}</div> : null}
+                    {(d.warnings || []).map((warning: string, index: number) => <div key={index} className="ab-small ab-warn-text">{warning}</div>)}
+                    {d.error ? <div className="ab-small ab-err-text">{d.error}</div> : null}
                   </div>
                   {d.tid && !d.deletedAt ? (
                     <Btn small={true} kind="ghost" onClick={async () => {

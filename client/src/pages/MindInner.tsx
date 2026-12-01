@@ -44,7 +44,7 @@ export function MindLocalModel({ toast, usage, settings }: { toast: ToastFn; usa
   const canInstall = status?.supported !== false
   const notice = status?.running ? '' : result?.message || status?.message || local?.lastError
   const pathRow = (label: string, path?: string) => (path
-    ? <Row label={label}><code className="ab-small" style={{ wordBreak: 'break-all' }}>{path}</code></Row>
+    ? <Row label={label}><code className="ab-small ab-code-path">{path}</code></Row>
     : null)
   return (
     <Card fold="mind-local-model" title="本地小模型" desc="处理日常念头。已有模型和 Python 环境会直接复用，约占 6 GB 内存，闲置后自动停止。">
@@ -62,7 +62,7 @@ export function MindLocalModel({ toast, usage, settings }: { toast: ToastFn; usa
       ) : null}
       {notice && busy !== 'install' ? <div className="ab-small" role="status">{notice}</div> : null}
       {local ? (
-        <div className="ab-flex" style={{ gap: 8 }}>
+        <div className="ab-flex ab-gap-2">
           <Btn
             small={true}
             kind={local.configured ? undefined : 'primary'}
@@ -144,7 +144,7 @@ export function MindInner({ toast }: { toast: ToastFn }) {
                   {x.thought}
                   {x.feel ? <span className="ab-muted ab-small">{'  （' + x.feel.name + '）'}</span> : null}
                   {x.plan ? <div className="ab-small">{'想去：' + x.plan}</div> : null}
-                  {x.deep ? <div className="ab-note" style={{ marginTop: 4 }}>{'深想（' + x.deep.reason + '）：' + x.deep.thought}</div> : null}
+                  {x.deep ? <div className="ab-note ab-mt-1">{'深想（' + x.deep.reason + '）：' + x.deep.thought}</div> : null}
                 </div>
               </div>
             ))}
@@ -153,7 +153,7 @@ export function MindInner({ toast }: { toast: ToastFn }) {
       </Card>
       <Card fold="mind-wants" title={'她想要的（' + wants.length + ' 项）'} collapseAtEnd={wants.length > 5} desc="这些念头会影响她的动力。醒着、空闲时，她会从能做的事里选一件。">
         {wants.length ? (
-          <div className="ab-list" style={{ marginBottom: 12 }}>
+          <div className="ab-list ab-mb-3">
             {wants.map((w: any) => {
               const motive = motivesByWant.get(w.id)
               const status = motive?.why || (motive ? (motive.motive < d.actThreshold ? '动力还不够' : '等她空闲时决定') : '没有对应的动作')
@@ -184,7 +184,7 @@ export function MindInner({ toast }: { toast: ToastFn }) {
           </div>
         ) : <Empty text="还没有模块交给她事情做" />}
         {(m.log || []).length ? (
-          <div style={{ marginTop: 12 }}>
+          <div className="ab-mt-3">
             <b>最近做过的</b>
             <div className="ab-list">
               {m.log.slice(0, 10).map((x: any, i: number) => (
@@ -217,7 +217,7 @@ export function MindInner({ toast }: { toast: ToastFn }) {
               <div key={r.n} className="ab-li">
                 <div className="meta">{'#' + r.n + ' · ' + timeAgo(r.at)}</div>
                 <div className="body">{r.what}{r.why ? <div className="ab-muted ab-small">{'因为：' + r.why}</div> : null}</div>
-                <div className="ab-flex" style={{ gap: 6 }}>
+                <div className="ab-flex ab-gap-1">
                   <Btn small={true} kind="primary" onClick={() => act('/mind/permission/decide', { n: r.n, yes: true })}>批准</Btn>
                   <Btn small={true} onClick={() => act('/mind/permission/decide', { n: r.n, yes: false })}>不批</Btn>
                 </div>
@@ -226,9 +226,9 @@ export function MindInner({ toast }: { toast: ToastFn }) {
           </div>
         ) : <p className="ab-muted">没有等你批的</p>}
         {grantedKeys.length ? (
-          <div style={{ marginTop: 10 }}>
+          <div className="ab-mt-3">
             <b>已经批过的</b>
-            <div className="ab-flex" style={{ flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
+            <div className="ab-flex ab-wrap ab-gap-1 ab-mt-2">
               {grantedKeys.map((k) => (
                 <Btn key={k} small={true} onClick={async () => { if (await AB_CONFIRM.ask('收回「' + k + '」？', { confirmLabel: '收回' })) await act('/mind/permission/revoke', { key: k }) }}>
                   {k + ' ✕'}

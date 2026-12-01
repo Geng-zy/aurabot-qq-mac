@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { get } from '../lib/api'
-import { cx, runMode } from '../lib/format'
+import { cx, isEnterSubmit, runMode } from '../lib/format'
 import { isMacLike } from '../lib/primitives'
 import { FIND_SECTIONS, modOn, moduleSearchText, navIcon, pageNavId, unsavedDot, type NavGroup, type NavPage } from '../lib/navData'
 import { Switch } from './Primitives'
@@ -208,10 +208,9 @@ export function FeatureFinder({ groups, go, st, embeddedModules }: {
             value={find || ''}
             onChange={(e) => { setFind(e.target.value); setHi(0) }}
             onKeyDown={(e) => {
-              if ((e.nativeEvent as KeyboardEvent | undefined)?.isComposing) return
               if (e.key === 'ArrowDown' && hits.length) { e.preventDefault(); setHi((i) => Math.min(i + 1, hits.length - 1)) }
               else if (e.key === 'ArrowUp') { e.preventDefault(); setHi((i) => Math.max(i - 1, 0)) }
-              else if (e.key === 'Enter' && hits[hi]) { e.preventDefault(); pick(hits[hi]) }
+              else if (isEnterSubmit(e) && hits[hi]) { e.preventDefault(); pick(hits[hi]) }
             }}
           />
           <div className="ab-finder-list" id="ab-finder-list" role="listbox" aria-label="功能搜索结果">

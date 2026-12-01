@@ -38,7 +38,7 @@ export function Security({ st: _st, draft, setDraft }: {
             宽松：只有解析结果全部是内网才拒绝。适合本机开着 fake-ip 代理、DNS 会给公网域名同时返回公网地址和 IPv6 ULA（fd00::/8）的情况。代价是「公网 + 内网混合返回」的域名会被放行 —— 别在服务器上开。
           </div>
         )}
-        <div className="ab-muted ab-small" style={{ marginTop: 6 }}>
+        <div className="ab-muted ab-small ab-mt-2">
           严格模式下图片老是下不来时，先查一下这个域名是不是解析出了内网地址：nslookup -type=AAAA multimedia.nt.qq.com.cn
         </div>
       </Card>
@@ -80,14 +80,14 @@ export function Security({ st: _st, draft, setDraft }: {
             onChange={(e) => setDraft(setPath(draft, 'security.publicHostname', e.target.value))}
           />
         </Row>
-        <div className="ab-muted ab-small" style={{ marginTop: 6 }}>
+        <div className="ab-muted ab-small ab-mt-2">
           插件判断「请求从哪来」只看 TCP 连接的对端地址——X-Forwarded-For 是客户端自己就能写的头，不能信。
           放在反代后面时连接对端永远是反代自己，所以要把反代地址填进上面，插件才会采信 X-Forwarded-For 的最后一跳。
           留空 = 从不相信任何转发头（最安全，适合直连暴露或纯同机）。
         </div>
       </Card>
       <Card fold="security-basics" title="其它内置防护" desc="这些是固定行为，暂时没有开关。">
-        <div className="ab-muted ab-small" style={{ whiteSpace: 'pre-wrap' }}>
+        <div className="ab-muted ab-small ab-pre-wrap">
           {[
             '· 只下载 http / https，并限制单张图片大小',
             '· 只从白名单里的会话收表情',

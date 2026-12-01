@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { get, post } from '../lib/api'
-import { fmtNextChange, getPath, setPath, type ToastFn } from '../lib/format'
+import { cx, fmtNextChange, getPath, setPath, type ToastFn } from '../lib/format'
 import { Btn, Card, Row, Seg, Select } from '../components/Primitives'
 import { Empty, ErrorBlock, Skeleton } from '../components/StateViews'
 import { useField } from '../components/FormKit'
@@ -33,12 +33,12 @@ function ChatModels({ draft, setDraft, list }: { draft: any; setDraft: (v: any) 
     <Card fold="qq-chat-models" title="按会话选模型" desc="顺序：这个私聊 > 这个群 > 所有私聊 / 所有群的默认 > 上面的全局模型。没选的一级就用下一级；选的模型在 DSH 里找不到时也自动退回。只有你能在这里改，聊天里的人换不了。换了之后从那个聊天的下一条消息起生效。">
       <Row label="私聊默认模型"><Select value={val(cm.privateDefault)} width={280} options={optsFor(val(cm.privateDefault))} onChange={(v) => setCm({ privateDefault: toSel(v) })} /></Row>
       <Row label="群聊默认模型"><Select value={val(cm.groupDefault)} width={280} options={optsFor(val(cm.groupDefault))} onChange={(v) => setCm({ groupDefault: toSel(v) })} /></Row>
-      <div style={{ marginTop: 8 }}>
+      <div className="ab-mt-2">
         <Btn small={true} kind="ghost" onClick={() => setOpen(!open)}>{(open ? '收起' : '展开') + '单个 QQ / 群的例外（' + rows.length + '）'}</Btn>
       </div>
       {open ? (
-        <div style={{ marginTop: 8 }}>
-          {rows.length === 0 ? <div className="ab-muted" style={{ marginBottom: 10 }}>还没有单独设置的 QQ 或群。</div>
+        <div className="ab-mt-2">
+          {rows.length === 0 ? <div className="ab-muted ab-mb-2">还没有单独设置的 QQ 或群。</div>
             : rows.map((r) => (
               <Row key={r.kind + r.id} label={(r.kind === 'private' ? '私聊 ' : '群 ') + r.id}>
                 <span className="ab-muted">{label(r.sel)}</span>
@@ -74,8 +74,8 @@ function CostCard({ draft, setDraft, st }: { draft: any; setDraft: (v: any) => v
       desc="默认为关，现有行为不变。打开后只把「不着急的后台模型调用」尽量放到谷时，聊天回复不受影响。峰时 = 工作日北京时间 09:00–12:00、14:00–18:00；周末和法定节假日全天谷价，谷价约为峰价一半（以 DeepSeek 官网为准）。"
     >
       <Row label="现在的时段" hint="按北京时间算；周末和下面填的节假日全天都算谷时">
-        <span className="ab-small" style={{ color: peak ? 'var(--ab-warn)' : 'var(--ab-ok)' }}>{peak ? '峰时 · 省着用' : '谷时 · 可以跑'}</span>
-        {next ? <span className="ab-small ab-muted" style={{ marginLeft: 8 }}>{'下次切换 ' + fmtNextChange(next, now) + '（北京时间）'}</span> : null}
+        <span className={cx('ab-small', peak ? 'ab-warn-text' : 'ab-ok-text')}>{peak ? '峰时 · 省着用' : '谷时 · 可以跑'}</span>
+        {next ? <span className="ab-small ab-muted ab-ml-2">{'下次切换 ' + fmtNextChange(next, now) + '（北京时间）'}</span> : null}
       </Row>
       {off ? (
         <Row label="峰时推迟什么" hint="这些是额外的后台模型调用；聊天、工具、审批、定时任务本身不受影响，到点照常">
@@ -166,21 +166,23 @@ export function Model({ draft, setDraft, toast, st }: { draft: any; setDraft: (v
       <CostCard draft={draft} setDraft={setDraft} st={st} />
       <Card fold="qq-model-speed" title="模型列表与测速" desc="点「测速」会真的问一次模型（花一点点额度），看它回一句话要多久。">
         {list === null ? <Empty icon="⏳" text="加载中…" /> : list.length === 0 ? <Empty text="DSH 没有列出模型" /> : (
-          <table className="ab-table">
-            <tbody>
-              {list.map((m) => (
-                <tr key={key(m)}>
-                  <td>{m.name}</td>
-                  <td className="ab-muted">{m.provider}</td>
-                  <td>{ping[key(m)] || ''}</td>
-                  <td style={{ textAlign: 'right' }}>
-                    <Btn small={true} kind="ghost" onClick={() => test(m)}>测速</Btn>
-                    <Btn small={true} kind="ghost" onClick={() => { setDraft(setPath(setPath(draft, 'model.provider', m.provider), 'model.model', m.model)); toast('选好了，记得保存') }}>用这个</Btn>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <div className="ab-scroll-table">
+            <table className="ab-table">
+              <tbody>
+                {list.map((m) => (
+                  <tr key={key(m)}>
+                    <td>{m.name}</td>
+                    <td className="ab-muted">{m.provider}</td>
+                    <td>{ping[key(m)] || ''}</td>
+                    <td className="ab-right ab-nowrap">
+                      <Btn small={true} kind="ghost" onClick={() => test(m)}>测速</Btn>
+                      <Btn small={true} kind="ghost" onClick={() => { setDraft(setPath(setPath(draft, 'model.provider', m.provider), 'model.model', m.model)); toast('选好了，记得保存') }}>用这个</Btn>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </Card>
     </div>

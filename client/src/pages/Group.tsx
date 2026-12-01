@@ -18,7 +18,7 @@ function MemberFilter({ draft, setDraft }: { draft: any; setDraft: (v: any) => v
   return (
     <Card fold="qq-member-filter" title="成员触发限制" right={<Switch title="启用成员限制" on={value.enabled} onChange={(enabled) => setDraft(setPath(draft, 'memberFilter', { ...value, enabled }))} />} desc="限制哪些群成员能触发回复（包括 @、引用、戳一戳和模块指令）。私聊和管理员不受影响。">
       {!value.enabled ? <p className="ab-note warn">名单已暂停，下面的规则暂不生效。</p> : null}
-      <div className="ab-flex" style={{ marginBottom: 12 }}>
+      <div className="ab-flex ab-mb-3">
         <input className="ab-input" aria-label="添加受限的 QQ 号" inputMode="numeric" placeholder="输入一个 QQ 号" value={input} onChange={(e) => setInput(e.target.value)} />
         <Btn small={true} disabled={!valid || (rules.length >= 100 && !rules.some((r) => r.userId === qq))} onClick={() => {
           if (!rules.some((r) => r.userId === qq)) saveRules([...rules, { userId: qq, scope: 'groups', groups: [], mode: 'observe' }])
@@ -38,7 +38,7 @@ function MemberFilter({ draft, setDraft }: { draft: any; setDraft: (v: any) => v
         </div>
       ) : null}
       {!current ? <p className="ab-muted">名单为空，没有按 QQ 号限制任何人。</p> : (
-        <div key={current.userId} style={{ marginTop: 16 }}>
+        <div key={current.userId} className="ab-mt-4">
           <div className="ab-flex">
             <b>{'QQ ' + current.userId}</b>
             <div className="ab-spacer" />
@@ -82,13 +82,13 @@ function TitleFilter({ draft, setDraft }: { draft: any; setDraft: (v: any) => vo
   return (
     <Card fold="qq-title-filter" title="按头衔不理（防机器人互聊）" right={<Switch on={tf.enabled} onChange={(v) => set({ enabled: v })} />} desc="同一个群里有别的机器人时，给它们挂上同一个专属头衔（比如「大肥鱼」），ta在勾选的群里就不理它们：说话、@ ta、戳ta都不回，免得机器人之间互相接话停不下来。只认专属头衔，昵称和群名片不算；私聊不受影响。">
       <Row label="要不理的头衔" hint="一字不差才算。下面列出白名单群里现有的头衔，点一个就填进来。">
-        <div style={{ width: '100%' }}>
+        <div className="ab-w-full">
           <div className="ab-flex">
             <input className="ab-input" value={tf.title} maxLength={30} placeholder="大肥鱼" onChange={(e) => set({ title: e.target.value })} />
             <Btn small={true} onClick={pull} disabled={busy}>{busy ? '拉取中…' : '从群里拉取头衔'}</Btn>
           </div>
           {info && info.titles ? (
-            <div className="ab-psec-add" style={{ marginTop: 10 }}>
+            <div className="ab-psec-add ab-mt-3">
               {info.titles.length ? info.titles.slice(0, 30).map((t: any) => (
                 <button key={t.title} type="button" className={cx('ab-chip', t.title === tf.title.trim() && 'on')} title={t.members.map((m: any) => m.name).join('、')} onClick={() => set({ title: t.title })}>
                   {t.title}<span className="n">{t.count + ' 人'}</span>
@@ -97,7 +97,7 @@ function TitleFilter({ draft, setDraft }: { draft: any; setDraft: (v: any) => vo
             </div>
           ) : null}
           {hit ? <div className="ab-tf-who">{'挂着「' + hit.title + '」的：' + hit.members.map((m: any) => m.name + '（' + m.id + '）').join('、') + (hit.count > hit.members.length ? ' 等 ' + hit.count + ' 人' : '')}</div> : null}
-          {info && info.message ? <div className="ab-muted ab-small" style={{ marginTop: 6 }}>{info.message}</div> : null}
+          {info && info.message ? <div className="ab-muted ab-small ab-mt-2">{info.message}</div> : null}
         </div>
       </Row>
       <Row label="在哪些群生效" hint="没勾的群照常回。只列白名单里的群。">
@@ -111,7 +111,7 @@ function TitleFilter({ draft, setDraft }: { draft: any; setDraft: (v: any) => vo
           </div>
         ) : <span className="ab-muted ab-small">群白名单是空的。</span>}
       </Row>
-      <div className="ab-muted ab-small" style={{ marginTop: 6 }}>查不到某人的头衔时（网关抽风），那条先不回，过几秒再查；成员改了头衔一分钟内生效。</div>
+      <div className="ab-muted ab-small ab-mt-2">查不到某人的头衔时（网关抽风），那条先不回，过几秒再查；成员改了头衔一分钟内生效。</div>
     </Card>
   )
 }
@@ -170,7 +170,7 @@ export function Group({ draft, setDraft, go }: { draft: any; setDraft: (v: any) 
             </Row>
           ))
         )}
-        <div className="ab-flex" style={{ gap: 6, marginTop: 8 }}>
+        <div className="ab-flex ab-gap-1 ab-mt-2">
           <input className="ab-input sm" placeholder="群号" value={secGroupId} onChange={(e) => setSecGroupId(e.target.value.replace(/\D/g, ''))} />
           <input className="ab-input sm" placeholder="provider" value={secGroupProvider} onChange={(e) => setSecGroupProvider(e.target.value)} />
           <input className="ab-input sm" placeholder="model" value={secGroupModel} onChange={(e) => setSecGroupModel(e.target.value)} />
@@ -187,7 +187,7 @@ export function Group({ draft, setDraft, go }: { draft: any; setDraft: (v: any) 
         title="最近秘书判断"
         desc="按会话查看最近 20 次秘书闸结果，排查“为什么没回”。"
         right={(
-          <span className="ab-flex" style={{ gap: 6 }}>
+          <span className="ab-flex ab-gap-1">
             <Btn small={true} kind="ghost" onClick={loadSecretary}>刷新</Btn>
             <Btn small={true} kind="ghost" onClick={async () => {
               const r = await get('/chat/secretary/export')
@@ -208,26 +208,30 @@ export function Group({ draft, setDraft, go }: { draft: any; setDraft: (v: any) 
           : secLog.length === 0 ? <div className="ab-muted ab-small">还没有记录</div>
           : (
             <div>
-              <div className="ab-muted ab-small" style={{ marginBottom: 6 }}>
+              <div className="ab-muted ab-small ab-mb-2">
                 {`累计：放行 ${secStats.allowed || 0}，不接 ${secStats.blocked || 0}；本页最近 ${secLog.length} 次`}
               </div>
-              <table className="ab-table">
-                <tbody>
-                  {secLog.slice().reverse().map((x, i) => (
-                    <tr key={i}><td>{new Date(x.at).toLocaleString()}</td><td>{x.allowed ? '放行' : '不接'}</td><td className="ab-muted">{x.reason}</td></tr>
-                  ))}
-                </tbody>
-              </table>
+              <div className="ab-scroll-table">
+                <table className="ab-table">
+                  <tbody>
+                    {secLog.toReversed().map((x, i) => (
+                      <tr key={i}><td>{new Date(x.at).toLocaleString()}</td><td>{x.allowed ? '放行' : '不接'}</td><td className="ab-muted">{x.reason}</td></tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
               {secStats.days && Object.keys(secStats.days).length ? (
-                <div style={{ marginTop: 10 }}>
+                <div className="ab-mt-3">
                   <div className="ab-muted ab-small">按天</div>
-                  <table className="ab-table">
-                    <tbody>
-                      {Object.entries(secStats.days).slice(0, 7).map(([day, n]: [string, any]) => (
-                        <tr key={day}><td>{day}</td><td>{`放行 ${n.allowed || 0}`}</td><td>{`不接 ${n.blocked || 0}`}</td></tr>
-                      ))}
-                    </tbody>
-                  </table>
+                  <div className="ab-scroll-table">
+                    <table className="ab-table">
+                      <tbody>
+                        {Object.entries(secStats.days).slice(0, 7).map(([day, n]: [string, any]) => (
+                          <tr key={day}><td>{day}</td><td>{`放行 ${n.allowed || 0}`}</td><td>{`不接 ${n.blocked || 0}`}</td></tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
                 </div>
               ) : null}
             </div>
@@ -272,12 +276,12 @@ export function Group({ draft, setDraft, go }: { draft: any; setDraft: (v: any) 
           {f.num('group.activeWindowSec', { min: 30 })}
           <span className="ab-muted">秒</span>
         </Row>
-        <div className="ab-note" style={{ marginTop: 8 }}>
+        <div className="ab-note ab-mt-2">
           ta被叫到或插上话以后算「加入了话题」：话题还和ta相关、ta 3 分钟内说过话，就会接着聊下去（每次看完群里新说的一段再回），不受冷却限制；话题跑偏或者ta选择不说话就退出。
         </div>
       </Card>
       <Card fold="qq-group-overrides" title="按群单独设置" desc="填 0：这个群里她不主动插话（被叫到还是会回）；填 100：这个群每条消息都给她看一眼（说不说还是她自己定，花钱多）。其他数值不起作用——插不插由她自己定。">
-        {Object.keys(overrides).length === 0 ? <div className="ab-muted" style={{ marginBottom: 10 }}>还没有单独设置的群。</div> : (
+        {Object.keys(overrides).length === 0 ? <div className="ab-muted ab-mb-2">还没有单独设置的群。</div> : (
           Object.entries(overrides).map(([gid, o]: [string, any]) => (
             <Row key={gid} label={'群 ' + gid}>
               <input className="ab-input sm" type="number" min={0} max={100} value={pct(o.interjectChance ?? draft.group.interjectChance)} onChange={(e) => setDraft(setPath(draft, 'group.overrides', { ...overrides, [gid]: { ...o, interjectChance: Number(e.target.value) / 100 } }))} />

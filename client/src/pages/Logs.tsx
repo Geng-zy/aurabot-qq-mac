@@ -34,7 +34,7 @@ export function Logs() {
       {err ? <ErrorBlock title="读不到日志" message={err} onRetry={load} />
         : items === null ? <Skeleton kind="row" rows={6} label="正在读日志" />
         : items.length === 0 ? <Empty icon="🗒️" title="没有符合条件的日志" text="换个级别或模块看看；「全部」会显示 debug 级别的细节。" action="看全部级别" onAction={() => { setLevel('debug'); setArea('') }} />
-        : <div className="ab-logs">{items.slice().reverse().map((e, i) => <LogLine key={i} e={e} />)}</div>}
+        : <div className="ab-logs">{items.toReversed().map((e, i) => <LogLine key={i} e={e} />)}</div>}
     </Card>
   )
 }

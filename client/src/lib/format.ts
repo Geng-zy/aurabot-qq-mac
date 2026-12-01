@@ -176,3 +176,9 @@ export const fmtDur = (ms: number): string => {
   const sec = Math.max(0, Math.round(ms / 1000))
   return sec >= 60 ? Math.floor(sec / 60) + ' 分 ' + (sec % 60) + ' 秒' : sec + ' 秒'
 }
+
+export const isEnterSubmit = (e: { key: string; nativeEvent?: { isComposing?: boolean; keyCode?: number }; isComposing?: boolean; keyCode?: number }): boolean => {
+  const composing = Boolean(e.nativeEvent?.isComposing ?? e.isComposing)
+  const keyCode = e.nativeEvent?.keyCode ?? e.keyCode
+  return e.key === 'Enter' && !composing && keyCode !== 229
+}

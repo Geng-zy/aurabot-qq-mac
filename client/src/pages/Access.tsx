@@ -64,13 +64,13 @@ function NoticeWorkspaces({ toast }: { toast: ToastFn }) {
   }
   const list = info?.workspaces || []
   return (
-    <div style={{ marginTop: 6 }}>
-      <div className="ab-small ab-muted" style={{ margin: '4px 0' }}>按工作区分开管（点了立刻生效）：</div>
+    <div className="ab-mt-2">
+      <div className="ab-small ab-muted ab-my-2">按工作区分开管（点了立刻生效）：</div>
       {list.length === 0
         ? <div className="ab-muted ab-small">{info ? '这个 DSH 里还没有工作区。' : '读取中…'}</div>
         : list.map((w: any) => (
           <Row key={w.path} label={w.name} hint={w.path + (w.sessions ? ` · ${w.sessions} 个会话` : '')}>
-            <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+            <div className="ab-flex ab-gap-3">
               <span className="ab-small ab-muted">授权</span>
               <Switch on={w.approval} onChange={(v) => toggle('approval', w.path, v)} />
               <span className="ab-small ab-muted">提问</span>
@@ -160,18 +160,20 @@ function GroupRoles() {
         : !result.ok ? <div className="ab-muted ab-small" role="status">{result.message || '暂时查不到群管权限。'}</div>
         : list.length === 0 ? <div className="ab-muted ab-small">群白名单是空的。</div>
         : (
-          <table className="ab-table">
-            <thead><tr>{['群', 'ta的身份', '群管'].map((x) => <th key={x}>{x}</th>)}</tr></thead>
-            <tbody>
-              {list.map((g: any) => (
-                <tr key={g.groupId}>
-                  <td>{(g.name && g.name !== g.groupId ? g.name + ' ' : '') + '(' + g.groupId + ')'}</td>
-                  <td>{g.label}</td>
-                  <td>{g.canManage ? <span className="ab-badge">可以</span> : <span className="ab-muted ab-small">不行</span>}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <div className="ab-scroll-table">
+            <table className="ab-table">
+              <thead><tr>{['群', 'ta的身份', '群管'].map((x) => <th key={x}>{x}</th>)}</tr></thead>
+              <tbody>
+                {list.map((g: any) => (
+                  <tr key={g.groupId}>
+                    <td>{(g.name && g.name !== g.groupId ? g.name + ' ' : '') + '(' + g.groupId + ')'}</td>
+                    <td>{g.label}</td>
+                    <td>{g.canManage ? <span className="ab-badge">可以</span> : <span className="ab-muted ab-small">不行</span>}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
     </Card>
   )
@@ -182,19 +184,21 @@ function CommandList() {
   useEffect(() => { void get('/commands').then((r) => setList(r.list || [])) }, [])
   return (
     <Card fold="qq-commands" title="QQ 命令" desc="管理员在 QQ 里（私聊或白名单群）直接发这些命令就能管ta，别人发了不算。总开关关着时也能用。">
-      <table className="ab-table">
-        <tbody>
-          {list.map((c) => (
-            <tr key={c.name}>
-              <td style={{ whiteSpace: 'nowrap' }}>
-                <code>{'/' + c.name}</code>
-                {c.aliases.length ? <div className="ab-muted ab-small">{c.aliases.map((a: string) => '/' + a).join(' ')}</div> : null}
-              </td>
-              <td>{c.desc}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <div className="ab-scroll-table">
+        <table className="ab-table">
+          <tbody>
+            {list.map((c) => (
+              <tr key={c.name}>
+                <td className="ab-nowrap">
+                  <code>{'/' + c.name}</code>
+                  {c.aliases.length ? <div className="ab-muted ab-small">{c.aliases.map((a: string) => '/' + a).join(' ')}</div> : null}
+                </td>
+                <td>{c.desc}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </Card>
   )
 }
@@ -214,7 +218,7 @@ export function Access({ st, draft, setDraft, toast }: { st: any; draft: any; se
           {f.text('ownerName', { placeholder: '管理员' })}
         </Row>
         <Row label="管理员私聊的权限" hint="群聊永远没有电脑操作权限，这里管不到群。">
-          <div style={{ width: '100%' }}>
+          <div className="ab-w-full">
             <Choices
               value={draft.ownerLevel}
               onChange={(v) => setDraft(setPath(draft, 'ownerLevel', v))}
@@ -224,7 +228,7 @@ export function Access({ st, draft, setDraft, toast }: { st: any; draft: any; se
                 { value: 'chat', label: '纯聊天', desc: '什么工具都没有，只聊天' },
               ]}
             />
-            <div className="ab-muted ab-small" style={{ marginTop: 8 }}>切换后会给管理员私聊换一个新的 DSH 会话（旧的还在侧栏里）。</div>
+            <div className="ab-muted ab-small ab-mt-2">切换后会给管理员私聊换一个新的 DSH 会话（旧的还在侧栏里）。</div>
           </div>
         </Row>
         <Row label="给她自由" hint="开启后，她可以自行决定怎么聊天和创作。修改 QQ 资料、管理好友或群、读写本机文件等操作仍需通过当前会话的管理员权限检查。">
