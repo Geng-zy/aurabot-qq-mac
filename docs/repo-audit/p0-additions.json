@@ -4,7 +4,7 @@
     "area": "channels/qq",
     "owner": "qq-qzone",
     "verdict": "keep",
-    "evidence": "682 行；导出 QZONE_ACTIONS、createQzoneClient、createQzoneOneBot，仅在 config.diary.qzoneWebCompat 开启时经 OneBot 凭据走 QZone Web CGI，被 diary/qzone.js 和 qzone-social/social.js 引用，test/qzone-web.test.js 覆盖。"
+    "evidence": "Phase 1-C1 拆分为门面装配层（原 723 行降至 < 120 行），导出 QZONE_ACTIONS、createQzoneClient、createQzoneOneBot、createQzoneRateLimiter、jsonFromBody、parseJsLiteral，依赖 qzone-parse.js、qzone-session.js 与 qzone-ops.js，由 diary/qzone.js 和 qzone-social/social.js 引用，test/qzone-web.test.js 与 test/p0-edge-fixes.test.js 覆盖。"
   },
   {
     "path": "src/core/member-filter.js",

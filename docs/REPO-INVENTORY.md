@@ -4,11 +4,11 @@
 事实（行数、依赖、被依赖、测试引用）来自 `git ls-files` + 源码解析；结论来自 `docs/repo-audit/*.json`。
 口径见 [REFACTOR-PLAN.md](REFACTOR-PLAN.md)；宿主兼容判定见 [HOST-COMPAT.md](HOST-COMPAT.md)。
 
-纳入清单的文件：**996**（受版本控制 + 未提交的新文件）；其中自有代码（src / client/src / 脚本）**452**。
+纳入清单的文件：**999**（受版本控制 + 未提交的新文件）；其中自有代码（src / client/src / 脚本）**455**。
 
 | 结论 | 文件数 |
 |---|---|
-| 保留 | 696 |
+| 保留 | 699 |
 | 待审 | 214 |
 | 保留·生成物 | 40 |
 | 保留·补文档 | 37 |
@@ -458,7 +458,10 @@
 | `src/channels/qq/index.js` | source | channels/qq | 154 | 2 | 0 | 保留 | channels-qq | 154 行（B30 后）、17 个内部依赖（12 个 features + transport/outbox/inbox/contract/convert/forward/faces）、2 处 import（qq/adapter.js、chat/hub.js:100）。B30 把两块真职责抽成独立模块：features/gate-status.js（网关状态 + 登录核对，63 行）与 features/outbox-wiring.js（补发接线，46 行），本文件从此只做装配：读配置 → 造网关 → 造各能力 API → 拼 channel 表面。179 → 154 行，装配与状态机/定时器分离；能力实现仍各自成文件，回归由 test/e2e、qq-outbox-flush、gateway-resilience、channels-caps、forward、platform-hub 与新增 qq-gate-status 守住。 |
 | `src/channels/qq/notices.js` | source | channels/qq | 49 | 2 | 1 | 保留 | channels-qq | 49 行、0 个内部依赖、2 处 import 含 1 个测试（test/notices.test.js，4 个用例覆盖群事件/私聊/不该翻的）；纯函数 noticeText 覆盖 11 类 notice（group_recall/friend_recall/group_ban/group_increase/group_decrease/group_admin/essence/group_card/group_msg_emoji_like/friend_add/notify），对 NapCat 与 SnowLuma 两种 sub_type 差异做了兼容（31-38 行）。 |
 | `src/channels/qq/outbox.js` | source | channels/qq | 173 | 3 | 2 | 保留 | channels-qq | 173 行、1 个内部依赖（core/store.js）、3 处 import 含 2 个测试（test/outbox.test.js 6 个用例、test/hub-lifecycle.test.js）；不碰网络，只做落盘与补发决策。语义逐条可查：TTL 5min（proactive 60s、diary/qzone 10min，13-17 行）、只收 send_private_msg/send_group_msg 且段只允许 text/at/reply（68-75 行）、先 remove 再 call 的至少一次（138-141 行）、uncertain 丢弃/transport 留队退避 min(60s,2^n)（146-161 行）、原子写 0600（37-50 行）。 |
-| `src/channels/qq/qzone-web.js` | source | channels/qq | 723 | 4 | 2 | 保留 | qq-qzone | 682 行；导出 QZONE_ACTIONS、createQzoneClient、createQzoneOneBot，仅在 config.diary.qzoneWebCompat 开启时经 OneBot 凭据走 QZone Web CGI，被 diary/qzone.js 和 qzone-social/social.js 引用，test/qzone-web.test.js 覆盖。 |
+| `src/channels/qq/qzone-ops.js` | source | channels/qq | 325 | 1 | 0 | 保留 | qq-qzone | Phase 1-C1 从 src/channels/qq/qzone-web.js 拆出的 8 个 QZone Web CGI 请求构造模块（createQzoneOps），依赖 qzone-parse.js 与 qzone-session.js，被 qzone-web.js 装配并用 test/qzone-web.test.js 覆盖。 |
+| `src/channels/qq/qzone-parse.js` | source | channels/qq | 479 | 3 | 0 | 保留 | qq-qzone | Phase 1-C1 从 src/channels/qq/qzone-web.js 拆出的纯解析与响应映射模块（cookieJar/bknFromJar/jsonFromBody/parseJsLiteral/mapMsgList/mapDetail/mapFeeds），0 副作用，被 qzone-session.js、qzone-web.js 与 test/p0-edge-fixes.test.js 覆盖。 |
+| `src/channels/qq/qzone-session.js` | source | channels/qq | 183 | 2 | 0 | 保留 | qq-qzone | Phase 1-C1 从 src/channels/qq/qzone-web.js 拆出的凭据缓存与实例级限速传输模块（createQzoneSession/createQzoneRateLimiter），消除模块全局 networkTail 状态耦合，被 qzone-web.js 引用与 test/qzone-web.test.js 覆盖。 |
+| `src/channels/qq/qzone-web.js` | source | channels/qq | 106 | 4 | 2 | 保留 | qq-qzone | Phase 1-C1 拆分为门面装配层（原 723 行降至 < 120 行），导出 QZONE_ACTIONS、createQzoneClient、createQzoneOneBot、createQzoneRateLimiter、jsonFromBody、parseJsLiteral，依赖 qzone-parse.js、qzone-session.js 与 qzone-ops.js，由 diary/qzone.js 和 qzone-social/social.js 引用，test/qzone-web.test.js 与 test/p0-edge-fixes.test.js 覆盖。 |
 | `src/channels/qq/transport.js` | source | channels/qq | 258 | 6 | 4 | 保留 | channels-qq | 258 行、0 个内部依赖、5 处 import 含 3 个测试（test/gateway-resilience.test.js 10 个用例、test/send-fallback.test.js、test/hub-lifecycle.test.js）。语义：RETRY_DELAYS=[1000,3000,5000] 只对 error.transport 重试（115-135 行），超时标 uncertain 不重试（86 行），WS 重连 2s→30s 指数退避、15s 握手指超时（179-184、222-227 行），stop() 用 stopGeneration 打断在途重试与挂起 echo（50-56、238-249 行）。OneBotError 的 transport/uncertain 标记被 chat 层与 mind-adapter 消费，是跨层契约。 |
 | `src/channels/registry.js` | source | channels/registry.js | 49 | 2 | 1 | 保留 | channels | 51 行（B29 后）、2 个内部依赖（qq/adapter.js、telegram/index.js 的 createTelegramAdapter）、2 处 import（src/host.js 与 test/channels-contract.test.js）。职责：平台注册表——`registerPlatformAdapter` 让后续平台/模块注册自己的适配器，`create` 按 id 造通道。B29 起 telegram 不再有独立 adapter 文件（8 行纯透传并入 telegram/index.js），QQ 仍保留 qq/adapter.js，因为它多做一件事：把 convert 换成带表情名的 convertMessageEvent。 |
 | `src/channels/telegram/index.js` | source | channels/telegram | 298 | 3 | 2 | 保留 | channels-telegram | 299 行、1 个内部依赖（channels/ids.js）、2 处 import（channels/registry.js、test/telegram-channel.test.js）、2 个测试文件（telegram-channel.test.js 7 个用例、channels-caps.test.js 契约校验）。职责四块：Bot API 传输（call/callForm，含超时与 uncertain 语义）、长轮询与 offset 游标、消息归一化、发送（含 multipart 头像图）。B27 已把三处契约差异补齐：① caps 只留 channels/index.js 的规范能力位（原先声明 text/reply/images 三个假能力）；② 传输失败带 uncertain（超时/网络/5xx → 可能已发出；4xx → 确定没发出），mind-adapter/reminders 的「不确定不重发」从此在 Telegram 生效；③ 补 dispose/resetInbox，manager 关闭时不再走 stop() 回退。235→299 行仍 <300，保留。 B29 把 telegram/adapter.js（8 行纯透传）合并进来：本文件导出 createTelegramAdapter，registry 直接从这里取；适配器不再单独成文件（删除测试不过——它没有任何自己的行为）。 |

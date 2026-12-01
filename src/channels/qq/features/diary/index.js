@@ -16,7 +16,7 @@ export default {
   version: '1.0.0',
   description: '每天自己写几条 QQ 空间说说；管理员私聊里能让她发说说（qq_send_qzone）',
   tab: 'diary',
-  files: ['channels/qq/features/diary/qzone.js', 'channels/qq/qzone-web.js', 'channels/qq/features/diary/qzone-audience.js', 'channels/qq/features/diary/diary-image.js'],
+  files: ['channels/qq/features/diary/qzone.js', 'channels/qq/qzone-web.js', 'channels/qq/qzone-parse.js', 'channels/qq/qzone-session.js', 'channels/qq/qzone-ops.js', 'channels/qq/features/diary/qzone-audience.js', 'channels/qq/features/diary/diary-image.js'],
   setup(api) {
     const { hub, onebot, http } = api.core
     const panelAction = (run) => async (req) => {

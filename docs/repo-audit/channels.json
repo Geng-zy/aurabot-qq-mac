@@ -383,5 +383,26 @@
     "owner": "channels-qq-features",
     "verdict": "keep",
     "evidence": "46 行；1 个内部依赖（features/outbox-flush.js）；1 处 import（qq/index.js）；1 个测试（test/qq-gate-status.test.js 第 4 个用例）。职责：把补发队列、网关调用与「发出了就广播 delivered」接起来，并按 flushEveryMs 定时重试（无队列时不起定时器）。B30 从 qq/index.js 抽出：定时器生命周期、重试阈值与 delivered 事件形状原本散在装配 30 行里。"
+  },
+  {
+    "path": "src/channels/qq/qzone-parse.js",
+    "area": "channels/qq",
+    "owner": "qq-qzone",
+    "verdict": "keep",
+    "evidence": "Phase 1-C1 从 src/channels/qq/qzone-web.js 拆出的纯解析与响应映射模块（cookieJar/bknFromJar/jsonFromBody/parseJsLiteral/mapMsgList/mapDetail/mapFeeds），0 副作用，被 qzone-session.js、qzone-web.js 与 test/p0-edge-fixes.test.js 覆盖。"
+  },
+  {
+    "path": "src/channels/qq/qzone-session.js",
+    "area": "channels/qq",
+    "owner": "qq-qzone",
+    "verdict": "keep",
+    "evidence": "Phase 1-C1 从 src/channels/qq/qzone-web.js 拆出的凭据缓存与实例级限速传输模块（createQzoneSession/createQzoneRateLimiter），消除模块全局 networkTail 状态耦合，被 qzone-web.js 引用与 test/qzone-web.test.js 覆盖。"
+  },
+  {
+    "path": "src/channels/qq/qzone-ops.js",
+    "area": "channels/qq",
+    "owner": "qq-qzone",
+    "verdict": "keep",
+    "evidence": "Phase 1-C1 从 src/channels/qq/qzone-web.js 拆出的 8 个 QZone Web CGI 请求构造模块（createQzoneOps），依赖 qzone-parse.js 与 qzone-session.js，被 qzone-web.js 装配并用 test/qzone-web.test.js 覆盖。"
   }
 ]

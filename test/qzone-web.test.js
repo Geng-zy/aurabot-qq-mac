@@ -146,3 +146,60 @@ test('syncHistory：本地记录的 tid 都找到后提前结束，且不误标�
   const savedRace = readJson(dataDir('diary.json'), () => ({}))
   assert.equal(savedRace.history[1].deletedAt, undefined)
 })
+
+test('QZone 客户端默认使用实例级限速器：慢请求不阻塞另一客户端，显式注入 limiter 可共享排队', async () => {
+  const { createQzoneClient, createQzoneRateLimiter } = await import('../src/channels/qq/qzone-web.js')
+  const onebot = { async call() { return credentials } }
+  let releaseSlow
+  const slowGate = new Promise((resolve) => { releaseSlow = resolve })
+  const fastClientDone = []
+
+  const slowClient = createQzoneClient({
+    onebot,
+    log: silent,
+    sleepImpl: async () => {},
+    minIntervalMs: 0,
+    fetchImpl: async () => {
+      await slowGate
+      return new Response('{"code":0,"total":0,"msglist":[]}', { status: 200 })
+    },
+  })
+  const fastClient = createQzoneClient({
+    onebot,
+    log: silent,
+    sleepImpl: async () => {},
+    minIntervalMs: 0,
+    fetchImpl: async () => new Response('{"code":0,"total":1,"msglist":[]}', { status: 200 }),
+  })
+
+  const slowPromise = slowClient.call('get_qzone_msg_list', {})
+  const fastRes = await fastClient.call('get_qzone_msg_list', {})
+  fastClientDone.push(fastRes.total)
+  assert.deepEqual(fastClientDone, [1], '不同客户端实例间不应受全局尾链阻塞')
+  releaseSlow()
+  await slowPromise
+
+  const order = []
+  const sharedLimiter = createQzoneRateLimiter({ minIntervalMs: 0, postWaitMs: 0, sleepImpl: async () => {} })
+  let releaseFirst
+  const firstGate = new Promise((resolve) => { releaseFirst = resolve })
+  const c1 = createQzoneClient({
+    onebot,
+    log: silent,
+    limiter: sharedLimiter,
+    fetchImpl: async () => { order.push('c1:start'); await firstGate; order.push('c1:end'); return new Response('{"code":0,"total":0,"msglist":[]}') },
+  })
+  const c2 = createQzoneClient({
+    onebot,
+    log: silent,
+    limiter: sharedLimiter,
+    fetchImpl: async () => { order.push('c2:run'); return new Response('{"code":0,"total":0,"msglist":[]}') },
+  })
+  const p1 = c1.call('get_qzone_msg_list', {})
+  const p2 = c2.call('get_qzone_msg_list', {})
+  await new Promise((r) => setTimeout(r, 15))
+  assert.deepEqual(order, ['c1:start'])
+  releaseFirst()
+  await Promise.all([p1, p2])
+  assert.deepEqual(order, ['c1:start', 'c1:end', 'c2:run'])
+})
