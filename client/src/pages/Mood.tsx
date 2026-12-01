@@ -2,13 +2,18 @@ import React, { Fragment, useEffect, useRef, useState } from 'react'
 import { get, post } from '../lib/api'
 import { useConfirm } from '../lib/confirmBus'
 import { MIND_KIND, MIND_LEVEL, fmtTokens, mindDay, type ToastFn } from '../lib/format'
+import type {
+  ApiResponse, AurabotConfig, DraftSetter, MindMemoryListResponse, MindMemoryRecord,
+  MindMemoryRelatedItem, MindMemoryRelatedResponse, MindParamValue,
+  MindStateResponse, MindVectorsResponse,
+} from '../types'
 import { Btn, Card, Row, Seg, Select, Switch } from '../components/Primitives'
 import { Empty, ErrorBlock, Skeleton } from '../components/StateViews'
 import { ModelPicker, notify, useField } from '../components/FormKit'
 
 export function MindMemory({ toast, privacy }: { toast: ToastFn; privacy?: React.ReactNode }) {
-  const [state, setState] = useState<any>(null)
-  const [items, setItems] = useState<any[] | null>(null)
+  const [state, setState] = useState<ApiResponse<MindStateResponse> | null>(null)
+  const [items, setItems] = useState<MindMemoryRecord[] | null>(null)
   const [q, setQ] = useState('')
   const [status, setStatus] = useState('live')
   const [kind, setKind] = useState('')
@@ -16,23 +21,24 @@ export function MindMemory({ toast, privacy }: { toast: ToastFn; privacy?: React
   const [next, setNext] = useState<number | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
-  const [sources, setSources] = useState<any[]>([])
-  const [relation, setRelation] = useState<any>(null)
-  const [share, setShare] = useState<any>(null)
+  const [sources, setSources] = useState<Array<{ platform: string; count: number }>>([])
+  const [relation, setRelation] = useState<{ id: string; loading?: boolean; items?: MindMemoryRelatedItem[]; error?: string } | null>(null)
+  const [share, setShare] = useState<{ id: string; text: string; kind: string; target: string } | null>(null)
   const [sharing, setSharing] = useState(false)
   const pageTicket = useRef(0)
   const relatedTicket = useRef(0)
-  const sourceLabel = (id: string) => (id === 'qq' ? 'QQ' : id || '未标平台')
+  const sourceLabel = (id?: string) => (id === 'qq' ? 'QQ' : id || '未标平台')
 
   const load = async (offset = 0) => {
     const ticket = ++pageTicket.current
     setLoading(true)
     setError('')
-    const r = await get('/mind/memories?status=' + status + '&kind=' + encodeURIComponent(kind) + '&q=' + encodeURIComponent(q) + '&limit=40&offset=' + offset)
+    const r = await get<MindMemoryListResponse>('/mind/memories?status=' + status + '&kind=' + encodeURIComponent(kind) + '&q=' + encodeURIComponent(q) + '&limit=40&offset=' + offset)
     if (ticket !== pageTicket.current) return
     setLoading(false)
     if (!r.ok) { setError(r.message || '记忆读取失败'); return }
-    setItems((old) => (offset ? [...(old || []), ...(r.items || []).filter((item: any) => !old?.some((x) => x.id === item.id))] : r.items || []))
+    const nextItems = r.items || []
+    setItems((old) => (offset ? [...(old || []), ...nextItems.filter((item) => !old?.some((x) => x.id === item.id))] : nextItems))
     if (!offset) setSources(r.sources || [])
     setNext(r.next ?? null)
   }
@@ -41,11 +47,11 @@ export function MindMemory({ toast, privacy }: { toast: ToastFn; privacy?: React
     const ticket = ++relatedTicket.current
     if (relation?.id === id) { setRelation(null); return }
     setRelation({ id, loading: true })
-    const r = await get('/mind/memory/related?id=' + encodeURIComponent(id))
+    const r = await get<MindMemoryRelatedResponse>('/mind/memory/related?id=' + encodeURIComponent(id))
     if (ticket === relatedTicket.current) setRelation({ id, items: r.items || [], error: r.ok ? '' : r.message || '关联读取失败' })
   }
 
-  const loadState = () => get('/mind/state').then(setState)
+  const loadState = () => get<MindStateResponse>('/mind/state').then(setState)
   useEffect(() => { void loadState() }, [])
   useEffect(() => {
     setItems(null)
@@ -94,6 +100,7 @@ export function MindMemory({ toast, privacy }: { toast: ToastFn; privacy?: React
   }
   const last = state?.sleep
   const saveShare = async () => {
+    if (!share) return
     setSharing(true)
     try {
       const r = await post('/mind/memory/share', { ...share, audience: share.kind + ':' + share.target.trim() })
@@ -118,7 +125,7 @@ export function MindMemory({ toast, privacy }: { toast: ToastFn; privacy?: React
           </dl>
           <Row
             label="上次睡觉整理"
-            hint={last ? mindDay(last.at) + (last.report ? ' · ' + Object.entries(last.report).map(([k, v]) => k + '：' + (typeof v === 'object' && v ? JSON.stringify(v) : v)).join('，').slice(0, 200) : '') : '还没整理过'}
+            hint={last ? mindDay(last.at || 0) + (last.report ? ' · ' + Object.entries(last.report).map(([k, v]) => k + '：' + (typeof v === 'object' && v ? JSON.stringify(v) : v)).join('，').slice(0, 200) : '') : '还没整理过'}
           >
             <Btn small={true} onClick={sleepNow} disabled={sleeping}>{sleeping ? '正在整理…' : '现在整理一次'}</Btn>
           </Row>
@@ -151,14 +158,14 @@ export function MindMemory({ toast, privacy }: { toast: ToastFn; privacy?: React
               {items.map((m) => (
                 <div key={m.id} className="ab-li">
                   <div className="meta">
-                    {mindDay(m.at)}{' · '}{sourceLabel(m.platform)}{' · '}{MIND_KIND[m.kind] || m.kind}{' · '}{MIND_LEVEL[m.level] || '想不起来了'}
-                    {m.emotion ? ' · ' + m.emotion.name : ''}
-                    {m.outdated ? ' · 已过时：' + m.outdated.now : ''}
+                    {mindDay(m.at)}{' · '}{sourceLabel(m.platform)}{' · '}{MIND_KIND[m.kind || ''] || m.kind || ''}{' · '}{MIND_LEVEL[m.level || ''] || '想不起来了'}
+                    {m.emotion?.name ? ' · ' + m.emotion.name : ''}
+                    {m.outdated ? ' · 已过时：' + (m.outdated.now || '') : ''}
                   </div>
                   <div className="body">
                     {m.gist}
                     {m.detail ? <div className="ab-muted ab-small">{m.detail}</div> : null}
-                    {m.original ? <div className="ab-muted ab-small" title="她看不到原始记录；这里给你对照">{'原来记的：' + m.original.gist}</div> : null}
+                    {m.original ? <div className="ab-muted ab-small" title="她看不到原始记录；这里给你对照">{'原来记的：' + (m.original.gist || '')}</div> : null}
                   </div>
                   <div className="ab-flex ab-gap-1">
                     <Btn small={true} onClick={() => toggleRelated(m.id)}>{relation?.id === m.id ? '收起关联' : '查看关联'}</Btn>
@@ -170,7 +177,7 @@ export function MindMemory({ toast, privacy }: { toast: ToastFn; privacy?: React
                     </Btn>
                     <Btn small={true} kind="danger" onClick={() => act('/mind/memory/delete', m.id, '删掉这条记忆？由它整理出来的「知道的事」会跟着删或重算。从备份恢复后也不会复活。')}>删除</Btn>
                   </div>
-                  {m.shareWith?.length ? <div className="ab-muted ab-small">{'分享对象：' + m.shareWith.map((id: string) => id.replace(/^qq:group:/, 'QQ群 ').replace(/^qq:private:/, 'QQ 私聊 ')).join('、')}</div> : null}
+                  {m.shareWith?.length ? <div className="ab-muted ab-small">{'分享对象：' + m.shareWith.map((id) => id.replace(/^qq:group:/, 'QQ群 ').replace(/^qq:private:/, 'QQ 私聊 ')).join('、')}</div> : null}
                   {share?.id === m.id ? (
                     <div className="ab-note">
                       <Row label="可以聊的内容" hint="只填你允许这个会话知道的细节">
@@ -188,7 +195,7 @@ export function MindMemory({ toast, privacy }: { toast: ToastFn; privacy?: React
                   ) : null}
                   {relation?.id === m.id ? (
                     <div className="ab-muted ab-small">
-                      {relation.loading ? '读取关联…' : relation.error || (relation.items.length ? relation.items.map((item: any) => (
+                      {relation.loading ? '读取关联…' : relation.error || ((relation.items || []).length ? (relation.items || []).map((item) => (
                         <div key={item.id}>
                           {mindDay(item.at)}{' · '}{sourceLabel(item.platform)}{' · '}
                           {({ source: '来源', similar: '相近', cause: '因果', followup: '后续' } as Record<string, string>)[item.relation] || item.relation}
@@ -207,7 +214,7 @@ export function MindMemory({ toast, privacy }: { toast: ToastFn; privacy?: React
       <Card fold="memory-dreams" title="最近的梦" desc="睡觉整理时做的梦。大部分醒来就忘；情绪强的、被叫醒的会记得，记得的才会变成她的记忆（梦不会被当成真发生过的事）。">
         {(state?.dreams || []).length ? (
           <div className="ab-list">
-            {state.dreams.map((d: any, i: number) => (
+            {(state?.dreams || []).map((d, i) => (
               <div key={i} className="ab-li">
                 <div className="meta">{mindDay(d.at)}{d.remembered ? ' · 她记得' : ' · 醒来忘了'}</div>
                 <div className="body">{d.text}</div>
@@ -221,20 +228,20 @@ export function MindMemory({ toast, privacy }: { toast: ToastFn; privacy?: React
   )
 }
 
-export function Mood({ draft, setDraft, toast }: { draft: any; setDraft: (v: any) => void; toast: ToastFn }) {
+export function Mood({ draft, setDraft, toast }: { draft: AurabotConfig; setDraft: DraftSetter; toast: ToastFn }) {
   const f = useField(draft, setDraft)
   const mc = draft.mind || {}
-  const [vp, setVp] = useState<any>(null)
-  const [ms, setMs] = useState<any>(null)
+  const [vp, setVp] = useState<MindVectorsResponse | null>(null)
+  const [ms, setMs] = useState<Record<string, MindParamValue> | null>(null)
   const [savingPrivacy, setSavingPrivacy] = useState(false)
-  const loadMs = () => get('/mind/settings').then((r) => setMs(r && r.ok ? r.values : null)).catch(() => {})
+  const loadMs = () => get<{ values?: Record<string, MindParamValue> }>('/mind/settings').then((r) => setMs(r && r.ok ? (r.values || null) : null)).catch(() => {})
   const shareEveryday = 'memory.ownerEverydayExcerpts'
   const setPrivacy = async (value: boolean) => {
     setSavingPrivacy(true)
     try {
-      const r = await post('/mind/settings/save', { patch: { [shareEveryday]: value } })
+      const r = await post<{ values?: Record<string, MindParamValue> }>('/mind/settings/save', { patch: { [shareEveryday]: value } })
       if (!r.ok) { toast(r.message || '隐私设置保存失败', 'err'); return }
-      setMs(r.values)
+      setMs(r.values || null)
       toast('已保存隐私设置', 'ok')
     } finally { setSavingPrivacy(false) }
   }
@@ -243,7 +250,7 @@ export function Mood({ draft, setDraft, toast }: { draft: any; setDraft: (v: any
   useEffect(() => { void loadMs() }, [])
   useEffect(() => {
     let active = true
-    const refresh = () => get('/mind/vectors').then((r) => { if (active) setVp(r && r.ok ? r : null) })
+    const refresh = () => get<MindVectorsResponse>('/mind/vectors').then((r) => { if (active) setVp(r && r.ok ? r : null) })
     void refresh()
     const timer = setInterval(refresh, 5000)
     return () => { active = false; clearInterval(timer) }
@@ -257,7 +264,7 @@ export function Mood({ draft, setDraft, toast }: { draft: any; setDraft: (v: any
   const privacy = typeof ms?.[shareEveryday] === 'boolean' ? (
     <Card section="memory-privacy" title="私聊隐私" className="ab-privacy">
       <Row className="ab-param-row" label="跨会话使用日常片段" hint="你们的私聊原话和私密经历留在原会话。关掉后，日常片段也留在原会话。你指定会话的分享仍然有效。">
-        <Switch label="跨会话使用日常片段" on={ms[shareEveryday]} disabled={savingPrivacy} onChange={setPrivacy} />
+        <Switch label="跨会话使用日常片段" on={Boolean(ms[shareEveryday])} disabled={savingPrivacy} onChange={setPrivacy} />
       </Row>
     </Card>
   ) : null
@@ -279,24 +286,24 @@ export function Mood({ draft, setDraft, toast }: { draft: any; setDraft: (v: any
         ) : null}
         {!offline ? <Row label="向量服务密钥" hint="只存在本机，不会显示出来。按意思想起相近的事（向量）和精排（「设置 → 记忆」里打开）都用它">{f.secret('mind.embedKey')}</Row> : null}
         {!offline && ms ? (
-          <Row label="向量模型" hint={'现在用的：' + (ms['memory.embedModel'] || '—') + '。换了以后，旧记忆她每晚睡觉时分批重新算'}>
+          <Row label="向量模型" hint={'现在用的：' + (String(ms['memory.embedModel'] || '—')) + '。换了以后，旧记忆她每晚睡觉时分批重新算'}>
             <div className="ab-flex-1">
-              <ModelPicker kind="embedding" keyFrom="mind" toast={toast} baseUrl={ms['memory.embedUrl']} apiKey={mc.embedKey} value={ms['memory.embedModel']} onPick={(m) => pickMind('memory.embedModel', m)} />
+              <ModelPicker kind="embedding" keyFrom="mind" toast={toast} baseUrl={String(ms['memory.embedUrl'] || '')} apiKey={mc.embedKey} value={String(ms['memory.embedModel'] || '')} onPick={(m) => pickMind('memory.embedModel', m)} />
             </div>
           </Row>
         ) : null}
         {!offline && ms ? (
-          <Row label="精排模型" hint={'现在用的：' + (ms['memory.rerankModel'] || '—') + (ms['memory.rerank'] ? '' : '（精排没开，在「设置 → 记忆」打开）')}>
+          <Row label="精排模型" hint={'现在用的：' + (String(ms['memory.rerankModel'] || '—')) + (ms['memory.rerank'] ? '' : '（精排没开，在「设置 → 记忆」打开）')}>
             <div className="ab-flex-1">
-              <ModelPicker kind="rerank" keyFrom="mind" toast={toast} baseUrl={ms['memory.embedUrl']} apiKey={mc.embedKey} value={ms['memory.rerankModel']} onPick={(m) => pickMind('memory.rerankModel', m)} />
+              <ModelPicker kind="rerank" keyFrom="mind" toast={toast} baseUrl={String(ms['memory.embedUrl'] || '')} apiKey={mc.embedKey} value={String(ms['memory.rerankModel'] || '')} onPick={(m) => pickMind('memory.rerankModel', m)} />
             </div>
           </Row>
         ) : null}
         {vp && vp.backend === backend && vp.total ? (
           <div className="ab-muted ab-small ab-mt-2">
-            {vp.done >= vp.total
-              ? '全部 ' + vp.total + ' 条记忆都算好了（' + vp.model + '）。'
-              : '已经按意思算好 ' + vp.done + ' / ' + vp.total + ' 条（' + vp.model + '）。换过向量模型或刚填密钥时，剩下的她每晚睡觉时分批算，没算到的照常按字找。'}
+            {(vp.done ?? 0) >= vp.total
+              ? '全部 ' + vp.total + ' 条记忆都算好了（' + (vp.model || '') + '）。'
+              : '已经按意思算好 ' + (vp.done ?? 0) + ' / ' + vp.total + ' 条（' + (vp.model || '') + '）。换过向量模型或刚填密钥时，剩下的她每晚睡觉时分批算，没算到的照常按字找。'}
           </div>
         ) : null}
       </Card>

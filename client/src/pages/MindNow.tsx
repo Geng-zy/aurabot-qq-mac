@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react'
+import { errMsg, type ApiResponse, type MindEmotionEntry, type MindNowResponse } from '../types'
 import { get, post } from '../lib/api'
 import { AB_CONFIRM } from '../lib/confirmBus'
 import { isEnterSubmit, timeAgo, type ToastFn } from '../lib/format'
@@ -8,12 +9,12 @@ import { Empty, ErrorBlock, Skeleton } from '../components/StateViews'
 import { notify } from '../components/FormKit'
 
 export function MindNow({ toast }: { toast: ToastFn }) {
-  const [d, setD] = useState<any>(null)
+  const [d, setD] = useState<ApiResponse<MindNowResponse> | null>(null)
   const [food, setFood] = useState('')
   const [err, setErr] = useState('')
-  const load = () => get('/mind/now').then((r) => {
+  const load = () => get<MindNowResponse>('/mind/now').then((r) => {
     if (r && r.ok !== false) { setD(r); setErr('') } else { setD(r || null); setErr(r?.message || '读不到她的状态') }
-  }).catch((e) => setErr('连不上插件：' + e.message))
+  }).catch((e: unknown) => setErr('连不上插件：' + errMsg(e)))
   useEffect(() => {
     void load()
     const t = setInterval(load, 30000)
@@ -34,7 +35,8 @@ export function MindNow({ toast }: { toast: ToastFn }) {
       </div>
     )
   }
-  const b = d.body
+  const b = d.body || {}
+  const mood = d.mood || {}
   const act = async (path: string, body?: unknown) => {
     const r = await post(path, body || {})
     notify(toast, r)
@@ -47,11 +49,11 @@ export function MindNow({ toast }: { toast: ToastFn }) {
     if (r.ok) setFood('')
   }
   const deg = (i: number) => (i >= 0.75 ? '很' : i >= 0.45 ? '有些' : '一点')
-  const emotions = (d.emotions || []).filter((e: any) => e.intensity >= 0.05)
+  const emotions = (d.emotions || []).filter((e: MindEmotionEntry) => (e.intensity ?? 0) >= 0.05)
   const bodyState = b.asleep ? '睡着了' : b.groggy ? '刚睡醒' : '醒着'
   const details: Array<[string, number]> = [
-    ['愉快度', Math.round(d.mood.v * 100)],
-    ['活跃度', Math.round(d.mood.a * 100)],
+    ['愉快度', Math.round((mood.v ?? 0) * 100)],
+    ['活跃度', Math.round((mood.a ?? 0) * 100)],
   ]
   return (
     <div className="ab-now">
@@ -59,7 +61,7 @@ export function MindNow({ toast }: { toast: ToastFn }) {
         <section className="ab-now-mood">
           <div className="ab-now-heading">{navIcon(b.asleep ? 'moon' : 'pulse')}<h1>她现在</h1></div>
           <p className="ab-now-date">{d.now}{b.shift ? ' · 时差 ' + b.shift + ' 小时' : ''}</p>
-          <p className="ab-now-label">当前心情<strong>{d.mood.label}</strong></p>
+          <p className="ab-now-label">当前心情<strong>{mood.label}</strong></p>
           <dl aria-label="心情指标，范围为负 100 到正 100">
             {details.map(([label, value]) => (
               <div key={label}><dt>{label}</dt><dd>{value > 0 ? '+' + value : value}</dd></div>
@@ -71,13 +73,13 @@ export function MindNow({ toast }: { toast: ToastFn }) {
             <h2>身体状态</h2>
             <span>{bodyState}{b.asleep && b.sleepAt ? ' · ' + timeAgo(b.sleepAt) : ''}</span>
           </div>
-          <Meter compact={true} icon="bolt" label="精力" value={b.energy} warn={b.energy < 0.25} />
-          <Meter compact={true} icon="moon" label="困意" value={b.sleepiness} warn={b.sleepiness >= 0.6} />
+          <Meter compact={true} icon="bolt" label="精力" value={b.energy} warn={(b.energy ?? 1) < 0.25} />
+          <Meter compact={true} icon="moon" label="困意" value={b.sleepiness} warn={(b.sleepiness ?? 0) >= 0.6} />
           {d.hunger
-            ? <Meter compact={true} icon="meal" label="饥饿" value={b.hunger} warn={b.hunger >= 0.6} />
+            ? <Meter compact={true} icon="meal" label="饥饿" value={b.hunger} warn={(b.hunger ?? 0) >= 0.6} />
             : <p className="ab-small ab-muted">「会饿」已关闭</p>}
           <div className="ab-body-foot">
-            {b.lastSleep ? <span>{`上一觉 ${b.lastSleep.hours} 小时 · 睡眠质量 ${Math.round(b.lastSleep.quality * 100)}%` + (b.lastSleep.wokenBy ? ' · 被叫醒' : '')}</span> : null}
+            {b.lastSleep ? <span>{`上一觉 ${b.lastSleep.hours ?? 0} 小时 · 睡眠质量 ${Math.round((b.lastSleep.quality ?? 0) * 100)}%` + (b.lastSleep.wokenBy ? ' · 被叫醒' : '')}</span> : null}
             {b.asleep
               ? <Btn small={true} onClick={() => act('/mind/wake')}>叫醒她</Btn>
               : <Btn small={true} onClick={async () => { if (await AB_CONFIRM.ask('让她现在去睡？', { confirmLabel: '让她睡' })) await act('/mind/sleepnow') }}>让她睡吧</Btn>}
@@ -88,11 +90,11 @@ export function MindNow({ toast }: { toast: ToastFn }) {
         <Card fold="mind-feelings" title={'此刻的感受（' + emotions.length + ' 项）'} className="ab-feelings" collapseAtEnd={emotions.length > 5}>
           {emotions.length ? (
             <ul className="ab-feeling-list">
-              {emotions.map((e: any, i: number) => (
+              {emotions.map((e: MindEmotionEntry, i: number) => (
                 <li key={i}>
                   <span className="ab-feeling-mark">{navIcon('pulse')}</span>
                   <div>
-                    <b>{deg(e.intensity) + e.name}</b>
+                    <b>{deg(e.intensity ?? 0) + e.name}</b>
                     <div className="ab-muted ab-small">
                       {'起于 ' + timeAgo(e.at) + (e.targetName ? ' · 对' + e.targetName : '') + (e.source === 'thought' ? ' · 源自念头' : e.source === 'deep' ? ' · 源自深想' : e.source === 'recall' ? ' · 回忆唤起' : '') + (e.hidden ? ' · 没表现出来' : '')}
                     </div>
@@ -136,10 +138,10 @@ export function MindNow({ toast }: { toast: ToastFn }) {
       {(d.history || []).length ? (
         <Card fold="mood-history" title="最近的情绪变化" className="ab-emotion-history">
           <ol>
-            {d.history.slice(0, 15).map((x: any, i: number) => (
+            {(d.history || []).slice(0, 15).map((x: MindEmotionEntry, i: number) => (
               <li key={i}>
                 <span>{timeAgo(x.at)}</span>
-                <b>{deg(x.i) + x.name}</b>
+                <b>{deg(x.i ?? x.intensity ?? 0) + x.name}</b>
                 {x.why ? <small>{x.why}</small> : null}
               </li>
             ))}

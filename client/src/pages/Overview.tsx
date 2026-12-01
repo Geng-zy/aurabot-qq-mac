@@ -1,4 +1,15 @@
 import React, { useEffect, useState } from 'react'
+import {
+  errMsg,
+  type ApiResponse,
+  type ConnectionSummary,
+  type GoFn,
+  type ModelDescriptor,
+  type ModelsResponse,
+  type PanelState,
+  type UsageBreakdownRow,
+  type UsageResponse,
+} from '../types'
 import { avatarSrc, get, post } from '../lib/api'
 import { PANEL_CACHE } from '../lib/cache'
 import { cx, fmtCost, fmtTokens, chatLabel, isEnterSubmit, runMode, type ToastFn } from '../lib/format'
@@ -8,14 +19,14 @@ import { Empty, ErrorBlock, Skeleton } from '../components/StateViews'
 import { notify } from '../components/FormKit'
 import { RecentLogs } from '../components/LogsView'
 
-function UpdateNotes({ st }: { st: any }) {
+function UpdateNotes({ st }: { st: PanelState }) {
   const [notes, setNotes] = useState<string | null>(null)
   useEffect(() => {
     const controller = typeof AbortController === 'function' ? new AbortController() : null
     let seen: string | null = null
     try { seen = localStorage.getItem('aurabot.seenVersion') } catch {}
     if (seen && seen !== st.version) {
-      get('/changelog', { signal: controller?.signal }).then((r) => {
+      get<{ notes?: string }>('/changelog', { signal: controller?.signal }).then((r) => {
         if (!r?.aborted && r?.notes) setNotes(r.notes)
       })
     } else if (!seen) {
@@ -50,10 +61,10 @@ function DebugChat({ toast: _toast }: { toast?: ToastFn }) {
     setText('')
     setBusy(true)
     try {
-      const r = await post('/debug/say', { text: t })
+      const r = await post<{ text?: string }>('/debug/say', { text: t })
       setMsgs((m) => [...m, { who: 'her', text: r.ok ? (r.text || '（她这次没说话）') : '✗ ' + (r.message || '出错了') }])
-    } catch (error: any) {
-      setMsgs((m) => [...m, { who: 'her', text: '✗ ' + error.message }])
+    } catch (error: unknown) {
+      setMsgs((m) => [...m, { who: 'her', text: '✗ ' + errMsg(error) }])
     } finally {
       setBusy(false)
     }
@@ -85,26 +96,26 @@ function DebugChat({ toast: _toast }: { toast?: ToastFn }) {
 }
 
 export function Overview({ st, toast, go, connection, displayName = '大肥鱼', coreReady = true }: {
-  st: any
+  st: PanelState
   toast: ToastFn
-  go: (id: string, target?: any) => void
-  connection: { cls: string; text: string }
+  go: GoFn
+  connection: Pick<ConnectionSummary, 'cls' | 'text'>
   displayName?: string
   coreReady?: boolean
 }) {
-  const [usage, setUsage] = useState<any>(() => PANEL_CACHE.readSecondary('usage:7'))
-  const [models, setModels] = useState<any[]>(() => PANEL_CACHE.readSecondary('models') || [])
+  const [usage, setUsage] = useState<ApiResponse<UsageResponse> | null>(() => PANEL_CACHE.readSecondary<ApiResponse<UsageResponse>>('usage:7'))
+  const [models, setModels] = useState<ModelDescriptor[]>(() => PANEL_CACHE.readSecondary<ModelDescriptor[]>('models') || [])
   const [usageOpen, setUsageOpen] = useState(false)
   const [usageRange, setUsageRange] = useState('7')
   const [usageErr, setUsageErr] = useState('')
 
   const loadUsage = (range?: string, signal?: AbortSignal) => {
     const key = range || usageRange
-    return get('/usage?range=' + key, { signal }).then((r) => {
+    return get<UsageResponse>('/usage?range=' + key, { signal }).then((r) => {
       if (r?.aborted) return
       if (r && r.ok !== false) { PANEL_CACHE.writeSecondary('usage:' + key, r); setUsage(r); setUsageErr('') }
       else setUsageErr(r?.message || '读不到用量')
-    }).catch((e) => setUsageErr('连不上插件：' + e.message))
+    }).catch((e: unknown) => setUsageErr('连不上插件：' + errMsg(e)))
   }
 
   useEffect(() => {
@@ -112,7 +123,7 @@ export function Overview({ st, toast, go, connection, displayName = '大肥鱼',
     const controller = typeof AbortController === 'function' ? new AbortController() : null
     const timer = setTimeout(() => {
       void loadUsage(usageRange, controller?.signal)
-      void get('/models', { signal: controller?.signal }).then((r) => {
+      void get<ModelsResponse>('/models', { signal: controller?.signal }).then((r) => {
         if (r?.aborted) return
         const list = r.list || []
         PANEL_CACHE.writeSecondary('models', list)
@@ -153,7 +164,7 @@ export function Overview({ st, toast, go, connection, displayName = '大肥鱼',
   ]
   const usageToday = usage && usage.ranges ? usage.ranges.today : null
 
-  const dimTable = (list: any[], nameOf: (k: string) => string) => (list && list.length ? (
+  const dimTable = (list: UsageBreakdownRow[] | undefined, nameOf: (k: string) => string) => (list && list.length ? (
     <div className="ab-scroll-table">
       <table className="ab-table num">
         <thead>
@@ -166,7 +177,7 @@ export function Overview({ st, toast, go, connection, displayName = '大肥鱼',
               <td>{x.runs}</td>
               <td>{fmtTokens(x.totalTokens)}</td>
               <td>{x.promptTokens ? Math.round(x.cacheHitRate * 100) + '%' : '–'}</td>
-              <td className="money">{fmtCost(x.cost, usage.currency)}</td>
+              <td className="money">{fmtCost(x.cost, usage?.currency)}</td>
             </tr>
           ))}
         </tbody>
@@ -187,8 +198,9 @@ export function Overview({ st, toast, go, connection, displayName = '大肥鱼',
     setUsageRange(param)
     void loadUsage(param)
   }
-  const usageTile = ([label, key, param]: [string, string, string]) => {
-    const r = usage.ranges[key]
+  const usageTile = ([label, key, param]: [string, 'today' | 'yesterday' | 'last7' | 'last30', string]) => {
+    const r = usage?.ranges?.[key]
+    if (!r) return null
     const active = usageRange === param
     return (
       <button
@@ -243,7 +255,7 @@ export function Overview({ st, toast, go, connection, displayName = '大肥鱼',
       {cur && cur.unpricedCalls ? (
         <div className="ab-note warn ab-mt-3">
           {'有 ' + cur.unpricedCalls + ' 次调用没算进花费（' + fmtTokens(cur.unpricedTokens) + ' tokens）：'
-            + (cur.unpricedModels || []).map((m: any) => m.model).join('、')
+            + (cur.unpricedModels || []).map((m) => m.model).join('、')
             + '。这些模型价格表里没有，在 config.usage.pricing 里加一条就会算进去。'}
         </div>
       ) : null}
@@ -259,7 +271,7 @@ export function Overview({ st, toast, go, connection, displayName = '大肥鱼',
     </Card>
   )
 
-  const noChannel = !(st.channels || []).some((c: any) => c && (c.state === 'connected' || c.ready === true))
+  const noChannel = !(st.channels || []).some((c) => c && (c.state === 'connected' || c.ready === true))
   const emptyHint = noChannel ? (
     <Empty
       icon="🔌"

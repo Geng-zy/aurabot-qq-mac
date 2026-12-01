@@ -17,7 +17,7 @@ function useSafeId(): string {
 export function Btn({ kind, small, onClick, disabled, children, title, expanded, controls }: {
   kind?: 'primary' | 'danger' | 'ghost' | string
   small?: boolean
-  onClick?: (e?: any) => unknown
+  onClick?: (e?: unknown) => unknown
   disabled?: boolean
   children?: React.ReactNode
   title?: string
@@ -25,7 +25,7 @@ export function Btn({ kind, small, onClick, disabled, children, title, expanded,
   controls?: string
 }) {
   const [busy, setBusy] = useState(false)
-  const run = async (e?: any) => {
+  const run = async (e?: unknown) => {
     if (!onClick) return
     setBusy(true)
     try { await onClick(e) } finally { setBusy(false) }
@@ -68,7 +68,7 @@ export function Card({ title, desc, icon, right, children, className, fold, sect
   fold?: string
   section?: string
   id?: string
-  onToggle?: (e: any) => void
+  onToggle?: React.ReactEventHandler<HTMLDetailsElement>
   collapseAtEnd?: boolean
 }) {
   if (fold) {
@@ -87,8 +87,9 @@ export function Card({ title, desc, icon, right, children, className, fold, sect
               <Btn
                 small={true}
                 kind="ghost"
-                onClick={(e: any) => {
-                  const card = e.currentTarget.closest('details')
+                onClick={(e) => {
+                  const target = (e as React.MouseEvent<HTMLElement> | undefined)?.currentTarget
+                  const card = target?.closest('details')
                   const summary = card?.querySelector('summary')
                   if (card) card.open = false
                   summary?.focus({ preventScroll: true })
@@ -148,8 +149,8 @@ export function Row({ label, hint, details, className, children, error }: {
   )
 }
 
-export interface SelectOption {
-  value: any
+export interface SelectOption<T extends string | number = string> {
+  value: T
   label: string
   desc?: string
   group?: string
@@ -157,10 +158,10 @@ export interface SelectOption {
 
 let nextSelectId = 0
 
-export function Select({ value, options, onChange, placeholder, width, ariaLabel, disabled }: {
-  value: any
-  options: SelectOption[]
-  onChange: (value: any) => void
+export function Select<T extends string | number = string>({ value, options, onChange, placeholder, width, ariaLabel, disabled }: {
+  value: T | undefined
+  options: SelectOption<T>[]
+  onChange: (value: T) => void
   placeholder?: string
   width?: number
   ariaLabel?: string
@@ -178,18 +179,20 @@ export function Select({ value, options, onChange, placeholder, width, ariaLabel
     document.addEventListener('mousedown', close)
     return () => document.removeEventListener('mousedown', close)
   }, [open])
-  const pick = (o: SelectOption) => { if (!disabled) onChange(o.value); setOpen(false) }
-  const openAt = () => { setOpen(true); setAct(Math.max(0, options.indexOf(cur as SelectOption))) }
+  const pick = (o: SelectOption<T>) => { if (!disabled) onChange(o.value); setOpen(false) }
+  const openAt = () => { setOpen(true); setAct(Math.max(0, cur ? options.indexOf(cur) : -1)) }
   const onKey = (e: React.KeyboardEvent) => {
     if (e.key === 'Escape') { setOpen(false); return }
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault()
       if (!open) return openAt()
+      if (!options.length) return
       setAct((i) => (i + (e.key === 'ArrowDown' ? 1 : -1) + options.length) % options.length)
     }
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault()
-      if (open && options[act]) pick(options[act])
+      const hit = options[act]
+      if (open && hit) pick(hit)
       else openAt()
     }
   }
@@ -247,16 +250,16 @@ export function Select({ value, options, onChange, placeholder, width, ariaLabel
   )
 }
 
-export function Choices({ value, options, onChange }: {
-  value: any
-  options: Array<{ value: any; label: string; desc?: string; icon?: React.ReactNode }>
-  onChange: (value: any) => void
+export function Choices<T extends string | number | boolean = string>({ value, options, onChange }: {
+  value: T | undefined
+  options: Array<{ value: T; label: string; desc?: string; icon?: React.ReactNode }>
+  onChange: (value: T) => void
 }) {
   return (
     <div className="ab-choices" role="radiogroup">
       {options.map((o) => (
         <button
-          key={o.value}
+          key={String(o.value)}
           type="button"
           role="radio"
           aria-checked={o.value === value}
@@ -309,10 +312,11 @@ export function Field({ label, hint, error, textarea, rows = 4, value, onChange,
   const fid = id || 'ab-field-' + (++fieldSeq) + '-' + String(auto).replace(/[^a-zA-Z0-9_-]/g, '')
   const errId = fid + '-err'
   const hintId = fid + '-hint'
-  const ref = useRef<any>(null)
+  const inputRef = useRef<HTMLInputElement | null>(null)
+  const areaRef = useRef<HTMLTextAreaElement | null>(null)
   const [shown, setShown] = useState(false)
   useEffect(() => {
-    const el = ref.current
+    const el = textarea ? areaRef.current : inputRef.current
     if (!el) return
     const sync = (announce: boolean) => {
       const invalid = Boolean(el.matches?.(':user-invalid') || error)
@@ -338,10 +342,9 @@ export function Field({ label, hint, error, textarea, rows = 4, value, onChange,
       el.removeEventListener('change', onLeave, true)
       el.removeEventListener('input', onInput)
     }
-  }, [error, hint, label])
+  }, [error, hint, label, textarea])
   const common = {
     id: fid,
-    ref,
     value: value ?? '',
     placeholder,
     disabled,
@@ -357,8 +360,8 @@ export function Field({ label, hint, error, textarea, rows = 4, value, onChange,
     <div className={cx('ab-field', shown && 'bad')}>
       {label ? <label htmlFor={fid}>{label}</label> : null}
       {textarea
-        ? <textarea {...common} rows={rows} className="ab-textarea" />
-        : <input {...common} type={secret ? 'password' : 'text'} className="ab-input" />}
+        ? <textarea {...common} ref={areaRef} rows={rows} className="ab-textarea" />
+        : <input {...common} ref={inputRef} type={secret ? 'password' : 'text'} className="ab-input" />}
       {hint ? <small id={hintId} className="ab-field-hint">{hint}</small> : null}
       <small id={errId} className="ab-field-error">{error || ''}</small>
     </div>
@@ -398,8 +401,9 @@ export function Range({ value, min, max, step, onChange, fmt }: {
   max: number
   step?: number
   onChange: (v: number) => void
-  fmt?: (v: any) => React.ReactNode
+  fmt?: (v: number) => React.ReactNode
 }) {
+  const cur = value ?? min
   return (
     <div className="ab-range">
       <input
@@ -407,10 +411,10 @@ export function Range({ value, min, max, step, onChange, fmt }: {
         min={min}
         max={max}
         step={step || 1}
-        value={value ?? min}
+        value={cur}
         onChange={(e) => onChange(Number(e.target.value))}
       />
-      <span className="val">{fmt ? fmt(value) : value}</span>
+      <span className="val">{fmt ? fmt(cur) : cur}</span>
     </div>
   )
 }
@@ -446,17 +450,17 @@ export function Meter({ label, value, hint, warn, compact, icon }: {
   )
 }
 
-export function Seg({ value, options, onChange, disabled }: {
-  value: any
-  options: Array<{ value: any; label: string }>
-  onChange: (value: any) => void
+export function Seg<T extends string | number | boolean = string>({ value, options, onChange, disabled }: {
+  value: T
+  options: Array<{ value: T; label: string }>
+  onChange: (value: T) => void
   disabled?: boolean
 }) {
   return (
     <div className={'ab-seg' + (disabled ? ' off' : '')}>
       {options.map((o) => (
         <button
-          key={o.value}
+          key={String(o.value)}
           type="button"
           className={value === o.value ? 'on' : ''}
           aria-pressed={value === o.value}
@@ -610,7 +614,7 @@ export function GlobalConfirmHost() {
         </span>
         {state.options
           ? state.options.map((o, i) => (
-            <span key={o.value} ref={i === 0 ? firstRef : undefined} tabIndex={-1} className="ab-confirm-focus">
+            <span key={String(o.value)} ref={i === 0 ? firstRef : undefined} tabIndex={-1} className="ab-confirm-focus">
               <Btn small={true} kind={i === 0 ? 'primary' : 'ghost'} onClick={() => AB_CONFIRM.answer(o.value)}>{o.label}</Btn>
             </span>
           ))

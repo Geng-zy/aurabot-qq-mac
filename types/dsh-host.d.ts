@@ -47,25 +47,22 @@ export interface DshUiPrimitives {
   Toast: import('react').ComponentType<import('@deepseek-ai/dsh-client-ui-primitives').ToastProps>
   writeClipboard?: (text: string) => Promise<boolean | void>
   isDarwinDesktop?: () => boolean
-  [key: string]: any
 }
 
 export interface DshSlotEntry {
   id: string
   render?: unknown
-  [key: string]: unknown
 }
 
 export interface DshContext {
   get?(serviceName: string): unknown
   provide?(name: string, value: unknown): void
   inject?: unknown
-  on(event: string, listener: (...args: any[]) => unknown, opts?: unknown): () => void
+  on(event: string, listener: (...args: unknown[]) => unknown, opts?: unknown): () => void
   onReady?(cb: () => unknown): void
   effect?(cb: () => unknown): () => void
-  route?(path: string, handler: (...args: any[]) => unknown, opts?: unknown): () => void
+  route?(path: string, handler: (...args: unknown[]) => unknown, opts?: unknown): () => void
   setInterval?(fn: () => unknown, ms: number): () => void
-  [key: string]: unknown
 }
 
 export interface DshModulePayload {

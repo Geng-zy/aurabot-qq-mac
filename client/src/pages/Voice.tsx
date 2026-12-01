@@ -1,22 +1,26 @@
 import React, { useEffect, useState } from 'react'
-import { get, post } from '../lib/api'
+import { errMsg, get, post } from '../lib/api'
 import { pitchLabel, pitchNum, pitchText, setPath, type ToastFn } from '../lib/format'
+import type {
+  ApiResponse, AurabotConfig, BreezeStatusResponse, BreezeVoiceItem, BreezeVoicesResponse,
+  DraftSetter, PanelState, VoiceConfig, VoiceSongVoicesResponse, VoiceTestResponse,
+} from '../types'
 import { Btn, Card, Range, Row, Select } from '../components/Primitives'
 import { Empty } from '../components/StateViews'
 import { notify, useField } from '../components/FormKit'
 
-function BreezeVoices({ b, draft, setDraft }: { b: any; draft: any; setDraft: (v: any) => void }) {
-  const [list, setList] = useState<any[] | null>(null)
+function BreezeVoices({ b, draft, setDraft }: { b: VoiceConfig['breeze']; draft: AurabotConfig; setDraft: DraftSetter }) {
+  const [list, setList] = useState<BreezeVoiceItem[] | null>(null)
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
   const load = async () => {
     setBusy(true)
     setErr('')
     try {
-      const r = await get('/voice/breeze-voices')
+      const r = await get<BreezeVoicesResponse>('/voice/breeze-voices')
       if (r && r.ok) setList(r.voices || [])
       else setErr(r?.message || '拉不到音色列表')
-    } catch (e: any) { setErr(e.message) } finally { setBusy(false) }
+    } catch (e: unknown) { setErr(errMsg(e)) } finally { setBusy(false) }
   }
   const cur = String(b?.voiceId || '')
   const opts = (list || []).map((v) => ({ value: v.id, label: v.name || v.id, desc: [v.origin === 'cloned' ? '克隆' : v.origin, v.desc].filter(Boolean).join(' · ') || undefined }))
@@ -34,10 +38,10 @@ function BreezeVoices({ b, draft, setDraft }: { b: any; draft: any; setDraft: (v
   )
 }
 
-function BreezeQuota({ b, toast }: { b: any; toast: ToastFn }) {
-  const [st, setSt] = useState<any>(null)
+function BreezeQuota({ b, toast }: { b: VoiceConfig['breeze']; toast: ToastFn }) {
+  const [st, setSt] = useState<BreezeStatusResponse | null>(null)
   const [busy, setBusy] = useState('')
-  const load = () => get('/voice/breeze-status').then((r) => setSt(r && r.ok !== false ? r : null)).catch(() => setSt(null))
+  const load = () => get<BreezeStatusResponse>('/voice/breeze-status').then((r) => setSt(r && r.ok !== false ? r : null)).catch(() => setSt(null))
   useEffect(() => { void load() }, [b?.mode, b?.keySet, b?.emailSet, b?.autoClaim])
   const claim = async () => {
     setBusy('claim')
@@ -45,7 +49,7 @@ function BreezeQuota({ b, toast }: { b: any; toast: ToastFn }) {
       const r = await post('/voice/breeze-claim', {})
       notify(toast, r, '领完了')
       void load()
-    } catch (e: any) { toast(e.message, 'err') } finally { setBusy('') }
+    } catch (e: unknown) { toast(errMsg(e), 'err') } finally { setBusy('') }
   }
   if (b?.mode === 'local') return <div className="ab-muted ab-small">本地自建模式：不查额度，也不用登录。</div>
   const when = st?.lastClaimAt ? new Date(st.lastClaimAt).toLocaleString() : ''
@@ -63,15 +67,15 @@ function BreezeQuota({ b, toast }: { b: any; toast: ToastFn }) {
   )
 }
 
-function VoiceSongModel({ draft, setDraft }: { draft: any; setDraft: (v: any) => void }) {
-  const [s, setS] = useState<any>(null)
+function VoiceSongModel({ draft, setDraft }: { draft: AurabotConfig; setDraft: DraftSetter }) {
+  const [s, setS] = useState<ApiResponse<VoiceSongVoicesResponse> | null>(null)
   const f = useField(draft, setDraft)
-  useEffect(() => { void get('/voice/song-voices').then(setS).catch(() => setS({ ok: false, voices: [], message: '没查到翻唱音色' })) }, [])
+  useEffect(() => { void get<VoiceSongVoicesResponse>('/voice/song-voices').then(setS).catch(() => setS({ ok: false, voices: [], message: '没查到翻唱音色' })) }, [])
   const voices = (s && s.voices) || []
   return (
     <Card fold="voice-rvc" title="语音条变声（RVC）" desc="把ta说话的声音也换成「翻唱」页导入的 RVC 音色模型：先 TTS 念出来，再用同一个音色变声。默认不变声，直接用 TTS 原声；变声失败会自动回退原声，不影响发送。">
       <Row label="翻唱音色" hint={s && s.available === false ? (s.message || '翻唱环境还没装好，装好并导入音色后才能选') : '只列「翻唱」页导入过的 .pth 音色（带 index 的会标出来）'}>
-        {f.select('voice.songVoice', [{ value: '', label: '不变声（TTS 原声）' }, ...voices.map((v: any) => ({ value: v.id, label: v.id + (v.hasIndex ? '（有 index）' : '') }))], { width: 280 })}
+        {f.select('voice.songVoice', [{ value: '', label: '不变声（TTS 原声）' }, ...voices.map((v) => ({ value: v.id, label: v.id + (v.hasIndex ? '（有 index）' : '') }))], { width: 280 })}
       </Row>
       <Row label="变调" hint="模型是男声训练的、想变成女声一般 +12；不确定就 0">
         {f.num('voice.songPitch', { min: -24, max: 24 })}
@@ -84,13 +88,13 @@ function VoiceSongModel({ draft, setDraft }: { draft: any; setDraft: (v: any) =>
   )
 }
 
-export function Voice({ st, draft, setDraft, toast, reload }: { st: any; draft: any; setDraft: (v: any) => void; toast: ToastFn; reload?: () => void }) {
+export function Voice({ st, draft, setDraft, toast, reload }: { st: PanelState; draft: AurabotConfig; setDraft: DraftSetter; toast: ToastFn; reload?: () => void }) {
   const f = useField(draft, setDraft)
   const voiceDirty = Boolean(st && st.config) && JSON.stringify(draft.voice) !== JSON.stringify(st.config.voice)
   const [txt, setTxt] = useState('晚安啦，今天也辛苦了，明天见～')
-  const noEngine = Boolean(st && st.voice) && !st.voice.edgeInstalled && !(st.voice.custom && st.voice.custom.url)
+  const noEngine = Boolean(st && st.voice) && !st.voice?.edgeInstalled && !(st.voice?.custom && st.voice.custom.url)
   const [src, setSrc] = useState('')
-  const b = draft.voice.breeze || {}
+  const b = draft.voice.breeze
   const miss = b.mode === 'local'
     ? (!String(b.url || '').trim() ? ['服务地址'] : [])
     : [!String(b.key || '').trim() && !b.keySet ? 'API Key' : '', !String(b.voiceId || '').trim() ? '音色 id' : ''].filter(Boolean)
@@ -112,7 +116,7 @@ export function Voice({ st, draft, setDraft, toast, reload }: { st: any; draft: 
         <div className="ab-mt-1 ab-mb-3">
           {f.choices('voice.engine', [
             { value: 'auto', label: '自动', desc: 'edge-tts 优先，不行用 macOS 自带语音' },
-            { value: 'edge', label: '微软 edge-tts', desc: st.voice.edgeInstalled ? '在线，音色自然（已装好）' : '在线，音色自然（还没装）' },
+            { value: 'edge', label: '微软 edge-tts', desc: st.voice?.edgeInstalled ? '在线，音色自然（已装好）' : '在线，音色自然（还没装）' },
             { value: 'cosyvoice', label: '本地 CosyVoice', desc: '自己部署的 CosyVoice 服务，可克隆音色' },
             { value: 'gptsovits', label: '本地 GPT-SoVITS', desc: 'GPT-SoVITS api_v2，用参考音频定音色' },
             { value: 'breeze', label: 'Breeze 语音', desc: 'BreezeBlue 云端或自建，填 Key + 音色 id' },
@@ -121,7 +125,7 @@ export function Voice({ st, draft, setDraft, toast, reload }: { st: any; draft: 
           ])}
         </div>
         {['auto', 'edge'].includes(draft.voice.engine) ? [
-          !st.voice.edgeInstalled ? <Row key="i" label="edge-tts" hint="装在插件自己的 Python 环境里，不影响系统"><Btn small={true} onClick={async () => { toast('正在安装，可能要一两分钟…'); const r = await post('/voice/install'); toast(r.message); reload?.() }}>安装 edge-tts</Btn></Row> : null,
+          !st.voice?.edgeInstalled ? <Row key="i" label="edge-tts" hint="装在插件自己的 Python 环境里，不影响系统"><Btn small={true} onClick={async () => { toast('正在安装，可能要一两分钟…'); const r = await post('/voice/install'); toast(r.message); reload?.() }}>安装 edge-tts</Btn></Row> : null,
           <Row key="v" label="音色">
             {f.select('voice.voice', [
               { value: 'zh-CN-XiaoyiNeural', label: '晓伊', desc: '活泼女声', group: '普通话' },
@@ -199,8 +203,8 @@ export function Voice({ st, draft, setDraft, toast, reload }: { st: any; draft: 
           <input className="ab-input" value={txt} onChange={(e) => setTxt(e.target.value)} />
           <Btn small={true} onClick={async () => {
             setSrc('')
-            const r = await post('/voice/test', { text: txt, voice: draft.voice })
-            if (r.ok) setSrc('data:' + r.mime + ';base64,' + r.data)
+            const r = await post<VoiceTestResponse>('/voice/test', { text: txt, voice: draft.voice })
+            if (r.ok) setSrc('data:' + (r.mime || 'audio/mpeg') + ';base64,' + (r.data || ''))
             else toast(r.message)
           }}>生成</Btn>
           {src ? <audio key={src} className="ab-audio-ctl" src={src} controls={true} autoPlay={true} /> : null}

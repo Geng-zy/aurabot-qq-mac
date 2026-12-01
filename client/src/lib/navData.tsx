@@ -1,4 +1,5 @@
 import React from 'react'
+import type { ModuleDescriptor, PanelState } from '../types'
 import { primitives } from './primitives'
 
 export interface NavPage {
@@ -147,13 +148,18 @@ export const ICON_COMPONENTS: Record<string, string> = {
   moon: 'IconDarkOutlineRegular',
 }
 
-export const modOn = (st: any, id: string): boolean => (st?.modules || []).some((m: any) => m.id === id && m.running)
-export const visibleTabs = (st: any): NavPage[] => TABS.filter((tab) => !tab.modules || tab.modules.some((id) => modOn(st, id)))
+export const modOn = (st: Pick<PanelState, 'modules'> | null | undefined, id: string): boolean =>
+  (st?.modules || []).some((m) => m.id === id && Boolean(m.running))
+export const visibleTabs = (st: Pick<PanelState, 'modules'> | null | undefined): NavPage[] =>
+  TABS.filter((tab) => !tab.modules || tab.modules.some((id) => modOn(st, id)))
 
 export const navIcon = (name: string): React.ReactElement => {
   const p = primitives()
-  const component = ICON_COMPONENTS[name] && p?.[ICON_COMPONENTS[name]]
-  if (typeof component === 'function') return React.createElement(component, { className: 'ab-icon' })
+  const iconKey = ICON_COMPONENTS[name]
+  const component = iconKey && p ? Reflect.get(p, iconKey) : undefined
+  if (typeof component === 'function') {
+    return React.createElement(component as React.ComponentType<{ className?: string }>, { className: 'ab-icon' })
+  }
   return (
     <svg className="ab-icon" viewBox="0 0 24 24" aria-hidden={true}>
       <path d={ICONS[name] || name} />
@@ -163,4 +169,5 @@ export const navIcon = (name: string): React.ReactElement => {
 
 export const unsavedDot = (): React.ReactElement => <i className="ab-unsaved-dot" title="有未保存的设置" />
 export const pageNavId = (group: { id: string }, rail?: boolean): string => (rail ? 'ab-rail-pages-' : 'ab-stage-pages-') + group.id
-export const moduleSearchText = (m: any): string => [m.description, ...(m.settings || []).flatMap((s: any) => [s.label, s.key, s.hint])].filter(Boolean).join(' ')
+export const moduleSearchText = (m: Pick<ModuleDescriptor, 'description' | 'settings'>): string =>
+  [m.description, ...(m.settings || []).flatMap((s) => [s.label, s.key, s.hint])].filter(Boolean).join(' ')

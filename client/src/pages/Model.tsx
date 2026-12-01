@@ -1,22 +1,31 @@
 import React, { useEffect, useState } from 'react'
-import { get, post } from '../lib/api'
+import { errMsg, get, post } from '../lib/api'
 import { cx, fmtNextChange, getPath, setPath, type ToastFn } from '../lib/format'
+import type { AurabotConfig, ChatModelsConfig, DraftSetter, HostModelItem, ModelPingResponse, ModelRef, ModelsListResponse, PanelState } from '../types'
 import { Btn, Card, Row, Seg, Select } from '../components/Primitives'
 import { Empty, ErrorBlock, Skeleton } from '../components/StateViews'
 import { useField } from '../components/FormKit'
 
-function ChatModels({ draft, setDraft, list }: { draft: any; setDraft: (v: any) => void; list: any[] | null }) {
-  const cm = draft.chatModels || { privateDefault: {}, groupDefault: {}, privates: {}, groups: {} }
+function ChatModels({ draft, setDraft, list }: { draft: AurabotConfig; setDraft: DraftSetter; list: HostModelItem[] | null }) {
+  const cm: ChatModelsConfig = draft.chatModels || {
+    privateDefault: { provider: '', model: '' },
+    groupDefault: { provider: '', model: '' },
+    privates: {},
+    groups: {},
+  }
   const [open, setOpen] = useState(false)
   const [add, setAdd] = useState({ kind: 'private', id: '', sel: '' })
-  const key = (m: any) => m.provider + '::' + m.model
-  const val = (s: any) => (s && s.provider && s.model ? s.provider + '::' + s.model : '')
-  const toSel = (v: string) => { const [p, ...m] = v.split('::'); return v ? { provider: p, model: m.join('::'), reasoningEffort: '' } : { provider: '', model: '', reasoningEffort: '' } }
+  const key = (m: { provider?: string; model?: string }) => (m.provider || '') + '::' + (m.model || '')
+  const val = (s?: Partial<ModelRef> | null) => (s && s.provider && s.model ? s.provider + '::' + s.model : '')
+  const toSel = (v: string): ModelRef => {
+    const [p = '', ...m] = v.split('::')
+    return v ? { provider: p, model: m.join('::'), reasoningEffort: '' } : { provider: '', model: '', reasoningEffort: '' }
+  }
   const base = [{ value: '', label: '跟随全局模型', desc: '上面「聊天用的模型」' }].concat((list || []).map((m) => ({ value: key(m), label: m.name, desc: m.provider, group: m.provider })))
   const optsFor = (v: string) => (v && !base.some((o) => o.value === v) ? base.concat([{ value: v, label: v.split('::').slice(1).join('::'), desc: '（DSH 里没找到）' }]) : base)
-  const setCm = (patch: Record<string, unknown>) => setDraft(setPath(draft, 'chatModels', { ...cm, ...patch }))
-  const rows = ([['private', cm.privates || {}], ['group', cm.groups || {}]] as Array<[string, Record<string, any>]>).flatMap(([kind, m]) => Object.entries(m).map(([id, sel]) => ({ kind, id, sel })))
-  const label = (sel: any) => { const v = val(sel); const hit = (list || []).find((m) => key(m) === v); return hit ? hit.name : sel.model }
+  const setCm = (patch: Partial<ChatModelsConfig>) => setDraft(setPath(draft, 'chatModels', { ...cm, ...patch }))
+  const rows = ([['private', cm.privates || {}], ['group', cm.groups || {}]] as const).flatMap(([kind, m]) => Object.entries(m).map(([id, sel]) => ({ kind, id, sel })))
+  const label = (sel: Partial<ModelRef>) => { const v = val(sel); const hit = (list || []).find((m) => key(m) === v); return hit ? hit.name : (sel.model || '') }
   const addRow = () => {
     if (!add.id || !add.sel) return
     const field = add.kind === 'private' ? 'privates' : 'groups'
@@ -57,7 +66,7 @@ function ChatModels({ draft, setDraft, list }: { draft: any; setDraft: (v: any) 
   )
 }
 
-function CostCard({ draft, setDraft, st }: { draft: any; setDraft: (v: any) => void; st: any }) {
+function CostCard({ draft, setDraft, st }: { draft: AurabotConfig; setDraft: DraftSetter; st: PanelState }) {
   const f = useField(draft, setDraft)
   const [now, setNow] = useState(Date.now())
   useEffect(() => {
@@ -91,15 +100,15 @@ function CostCard({ draft, setDraft, st }: { draft: any; setDraft: (v: any) => v
   )
 }
 
-export function Model({ draft, setDraft, toast, st }: { draft: any; setDraft: (v: any) => void; toast: ToastFn; st: any }) {
-  const [list, setList] = useState<any[] | null>(null)
+export function Model({ draft, setDraft, toast, st }: { draft: AurabotConfig; setDraft: DraftSetter; toast: ToastFn; st: PanelState }) {
+  const [list, setList] = useState<HostModelItem[] | null>(null)
   const [ping, setPing] = useState<Record<string, string>>({})
   const [loadErr, setLoadErr] = useState('')
-  const load = () => get('/models').then((r) => {
+  const load = () => get<ModelsListResponse>('/models').then((r) => {
     if (r && r.ok !== false) { setList(r.list || []); setLoadErr('') } else { setList([]); setLoadErr(r?.message || '读不到模型列表') }
-  }).catch((e) => { setList([]); setLoadErr('连不上插件：' + e.message) })
+  }).catch((e: unknown) => { setList([]); setLoadErr('连不上插件：' + errMsg(e)) })
   useEffect(() => { void load() }, [])
-  const key = (m: any) => m.provider + '::' + m.model
+  const key = (m: { provider?: string; model?: string }) => (m.provider || '') + '::' + (m.model || '')
   const cur = draft.model.provider && draft.model.model ? draft.model.provider + '::' + draft.model.model : ''
   const curModel = cur && list ? list.find((m) => key(m) === cur) : null
   const noReasoning = Boolean(curModel && curModel.reasoning === null)
@@ -120,8 +129,8 @@ export function Model({ draft, setDraft, toast, st }: { draft: any; setDraft: (v
       : '自动：DSH 没声明，默认照发；真看不了就手动选「不支持」'
   const test = async (m: { provider: string; model: string }) => {
     setPing({ ...ping, [key(m)]: '测速中…' })
-    const r = await post('/model/ping', { provider: m.provider, model: m.model })
-    setPing((p) => ({ ...p, [key(m)]: r.ok ? (r.ms / 1000).toFixed(1) + ' 秒' : '失败：' + (r.message || '') }))
+    const r = await post<ModelPingResponse>('/model/ping', { provider: m.provider, model: m.model })
+    setPing((p) => ({ ...p, [key(m)]: r.ok ? ((Number(r.ms) || 0) / 1000).toFixed(1) + ' 秒' : '失败：' + (r.message || '') }))
   }
   if (loadErr) return <div className="ab-grid"><ErrorBlock title="读不到模型列表" message={loadErr} hint="模型由 DSH 提供；确认 DSH 里有可用模型后重试。" onRetry={load} /></div>
   return (

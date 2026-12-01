@@ -1,15 +1,23 @@
+import type { AurabotConfig } from '../types'
 import { clipboard } from './api'
 
-export const clone = <T>(o: T): T => JSON.parse(JSON.stringify(o))
+export const clone = <T>(o: T): T => JSON.parse(JSON.stringify(o)) as T
 
-export const getPath = (obj: any, path: string): any => path.split('.').reduce((o, k) => (o == null ? undefined : o[k]), obj)
+export const getPath = (obj: unknown, path: string): unknown =>
+  path.split('.').reduce<unknown>((o, k) => (o && typeof o === 'object' ? (o as Record<string, unknown>)[k] : undefined), obj)
 
-export const setPath = (obj: any, path: string, value: unknown): any => {
+export const setPath = <T extends object>(obj: T, path: string, value: unknown): T => {
   const next = clone(obj)
-  let cur: any = next
+  let cur = next as Record<string, unknown>
   const ks = path.split('.')
-  for (let i = 0; i < ks.length - 1; i++) cur = cur[ks[i]] = cur[ks[i]] || {}
-  cur[ks[ks.length - 1]] = value
+  for (let i = 0; i < ks.length - 1; i++) {
+    const key = ks[i]
+    if (!key) continue
+    const child = cur[key]
+    cur = (child && typeof child === 'object' ? child : (cur[key] = {})) as Record<string, unknown>
+  }
+  const last = ks[ks.length - 1]
+  if (last) cur[last] = value
   return next
 }
 
@@ -88,7 +96,8 @@ export const timeAgo = (t: number | undefined | null): string => {
   return new Date(t).toLocaleDateString()
 }
 
-export const runMode = (cfg: any): string => (cfg?.debug ? '调试模式' : cfg?.dryRun ? '试运行' : '正式模式')
+export const runMode = (cfg: Pick<AurabotConfig, 'debug' | 'dryRun'> | null | undefined): string =>
+  (cfg?.debug ? '调试模式' : cfg?.dryRun ? '试运行' : '正式模式')
 export const personaDraftKey = (id: string): string => 'aurabot.persona.draft.' + id
 
 export type ToastFn = (msg: unknown, kind?: 'ok' | 'err' | '') => void
@@ -142,8 +151,9 @@ let psecSeq = 0
 export const psec = (title: string | null, text: string): PersonaSec => ({ k: ++psecSeq, title, text })
 
 export const splitPersona = (body: unknown): PersonaSec[] => {
-  const out = [psec(null, '')]
-  let cur = out[0]
+  const first = psec(null, '')
+  const out = [first]
+  let cur = first
   let buf: string[] = []
   const flush = () => {
     cur.text = buf.join('\n').replace(/^\n+/, '').replace(/\s+$/, '')
@@ -153,7 +163,7 @@ export const splitPersona = (body: unknown): PersonaSec[] => {
     const m = PSEC_HEAD.exec(line.replace(/[\u200B-\u200D\uFEFF]/g, '').trim())
     if (m) {
       flush()
-      cur = psec(m[1].trim(), '')
+      cur = psec((m[1] || '').trim(), '')
       out.push(cur)
     } else {
       buf.push(line)

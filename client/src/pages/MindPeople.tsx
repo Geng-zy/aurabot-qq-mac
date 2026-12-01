@@ -1,19 +1,26 @@
 import React, { useEffect, useMemo, useState } from 'react'
-import { get, post } from '../lib/api'
+import { errMsg, get, post } from '../lib/api'
 import { PANEL_CACHE } from '../lib/cache'
 import { useConfirm } from '../lib/confirmBus'
 import { cx, mindDay, timeAgo, type ToastFn } from '../lib/format'
 import { navIcon } from '../lib/navData'
+import type {
+  ApiResponse, GoFn, MindFollowupsResponse, MindForgottenPerson, MindGraphNode,
+  MindPeopleGraphResponse, MindPeopleResponse, MindPerson, MindPersonFollowup,
+  MindTextTag,
+} from '../types'
 import { Btn, Card, Seg } from '../components/Primitives'
 import { Empty, ErrorBlock, Skeleton } from '../components/StateViews'
 import { notify } from '../components/FormKit'
 
 export function StarMap({ onPick, q }: { onPick: (id: string) => void; q?: string }) {
-  const [g, setG] = useState<any>(() => PANEL_CACHE.readSecondary('peopleGraph', 15_000))
+  const [g, setG] = useState<(MindPeopleGraphResponse & { ok?: boolean }) | null>(
+    () => PANEL_CACHE.readSecondary<(MindPeopleGraphResponse & { ok?: boolean }) | null>('peopleGraph', 15_000),
+  )
   const [hover, setHover] = useState('')
   useEffect(() => {
     const controller = typeof AbortController === 'function' ? new AbortController() : null
-    void get('/mind/people/graph', { signal: controller?.signal }).then((r) => {
+    void get<MindPeopleGraphResponse>('/mind/people/graph', { signal: controller?.signal }).then((r) => {
       if (r?.aborted) return
       if (r && r.ok !== false) PANEL_CACHE.writeSecondary('peopleGraph', r)
       setG(r)
@@ -23,58 +30,64 @@ export function StarMap({ onPick, q }: { onPick: (id: string) => void; q?: strin
 
   const computed = useMemo(() => {
     if (!g || !g.ok || !(g.people || []).length) return null
-    const people = g.people.slice(0, 120)
-    const byId = new Map<string, any>(people.map((p: any) => [p.id, p]))
+    const people = (g.people || []).slice(0, 120)
+    const byId = new Map<string, MindGraphNode>(people.map((p) => [p.id, p]))
     const w = new Map<string, number>()
     for (const e of g.edges || []) { w.set(e.a + '|' + e.b, e.n); w.set(e.b + '|' + e.a, e.n) }
     const S = g.layout?.size || 600
     const C = S / 2
     const R = S / 2 - 40
-    let order: any[]
-    let pos: Map<string, { x: number; y: number; p: any }>
+    let order: MindGraphNode[]
+    let pos: Map<string, { x: number; y: number; p: MindGraphNode }>
     if (Array.isArray(g.layout?.order) && g.layout?.positions) {
-      order = g.layout.order.map((id: string) => byId.get(id)).filter(Boolean)
+      order = g.layout.order.map((id) => byId.get(id)).filter((p): p is MindGraphNode => Boolean(p))
+      const positions = g.layout.positions
       pos = new Map(order.map((p) => {
-        const pt = g.layout.positions[p.id] || { x: C, y: C }
+        const pt = positions[p.id] || { x: C, y: C }
         return [p.id, { x: pt.x, y: pt.y, p }]
       }))
     } else {
-      const left = people.toSorted((a: any, b: any) => Number(b.owner) - Number(a.owner) || b.closeness - a.closeness)
-      order = [left.shift()]
+      const left = people.toSorted((a, b) => Number(Boolean(b.owner)) - Number(Boolean(a.owner)) || b.closeness - a.closeness)
+      const first = left.shift()
+      order = first ? [first] : []
       while (left.length) {
-        const last = order[order.length - 1].id
+        const lastNode = order[order.length - 1]
+        if (!lastNode) break
+        const last = lastNode.id
         let bi = 0
         let best = 0
         left.forEach((p, i) => { const n = w.get(last + '|' + p.id) || 0; if (n > best) { best = n; bi = i } })
         if (!best) left.forEach((p, i) => { const n = order.reduce((t, o) => t + (w.get(o.id + '|' + p.id) || 0), 0); if (n > best) { best = n; bi = i } })
-        order.push(left.splice(bi, 1)[0])
+        const picked = left.splice(bi, 1)[0]
+        if (picked) order.push(picked)
       }
-      const near = (p: any) => Math.max(0, Math.min(1, p.owner ? 0.95 : p.closeness))
+      const near = (p: MindGraphNode) => Math.max(0, Math.min(1, p.owner ? 0.95 : p.closeness))
       const span = order.map((p) => 1 + 4 * near(p))
       const total = span.reduce((a, b) => a + b, 0)
       let acc = 0
       pos = new Map(order.map((p, i) => {
-        const a = ((acc + span[i] / 2) / total) * Math.PI * 2 - Math.PI / 2
-        acc += span[i]
+        const s = span[i] ?? 1
+        const a = ((acc + s / 2) / total) * Math.PI * 2 - Math.PI / 2
+        acc += s
         const r = 60 + (1 - near(p)) * (R - 60)
         return [p.id, { x: C + r * Math.cos(a), y: C + r * Math.sin(a), p }]
       }))
     }
-    const maxN = Math.max(1, ...(g.edges || []).map((e: any) => e.n))
-    const visibleEdges = (g.edges || []).filter((e: any) => pos.has(e.a) && pos.has(e.b))
+    const maxN = Math.max(1, ...(g.edges || []).map((e) => e.n))
+    const visibleEdges = (g.edges || []).filter((e) => pos.has(e.a) && pos.has(e.b))
     return { S, C, R, order, pos, w, maxN, visibleEdges }
   }, [g])
 
   if (!g) return <p className="ab-muted">读取中…</p>
   if (!computed) return <Empty text="还没认识谁" />
   const { S, C, R, order, pos, w, maxN, visibleEdges } = computed
-  const match = (p: any) => Boolean(q && [p.name, p.id, p.typeLabel].join(' ').toLowerCase().includes(q.toLowerCase()))
+  const match = (p: MindGraphNode) => Boolean(q && [p.name, p.id, p.typeLabel].join(' ').toLowerCase().includes(q.toLowerCase()))
   const focus = hover || ''
   return (
     <figure className="ab-starmap">
       <svg viewBox={`0 0 ${S} ${S}`} role="group" aria-label="关系星图">
         {[0.33, 0.66, 1].map((k) => <circle key={k} className="orbit" cx={C} cy={C} r={60 + k * (R - 60)} />)}
-        {visibleEdges.map((e: any) => {
+        {visibleEdges.map((e) => {
           const a = pos.get(e.a)!
           const b = pos.get(e.b)!
           const on = focus && (e.a === focus || e.b === focus)
@@ -137,11 +150,11 @@ export function StarMap({ onPick, q }: { onPick: (id: string) => void; q?: strin
   )
 }
 
-export function MindPeople({ toast, go }: { toast: ToastFn; go?: (tab: string) => void }) {
-  const [d, setD] = useState<any>(null)
+export function MindPeople({ toast, go }: { toast: ToastFn; go?: GoFn }) {
+  const [d, setD] = useState<ApiResponse<MindPeopleResponse> | null>(null)
   const [q, setQ] = useState('')
   const [open, setOpen] = useState('')
-  const [gone, setGone] = useState<any[]>([])
+  const [gone, setGone] = useState<MindForgottenPerson[]>([])
   const [view, setView] = useState(() => { try { return localStorage.getItem('aurabot.peopleView') || 'list' } catch { return 'list' } })
   const switchView = (v: string) => { setView(v); try { localStorage.setItem('aurabot.peopleView', v) } catch {} }
   const pick = (id: string) => {
@@ -155,20 +168,20 @@ export function MindPeople({ toast, go }: { toast: ToastFn; go?: (tab: string) =
       el.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
     }, 50)
   }
-  const [follows, setFollows] = useState<any[]>([])
+  const [follows, setFollows] = useState<MindPersonFollowup[]>([])
   const [impression, setImpression] = useState<{ id: string; text: string } | null>(null)
   const [loadErr, setLoadErr] = useState('')
   const confirm = useConfirm()
 
   const load = () => {
-    void get('/mind/people').then((r) => {
+    void get<MindPeopleResponse>('/mind/people').then((r) => {
       if (r && r.ok !== false) { setD(r); setLoadErr('') } else { setD(r || null); setLoadErr(r?.message || '读不到关系') }
-    }).catch((e) => setLoadErr('连不上插件：' + e.message))
+    }).catch((e: unknown) => setLoadErr('连不上插件：' + errMsg(e)))
     setLoadErr('')
-    void get('/mind/people/forgotten').then((r) => setGone((r && r.list) || [])).catch(() => {})
-    void get('/mind/followups').then((r) => setFollows((r && r.list) || [])).catch(() => {})
+    void get<{ list?: MindForgottenPerson[] }>('/mind/people/forgotten').then((r) => setGone((r && r.list) || [])).catch(() => {})
+    void get<MindFollowupsResponse>('/mind/followups').then((r) => setFollows((r && r.list) || [])).catch(() => {})
   }
-  const stopAsking = async (f: any) => { const r = await post('/mind/followups/close', { id: f.id }); notify(toast, r); load() }
+  const stopAsking = async (f: MindPersonFollowup) => { const r = await post('/mind/followups/close', { id: f.id }); notify(toast, r); load() }
   useEffect(() => { load() }, [])
 
   if (loadErr) return <div className="ab-grid"><ErrorBlock title="读不到关系" message={loadErr} hint="人表跟着心智核心走。" onRetry={load} /></div>
@@ -186,9 +199,9 @@ export function MindPeople({ toast, go }: { toast: ToastFn; go?: (tab: string) =
     )
   }
 
-  const forget = async (p: any, mode: 'delete' | 'stop') => {
+  const forget = async (p: MindPerson, mode: 'delete' | 'stop') => {
     const who = (p.name || '这个人') + '（' + p.id.replace(/^qq:/, 'QQ ') + '）'
-    const body: any = { id: p.id, mode }
+    const body: { id: string; mode: 'delete' | 'stop'; confirm?: boolean; clear?: unknown } = { id: p.id, mode }
     if (mode === 'delete') {
       if (!(await confirm.ask('忘掉 ' + who + '？', { hint: '她对他的关系、关于他的事、和他的私聊、他说过的原话都会移进恢复区（30 天内能放回来）。和别人一起经历、他只是在场的事留着。', confirmLabel: '继续' }))) return
       if (!(await confirm.ask('再确认一次：现在就忘掉 ' + who + '？', { confirmLabel: '忘掉' }))) return
@@ -205,7 +218,7 @@ export function MindPeople({ toast, go }: { toast: ToastFn; go?: (tab: string) =
     load()
   }
 
-  const restorePerson = async (g: any) => {
+  const restorePerson = async (g: MindForgottenPerson) => {
     if (!(await confirm.ask('把 ' + (g.name || g.id) + ' 从恢复区放回来？', { confirmLabel: '放回来' }))) return
     const r = await post('/mind/people/restore', { id: g.id })
     notify(toast, r)
@@ -214,16 +227,16 @@ export function MindPeople({ toast, go }: { toast: ToastFn; go?: (tab: string) =
 
   const list = d?.list || []
   const needle = q.trim().toLowerCase()
-  const shown = list.filter((p: any) => !needle || [p.name, p.id, ...(p.aliases || []), p.typeLabel, p.tom?.note].join(' ').toLowerCase().includes(needle)).slice(0, 300)
+  const shown = list.filter((p) => !needle || [p.name, p.id, ...(p.aliases || []), p.typeLabel, p.tom?.note].join(' ').toLowerCase().includes(needle)).slice(0, 300)
   const edit = async (id: string, patch: Record<string, unknown>) => {
     const r = await post('/mind/people/edit', { id, patch })
     notify(toast, r, '已保存')
     if (r.ok) load()
     return Boolean(r.ok)
   }
-  const texts = (arr: any[]) => (arr || []).map((x) => x.text || x).join('、')
+  const texts = (arr?: MindTextTag[]) => (arr || []).map((x) => (typeof x === 'string' ? x : x.text || '')).join('、')
 
-  const personCard = (p: any) => {
+  const personCard = (p: MindPerson) => {
     const r = p.rel || {}
     const t = p.tom || {}
     const isOpen = open === p.id
@@ -232,7 +245,7 @@ export function MindPeople({ toast, go }: { toast: ToastFn; go?: (tab: string) =
     const name = p.name || '未命名'
     const pending = follows.filter((f) => f.about === p.id)
     const editing = isOpen && impression?.id === p.id
-    const scoreFields: Array<[string, number]> = [['亲近', r.closeness], ['喜欢', r.liking], ['尊重', r.respect], ['信任', r.trust]]
+    const scoreFields: Array<[string, number | undefined]> = [['亲近', r.closeness], ['喜欢', r.liking], ['尊重', r.respect], ['信任', r.trust]]
     if (p.owner || r.intimacy) scoreFields.push(['亲密', r.intimacy], ['承诺', r.commitment])
     const showPassion = p.owner && (d?.passionEnabled ?? Boolean(r.passion))
     if (showPassion) scoreFields.push(['激情', r.passion])
@@ -244,17 +257,17 @@ export function MindPeople({ toast, go }: { toast: ToastFn; go?: (tab: string) =
       ['曾用名', (p.aliases || []).join('、')],
       ['喜欢 / 在意', texts(t.likes)],
       ['习惯', texts(t.habits)],
-      ['她理解对方知道什么', (t.knowledge || []).slice(-6).map((e: any) => (e.state === 'known' ? '知道' : '还不知道') + '「' + e.topic + '」').join('；')],
+      ['她理解对方知道什么', (t.knowledge || []).slice(-6).map((e) => (e.state === 'known' ? '知道' : '还不知道') + '「' + e.topic + '」').join('；')],
       ['最近', t.mood && (t.mood.text + '（' + timeAgo(t.mood.at) + '）')],
       ['老梗', texts(r.topics)],
       ['别碰', texts(r.limits)],
-      ['重要时刻', (r.moments || []).map((m: any) => mindDay(m.at).slice(0, 10) + ' ' + m.text).join('；')],
+      ['重要时刻', (r.moments || []).map((m) => mindDay(m.at).slice(0, 10) + ' ' + m.text).join('；')],
       ['没解开的结', texts(r.knots)],
       ['激情', showPassion && (change
         ? '最近一段变化 ' + (points > 0 ? '+' : '') + points + ' 分 · ' + timeAgo(change.at)
         : '整理管理员私聊时，按对话中明确表现出来的吸引变化更新。')],
-      ['其他印象', [r.rivalry >= 0.3 && '有点暗暗较劲', (r.flirts || []).length >= 3 && '最近老撩她、纠缠她'].filter(Boolean).join(' · ')],
-    ].filter(([, value]) => value)
+      ['其他印象', [(r.rivalry ?? 0) >= 0.3 && '有点暗暗较劲', (r.flirts || []).length >= 3 && '最近老撩她、纠缠她'].filter(Boolean).join(' · ')],
+    ].filter((pair): pair is [string, string] => Boolean(pair[1]))
 
     return (
       <article key={p.id} id={id} tabIndex={-1} className={cx('ab-person', p.owner && 'owner', isOpen && 'expanded')}>
@@ -384,11 +397,11 @@ export function MindPeople({ toast, go }: { toast: ToastFn; go?: (tab: string) =
       {d?.groups?.length ? (
         <Card fold="people-groups" title="她对群的了解">
           <div className="ab-people-groups">
-            {d.groups.map((g: any) => (
+            {d.groups.map((g) => (
               <article key={g.id} className="ab-people-group">
                 <b>{g.name || '群'}</b>
                 <div className="ab-person-meta">{g.id + (g.at ? ' · ' + timeAgo(g.at) : '')}</div>
-                <p>{[...(g.style || []), ...(g.rules || []).map((x: string) => '规矩：' + x), g.note].filter(Boolean).join('；') || '还没摸清楚'}</p>
+                <p>{[...(g.style || []), ...(g.rules || []).map((x) => '规矩：' + x), g.note].filter(Boolean).join('；') || '还没摸清楚'}</p>
               </article>
             ))}
           </div>

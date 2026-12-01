@@ -1,28 +1,36 @@
 import React, { Fragment, useState } from 'react'
+import type { MindHabit, MindVersionEntry, MindVersionsByKind } from '../types'
 import { get, post } from '../lib/api'
 import { useConfirm } from '../lib/confirmBus'
 import { mindDay, type ToastFn } from '../lib/format'
 import { Btn, Card, Row, Select } from './Primitives'
 import { notify } from './FormKit'
 
-export function MindVersions({ versions, restore, load, toast }: { versions: any; restore: (k: string, id: any) => void; load: () => void; toast: ToastFn }) {
+export function MindVersions({ versions, restore, load, toast }: {
+  versions: MindVersionsByKind
+  restore: (k: string, id: string | number) => void
+  load: () => void
+  toast: ToastFn
+}) {
   const [kind, setKind] = useState('traits')
   const [first, setFirst] = useState('')
   const [second, setSecond] = useState('')
   const [from, setFrom] = useState('')
   const [through, setThrough] = useState('')
-  const [comparison, setComparison] = useState<any[] | null>(null)
-  const [extra, setExtra] = useState<any[]>([])
+  const [comparison, setComparison] = useState<MindVersionEntry[] | null>(null)
+  const [extra, setExtra] = useState<MindVersionEntry[]>([])
   const [hasMore, setHasMore] = useState(true)
   const [loading, setLoading] = useState(false)
   const confirm = useConfirm()
   const kinds = [{ value: 'traits', label: '性格' }, { value: 'habits', label: '习惯' }, { value: 'persona', label: '人格卡' }, { value: 'self', label: '自我' }]
   const rows = [...(versions[kind] || []), ...extra]
   const more = async () => {
+    const last = rows.at(-1)
+    if (!last) return
     setLoading(true)
     try {
-      const r = await get('/mind/version/list?kind=' + kind + '&before=' + rows.at(-1).id)
-      if (r.ok) { setExtra([...extra, ...r.items]); setHasMore(r.hasMore) }
+      const r = await get<{ items?: MindVersionEntry[]; hasMore?: boolean }>('/mind/version/list?kind=' + kind + '&before=' + last.id)
+      if (r.ok) { setExtra([...extra, ...(r.items || [])]); setHasMore(Boolean(r.hasMore)) }
       else toast(r.message, 'err')
     } finally { setLoading(false) }
   }
@@ -39,8 +47,8 @@ export function MindVersions({ versions, restore, load, toast }: { versions: any
     load()
   }
   const compare = async () => {
-    const r = await get('/mind/version/compare?first=' + encodeURIComponent(first) + '&second=' + encodeURIComponent(second))
-    if (r.ok) setComparison(r.versions)
+    const r = await get<{ versions?: MindVersionEntry[] }>('/mind/version/compare?first=' + encodeURIComponent(first) + '&second=' + encodeURIComponent(second))
+    if (r.ok) setComparison(r.versions || [])
     else toast(r.message, 'err')
   }
   const bulk = async () => {
@@ -51,11 +59,12 @@ export function MindVersions({ versions, restore, load, toast }: { versions: any
       await change('/mind/version/delete', { kind, from: start, through: end.getTime() })
     }
   }
-  const content = (v: any) => {
-    if (v.kind === 'persona') return [v.data.name, v.data.card].filter(Boolean).join('\n')
-    if (v.kind === 'habits') return v.data.habits.filter((x: any) => x.active).map((x: any) => x.sit + '时，' + x.act).join('\n') || '没有已经形成的习惯'
-    if (v.kind === 'traits') return Object.entries(v.data.cur || {}).map(([key, value]) => key + ' · ' + Math.round(Number(value) * 100)).join('\n')
-    return [v.data.before, v.data.after].filter(Boolean).join('\n\n')
+  const content = (v: MindVersionEntry) => {
+    const data = v.data || {}
+    if (v.kind === 'persona') return [data.name, data.card].filter(Boolean).join('\n')
+    if (v.kind === 'habits') return (data.habits || []).filter((x: MindHabit) => x.active).map((x: MindHabit) => x.sit + '时，' + x.act).join('\n') || '没有已经形成的习惯'
+    if (v.kind === 'traits') return Object.entries(data.cur || {}).map(([key, value]) => key + ' · ' + Math.round(Number(value) * 100)).join('\n')
+    return [data.before, data.after].filter(Boolean).join('\n\n')
   }
   return (
     <Fragment>

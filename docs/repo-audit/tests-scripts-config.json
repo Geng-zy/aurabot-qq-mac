@@ -250,5 +250,12 @@
     "owner": "repo",
     "verdict": "keep",
     "evidence": "48 行；Agent 自动路由表、现代代码/UI 基线与项目硬约束；不进 package.json files[] 发布白名单，由 test/repo-inventory.test.js 校验归属"
+  },
+  {
+    "path": "tsconfig.client.json",
+    "area": "config",
+    "owner": "tooling-typecheck",
+    "verdict": "keep",
+    "evidence": "Phase 1-C1 前端严格 TS 配置（strict/noImplicitAny/noUncheckedIndexedAccess）；被 package.json 的 typecheck 脚本（tsc -p tsconfig.client.json --noEmit）执行，不进发布 files[]"
   }
 ]

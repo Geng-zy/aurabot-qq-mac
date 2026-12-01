@@ -2,8 +2,23 @@ import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { useField } from '../components/FormKit'
 import { Btn, Card, Row, Seg, Select, Switch } from '../components/Primitives'
 import { Empty, ErrorBlock, Skeleton } from '../components/StateViews'
-import { API, get, post } from '../lib/api'
+import { API, errMsg, get, isRecord, post } from '../lib/api'
 import { copy, cx, getPath, setPath, type ToastFn } from '../lib/format'
+import type {
+  AurabotConfig, DraftSetter, GoFn, ModuleDescriptor, ModuleSettingSchema,
+  ModulesListResponse, ModulesSentMessage, ModulesSimulateResponse,
+  ModulesToolCallResponse, ModulesToolItem, ModulesToolsResponse, PanelState,
+} from '../types'
+
+interface SandboxMessage {
+  token: string
+  type: string
+  payload?: Record<string, unknown>
+}
+
+function isSandboxMessage(v: unknown): v is SandboxMessage {
+  return isRecord(v) && typeof v['token'] === 'string' && typeof v['type'] === 'string'
+}
 
 export function panelSandboxHtml(token: string, source: string, settings: unknown, draft: unknown): string {
   const safe = (v: unknown) => JSON.stringify(v ?? null).replace(/</g, '\\u003c')
@@ -60,11 +75,11 @@ class PanelBoundary extends React.Component<{ children?: React.ReactNode }, { er
         this.state = { error }
       }
     }
-    const err = this.state.error as any
+    const err = this.state.error
     return (
       <ErrorBlock
         title="这个模块的面板出错了"
-        message={String(err && (err.message || err))}
+        message={errMsg(err)}
         hint="只影响这个模块；右侧「模块管理」里能看到它的报错记录，也可以临时关掉它。"
       />
     )
@@ -72,10 +87,10 @@ class PanelBoundary extends React.Component<{ children?: React.ReactNode }, { er
 }
 
 function ExtPanel({ m, settings, draftSettings, setSettings, toast, reload }: {
-  m: any
-  settings: any
-  draftSettings: any
-  setSettings: (patch: Record<string, any>) => void
+  m: ModuleDescriptor
+  settings: Record<string, unknown>
+  draftSettings: Record<string, unknown>
+  setSettings: (patch: Record<string, unknown>) => void
   toast: ToastFn
   reload: () => void
 }) {
@@ -89,7 +104,7 @@ function ExtPanel({ m, settings, draftSettings, setSettings, toast, reload }: {
     fetch(API + '/modules/panel?id=' + encodeURIComponent(m.id) + '&t=' + Date.now(), { cache: 'no-store' })
       .then((r) => (r.ok ? r.text() : Promise.reject(new Error('读不到 panel.js'))))
       .then((text) => { if (alive) setSrc(text) })
-      .catch((e) => { if (alive) setErr(e.message) })
+      .catch((e: unknown) => { if (alive) setErr(errMsg(e)) })
     return () => { alive = false }
   }, [m.id, m.startedAt])
   const doc = useMemo(
@@ -103,13 +118,15 @@ function ExtPanel({ m, settings, draftSettings, setSettings, toast, reload }: {
       if (event.origin !== 'null') return
       if (!frame.current || event.source !== frame.current.contentWindow) return
       const data = event.data
-      if (!data || data.token !== token) return
-      if (data.type === 'rpc' && data.payload) {
-        let result: any = null
+      if (!isSandboxMessage(data) || data.token !== token) return
+      const rawPayload = isRecord(data.payload) ? data.payload : null
+      if (data.type === 'rpc' && rawPayload && rawPayload['id'] !== undefined) {
+        let result: unknown = null
         try {
-          const { type, payload } = data.payload
-          if (type === 'call') {
-            const p = String(payload.path || '')
+          const rpcType = typeof rawPayload['type'] === 'string' ? rawPayload['type'] : ''
+          const rpcArgs = isRecord(rawPayload['payload']) ? rawPayload['payload'] : {}
+          if (rpcType === 'call') {
+            const p = String(rpcArgs['path'] || '')
             let decoded = p
             try { decoded = decodeURIComponent(p) } catch {}
             if (!p.startsWith('/') || p.startsWith('//') || decoded.includes('..') || decoded.includes('\\') || decoded.includes('://')) {
@@ -121,24 +138,27 @@ function ExtPanel({ m, settings, draftSettings, setSettings, toast, reload }: {
               throw new Error('panel 接口路径不合法')
             }
             const safePath = u.pathname + u.search
-            result = payload.body === undefined ? await get(base + safePath) : await post(base + safePath, payload.body)
-          } else if (type === 'save') {
-            result = await post('/save', { ext: { [m.id]: payload.patch } })
+            result = rpcArgs['body'] === undefined ? await get(base + safePath) : await post(base + safePath, rpcArgs['body'])
+          } else if (rpcType === 'save') {
+            result = await post('/save', { ext: { [m.id]: rpcArgs['patch'] } })
           }
-        } catch (error: any) {
-          result = { ok: false, message: String(error.message || error) }
+        } catch (error: unknown) {
+          result = { ok: false, message: errMsg(error) }
         }
-        frame.current.contentWindow?.postMessage({ token, type: 'rpc-result', id: data.payload.id, result }, '*')
+        frame.current.contentWindow?.postMessage({ token, type: 'rpc-result', id: rawPayload['id'], result }, '*')
       } else if (data.type === 'draft') {
-        setSettings?.(data.payload?.patch || {})
+        const rawPatch = rawPayload?.['patch']
+        setSettings?.(isRecord(rawPatch) ? rawPatch : {})
       } else if (data.type === 'toast') {
-        toast?.(data.payload?.text || '', data.payload?.kind || 'ok')
+        const kind = rawPayload?.['kind'] === 'err' ? 'err' : 'ok'
+        toast?.(rawPayload?.['text'] || '', kind)
       } else if (data.type === 'height') {
-        setHeight(Math.max(80, Math.min(2000, Number(data.payload?.height) || 160)))
+        setHeight(Math.max(80, Math.min(2000, Number(rawPayload?.['height']) || 160)))
       } else if (data.type === 'reload') {
         reload?.()
       } else if (data.type === 'error') {
-        setErr(data.payload?.message || 'panel.js 出错')
+        const msg = rawPayload?.['message']
+        setErr(typeof msg === 'string' && msg ? msg : 'panel.js 出错')
       }
     }
     window.addEventListener('message', onMessage)
@@ -161,34 +181,34 @@ function ExtPanel({ m, settings, draftSettings, setSettings, toast, reload }: {
 }
 
 export function ExtPage({ st, draft, setDraft, toast, reload, mod, embedded }: {
-  st: any
-  draft: any
-  setDraft: (v: any) => void
+  st: PanelState
+  draft: AurabotConfig
+  setDraft: DraftSetter
   toast: ToastFn
   reload: () => void
-  mod: string
+  mod?: string
   embedded?: boolean
 }) {
-  const m = (st.modules || []).find((x: any) => x.id === mod)
+  const m = mod ? (st.modules || []).find((x) => x.id === mod) : undefined
   const f = useField(draft, setDraft)
   if (!m) return <Empty icon="🧩" text="这个模块没在跑了" />
   const base = 'ext.' + m.id + '.'
-  const settings = { ...m.defaults, ...st.config.ext?.[m.id] }
-  const draftSettings = { ...m.defaults, ...draft.ext?.[m.id] }
-  const setSettings = (patch: Record<string, any>) => setDraft((previous: any) => ({
+  const settings: Record<string, unknown> = { ...m.defaults, ...st.config.ext?.[m.id] }
+  const draftSettings: Record<string, unknown> = { ...m.defaults, ...draft.ext?.[m.id] }
+  const setSettings = (patch: Record<string, unknown>) => setDraft((previous) => ({
     ...previous,
     ext: { ...previous.ext, [m.id]: { ...(previous.ext || {})[m.id], ...patch } },
   }))
-  const field = (s: any) => {
+  const field = (s: ModuleSettingSchema) => {
     const p = base + s.key
     if (s.type === 'switch') return f.sw(p)
     if (s.type === 'number') return f.num(p, { min: s.min, max: s.max, step: s.step })
-    if (s.type === 'select') return f.select(p, (s.options || []).map((o: any) => (typeof o === 'string' ? { value: o, label: o } : o)))
+    if (s.type === 'select') return f.select(p, (s.options || []).map((o) => (typeof o === 'string' ? { value: o, label: o } : { value: String(o.value), label: o.label })))
     if (s.type === 'textarea') {
       return (
         <textarea
           className="ab-textarea"
-          value={getPath(draft, p) ?? ''}
+          value={String(getPath(draft, p) ?? '')}
           placeholder={s.placeholder}
           onChange={(e) => setDraft(setPath(draft, p, e.target.value))}
         />
@@ -205,7 +225,7 @@ export function ExtPage({ st, draft, setDraft, toast, reload, mod, embedded }: {
           desc={m.description}
           right={<span className="ab-badge mine">{embedded ? '扩展模块 · ' + m.id : m.id}</span>}
         >
-          {(m.settings || []).map((s: any) => (
+          {(m.settings || []).map((s) => (
             <Row key={s.key} label={s.label || s.key} hint={s.hint}>{field(s)}</Row>
           ))}
           {(m.settings || []).length ? <div className="ab-small ab-muted">改完点下面的「保存设置」。</div> : null}
@@ -213,12 +233,16 @@ export function ExtPage({ st, draft, setDraft, toast, reload, mod, embedded }: {
             <details className="ab-param-details ab-mt-2">
               <summary>{'最近 ' + (m.errors || []).length + ' 条报错'}</summary>
               <div className="ab-list">
-                {(m.errors || []).slice(0, 5).map((e: any, i: number) => (
-                  <div key={i} className="ab-li">
-                    <div className="meta">{e.at ? new Date(e.at).toLocaleString('zh-CN') : ''}</div>
-                    <div className="body">{String(e.message || e).slice(0, 400)}</div>
-                  </div>
-                ))}
+                {(m.errors || []).slice(0, 5).map((e, i) => {
+                  const at = typeof e !== 'string' ? e.at : undefined
+                  const msg = typeof e === 'string' ? e : (e.message || '')
+                  return (
+                    <div key={i} className="ab-li">
+                      <div className="meta">{at ? new Date(at).toLocaleString('zh-CN') : ''}</div>
+                      <div className="body">{msg.slice(0, 400)}</div>
+                    </div>
+                  )
+                })}
               </div>
             </details>
           ) : null}
@@ -229,7 +253,7 @@ export function ExtPage({ st, draft, setDraft, toast, reload, mod, embedded }: {
   )
 }
 
-const MOD_STATE = (m: any) => {
+const MOD_STATE = (m: ModuleDescriptor) => {
   if (m.safeSkipped) return { cls: 'dim', text: '安全模式，没加载' }
   if (!m.enabled) return { cls: 'dim', text: '关着' }
   if (m.running === 'user' && m.builtin) return { cls: 'mine', text: '用的是你的版本' }
@@ -240,23 +264,25 @@ const MOD_STATE = (m: any) => {
 }
 
 function ModuleRow({ m, draft, setModules, toast, reload }: {
-  m: any
-  draft: any
-  setModules: (list: any[]) => void
+  m: ModuleDescriptor
+  draft: AurabotConfig
+  setModules: (list: ModuleDescriptor[]) => void
   toast: ToastFn
   reload: () => void
 }) {
   const s = MOD_STATE(m)
   const [open, setOpen] = useState(false)
-  const setMod = async (patch: Record<string, any>) => {
-    const r = await post('/save', { modules: { [m.id]: { ...draft.modules?.[m.id], ...patch } } })
+  const setMod = async (patch: { enabled?: boolean; useBuiltin?: boolean }) => {
+    const prev = draft.modules?.[m.id]
+    const prevObj: { enabled?: boolean; useBuiltin?: boolean } = typeof prev === 'object' && prev !== null ? prev : {}
+    const r = await post<{ modules?: ModuleDescriptor[] }>('/save', { modules: { [m.id]: { ...prevObj, ...patch } } })
     if (r.ok === false) return toast(r.message, 'err')
     toast(patch.enabled === false ? `「${m.name}」关掉了` : patch.enabled ? `「${m.name}」打开了` : '好了', 'ok')
-    setModules(r.modules)
+    if (r.modules) setModules(r.modules)
     reload()
   }
   const act = async (path: string, body: unknown, okMsg: string) => {
-    const r = await post(path, body)
+    const r = await post<{ list?: ModuleDescriptor[]; prompt?: string }>(path, body)
     toast(r.message || okMsg, r.ok === false ? 'err' : 'ok')
     if (r.list) setModules(r.list)
     if (r.prompt && r.ok) copy(r.prompt, toast)
@@ -264,10 +290,16 @@ function ModuleRow({ m, draft, setModules, toast, reload }: {
     return r
   }
   const what = [
-    m.tools.length ? '工具：' + m.tools.join('、') : '',
-    m.commands.length ? '命令：' + m.commands.map((c: string) => '/' + c).join(' ') : '',
+    (m.tools || []).length ? '工具：' + (m.tools || []).join('、') : '',
+    (m.commands || []).length ? '命令：' + (m.commands || []).map((c) => '/' + c).join(' ') : '',
   ].filter(Boolean).join('　')
-  const errs = (m.error ? [{ label: '加载', message: m.error }] : []).concat(m.errors || [])
+  const normalizedErrors: Array<{ at?: number; label?: string; message: string }> = (m.errors || []).map((e) => (
+    typeof e === 'string' ? { message: e } : { at: e.at, label: e.label, message: e.message || '' }
+  ))
+  const errs: Array<{ at?: number; label?: string; message: string }> = [
+    ...(m.error ? [{ label: '加载', message: m.error }] : []),
+    ...normalizedErrors,
+  ]
   return (
     <div className="ab-mod">
       <div className="main">
@@ -276,7 +308,7 @@ function ModuleRow({ m, draft, setModules, toast, reload }: {
           <code>{m.id}</code>
           <span className={cx('ab-badge', s.cls)}>{s.text}</span>
           {m.outdated ? (
-            <span className="ab-badge warn" title={'你复制 / 替换时内置的是 ' + m.forkedFrom + '，现在是 ' + m.builtinVersion}>
+            <span className="ab-badge warn" title={'你复制 / 替换时内置的是 ' + (m.forkedFrom || '') + '，现在是 ' + (m.builtinVersion || '')}>
               内置版本更新了
             </span>
           ) : null}
@@ -286,11 +318,11 @@ function ModuleRow({ m, draft, setModules, toast, reload }: {
         {errs.length ? (
           <div className="ab-note err ab-mt-2">
             <button type="button" className="ab-link ab-mod-err" onClick={() => setOpen(!open)}>
-              {(open ? '▾ ' : '▸ ') + errs.length + ' 条报错：' + String(errs[0].message).split('\n')[0].slice(0, 120)}
+              {(open ? '▾ ' : '▸ ') + errs.length + ' 条报错：' + String(errs[0]?.message || '').split('\n')[0]?.slice(0, 120)}
             </button>
             {open ? (
               <div className="ab-code">
-                {errs.map((e: any) => (e.at ? new Date(e.at).toLocaleTimeString() + ' ' : '') + (e.label || '') + '：' + e.message).join('\n\n')}
+                {errs.map((e) => (e.at ? new Date(e.at).toLocaleTimeString() + ' ' : '') + (e.label || '') + '：' + (e.message || '')).join('\n\n')}
               </div>
             ) : null}
           </div>
@@ -313,7 +345,7 @@ function ModuleRow({ m, draft, setModules, toast, reload }: {
           {m.hasUser ? (
             <Btn
               small={true}
-              onClick={() => get('/modules/prompt?id=' + encodeURIComponent(m.id)).then((r) => copy(r.prompt, toast, '修改提示词复制好了，粘给 DSH，把【】里那句换成你想要的'))}
+              onClick={() => get<{ prompt?: string }>('/modules/prompt?id=' + encodeURIComponent(m.id)).then((r) => copy(r.prompt || '', toast, '修改提示词复制好了，粘给 DSH，把【】里那句换成你想要的'))}
             >
               复制给 DSH
             </Btn>
@@ -326,11 +358,11 @@ function ModuleRow({ m, draft, setModules, toast, reload }: {
         </div>
       </div>
       <div className="side">
-        <Switch on={m.enabled} onChange={(v) => setMod({ enabled: v })} title={m.enabled ? '关掉这个模块' : '打开这个模块'} />
+        <Switch on={Boolean(m.enabled)} onChange={(v) => setMod({ enabled: v })} title={m.enabled ? '关掉这个模块' : '打开这个模块'} />
         {m.builtin && m.hasUser ? (
           <label className="ab-small ab-muted ab-checkline">
             用内置的
-            <Switch on={m.useBuiltin} onChange={(v) => setMod({ useBuiltin: v })} />
+            <Switch on={Boolean(m.useBuiltin)} onChange={(v) => setMod({ useBuiltin: v })} />
           </label>
         ) : null}
       </div>
@@ -343,32 +375,32 @@ function Simulate({ toast }: { toast: ToastFn }) {
   const [kind, setKind] = useState('private')
   const [text, setText] = useState('')
   const [reply, setReply] = useState('')
-  const [out, setOut] = useState<any>(null)
-  const [tools, setTools] = useState<any[]>([])
+  const [out, setOut] = useState<ModulesSimulateResponse | null>(null)
+  const [tools, setTools] = useState<ModulesToolItem[]>([])
   const [tool, setTool] = useState('')
   const [args, setArgs] = useState('{}')
-  const [tout, setTout] = useState<any>(null)
+  const [tout, setTout] = useState<ModulesToolCallResponse | null>(null)
   useEffect(() => {
-    get('/modules/tools?as=' + as + '&kind=' + kind).then((r) => {
+    void get<ModulesToolsResponse>('/modules/tools?as=' + as + '&kind=' + kind).then((r) => {
       const l = r.list || []
       setTools(l)
-      if (!l.some((t: any) => t.name === tool)) setTool(l[0] ? l[0].name : '')
+      if (!l.some((t) => t.name === tool)) setTool(l[0] ? l[0].name : '')
     })
   }, [as, kind])
   const cur = tools.find((t) => t.name === tool)
   const run = async () => {
-    const r = await post('/modules/simulate', { as, kind, text, reply })
+    const r = await post<ModulesSimulateResponse>('/modules/simulate', { as, kind, text, reply })
     if (r.ok === false) return toast(r.message, 'err')
     setOut(r)
   }
   const call = async () => {
     let a: unknown
     try { a = JSON.parse(args || '{}') } catch { return toast('参数要是 JSON，比如 {"city":"北京"}', 'err') }
-    const r = await post('/modules/tool', { as, kind, name: tool, args: a })
+    const r = await post<ModulesToolCallResponse>('/modules/tool', { as, kind, name: tool, args: a })
     if (r.ok === false) return toast(r.message, 'err')
     setTout(r)
   }
-  const sentList = (sent: any[]) => (sent && sent.length
+  const sentList = (sent: ModulesSentMessage[]) => (sent && sent.length
     ? <div className="ab-code">{sent.map((s) => '→ ' + s.chatId + '：' + s.text).join('\n')}</div>
     : <div className="ab-small ab-muted ab-mt-2">没有发出任何消息</div>)
   return (
@@ -394,8 +426,8 @@ function Simulate({ toast }: { toast: ToastFn }) {
       </div>
       {out ? (
         <div className="ab-mt-2">
-          {out.steps.map((s: string, i: number) => <div key={i} className="ab-small">{'· ' + s}</div>)}
-          {sentList(out.sent)}
+          {(out.steps || []).map((s, i) => <div key={i} className="ab-small">{'· ' + s}</div>)}
+          {sentList(out.sent || [])}
         </div>
       ) : null}
       <div className="ab-section-title">调用工具</div>
@@ -410,7 +442,7 @@ function Simulate({ toast }: { toast: ToastFn }) {
           </Row>
           {cur && cur.parameters && Object.keys(cur.parameters.properties || {}).length ? (
             <div className="ab-small ab-muted ab-mb-2">
-              {'参数：' + Object.entries(cur.parameters.properties).map(([k, v]: [string, any]) => k + (v.description ? '（' + v.description + '）' : '')).join('；')}
+              {'参数：' + Object.entries(cur.parameters.properties || {}).map(([k, v]) => k + (v.description ? '（' + v.description + '）' : '')).join('；')}
             </div>
           ) : null}
           <textarea
@@ -424,7 +456,7 @@ function Simulate({ toast }: { toast: ToastFn }) {
           {tout ? (
             <div>
               <div className="ab-code">{JSON.stringify(tout.result, null, 2)}</div>
-              {sentList(tout.sent)}
+              {sentList(tout.sent || [])}
             </div>
           ) : null}
         </div>
@@ -436,42 +468,42 @@ function Simulate({ toast }: { toast: ToastFn }) {
 }
 
 export function Modules({ st, draft, toast, reload, go }: {
-  st: any
-  draft: any
+  st: PanelState
+  draft: AurabotConfig
   toast: ToastFn
   reload: () => void
-  go: (tab: string) => void
+  go: GoFn
 }) {
-  const [data, setData] = useState<any>(null)
+  const [data, setData] = useState<ModulesListResponse | null>(null)
   const [newId, setNewId] = useState('')
   const [newName, setNewName] = useState('')
   const [loadErr, setLoadErr] = useState('')
-  const load = () => get('/modules')
+  const load = () => get<ModulesListResponse>('/modules')
     .then((r) => {
       if (r && r.ok !== false) { setData(r); setLoadErr('') }
       else setLoadErr(r?.message || '读不到模块列表')
     })
-    .catch((e) => setLoadErr('连不上插件：' + e.message))
-  useEffect(() => { load() }, [])
+    .catch((e: unknown) => setLoadErr('连不上插件：' + errMsg(e)))
+  useEffect(() => { void load() }, [])
   useEffect(() => {
-    if (data && st.modules) setData((d: any) => ({ ...d, list: st.modules }))
+    if (data && st.modules) setData((d) => ({ ...d, list: st.modules }))
   }, [JSON.stringify(st.modules)])
-  const setModules = (list: any[]) => list && setData((d: any) => ({ ...d, list }))
+  const setModules = (list: ModuleDescriptor[]) => list && setData((d) => ({ ...d, list }))
   if (loadErr) return <ErrorBlock title="读不到模块列表" message={loadErr} onRetry={load} />
   if (!data) return <Skeleton kind="card" label="正在读模块列表" />
   const list = data.list || []
-  const platformFeatures = list.filter((m: any) => m.platformFeature)
-  const builtin = list.filter((m: any) => m.builtin && !m.platformFeature)
-  const mine = list.filter((m: any) => !m.builtin && !m.community)
-  const fromCommunity = list.filter((m: any) => m.community)
-  const props = { draft, setModules, toast, reload: () => { reload(); load() } }
+  const platformFeatures = list.filter((m) => m.platformFeature)
+  const builtin = list.filter((m) => m.builtin && !m.platformFeature)
+  const mine = list.filter((m) => !m.builtin && !m.community)
+  const fromCommunity = list.filter((m) => m.community)
+  const props = { draft, setModules, toast, reload: () => { reload(); void load() } }
   const create = async () => {
-    const r = await post('/modules/create', { id: newId.trim(), name: newName.trim() })
+    const r = await post<{ list?: ModuleDescriptor[]; prompt?: string }>('/modules/create', { id: newId.trim(), name: newName.trim() })
     if (!r.ok) return toast(r.message, 'err')
     setNewId('')
     setNewName('')
-    setModules(r.list)
-    copy(r.prompt, toast, '建好了，修改提示词已复制，粘给 DSH 让它帮你写')
+    if (r.list) setModules(r.list)
+    copy(r.prompt || '', toast, '建好了，修改提示词已复制，粘给 DSH 让它帮你写')
     reload()
   }
   return (
@@ -484,16 +516,16 @@ export function Modules({ st, draft, toast, reload, go }: {
         <div className="ab-flex">
           <code className="ab-small ab-code-path">{data.dir}</code>
           <Btn small={true} onClick={() => post('/modules/open').then((r) => toast(r.message))}>打开文件夹</Btn>
-          <Btn small={true} onClick={() => copy(data.prompt, toast, '修改提示词复制好了，粘给 DSH，把【】里那句换成你想要的')}>复制给 DSH</Btn>
-          <Btn small={true} kind="ghost" onClick={async () => { const r = await post('/modules/reload', {}); setModules(r.list); toast(r.message) }}>重新检查</Btn>
+          <Btn small={true} onClick={() => copy(data.prompt || '', toast, '修改提示词复制好了，粘给 DSH，把【】里那句换成你想要的')}>复制给 DSH</Btn>
+          <Btn small={true} kind="ghost" onClick={async () => { const r = await post<{ list?: ModuleDescriptor[] }>('/modules/reload', {}); if (r.list) setModules(r.list); toast(r.message) }}>重新检查</Btn>
         </div>
         <Row label="安全模式" hint="打开后你写的模块一个都不加载，内置的全部恢复。出了问题先开它，看是不是你的模块引起的。">
           <Switch
             on={st.config.safeMode}
             onChange={async (v) => {
-              const r = await post('/save', { safeMode: v })
+              const r = await post<{ modules?: ModuleDescriptor[] }>('/save', { safeMode: v })
               toast(v ? '安全模式开了：只跑内置模块' : '安全模式关了', 'ok')
-              setModules(r.modules)
+              if (r.modules) setModules(r.modules)
               reload()
             }}
           />
@@ -502,12 +534,12 @@ export function Modules({ st, draft, toast, reload, go }: {
       </Card>
       {fromCommunity.length ? (
         <Card title={'从市场装的（' + fromCommunity.length + '）'}>
-          <div>{fromCommunity.map((m: any) => <ModuleRow key={m.id} m={m} {...props} />)}</div>
+          <div>{fromCommunity.map((m) => <ModuleRow key={m.id} m={m} {...props} />)}</div>
         </Card>
       ) : null}
       {mine.length ? (
         <Card title={'自己写的（' + mine.length + '）'}>
-          <div>{mine.map((m: any) => <ModuleRow key={m.id} m={m} {...props} />)}</div>
+          <div>{mine.map((m) => <ModuleRow key={m.id} m={m} {...props} />)}</div>
         </Card>
       ) : null}
       {platformFeatures.length ? (
@@ -519,7 +551,7 @@ export function Modules({ st, draft, toast, reload, go }: {
         title={'内置模块（' + builtin.length + '）'}
         desc="关掉的模块：ta就没有这项本事，相关的标签页也会藏起来。连接、权限、人格、聊天这些是核心，不能关。"
       >
-        <div>{builtin.map((m: any) => <ModuleRow key={m.id} m={m} {...props} />)}</div>
+        <div>{builtin.map((m) => <ModuleRow key={m.id} m={m} {...props} />)}</div>
       </Card>
       <details className="ab-card">
         <summary className="ab-details-summary">写模块的工具</summary>

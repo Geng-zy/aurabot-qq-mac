@@ -2,8 +2,9 @@ import React, { useEffect, useState } from 'react'
 import { notify } from '../components/FormKit'
 import { Btn, Card } from '../components/Primitives'
 import { Empty, ErrorBlock, Skeleton } from '../components/StateViews'
-import { MODULE_REPOS, PROJECT_REPO, get, post } from '../lib/api'
+import { MODULE_REPOS, PROJECT_REPO, errMsg, get, post } from '../lib/api'
 import { copy, cx, type ToastFn } from '../lib/format'
+import type { ApiResult, GoFn, MarketCatalogResponse, MarketModuleEntry, MarketProgressItem, PanelState } from '../types'
 
 const CAP_LABEL: Record<string, string> = {
   network: '联网',
@@ -23,7 +24,7 @@ const CATEGORY_LABEL: Record<string, string> = {
   tool: '工具',
 }
 
-const capText = (m: any): string[] => (m.capabilities || []).map((c: string) => CAP_LABEL[c] || c)
+const capText = (m: MarketModuleEntry): string[] => (m.capabilities || []).map((c: string) => CAP_LABEL[c] || c)
 
 const TUTORIAL_URL = PROJECT_REPO + '/blob/main/docs/MODULE-TUTORIAL.md'
 
@@ -32,7 +33,7 @@ function ModuleTutorial({ toast }: { toast: ToastFn }) {
   const [err, setErr] = useState('')
   const open = (e: React.SyntheticEvent<HTMLDetailsElement>) => {
     if (!e.currentTarget.open || text) return
-    get('/modules/tutorial').then((r) => (r.ok ? setText(r.text) : setErr(r.message)))
+    get<{ text?: string }>('/modules/tutorial').then((r) => (r.ok ? setText(r.text || '') : setErr(r.message || '')))
   }
   return (
     <details className="ab-card" onToggle={open}>
@@ -53,68 +54,68 @@ function ModuleTutorial({ toast }: { toast: ToastFn }) {
 }
 
 export function Market({ st, toast, reload, go }: {
-  st: any
+  st: PanelState
   toast: ToastFn
   reload: () => void
-  go: (tab: string) => void
+  go: GoFn
 }) {
-  const [data, setData] = useState<any>(null)
+  const [data, setData] = useState<(MarketCatalogResponse & { ok?: boolean; message?: string }) | null>(null)
   const [busy, setBusy] = useState('')
-  const [prog, setProg] = useState<any>(null)
+  const [prog, setProg] = useState<MarketProgressItem | null>(null)
   const [q, setQ] = useState('')
   const [show, setShow] = useState<'all' | 'installed' | 'update'>('all')
   const [cat, setCat] = useState('')
   const [loadErr, setLoadErr] = useState('')
-  const load = (force?: boolean) => get('/modules/community' + (force ? '?force=1' : '')).then((r) => {
+  const load = (force?: boolean) => get<MarketCatalogResponse>('/modules/community' + (force ? '?force=1' : '')).then((r) => {
     if (r && r.ok !== false) { setData(r); setLoadErr('') }
     else { setData(r || null); setLoadErr(r?.message || '读不到模块库') }
-  }).catch((e) => setLoadErr('连不上插件：' + e.message))
-  useEffect(() => { load() }, [])
+  }).catch((e: unknown) => setLoadErr('连不上插件：' + errMsg(e)))
+  useEffect(() => { void load() }, [])
   // 一直查进度：恢复备份、老用户迁移时模块在后台装，不是从这个页面点的
   useEffect(() => {
     let was = false
-    const tick = () => get('/modules/community/progress').then((r) => {
+    const tick = () => get<{ progress?: MarketProgressItem | null }>('/modules/community/progress').then((r) => {
       const now = r.progress || null
       setProg(now)
-      if (was && !now) load()
+      if (was && !now) void load()
       was = Boolean(now)
     })
     const t = setInterval(tick, busy ? 300 : 1000)
-    tick()
+    void tick()
     return () => clearInterval(t)
   }, [busy])
   const percent = prog && prog.total ? Math.min(100, Math.round(prog.received / prog.total * 100)) : 0
-  const stageText = () => {
-    if (prog.stage === 'index') return '读取模块列表…'
-    if (prog.stage === 'install') return '解压安装…'
-    if (prog.stage === 'start') return '启动模块…'
-    return '下载中 ' + (prog.total ? percent + '%' : Math.round(prog.received / 1024) + ' KB')
+  const stageText = (cur: MarketProgressItem) => {
+    if (cur.stage === 'index') return '读取模块列表…'
+    if (cur.stage === 'install') return '解压安装…'
+    if (cur.stage === 'start') return '启动模块…'
+    return '下载中 ' + (cur.total ? percent + '%' : Math.round(cur.received / 1024) + ' KB')
   }
-  const progText = (word: string) => (prog ? stageText() : word + '中…')
+  const progText = (word: string) => (prog ? stageText(prog) : word + '中…')
   const STAGE_BAR: Record<string, number> = { index: 10, install: 90, start: 95 }
   const progBar = prog ? (
     <div className="ab-card ab-mb-3">
       <div className="ab-flex ab-between">
         <b>{'正在安装「' + (prog.name || prog.id) + '」'}</b>
-        <span className="ab-muted ab-small">{stageText()}</span>
+        <span className="ab-muted ab-small">{stageText(prog)}</span>
       </div>
       <div className="ab-market-bar">
-        <i style={{ width: (STAGE_BAR[prog.stage] || Math.max(12, 10 + percent * 0.8)) + '%' }} />
+        <i style={{ width: (STAGE_BAR[prog.stage || ''] || Math.max(12, 10 + percent * 0.8)) + '%' }} />
       </div>
     </div>
   ) : null
-  const done = async (r: any) => {
+  const done = async (r: ApiResult) => {
     notify(toast, r)
     await load()
     reload()
   }
-  const [pending, setPending] = useState<any>(null)
-  const askInstall = (m: any) => {
+  const [pending, setPending] = useState<{ kind: 'install' | 'update' | 'uninstall'; m: MarketModuleEntry; why?: string } | null>(null)
+  const askInstall = (m: MarketModuleEntry) => {
     const caps = capText(m).join('、') || '无'
     setPending({
       kind: m.installed ? 'update' : 'install',
       m,
-      why: '来源：' + MODULE_REPOS[m.registry] + ' · 版本：' + m.version + ' · 作者：' + m.author + ' · 能力：' + caps
+      why: '来源：' + (MODULE_REPOS[m.registry] || m.registry) + ' · 版本：' + (m.version || '') + ' · 作者：' + (m.author || '') + ' · 能力：' + caps
         + (m.replacesBuiltin ? ' · 会替换同名内置模块' : '') + '。能力声明不是沙箱：模块和插件在同一进程里运行。',
     })
   }
@@ -129,7 +130,7 @@ export function Market({ st, toast, reload, go }: {
       setBusy('')
     }
   }
-  const askRemove = (m: any) => setPending({ kind: 'uninstall', m })
+  const askRemove = (m: MarketModuleEntry) => setPending({ kind: 'uninstall', m })
   const doRemove = async (purge: boolean) => {
     const m = pending?.m
     setPending(null)
@@ -144,19 +145,19 @@ export function Market({ st, toast, reload, go }: {
   const list = (data && data.list) || []
   const counts = {
     all: list.length,
-    installed: list.filter((m: any) => m.installed).length,
-    update: list.filter((m: any) => m.update).length,
+    installed: list.filter((m) => m.installed).length,
+    update: list.filter((m) => m.update).length,
   }
   const word = q.trim().toLowerCase()
-  const cats = [...new Set(list.map((m: any) => m.category).filter(Boolean))] as string[]
-  const shown = list.filter((m: any) => (
+  const cats = [...new Set(list.map((m) => m.category).filter((c): c is string => Boolean(c)))]
+  const shown = list.filter((m) => (
     (!cat || m.category === cat)
     && (show === 'all' || (show === 'installed' && m.installed) || (show === 'update' && m.update))
     && (!word || (m.name + ' ' + m.id + ' ' + (m.description || '') + ' ' + (m.tags || []).join(' ')).toLowerCase().includes(word))
   ))
-  const openSettings = (m: any) => {
-    const running = (st.modules || []).find((x: any) => x.id === m.id)
-    return running && running.tab ? () => go(running.tab) : null
+  const openSettings = (m: MarketModuleEntry) => {
+    const running = (st.modules || []).find((x) => x.id === m.id)
+    return running && running.tab ? () => go(running.tab!) : null
   }
   const chip = (id: 'all' | 'installed' | 'update', label: string) => (
     <button key={id} type="button" className={cx('ab-chip', show === id && 'on')} onClick={() => setShow(id)}>
@@ -164,11 +165,11 @@ export function Market({ st, toast, reload, go }: {
       <span className="n">{counts[id]}</span>
     </button>
   )
-  const card = (m: any) => {
+  const card = (m: MarketModuleEntry) => {
     const settings = m.installed ? openSettings(m) : null
     const otherSource = m.installedRegistry && m.installedRegistry !== m.registry
     const originNote = otherSource
-      ? `当前安装来自 ${MODULE_REPOS[m.installedRegistry]}。` + (m.switchSource ? `更新将切换到 ${MODULE_REPOS[m.registry]}。` : '')
+      ? `当前安装来自 ${MODULE_REPOS[m.installedRegistry || ''] || m.installedRegistry}。` + (m.switchSource ? `更新将切换到 ${MODULE_REPOS[m.registry] || m.registry}。` : '')
       : ''
     const note = [m.delisted ? '已从市场下架' : '', m.foreign ? '有同名的自己写的文件夹，不会覆盖' : '', originNote, m.blocked].filter(Boolean).join(' · ')
     return (
@@ -181,7 +182,7 @@ export function Market({ st, toast, reload, go }: {
           {m.update ? <span className="ab-badge">可更新</span> : null}
         </h3>
         <div className="ab-small ab-muted">
-          {'v' + (m.installed || m.version) + (m.update ? ' → v' + m.version : '') + (CATEGORY_LABEL[m.category] ? ' · ' + CATEGORY_LABEL[m.category] : '') + (m.author ? ' · ' + m.author : '') + (m.license ? ' · ' + m.license : '')}
+          {'v' + (m.installed || m.version || '') + (m.update ? ' → v' + (m.version || '') : '') + (CATEGORY_LABEL[m.category || ''] ? ' · ' + CATEGORY_LABEL[m.category || ''] : '') + (m.author ? ' · ' + m.author : '') + (m.license ? ' · ' + m.license : '')}
         </div>
         <p className="ab-desc ab-my-2">{m.description}</p>
         {capText(m).length ? <div className="ab-small ab-muted ab-mb-3">{'会用到：' + capText(m).join('、')}</div> : null}
@@ -251,7 +252,7 @@ export function Market({ st, toast, reload, go }: {
             ))}
           </div>
         ) : null}
-        {((data && data.revoked) || []).map((r: any) => (
+        {((data && data.revoked) || []).map((r) => (
           <div key={r.id} className="ab-note err ab-mt-3">
             {'「' + r.id + '」' + r.version + ' 已撤回：' + r.reason + '。建议关闭或卸载。'}
           </div>

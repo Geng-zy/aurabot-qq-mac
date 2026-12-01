@@ -4,11 +4,11 @@
 事实（行数、依赖、被依赖、测试引用）来自 `git ls-files` + 源码解析；结论来自 `docs/repo-audit/*.json`。
 口径见 [REFACTOR-PLAN.md](REFACTOR-PLAN.md)；宿主兼容判定见 [HOST-COMPAT.md](HOST-COMPAT.md)。
 
-纳入清单的文件：**981**（受版本控制 + 未提交的新文件）；其中自有代码（src / client/src / 脚本）**439**。
+纳入清单的文件：**988**（受版本控制 + 未提交的新文件）；其中自有代码（src / client/src / 脚本）**445**。
 
 | 结论 | 文件数 |
 |---|---|
-| 保留 | 681 |
+| 保留 | 688 |
 | 待审 | 214 |
 | 保留·生成物 | 40 |
 | 保留·补文档 | 37 |
@@ -28,7 +28,7 @@
 | `assets/platform-architecture.svg` | asset | assets | 43 | 0 | 0 | 保留 | asset | 43 行 SVG / 4381 字节；README.md:21 与 README_EN.md:21 用作「平台架构」示意图 |
 | `assets/platform-banner.svg` | asset | assets | 57 | 0 | 0 | 保留 | asset | 57 行 SVG / 3770 字节；README.md:3 与 README_EN.md:3 的页首 banner |
 | `CHANGELOG.md` | config | root | 3279 | 0 | 0 | 保留 | repo | 随发布更新（行数见清单「行」列）：顶部 `## 1.6.31`（L5）的修复条目对应工作区未提交的 src/voice/duration.js + src/voice/tts.js + src/chat/voice-file.js；L10「全量 1572 个测试通过（新增 10 个音频时长/空音频用例）」与本次实测 `ℹ tests 1572 / pass 1572` 一致；上一条 1.6.30 记的是 1562（L17） |
-| `client/client.js` | client-build | client | 6475 | 0 | 0 | 保留·生成物 | client-shell | 随发布更新：由 scripts/build-client.mjs 调用 esbuild 将 client/src/index.ts 与 client/src/styles/index.css 编译打包为 DSH window.__ModuleLoader__ 单文件，受 test/client-build.test.js 与 PR Check 校验。 |
+| `client/client.js` | client-build | client | 6631 | 0 | 0 | 保留·生成物 | client-shell | 随发布更新：由 scripts/build-client.mjs 调用 esbuild 将 client/src/index.ts 与 client/src/styles/index.css 编译打包为 DSH window.__ModuleLoader__ 单文件，受 test/client-build.test.js 与 PR Check 校验。 |
 | `client/README.md` | config | client | — | 0 | 0 | 保留 | client | 15 行；说明 parts 拼接构建与唯一 @include 标记，是 scripts/build-client.mjs 与 test/client-build.test.js 的说明文档。 |
 | `client/src/components/FormKit.tsx` | client-src | client | — | 24 | 1 | 保留 | client-components | 153 行；前端共享 UI 原语与复合组件模块，通过 npm run typecheck 并由 scripts/build-client.mjs 编入 client/client.js，受 test/client-form-kit.test.js 与 test/panel-mind.test.js 覆盖。 |
 | `client/src/components/LogsView.tsx` | client-src | client | — | 2 | 0 | 保留 | client-components | 60 行；前端共享 UI 原语与复合组件模块，通过 npm run typecheck 并由 scripts/build-client.mjs 编入 client/client.js，受 test/client-form-kit.test.js 与 test/panel-mind.test.js 覆盖。 |
@@ -83,6 +83,12 @@
 | `client/src/styles/layout.css` | client-src | client | — | 1 | 0 | 保留 | client-styles | AuraBot 工作台侧栏、顶部面包屑、阶段区导航与响应式布局样式，经 client/src/styles/index.css 编入 client/client.js，受 test/client-css.test.js 校验。 |
 | `client/src/styles/pages.css` | client-src | client | — | 1 | 0 | 保留 | client-styles | 业务页面专用视觉样式（概览海面封面、心智关系星图、人格分节、生图画廊与向导进度条），经 client/src/styles/index.css 编入 client/client.js。 |
 | `client/src/styles/tokens.css` | client-src | client | — | 1 | 1 | 保留 | client-styles | 语义化设计令牌（--ab-* 浅色与深色覆盖），前端唯一允许书写十六进制颜色字面量的样式文件，受 test/client-tokens.test.js 对比度与作用域门禁校验。 |
+| `client/src/types/api.ts` | client-src | client | — | 2 | 0 | 保留 | client-types | Phase 1-C1 前端领域类型：定义 HTTP API 响应接口与 errMsg/isRecord，被 client/src/lib/api.ts import 并通过 tsconfig.client.json 与 test/panel-mind.test.js 校验。 |
+| `client/src/types/config.ts` | client-src | client | — | 2 | 0 | 保留 | client-types | Phase 1-C1 前端领域类型：定义 AurabotConfig 全量配置树（平台/模型/生图/语音/翻唱/备份/安全/心智等），通过 tsconfig.client.json 与 test/panel-mind.test.js 校验。 |
+| `client/src/types/index.ts` | client-src | client | — | 39 | 0 | 保留 | client-types | Phase 1-C1 前端类型聚合出口：re-export api/config/mind/modules/panel 领域类型，通过 tsconfig.client.json 与 test/client-build.test.js 校验。 |
+| `client/src/types/mind.ts` | client-src | client | — | 2 | 0 | 保留 | client-types | Phase 1-C1 前端领域类型：定义心智状态/记忆/情绪/内观/特质版本与关系星图模型，通过 tsconfig.client.json 与 test/panel-mind.test.js 校验。 |
+| `client/src/types/modules.ts` | client-src | client | — | 2 | 0 | 保留 | client-types | Phase 1-C1 前端领域类型：定义扩展模块描述、市场条目、模拟调用与本地脚本状态类型，通过 tsconfig.client.json 严格检查。 |
+| `client/src/types/panel.ts` | client-src | client | — | 1 | 0 | 保留 | client-types | Phase 1-C1 前端领域类型：定义面板全局状态 PanelState、TabPageProps、DraftSetter 与 SaveConfigFn，通过 tsconfig.client.json 严格检查。 |
 | `cordis.patch.yml` | config | root | 239 | 0 | 0 | 保留 | host | 239 行；6 个 id（aurabot 本体 + 5 个 preset：private / private-long / subagent / social / group-owner）；preset 清单属 docs/REFACTOR-PLAN.md 1.1-2 契约，已于 ag-optimize 移除 dsh-purge 专属标记 |
 | `docs/ACCEPTANCE-LOG.md` | doc | docs | — | 0 | 0 | 保留 | docs | 每批验收记录（自动测试/模拟网关/真实 purge/Mini 实机四类证据）；B0 段含 1575 tests、559 文件语法、627 文件清单闸门、mini 1.6.31 加载与 purge 17/17；不随包发布（package.json files 未列它），避免验收记录变化改动发布物。 |
 | `docs/DESIGN.md` | doc | docs | 34 | 0 | 0 | 保留 | doc | 34 行；讲子系统设计取舍（人设/心情/记忆进上下文、每步可插拔、安全放执行层），被 README.md 与 docs/FEATURES-AND-IMPLEMENTATION.md 的导航链接引用；不含版本号，不需随版本改 |
@@ -1006,5 +1012,6 @@
 | `test/workspace-move.test.js` | test | test | — | 0 | 0 | 保留 | test | 测试文件：验证依据是全量运行（node --test "test/**/*.test.js"）；本行由 scripts/repo-inventory.mjs 自动生成。 |
 | `test/zip-readers.test.js` | test | test | — | 0 | 0 | 保留 | test | 测试文件：验证依据是全量运行（node --test "test/**/*.test.js"）；本行由 scripts/repo-inventory.mjs 自动生成。 |
 | `THIRD-PARTY-NOTICES.md` | config | root | 64 | 0 | 0 | 保留 | repo | 64 行；覆盖 assets/dafeiyu.jpg（上游 CC BY-NC-SA 4.0，L7）、外置桌宠、Mieksido/surfcore MIT（注明移植代码已删除）、BAAI bge-small-zh-v1.5（L49）、onnxruntime-web 1.31.1（L56）；与 models/ 随包的 LICENSE / ThirdPartyNotices.txt 对应 |
+| `tsconfig.client.json` | config | root | — | 0 | 0 | 保留 | tooling-typecheck | Phase 1-C1 前端严格 TS 配置（strict/noImplicitAny/noUncheckedIndexedAccess）；被 package.json 的 typecheck 脚本（tsc -p tsconfig.client.json --noEmit）执行，不进发布 files[] |
 | `tsconfig.json` | config | root | — | 0 | 0 | 保留 | tooling | 仓库 TypeScript 静态类型检查配置（strict + @ts-check 渐进覆盖后端及全部前端 TSX），由 npm run typecheck 使用，不进入 npm 发布包。 |
 | `types/dsh-host.d.ts` | type-def | types | — | 0 | 0 | 保留 | tooling | DSH 宿主运行期注入模块（react、@deepseek-ai/dsh-client-ui-primitives）与 Cordis 上下文契约的类型声明，仅作编译期检查，不进发布包。 |

@@ -1,4 +1,5 @@
 import React, { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import type { AurabotConfig, ConnectionSummary, DraftUpdater, JumpTarget, PanelState, SaveConfigFn, TabPageProps, ToastKind } from '../types'
 import { FeatureFinder, PageNav, RunControls, SectionNav, WorkspaceNav } from '../components/Navigation'
 import { Card, GlobalConfirmHost, SaveBar, Toaster } from '../components/Primitives'
 import { ErrorBlock, MissingPrimitivesPage, Skeleton, TabBoundary } from '../components/StateViews'
@@ -20,9 +21,15 @@ export { TAB_CONTENT }
 export function AurabotPage() {
   useStyle()
   const initialCached = useMemo(() => PANEL_CACHE.readState(), [])
-  const [st, setSt] = useState<any>(initialCached)
+  const [st, setSt] = useState<PanelState | null>(initialCached)
   const [err, setErr] = useState('')
-  const [draft, setDraft] = useState<any>(() => (initialCached ? clone(initialCached.config) : null))
+  const [draft, setDraftRaw] = useState<AurabotConfig | null>(() => (initialCached ? clone(initialCached.config) : null))
+  const setDraft = useCallback((next: DraftUpdater) => {
+    setDraftRaw((prev) => {
+      if (typeof next === 'function') return prev ? next(prev) : prev
+      return next
+    })
+  }, [])
   const [coreReady, setCoreReady] = useState(false)
   const [tab, setTab] = useState(() => {
     try {
@@ -34,21 +41,21 @@ export function AurabotPage() {
       return localStorage.getItem('aurabot.tab') || 'overview'
     } catch { return 'overview' }
   })
-  const [toastMsg, setToastMsg] = useState<{ text: string; kind: string } | null>(null)
-  const [jump, setJump] = useState<{ section?: string; setting?: string } | null>(null)
+  const [toastMsg, setToastMsg] = useState<{ text: string; kind: ToastKind } | null>(null)
+  const [jump, setJump] = useState<JumpTarget | null>(null)
   const [collapsedGroup, setCollapsedGroup] = useState<string | null>(null)
   const [wizardOpen, setWizardOpen] = useState(false)
   const [saving, setSaving] = useState(false)
   const [savedFlash, setSavedFlash] = useState(false)
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const dirtyRef = useRef(false)
-  const saveRef = useRef<((body?: any, immediate?: boolean) => Promise<boolean>) | null>(null)
+  const saveRef = useRef<SaveConfigFn | null>(null)
   const writeLock = useRef(false)
   const stateRevision = useRef(0)
   const scrollRef = useRef<HTMLDivElement | null>(null)
-  const toast = (m: unknown, kind?: 'ok' | 'err' | '') => {
+  const toast = (m: unknown, kind?: ToastKind) => {
     const text = String(m || '')
-    const k = kind || (/失败|出错|没成功|不能|读不到|连不上/.test(text) ? 'err' : '')
+    const k: ToastKind = kind || (/失败|出错|没成功|不能|读不到|连不上/.test(text) ? 'err' : '')
     // 先交给总线（宿主有 shell.overlay 时由它渲染），再走面板自己的兜底
     AB_TOAST.publish(text, k)
     setToastMsg({ text, kind: k })
@@ -56,7 +63,7 @@ export function AurabotPage() {
     toastTimer.current = setTimeout(() => setToastMsg(null), 3200)
   }
   useEffect(() => () => { if (toastTimer.current) clearTimeout(toastTimer.current) }, [])
-  const toastView = (msg: { text: string; kind: string }) => {
+  const toastView = (msg: { text: string; kind: ToastKind }) => {
     const p = primitives()
     return (
       <p.Toast
@@ -71,14 +78,14 @@ export function AurabotPage() {
   const reload = useCallback(async (signal?: AbortSignal) => {
     if (writeLock.current) return
     const revision = ++stateRevision.current
-    const r = await get('/state', { signal })
+    const r = await get<PanelState>('/state', { signal })
     if (r?.aborted || revision !== stateRevision.current) return
-    if (!r || r.ok === false) { setErr(r?.message || '读不到插件状态'); return }
+    if (!r || r.ok === false || !r.config) { setErr(r?.message || '读不到插件状态'); return }
     setErr('')
     if (r.home) HOST.home = r.home
     PANEL_CACHE.writeState(r)
     setSt(r)
-    if (!dirtyRef.current) setDraft(clone(r.config))
+    if (!dirtyRef.current) setDraftRaw(clone(r.config))
   }, [])
   useEffect(() => {
     let alive = true
@@ -121,7 +128,7 @@ export function AurabotPage() {
       if (typeof document !== 'undefined' && document.removeEventListener) document.removeEventListener('visibilitychange', onVis)
     }
   }, [reload])
-  const go = (id: string, target?: { section?: string; setting?: string }) => {
+  const go = (id: string, target?: JumpTarget) => {
     if (id === 'character') id = 'selfmind'
     setTab(id)
     setCollapsedGroup(null)
@@ -152,24 +159,25 @@ export function AurabotPage() {
   }, [jump])
   const dirty = useMemo(() => !!(st && draft) && JSON.stringify(draft) !== JSON.stringify(st.config), [st, draft])
   dirtyRef.current = dirty
-  const save = async (body = draft, immediate = false) => {
-    if (writeLock.current) return false
+  const save: SaveConfigFn = async (body: Partial<AurabotConfig> | undefined = draft || undefined, immediate = false) => {
+    if (writeLock.current || !body) return false
     writeLock.current = true
     stateRevision.current++
     setSaving(true)
     try {
-      const r = await post('/save', body)
-      if (r.ok === false) { toast(r.message || '保存失败', 'err'); return false }
+      const r = await post<PanelState>('/save', body)
+      if (r.ok === false || !r.config) { toast(r.message || '保存失败', 'err'); return false }
       PANEL_CACHE.writeState(r)
       setSt(r)
       setErr('')
       if (immediate && dirtyRef.current) {
         // 运行模式单独保存。用户正在编辑的表单继续保留。
-        const applied = Object.fromEntries(Object.keys(body).map((key) => [key, r.config[key]]))
-        setDraft((current: any) => ({ ...current, ...applied }))
+        const cfgObj = r.config as unknown as Record<string, unknown>
+        const applied = Object.fromEntries(Object.keys(body).map((key) => [key, cfgObj[key]])) as Partial<AurabotConfig>
+        setDraft((current) => ({ ...current, ...applied }))
       } else {
         dirtyRef.current = false
-        setDraft(clone(r.config))
+        setDraftRaw(clone(r.config))
       }
       toast(r.message || '保存好了', 'ok')
       setSavedFlash(true)
@@ -227,15 +235,16 @@ export function AurabotPage() {
   }
   const cfg = st.config
   const conn = st.onebot.state === 'connected' && !st.onebot.problem
-  const connection = conn
-    ? { cls: 'ok', text: 'QQ 已连接' }
-    : { cls: cfg.enabled && st.onebot.state === 'connecting' ? 'warn' : cfg.enabled ? 'err' : '', text: cfg.enabled ? 'QQ 未就绪' : 'QQ 未连接' }
-  const persona = st.personas.find((p: any) => p.id === cfg.persona.current)
+  const connection: ConnectionSummary = conn
+    ? { ok: true, cls: 'ok', text: 'QQ 已连接', detail: '' }
+    : { ok: false, cls: cfg.enabled && st.onebot.state === 'connecting' ? 'warn' : cfg.enabled ? 'err' : '', text: cfg.enabled ? 'QQ 未就绪' : 'QQ 未连接', detail: '' }
+  const persona = (st.personas || []).find((p) => p.id === cfg.persona.current)
   const displayName = st.onebot.login?.nickname || persona?.name || '大肥鱼'
-  const props = {
+  const props: TabPageProps = {
     st,
     draft,
     setDraft,
+    save,
     toast,
     reload,
     go,
@@ -309,7 +318,7 @@ export function AurabotPage() {
             <TabBoundary key={current.id} onHome={() => go('overview')}>
               {Body ? <Body {...props} mod={current.ext} slot={current.id === 'video' ? 'video' : undefined} /> : null}
             </TabBoundary>
-            {(embeddedModules[current.id] || []).map((m: any) => (
+            {(embeddedModules[current.id] || []).map((m) => (
               <Card key={m.id} fold={'module-' + m.id} title={m.name}>
                 <ExtPage {...props} mod={m.id} embedded={true} />
               </Card>
@@ -334,19 +343,27 @@ export function AurabotPage() {
   )
 }
 
-export function apply(ctx: { get: (name: string) => any }) {
+interface HostContext {
+  get: (name: string) => HostSlots | undefined
+}
+interface HostSlots {
+  inject: (slot: string, fn: () => unknown) => void
+  register: (meta: Record<string, unknown>, component: React.ComponentType<unknown>) => unknown
+}
+
+export function apply(ctx: HostContext) {
   const slots = ctx.get('slots')
   if (slots === undefined) return
   try {
     primitives()
   } catch (error) {
     slots.inject('main', () => slots.register({ name: 'main', key: PANEL_ID }, () => <MissingPrimitivesPage error={error} />))
-    slots.inject('sidebar.panellist', () => slots.register({ name: 'sidebar.panellist', id: PANEL_ID, order: 20, label: () => 'Aurabot' }, WhaleIcon))
+    slots.inject('sidebar.panellist', () => slots.register({ name: 'sidebar.panellist', id: PANEL_ID, order: 20, label: () => 'Aurabot' }, WhaleIcon as React.ComponentType<unknown>))
     return
   }
   // 写法同 DSH 自带的「自动化任务」（order 10）和「插件」（order 0）：排在它们后面
   slots.inject('main', () => slots.register({ name: 'main', key: PANEL_ID }, AurabotPage))
-  slots.inject('sidebar.panellist', () => slots.register({ name: 'sidebar.panellist', id: PANEL_ID, order: 20, label: () => 'Aurabot' }, WhaleIcon))
+  slots.inject('sidebar.panellist', () => slots.register({ name: 'sidebar.panellist', id: PANEL_ID, order: 20, label: () => 'Aurabot' }, WhaleIcon as React.ComponentType<unknown>))
   // 动作结果挂到窗口层：切页、关面板都不会把提示留在半路上。
   try {
     slots.inject('shell.overlay', () => slots.register({ name: 'shell.overlay', id: PANEL_ID + '-toasts' }, Toaster))

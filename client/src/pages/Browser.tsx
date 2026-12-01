@@ -1,11 +1,12 @@
 import React from 'react'
+import type { AurabotConfig, DraftSetter, PanelState } from '../types'
 import { Card, Row, Switch } from '../components/Primitives'
 import { setPath } from '../lib/format'
 
 export function Browser({ st: _st, draft, setDraft }: {
-  st?: any
-  draft: any
-  setDraft: (v: any) => void
+  st?: PanelState
+  draft: AurabotConfig
+  setDraft: DraftSetter
 }) {
   const on = (draft.browser && draft.browser.useDshSidebar) === true
   return (

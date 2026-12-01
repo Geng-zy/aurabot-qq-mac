@@ -1,9 +1,10 @@
 import React, { useState } from 'react'
+import type { ApiBase, AurabotConfig, DraftSetter } from '../types'
 import { post } from '../lib/api'
 import { cx, getPath, pct, setPath, type ToastFn } from '../lib/format'
 import { Btn, Choices, ListArea, Range, Select, Switch, type SelectOption } from './Primitives'
 
-export function notify(toast: ToastFn, result: any, fallback = '好了'): boolean {
+export function notify(toast: ToastFn, result: ApiBase | null | undefined, fallback = '好了'): boolean {
   const ok = Boolean(result && result.ok)
   toast((result && result.message) || (ok ? fallback : '没成功'), ok ? 'ok' : 'err')
   return ok
@@ -13,15 +14,19 @@ export function secretPlaceholder(saved: unknown, { savedText = '已保存（不
   return saved ? savedText : fallback
 }
 
-export function useField(draft: any, setDraft: (next: any) => void) {
+const strVal = (v: unknown): string => (v == null ? '' : String(v))
+const numInputVal = (v: unknown): string | number => (typeof v === 'number' || typeof v === 'string' ? v : '')
+const strList = (v: unknown): string[] => (Array.isArray(v) ? v.map(String) : [])
+
+export function useField(draft: AurabotConfig, setDraft: DraftSetter) {
   return {
-    sw: (path: string, extra?: Record<string, any>) => (
+    sw: (path: string, extra?: { label?: React.ReactNode; title?: string; disabled?: boolean }) => (
       <Switch on={!!getPath(draft, path)} onChange={(v) => setDraft(setPath(draft, path, v))} {...(extra || {})} />
     ),
     text: (path: string, props?: { size?: string; placeholder?: string; type?: string }) => (
       <input
         className={cx('ab-input', props && props.size)}
-        value={getPath(draft, path) ?? ''}
+        value={strVal(getPath(draft, path))}
         placeholder={props && props.placeholder}
         type={(props && props.type) || 'text'}
         onChange={(e) => setDraft(setPath(draft, path, e.target.value))}
@@ -31,7 +36,7 @@ export function useField(draft: any, setDraft: (next: any) => void) {
       <input
         className={cx('ab-input', props.size)}
         type="password"
-        value={getPath(draft, path) ?? ''}
+        value={strVal(getPath(draft, path))}
         placeholder={secretPlaceholder(getPath(draft, path + 'Set'), props)}
         onChange={(e) => setDraft(setPath(draft, path, e.target.value))}
       />
@@ -41,7 +46,7 @@ export function useField(draft: any, setDraft: (next: any) => void) {
         className={cx('ab-input ab-textarea-mono', props && props.size)}
         rows={(props && props.rows) || 3}
         spellCheck={false}
-        value={getPath(draft, path) ?? ''}
+        value={strVal(getPath(draft, path))}
         placeholder={props && props.placeholder}
         onChange={(e) => setDraft(setPath(draft, path, e.target.value))}
       />
@@ -53,15 +58,18 @@ export function useField(draft: any, setDraft: (next: any) => void) {
         min={props && props.min}
         max={props && props.max}
         step={(props && props.step) || 1}
-        value={getPath(draft, path) ?? ''}
+        value={numInputVal(getPath(draft, path))}
         onChange={(e) => setDraft(setPath(draft, path, e.target.value === '' ? '' : Number(e.target.value)))}
       />
     ),
     percent: (path: string) => (
       <Range min={0} max={100} value={pct(getPath(draft, path))} onChange={(v) => setDraft(setPath(draft, path, v / 100))} fmt={(v) => v + '%'} />
     ),
-    range: (path: string, min: number, max: number, step: number, fmt?: (v: any) => React.ReactNode) => {
-      const slider = <Range min={min} max={max} step={step} value={getPath(draft, path)} onChange={(v) => setDraft(setPath(draft, path, v))} fmt={fmt} />
+    range: (path: string, min: number, max: number, step: number, fmt?: (v: number) => React.ReactNode) => {
+      const raw = getPath(draft, path)
+      const numVal = typeof raw === 'number' ? raw : Number(raw)
+      const safeNum = Number.isFinite(numVal) ? numVal : undefined
+      const slider = <Range min={min} max={max} step={step} value={safeNum} onChange={(v) => setDraft(setPath(draft, path, v))} fmt={fmt} />
       if (max <= 1) return slider
       return (
         <div className="ab-flex">
@@ -70,22 +78,27 @@ export function useField(draft: any, setDraft: (next: any) => void) {
             className="ab-input sm"
             type="number"
             step={step}
-            value={getPath(draft, path) ?? ''}
+            value={numInputVal(raw)}
             onChange={(e) => setDraft(setPath(draft, path, e.target.value === '' ? '' : Number(e.target.value)))}
           />
         </div>
       )
     },
     list: (path: string, props?: { placeholder?: string; numbers?: boolean }) => (
-      <ListArea value={getPath(draft, path) || []} placeholder={props && props.placeholder} numbers={props && props.numbers} onChange={(v) => setDraft(setPath(draft, path, v))} />
+      <ListArea value={strList(getPath(draft, path))} placeholder={props && props.placeholder} numbers={props && props.numbers} onChange={(v) => setDraft(setPath(draft, path, v))} />
     ),
-    select: (path: string, options: SelectOption[], props?: { width?: number; placeholder?: string }) => (
-      <Select value={getPath(draft, path) ?? ''} options={options} onChange={(v) => setDraft(setPath(draft, path, v))} {...(props || {})} />
+    select: <T extends string | number = string>(path: string, options: SelectOption<T>[], props?: { width?: number; placeholder?: string }) => (
+      <Select<T> value={(getPath(draft, path) ?? '') as T} options={options} onChange={(v) => setDraft(setPath(draft, path, v))} {...(props || {})} />
     ),
-    choices: (path: string, options: Array<{ value: any; label: string; desc?: string; icon?: React.ReactNode }>) => (
-      <Choices value={getPath(draft, path)} options={options} onChange={(v) => setDraft(setPath(draft, path, v))} />
+    choices: <T extends string | number | boolean = string>(path: string, options: Array<{ value: T; label: string; desc?: string; icon?: React.ReactNode }>) => (
+      <Choices<T> value={getPath(draft, path) as T} options={options} onChange={(v) => setDraft(setPath(draft, path, v))} />
     ),
   }
+}
+
+interface ProviderModelsResponse {
+  models?: string[]
+  others?: string[]
 }
 
 export function ModelPicker({ kind, baseUrl, apiKey, keyFrom, value, onPick, toast }: {
@@ -104,11 +117,13 @@ export function ModelPicker({ kind, baseUrl, apiKey, keyFrom, value, onPick, toa
   const load = async () => {
     setBusy(true)
     try {
-      const r = await post('/provider-models', { kind, baseUrl: baseUrl || '', apiKey: apiKey || '', keyFrom })
+      const r = await post<ProviderModelsResponse>('/provider-models', { kind, baseUrl: baseUrl || '', apiKey: apiKey || '', keyFrom })
       if (!r || r.ok === false) { toast((r && r.message) || '没拿到模型列表', 'err'); setRes(null); return }
-      setRes(r)
-      setAll(!r.models.length)
-      if (!r.models.length && !r.others.length) toast('服务没有列出任何模型，只能自己填', 'err')
+      const models = Array.isArray(r.models) ? r.models : []
+      const others = Array.isArray(r.others) ? r.others : []
+      setRes({ models, others })
+      setAll(!models.length)
+      if (!models.length && !others.length) toast('服务没有列出任何模型，只能自己填', 'err')
     } finally { setBusy(false) }
   }
   const list = res ? (all ? [...res.models, ...res.others] : res.models).filter((m) => !q || m.toLowerCase().includes(q.toLowerCase())) : []

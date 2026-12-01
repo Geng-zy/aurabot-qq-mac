@@ -1,39 +1,57 @@
 import React, { useEffect, useState } from 'react'
+import type { ApiResponse, AurabotConfig, DraftSetter } from '../types'
 import { get, post } from '../lib/api'
 import { cx, setPath, type ToastFn } from '../lib/format'
 import { Btn, Card, Row } from '../components/Primitives'
 import { ModelPicker, useField } from '../components/FormKit'
 
+interface AsrRuntimeStatus {
+  enabled?: boolean
+  provider?: string
+  phase?: string
+  message?: string
+}
+
 function AsrStatus({ toast }: { toast: ToastFn }) {
-  const [s, setS] = useState<any>(null)
-  const load = () => get('/voice/asr-status').then(setS)
+  const [s, setS] = useState<ApiResponse<AsrRuntimeStatus> | null>(null)
+  const load = () => get<AsrRuntimeStatus>('/voice/asr-status').then(setS)
   useEffect(() => {
     void load()
     const t = setInterval(load, 5000)
     return () => clearInterval(t)
   }, [])
-  const active = s?.enabled && s.provider
-  const downloading = ['preparing', 'downloading'].includes(s?.phase)
-  const phase = active ? ({ ready: '已就绪', standby: '已就绪（休眠中）', idle: '还没下载模型', preparing: '正在下载模型…', downloading: '正在下载模型…', failed: '下载失败', error: '下载失败' }[String(s.phase)] || s.phase) : null
+  const phaseKey = String(s?.phase || '')
+  const active = Boolean(s?.enabled && s.provider)
+  const downloading = ['preparing', 'downloading'].includes(phaseKey)
+  const phaseMap: Record<string, string> = {
+    ready: '已就绪',
+    standby: '已就绪（休眠中）',
+    idle: '还没下载模型',
+    preparing: '正在下载模型…',
+    downloading: '正在下载模型…',
+    failed: '下载失败',
+    error: '下载失败',
+  }
+  const phase = active ? (phaseMap[phaseKey] || s?.phase) : null
   return (
     <div className="ab-flex">
       <span className="ab-pill">
-        <i className={cx('ab-dot', active && ['ready', 'standby'].includes(s.phase) ? 'ok' : s ? 'warn' : '')} />
+        <i className={cx('ab-dot', active && ['ready', 'standby'].includes(phaseKey) ? 'ok' : s ? 'warn' : '')} />
         {s === null ? '查询中…' : 'DSH 识别：' + (phase || s.message || '读取状态失败')}
       </span>
-      {active && !['ready', 'standby'].includes(s.phase) ? (
+      {active && !['ready', 'standby'].includes(phaseKey) ? (
         <Btn small={true} disabled={downloading} onClick={async () => { const r = await post('/voice/asr-prepare'); toast(r.message); void load() }}>下载识别模型</Btn>
       ) : null}
-      {active && ['ready', 'standby'].includes(s.phase) ? (
-        <Btn small={true} onClick={async () => { toast('正在测试…'); const r = await post('/voice/asr-test', { text: '今天想吃白米饭' }); toast(r.ok ? '念的是「' + r.said + '」，听成了「' + r.heard + '」' : r.message) }}>测试一下</Btn>
+      {active && ['ready', 'standby'].includes(phaseKey) ? (
+        <Btn small={true} onClick={async () => { toast('正在测试…'); const r = await post<{ said?: string; heard?: string }>('/voice/asr-test', { text: '今天想吃白米饭' }); toast(r.ok ? '念的是「' + (r.said || '') + '」，听成了「' + (r.heard || '') + '」' : r.message) }}>测试一下</Btn>
       ) : null}
     </div>
   )
 }
 
-export function Asr({ draft, setDraft, toast }: { draft: any; setDraft: (v: any) => void; toast: ToastFn }) {
+export function Asr({ draft, setDraft, toast }: { draft: AurabotConfig; setDraft: DraftSetter; toast: ToastFn }) {
   const f = useField(draft, setDraft)
-  const a = draft.voice.asrApi || {}
+  const a = draft.voice.asrApi
   const ph = (sf: string, oa: string, other: string) => (a.provider === 'siliconflow' ? sf : a.provider === 'openai' ? oa : other)
   return (
     <div className="ab-grid">
@@ -64,8 +82,8 @@ export function Asr({ draft, setDraft, toast }: { draft: any; setDraft: (v: any)
           <Row key="t" label="测试" hint="先用 macOS 自带语音念一句，再交给云端识别；用这一页现在的设置，没保存也行">
             <Btn small={true} onClick={async () => {
               toast('正在念一句再识别，可能要十几秒…')
-              const r = await post('/voice/asr-provider-test', { text: '今天天气不错', voice: draft.voice })
-              toast(r.ok ? '念的是「' + r.said + '」，听成了「' + r.heard + '」（' + r.ms + ' 毫秒）' : r.message)
+              const r = await post<{ said?: string; heard?: string; ms?: number }>('/voice/asr-provider-test', { text: '今天天气不错', voice: draft.voice })
+              toast(r.ok ? '念的是「' + (r.said || '') + '」，听成了「' + (r.heard || '') + '」（' + (r.ms ?? 0) + ' 毫秒）' : r.message)
             }}>测试云端识别</Btn>
           </Row>,
         ] : null}

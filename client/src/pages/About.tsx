@@ -1,8 +1,9 @@
 import React from 'react'
+import type { PanelState } from '../types'
 import { Card } from '../components/Primitives'
 import { MODULE_REPOS, PROJECT_REPO, UPSTREAM_REPO } from '../lib/api'
 
-export function About({ st }: { st: any }) {
+export function About({ st }: { st: PanelState }) {
   const link = (label: string, href: string, button = false) => (
     <a href={href} className={button ? 'ab-link-btn' : undefined} target="_blank" rel="noreferrer">{label}</a>
   )
@@ -24,8 +25,8 @@ export function About({ st }: { st: any }) {
       <div className="ab-grid ab-g2">
         <Card title="模块来源">
           <dl className="ab-about-origin">
-            {entry('macOS 分支模块库', link(MODULE_REPOS.mac, 'https://github.com/' + MODULE_REPOS.mac))}
-            {entry('上游模块库（只读参考）', link(MODULE_REPOS.upstream, 'https://github.com/' + MODULE_REPOS.upstream))}
+            {entry('macOS 分支模块库', link(MODULE_REPOS.mac || '', 'https://github.com/' + (MODULE_REPOS.mac || '')))}
+            {entry('上游模块库（只读参考）', link(MODULE_REPOS.upstream || '', 'https://github.com/' + (MODULE_REPOS.upstream || '')))}
           </dl>
         </Card>
         <Card title="来源与许可">

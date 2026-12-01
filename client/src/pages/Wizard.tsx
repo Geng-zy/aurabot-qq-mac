@@ -1,4 +1,5 @@
 import React, { useState } from 'react'
+import type { AurabotConfig, DraftSetter, PanelState, SaveConfigFn } from '../types'
 import { notify, useField } from '../components/FormKit'
 import { Btn, Choices, Row } from '../components/Primitives'
 import { exPath, get, post } from '../lib/api'
@@ -9,10 +10,10 @@ import { OneBotFields } from './Platforms'
 const WIZ_STEPS = ['你们的 QQ 号', '接 QQ 网关', '连上机器人号', '完成']
 
 export function Wizard({ st, draft, setDraft, save, toast, reload, onClose }: {
-  st: any
-  draft: any
-  setDraft: (v: any) => void
-  save: (body?: any, immediate?: boolean) => Promise<boolean>
+  st: PanelState
+  draft: AurabotConfig
+  setDraft: DraftSetter
+  save: SaveConfigFn
   toast: ToastFn
   reload: () => void
   onClose?: () => void

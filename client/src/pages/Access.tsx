@@ -1,25 +1,55 @@
 import React, { useEffect, useState } from 'react'
+import { errMsg, type AllowListConfig, type AurabotConfig, type ChatNamesResponse, type DraftSetter, type PanelState } from '../types'
 import { exPath, get, post } from '../lib/api'
 import { cx, setPath, type ToastFn } from '../lib/format'
 import { modOn } from '../lib/navData'
 import { Btn, Card, Choices, Row, Switch } from '../components/Primitives'
 import { useField } from '../components/FormKit'
 
-export function DrawChatPermissions({ st, draft, setDraft }: { st: any; draft: any; setDraft: (v: any) => void }) {
+type ChatKind = 'private' | 'groups'
+type ProfilePermKey = keyof AurabotConfig['profilePerms']
+
+interface NoticeWorkspaceItem {
+  path: string
+  name: string
+  sessions?: number
+  approval?: boolean
+  question?: boolean
+}
+
+interface GroupRoleEntry {
+  groupId: string
+  name?: string
+  label: string
+  canManage?: boolean
+}
+
+interface CommandItem {
+  name: string
+  aliases: string[]
+  desc: string
+}
+
+const arrOf = (allow: AllowListConfig | undefined, kind: ChatKind): string[] | undefined => (
+  Array.isArray(allow?.[kind]) ? allow[kind] : undefined
+)
+
+export function DrawChatPermissions({ st, draft, setDraft }: { st: PanelState; draft: AurabotConfig; setDraft: DraftSetter }) {
   const owner = String(draft.platforms?.qq?.ownerQQ || draft.ownerQQ || '')
   const bot = String(draft.platforms?.qq?.botQQ || draft.botQQ || '')
-  const [names, setNames] = useState<Record<string, Record<string, string>>>({})
+  const [names, setNames] = useState<ChatNamesResponse>({})
   const savedAllow = st.config?.platforms?.qq?.allow || st.config?.allow
   useEffect(() => {
     let active = true
-    void get('/access/chat-names').then((result) => {
+    void get<ChatNamesResponse>('/access/chat-names').then((result) => {
       if (active && result.ok) setNames(result)
     }).catch(() => {})
     return () => { active = false }
   }, [savedAllow?.private?.join(','), savedAllow?.groups?.join(',')])
 
-  const row = (kind: string, label: string, ids: string[], fallback: string) => {
-    const selected: string[] = draft.platforms?.qq?.drawAllow?.[kind] ?? draft.drawAllow?.[kind] ?? []
+  const row = (kind: ChatKind, label: string, ids: string[], fallback: string) => {
+    const selected = arrOf(draft.platforms?.qq?.drawAllow, kind) ?? arrOf(draft.drawAllow, kind) ?? []
+    const kindNames = names[kind] || {}
     return (
       <Row label={label}>
         {ids.length ? ids.map((id) => (
@@ -28,12 +58,12 @@ export function DrawChatPermissions({ st, draft, setDraft }: { st: any; draft: a
             key={id}
             type="button"
             aria-pressed={selected.includes(id)}
-            onClick={() => setDraft((prev: any) => {
-              const current: string[] = prev.platforms?.qq?.drawAllow?.[kind] ?? prev.drawAllow?.[kind] ?? []
+            onClick={() => setDraft((prev) => {
+              const current = arrOf(prev.platforms?.qq?.drawAllow, kind) ?? arrOf(prev.drawAllow, kind) ?? []
               return setPath(prev, 'platforms.qq.drawAllow.' + kind, current.includes(id) ? current.filter((x) => x !== id) : [...current, id])
             })}
           >
-            {names[kind]?.[id] || fallback}
+            {kindNames[id] || fallback}
             <span className="n">{id}</span>
           </button>
         )) : <span className="ab-muted ab-small">暂无可选会话。</span>}
@@ -50,9 +80,9 @@ export function DrawChatPermissions({ st, draft, setDraft }: { st: any; draft: a
 }
 
 function NoticeWorkspaces({ toast }: { toast: ToastFn }) {
-  const [info, setInfo] = useState<any>(null)
+  const [info, setInfo] = useState<{ ok?: boolean; workspaces?: NoticeWorkspaceItem[] } | null>(null)
   const load = async () => {
-    try { setInfo(await get('/notice/state')) } catch { setInfo({ ok: false, workspaces: [] }) }
+    try { setInfo(await get<{ workspaces?: NoticeWorkspaceItem[] }>('/notice/state')) } catch { setInfo({ ok: false, workspaces: [] }) }
   }
   useEffect(() => { void load() }, [])
   const toggle = async (kind: string, workspace: string, value: boolean) => {
@@ -60,7 +90,7 @@ function NoticeWorkspaces({ toast }: { toast: ToastFn }) {
       const r = await post('/notice/toggle', { kind, workspace, value })
       if (r && r.ok === false) toast(r.message, 'err')
       await load()
-    } catch (e: any) { toast(e.message, 'err') }
+    } catch (e: unknown) { toast(errMsg(e), 'err') }
   }
   const list = info?.workspaces || []
   return (
@@ -68,7 +98,7 @@ function NoticeWorkspaces({ toast }: { toast: ToastFn }) {
       <div className="ab-small ab-muted ab-my-2">按工作区分开管（点了立刻生效）：</div>
       {list.length === 0
         ? <div className="ab-muted ab-small">{info ? '这个 DSH 里还没有工作区。' : '读取中…'}</div>
-        : list.map((w: any) => (
+        : list.map((w) => (
           <Row key={w.path} label={w.name} hint={w.path + (w.sessions ? ` · ${w.sessions} 个会话` : '')}>
             <div className="ab-flex ab-gap-3">
               <span className="ab-small ab-muted">授权</span>
@@ -82,7 +112,7 @@ function NoticeWorkspaces({ toast }: { toast: ToastFn }) {
   )
 }
 
-function HostToolPermissions({ draft, setDraft }: { draft: any; setDraft: (v: any) => void }) {
+function HostToolPermissions({ draft, setDraft }: { draft: AurabotConfig; setDraft: DraftSetter }) {
   const f = useField(draft, setDraft)
   return (
     <Card fold="qq-host-tools" title="本机工具与发文件">
@@ -125,15 +155,15 @@ function HostToolPermissions({ draft, setDraft }: { draft: any; setDraft: (v: an
   )
 }
 
-function ProfilePerms({ draft, setDraft }: { st: any; draft: any; setDraft: (v: any) => void }) {
-  const perms = draft.profilePerms || {}
+function ProfilePerms({ draft, setDraft }: { st?: PanelState; draft: AurabotConfig; setDraft: DraftSetter }) {
+  const perms = draft.profilePerms
   const opts = [
     { value: 'off', label: '关', desc: '谁说都不改' },
     { value: 'owner', label: '仅管理员私聊', desc: '只有你私聊让ta改才改（默认）' },
     { value: 'all', label: '所有人', desc: '白名单里的人、群里的人都能让ta改' },
   ]
   const ownerOpts = [...opts.slice(0, 2), { value: 'all', label: '管理员私聊或群聊', desc: '这一轮只有管理员发言时可用' }]
-  const row = (key: string, label: string, hint: string, options = opts) => (
+  const row = (key: ProfilePermKey, label: string, hint: string, options = opts) => (
     <Row label={label} hint={hint}>
       <Choices value={perms[key] || 'owner'} onChange={(v) => setDraft(setPath(draft, 'profilePerms.' + key, v))} options={options} />
     </Row>
@@ -150,8 +180,8 @@ function ProfilePerms({ draft, setDraft }: { st: any; draft: any; setDraft: (v: 
 }
 
 function GroupRoles() {
-  const [result, setResult] = useState<any>(null)
-  const load = () => { setResult(null); void get('/groups/roles').then(setResult) }
+  const [result, setResult] = useState<{ ok?: boolean; message?: string; list?: GroupRoleEntry[] } | null>(null)
+  const load = () => { setResult(null); void get<{ list?: GroupRoleEntry[] }>('/groups/roles').then(setResult) }
   const list = result?.list || []
   useEffect(load, [])
   return (
@@ -164,7 +194,7 @@ function GroupRoles() {
             <table className="ab-table">
               <thead><tr>{['群', 'ta的身份', '群管'].map((x) => <th key={x}>{x}</th>)}</tr></thead>
               <tbody>
-                {list.map((g: any) => (
+                {list.map((g) => (
                   <tr key={g.groupId}>
                     <td>{(g.name && g.name !== g.groupId ? g.name + ' ' : '') + '(' + g.groupId + ')'}</td>
                     <td>{g.label}</td>
@@ -180,8 +210,8 @@ function GroupRoles() {
 }
 
 function CommandList() {
-  const [list, setList] = useState<any[]>([])
-  useEffect(() => { void get('/commands').then((r) => setList(r.list || [])) }, [])
+  const [list, setList] = useState<CommandItem[]>([])
+  useEffect(() => { void get<{ list?: CommandItem[] }>('/commands').then((r) => setList(r.list || [])) }, [])
   return (
     <Card fold="qq-commands" title="QQ 命令" desc="管理员在 QQ 里（私聊或白名单群）直接发这些命令就能管ta，别人发了不算。总开关关着时也能用。">
       <div className="ab-scroll-table">
@@ -203,7 +233,7 @@ function CommandList() {
   )
 }
 
-export function Access({ st, draft, setDraft, toast }: { st: any; draft: any; setDraft: (v: any) => void; toast: ToastFn }) {
+export function Access({ st, draft, setDraft, toast }: { st: PanelState; draft: AurabotConfig; setDraft: DraftSetter; toast: ToastFn }) {
   const f = useField(draft, setDraft)
   return (
     <div className="ab-grid">

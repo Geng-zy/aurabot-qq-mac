@@ -1,6 +1,8 @@
+export type ConfirmValue = string | number | boolean
+
 export interface ConfirmOption {
   label: string
-  value: any
+  value: ConfirmValue
 }
 
 export interface ConfirmState {
@@ -12,14 +14,14 @@ export interface ConfirmState {
 }
 
 let state: ConfirmState | null = null
-let resolver: ((value: any) => void) | null = null
+let resolver: ((value: unknown) => void) | null = null
 const listeners = new Set<(state: ConfirmState | null) => void>()
 const emit = (): void => {
   for (const fn of listeners) fn(state)
 }
 
 export const AB_CONFIRM = {
-  ask(question: string, opts: Partial<ConfirmState> = {}): Promise<any> {
+  ask<T extends ConfirmValue = boolean>(question: string, opts: Partial<ConfirmState> = {}): Promise<T | false> {
     if (resolver) {
       const prev = resolver
       resolver = null
@@ -33,8 +35,8 @@ export const AB_CONFIRM = {
       options: opts.options || null,
     }
     emit()
-    const { promise, resolve } = Promise.withResolvers<any>()
-    resolver = resolve
+    const { promise, resolve } = Promise.withResolvers<T | false>()
+    resolver = resolve as (value: unknown) => void
     return promise
   },
   answer(value: unknown): void {
@@ -52,5 +54,5 @@ export const AB_CONFIRM = {
 }
 
 export function useConfirm() {
-  return { ask: (question: string, opts?: Partial<ConfirmState>) => AB_CONFIRM.ask(question, opts), node: null }
+  return { ask: <T extends ConfirmValue = boolean>(question: string, opts?: Partial<ConfirmState>) => AB_CONFIRM.ask<T>(question, opts), node: null }
 }

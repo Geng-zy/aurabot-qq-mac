@@ -1,4 +1,5 @@
 import type React from 'react'
+import type { TabPageProps } from '../types'
 import { About } from '../pages/About'
 import { Access } from '../pages/Access'
 import { Asr } from '../pages/Asr'
@@ -26,7 +27,7 @@ import { Song } from '../pages/Song'
 import { Stickers } from '../pages/Stickers'
 import { Voice } from '../pages/Voice'
 
-export const TAB_CONTENT: Record<string, React.ComponentType<any>> = {
+export const TAB_CONTENT: Record<string, React.ComponentType<TabPageProps>> = {
   overview: Overview,
   now: MindNow,
   mood: Mood,

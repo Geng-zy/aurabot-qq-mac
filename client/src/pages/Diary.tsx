@@ -1,16 +1,21 @@
 import React, { Fragment, useEffect, useRef, useState } from 'react'
-import { get, post } from '../lib/api'
+import { errMsg, get, post } from '../lib/api'
 import { useConfirm } from '../lib/confirmBus'
 import { AUDIENCE_LABEL, AUDIENCE_OPTIONS, SOCIAL_KIND, setPath, timeAgo, type ToastFn } from '../lib/format'
 import { modOn } from '../lib/navData'
+import type {
+  AurabotConfig, DiaryArchiveResponse, DiaryFriendItem, DiaryFriendsResponse,
+  DiaryHistoryResponse, DiaryPreviewResponse, DraftSetter, GoFn, PanelState,
+  QzoneSocialStateResponse,
+} from '../types'
 import { Btn, Card, Row, Select } from '../components/Primitives'
 import { Empty, ErrorBlock, ModOff, Skeleton } from '../components/StateViews'
 import { notify, useField } from '../components/FormKit'
 
-function QzoneSocial({ draft, setDraft, toast }: { draft: any; setDraft: (v: any) => void; toast: ToastFn }) {
+function QzoneSocial({ draft, setDraft, toast }: { draft: AurabotConfig; setDraft: DraftSetter; toast: ToastFn }) {
   const f = useField(draft, setDraft)
-  const [s, setS] = useState<any>(null)
-  const load = () => get('/qzone/social/state').then(setS)
+  const [s, setS] = useState<QzoneSocialStateResponse | null>(null)
+  const load = () => get<QzoneSocialStateResponse>('/qzone/social/state').then(setS)
   useEffect(() => { void load() }, [])
   return (
     <Card fold="diary-social" title="空间互动" right={f.sw('qzoneSocial.enabled')} desc="她醒着、空闲时会定期检查自己说说下的新评论，并决定是否回复。她想逛好友空间时，也会按设置点赞或评论。">
@@ -22,14 +27,14 @@ function QzoneSocial({ draft, setDraft, toast }: { draft: any; setDraft: (v: any
       <Row label="每天最多评论" hint="点赞不算">{f.range('qzoneSocial.maxPerDay', 0, 30, 1, (v) => v + ' 条')}</Row>
       <div className="ab-flex ab-mt-3">
         <span className="ab-muted ab-small">
-          {s ? '今天评论了 ' + s.count + ' 条' + (s.lastReplyCheck ? '，上次检查新评论 ' + timeAgo(s.lastReplyCheck) : '') + (s.lastRun ? '，上次逛空间 ' + timeAgo(s.lastRun) : '') : ''}
+          {s ? '今天评论了 ' + (s.count ?? 0) + ' 条' + (s.lastReplyCheck ? '，上次检查新评论 ' + timeAgo(s.lastReplyCheck) : '') + (s.lastRun ? '，上次逛空间 ' + timeAgo(s.lastRun) : '') : ''}
         </span>
         <div className="ab-spacer" />
         <Btn small={true} onClick={async () => { toast('ta去逛空间了…'); const r = await post('/qzone/social/run'); notify(toast, r); void load() }}>现在逛一次</Btn>
       </div>
       {s && s.history && s.history.length ? (
         <div className="ab-list ab-mt-3">
-          {s.history.map((x: any, i: number) => (
+          {s.history.map((x, i) => (
             <div key={i} className="ab-li">
               <div className="meta">{timeAgo(x.at)}<br />{SOCIAL_KIND[x.kind] || x.kind}</div>
               <div className="body"><b>{x.who}</b>{x.post ? <span className="ab-muted">{' 的「' + x.post + '」'}</span> : null}{x.text ? <div>{x.text}</div> : null}</div>
@@ -41,10 +46,10 @@ function QzoneSocial({ draft, setDraft, toast }: { draft: any; setDraft: (v: any
   )
 }
 
-function DiaryAudience({ draft, setDraft, toast }: { draft: any; setDraft: (v: any) => void; toast: ToastFn }) {
+function DiaryAudience({ draft, setDraft, toast }: { draft: AurabotConfig; setDraft: DraftSetter; toast: ToastFn }) {
   const mode = draft.diary.visibility
   const partial = mode === 'selected' || mode === 'excluded'
-  const [friends, setFriends] = useState<any[] | null>(null)
+  const [friends, setFriends] = useState<DiaryFriendItem[] | null>(null)
   const [query, setQuery] = useState('')
   const qqText = draft.diary.audienceQQs || ''
   const selected = Array.from(new Set(String(qqText).split(/[\s,，;；]+/).filter(Boolean)))
@@ -59,7 +64,7 @@ function DiaryAudience({ draft, setDraft, toast }: { draft: any; setDraft: (v: a
         <div className="ab-mt-3">
           <div className="ab-flex ab-gap-2 ab-mb-2">
             <Btn small={true} kind="ghost" onClick={async () => {
-              try { const r = await get('/diary/friends'); if (!r.ok) { toast(r.message || '读取好友失败'); return } setFriends(r.friends) } catch (e: any) { toast(e.message) }
+              try { const r = await get<DiaryFriendsResponse>('/diary/friends'); if (!r.ok) { toast(r.message || '读取好友失败'); return } setFriends(r.friends || []) } catch (e: unknown) { toast(errMsg(e)) }
             }}>从好友列表选择</Btn>
             <span className="ab-muted ab-small">{'已选 ' + selected.length + ' 人，只对之后发的说说生效'}</span>
           </div>
@@ -67,7 +72,7 @@ function DiaryAudience({ draft, setDraft, toast }: { draft: any; setDraft: (v: a
             <div className="ab-mb-2">
               <input className="ab-input" placeholder="搜索昵称或 QQ 号" value={query} onChange={(e) => setQuery(e.target.value)} />
               <div className="ab-scroll-sm ab-mt-2">
-                {friends.filter((f) => (f.name + f.qq).toLowerCase().includes(query.toLowerCase())).map((f) => (
+                {friends.filter((f) => ((f.name || '') + f.qq).toLowerCase().includes(query.toLowerCase())).map((f) => (
                   <label key={f.qq} className="ab-checkrow">
                     <input type="checkbox" checked={selected.includes(f.qq)} onChange={() => toggle(f.qq)} />
                     {' ' + (f.name || '（无备注）') + '（' + f.qq + '）'}
@@ -84,9 +89,9 @@ function DiaryAudience({ draft, setDraft, toast }: { draft: any; setDraft: (v: a
   )
 }
 
-function DiaryMedia({ st, draft, setDraft, toast }: { st: any; draft: any; setDraft: (v: any) => void; toast: ToastFn }) {
+function DiaryMedia({ st, draft, setDraft, toast }: { st: PanelState; draft: AurabotConfig; setDraft: DraftSetter; toast: ToastFn }) {
   const f = useField(draft, setDraft)
-  const [preview, setPreview] = useState<any>(null)
+  const [preview, setPreview] = useState<DiaryPreviewResponse | null>(null)
   const [busy, setBusy] = useState(false)
   const request = useRef(0)
   const unsaved = JSON.stringify(draft.diary) !== JSON.stringify(st.config.diary)
@@ -97,7 +102,7 @@ function DiaryMedia({ st, draft, setDraft, toast }: { st: any; draft: any; setDr
     setBusy(true)
     setPreview(null)
     try {
-      const result = await post('/diary/preview', {})
+      const result = await post<DiaryPreviewResponse>('/diary/preview', {})
       if (id !== request.current) return
       if (!result.ok) { toast(result.message || '预览没有生成'); return }
       setPreview(result)
@@ -119,31 +124,31 @@ function DiaryMedia({ st, draft, setDraft, toast }: { st: any; draft: any; setDr
       <Btn kind="ghost" disabled={busy || unsaved} onClick={generate}>{busy ? '正在生成预览…' : '生成预览（不发布）'}</Btn>
       {preview ? (
         <div className="ab-note ab-mt-3">
-          <div className="ab-small ab-muted">{'预览 · ' + preview.label + ' · 尚未发布'}</div>
+          <div className="ab-small ab-muted">{'预览 · ' + (preview.label || '') + ' · 尚未发布'}</div>
           <div className="ab-pre-wrap ab-my-2">{preview.text}</div>
           <div className="ab-diary-figs">
-            {(preview.media || []).map((image: any) => (
+            {(preview.media || []).map((image) => (
               <figure key={image.id} className="ab-diary-fig">
                 <img className="ab-diary-img" src={image.src} alt={image.caption || '日记配图'} />
                 <figcaption className="ab-small ab-muted ab-mt-1">
-                  {image.kind === 'browsing' || image.sourceKind === 'browsing' ? image.platform + ' · ' + image.title : image.kind === 'local' ? '管理员指定图库 · ' + image.caption : '表情包 · ' + image.caption}
+                  {image.kind === 'browsing' || image.sourceKind === 'browsing' ? (image.platform || '') + ' · ' + (image.title || '') : image.kind === 'local' ? '管理员指定图库 · ' + (image.caption || '') : '表情包 · ' + (image.caption || '')}
                 </figcaption>
               </figure>
             ))}
           </div>
-          {(preview.warnings || []).map((warning: string, i: number) => <div key={i} className="ab-small ab-warn-text">{warning}</div>)}
+          {(preview.warnings || []).map((warning, i) => <div key={i} className="ab-small ab-warn-text">{warning}</div>)}
         </div>
       ) : null}
     </Card>
   )
 }
 
-function DiaryArchive({ st, draft, setDraft, toast }: { st: any; draft: any; setDraft: (v: any) => void; toast: ToastFn }) {
+function DiaryArchive({ st, draft, setDraft, toast }: { st: PanelState; draft: AurabotConfig; setDraft: DraftSetter; toast: ToastFn }) {
   const f = useField(draft, setDraft)
-  const [status, setStatus] = useState<any>(null)
+  const [status, setStatus] = useState<DiaryArchiveResponse | null>(null)
   const [busy, setBusy] = useState(false)
   const unsaved = JSON.stringify(draft.diary.archive) !== JSON.stringify(st.config.diary.archive)
-  const load = () => get('/diary/archive').then(setStatus)
+  const load = () => get<DiaryArchiveResponse>('/diary/archive').then(setStatus)
   useEffect(() => {
     void load()
     const timer = setInterval(load, 15_000)
@@ -152,7 +157,7 @@ function DiaryArchive({ st, draft, setDraft, toast }: { st: any; draft: any; set
   return (
     <Card fold="diary-archive" title="按日期归档浏览图" right={f.sw('diary.archive.enabled')} desc="默认关闭。每五分钟把已有的公开浏览配图保存一份，按浏览日期放入 20261031 这样的文件夹。不截取桌面或聊天。">
       <Row label="归档文件夹" hint="管理员主动指定的输出目录，留空不保存；每张图附来源说明文件">{f.text('diary.archive.folder', { placeholder: '请填写完整路径' })}</Row>
-      <div className="ab-small ab-muted ab-my-2">{status ? '已归档 ' + status.count + ' 张' + (status.lastAt ? ' · 最近收集 ' + new Date(status.lastAt).toLocaleString() : '') : '正在读取归档状态…'}</div>
+      <div className="ab-small ab-muted ab-my-2">{status ? '已归档 ' + (status.count ?? 0) + ' 张' + (status.lastAt ? ' · 最近收集 ' + new Date(status.lastAt).toLocaleString() : '') : '正在读取归档状态…'}</div>
       {status?.error ? <div className="ab-small ab-warn-text">{status.error}</div> : null}
       <Btn kind="ghost" disabled={busy || unsaved || !draft.diary.archive?.enabled || !draft.diary.archive?.folder} onClick={async () => {
         setBusy(true)
@@ -164,14 +169,14 @@ function DiaryArchive({ st, draft, setDraft, toast }: { st: any; draft: any; set
   )
 }
 
-export function Diary({ st, draft, setDraft, toast, go }: { st: any; draft: any; setDraft: (v: any) => void; toast: ToastFn; go?: (tab: string) => void }) {
+export function Diary({ st, draft, setDraft, toast, go }: { st: PanelState; draft: AurabotConfig; setDraft: DraftSetter; toast: ToastFn; go?: GoFn }) {
   const f = useField(draft, setDraft)
-  const [data, setData] = useState<any>(null)
+  const [data, setData] = useState<(DiaryHistoryResponse & { ok?: boolean }) | null>(null)
   const [loadErr, setLoadErr] = useState('')
   const on = modOn(st, 'diary')
-  const load = () => (on ? get('/diary/history').then((r) => {
+  const load = () => (on ? get<DiaryHistoryResponse>('/diary/history').then((r) => {
     if (r && r.ok !== false) { setData(r); setLoadErr(''); if (r.warning) toast(r.warning) } else { setData(null); setLoadErr(r?.message || '读不到日记状态') }
-  }).catch((e) => setLoadErr('连不上插件：' + e.message)) : Promise.resolve())
+  }).catch((e: unknown) => setLoadErr('连不上插件：' + errMsg(e))) : Promise.resolve())
   useEffect(() => { void load() }, [on])
   const confirm = useConfirm()
   const socialOn = modOn(st, 'qzone-social')
@@ -202,10 +207,10 @@ export function Diary({ st, draft, setDraft, toast, go }: { st: any; draft: any;
             <Btn small={true} kind="primary" onClick={async () => {
               toast('ta在写了…')
               try {
-                const r = await post('/diary/run', {})
+                const r = await post<{ dryRun?: boolean; warnings?: string[] }>('/diary/run', {})
                 const message = r.dryRun ? '写好了（试运行，没真发）' : '发出去了'
                 toast(r.ok ? [message, ...(r.warnings || [])].join('；') : r.message)
-              } catch (e: any) { toast(e.message) }
+              } catch (e: unknown) { toast(errMsg(e)) }
               finally { await load() }
             }}>现在写一篇</Btn>
             <Btn small={true} onClick={async () => { const r = await post('/diary/run', { visibility: 'self' }); toast(r.message || (r.ok ? '已写入日记' : '日记生成失败')); await load() }}>写一篇仅自己可见的日记</Btn>
@@ -220,18 +225,18 @@ export function Diary({ st, draft, setDraft, toast, go }: { st: any; draft: any;
           : !data.items || data.items.length === 0 ? <Empty icon="📔" title="还没写过日记" text="到了设定的时段、她又正好有空有动力时会自己写一条；也可以现在让她写一篇试试。" />
           : (
             <div className="ab-list">
-              {data.items.map((d: any, i: number) => (
+              {data.items.map((d, i) => (
                 <div key={i} className="ab-li">
-                  <div className="meta">{new Date(d.at).toLocaleString()}<br />{d.deletedAt ? '已从空间删除' : d.dryRun ? '试运行' : d.ok ? (AUDIENCE_LABEL[d.visibility] || '已发布') : '失败'}</div>
+                  <div className="meta">{new Date(d.at).toLocaleString()}<br />{d.deletedAt ? '已从空间删除' : d.dryRun ? '试运行' : d.ok ? (AUDIENCE_LABEL[d.visibility || ''] || '已发布') : '失败'}</div>
                   <div className="body">
                     {d.text}
-                    {(d.warnings || []).map((warning: string, index: number) => <div key={index} className="ab-small ab-warn-text">{warning}</div>)}
+                    {(d.warnings || []).map((warning, index) => <div key={index} className="ab-small ab-warn-text">{warning}</div>)}
                     {d.error ? <div className="ab-small ab-err-text">{d.error}</div> : null}
                   </div>
                   {d.tid && !d.deletedAt ? (
                     <Btn small={true} kind="ghost" onClick={async () => {
                       if (!(await confirm.ask('从 QQ 空间删除这条说说？', { confirmLabel: '删除' }))) return
-                      try { const r = await post('/qzone/delete', { tid: d.tid }); toast(r.message) } catch (e: any) { toast(e.message) }
+                      try { const r = await post('/qzone/delete', { tid: d.tid }); toast(r.message) } catch (e: unknown) { toast(errMsg(e)) }
                       finally { await load() }
                     }}>从空间删除</Btn>
                   ) : null}

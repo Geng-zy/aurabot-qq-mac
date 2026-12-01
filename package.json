@@ -19,7 +19,7 @@
     "mind:replay": "node scripts/replay-mind.js",
     "mind:privacy": "node scripts/replay-privacy.js",
     "check": "node scripts/check-syntax.mjs",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.client.json --noEmit",
     "lint": "oxlint src client/src scripts",
     "build:client": "node scripts/build-client.mjs",
     "inventory": "node scripts/repo-inventory.mjs --write",

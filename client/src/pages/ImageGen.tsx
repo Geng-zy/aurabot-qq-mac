@@ -1,27 +1,32 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { API, get, post } from '../lib/api'
+import { API, errMsg, get, post } from '../lib/api'
 import { AB_CONFIRM } from '../lib/confirmBus'
 import { setPath, timeAgo, type ToastFn } from '../lib/format'
+import type {
+  AurabotConfig, DraftSetter, ImageAppearanceResponse, ImageCodexStatusResponse,
+  ImageGalleryItem, ImageGalleryResponse, ImageGenFallbackItem, ImageLastError,
+  ImageLocalStatusResponse, ImageStatusResponse,
+} from '../types'
 import { Btn, Card, Row, Seg, Select } from '../components/Primitives'
 import { Empty, ErrorBlock } from '../components/StateViews'
 import { ModelPicker, notify, secretPlaceholder, useField } from '../components/FormKit'
 
-function BuiltinLocalImage({ draft, setDraft, toast }: { draft: any; setDraft: (v: any) => void; toast: ToastFn }) {
+function BuiltinLocalImage({ draft, setDraft, toast }: { draft: AurabotConfig; setDraft: DraftSetter; toast: ToastFn }) {
   const f = useField(draft, setDraft)
-  const [status, setStatus] = useState<any>(null)
+  const [status, setStatus] = useState<ImageLocalStatusResponse | null>(null)
   const [busy, setBusy] = useState('')
   const [preview, setPreview] = useState('')
   const [notice, setNotice] = useState('')
   useEffect(() => {
     let live = true
     let timer: ReturnType<typeof setTimeout> | undefined
-    let active = busy === 'install' || status?.running || status?.pending > 0
+    let active = busy === 'install' || Boolean(status?.running) || (status?.pending ?? 0) > 0
     const poll = async () => {
-      const next = await get('/image/local/status')
+      const next = await get<ImageLocalStatusResponse>('/image/local/status')
       if (!live) return
       if (typeof next.supported === 'boolean') {
         setStatus(next)
-        active = next.running || next.pending > 0
+        active = Boolean(next.running) || (next.pending ?? 0) > 0
       } else if (!active) setStatus(next)
       if (active) timer = setTimeout(poll, 1500)
     }
@@ -31,14 +36,14 @@ function BuiltinLocalImage({ draft, setDraft, toast }: { draft: any; setDraft: (
   const act = async (action: string) => {
     setNotice('')
     setBusy(action)
-    const result = await post('/image/local/' + action)
+    const result = await post<ImageLocalStatusResponse>('/image/local/' + action)
     if (action === 'install' && result.running) setStatus(result)
     setBusy('')
     if (result.image) setPreview(result.image)
     if (result.message) { setNotice(result.message); notify(toast, result) }
   }
   const download = status?.remainingBytes ? `约 ${(status.remainingBytes / 1024 ** 3).toFixed(1)} GiB 权重` : ''
-  const label = status?.running ? status.step : !status ? '正在检查…' : status.supported === false ? '此设备不支持' : status.ready ? '已就绪' : status.supported ? '尚未部署' : '状态读取失败'
+  const label = status?.running ? (status.step || '') : !status ? '正在检查…' : status.supported === false ? '此设备不支持' : status.ready ? '已就绪' : status.supported ? '尚未部署' : '状态读取失败'
   return (
     <div className="ab-grid ab-gap-0">
       <Row label="本地模型" hint="Apple 芯片 · macOS 26 或更新版本 · 建议至少 16 GB 内存">
@@ -48,45 +53,45 @@ function BuiltinLocalImage({ draft, setDraft, toast }: { draft: any; setDraft: (
       <Row label="部署状态">
         <span role="status">{label}</span>
         {status?.reusedModel || status?.reusedPython ? <span className="ab-muted ab-small">{status.reusedModel && status.reusedPython ? '复用已有模型和环境' : status.reusedModel ? '复用已有模型' : '复用已有环境'}</span> : null}
-        {download && !status.running ? <span className="ab-muted ab-small">{'待下载 ' + download}</span> : null}
+        {download && !status?.running ? <span className="ab-muted ab-small">{'待下载 ' + download}</span> : null}
       </Row>
       <Row label="运行环境" hint="已有文件会复用。新环境装在 ~/Aurabot/imagegen，安装后可离线生成。">
         <Btn
           small={true}
           kind={status?.ready ? undefined : 'primary'}
-          disabled={!status?.supported || status.running || status.pending > 0 || Boolean(busy)}
+          disabled={!status?.supported || Boolean(status.running) || (status.pending ?? 0) > 0 || Boolean(busy)}
           onClick={async () => {
-            if (status.ready || (await AB_CONFIRM.ask(download ? '下载 ' + download + ' 并安装依赖？' : '安装缺少的依赖？', { hint: '继续表示你已查看并同意模型许可。', confirmLabel: '安装' }))) {
+            if (status?.ready || (await AB_CONFIRM.ask(download ? '下载 ' + download + ' 并安装依赖？' : '安装缺少的依赖？', { hint: '继续表示你已查看并同意模型许可。', confirmLabel: '安装' }))) {
               await act('install')
             }
           }}
         >
           {status?.running || busy === 'install' ? '正在部署…' : status?.ready ? '检查与修复' : '一键部署'}
         </Btn>
-        <Btn small={true} disabled={!status?.ready || status.running || status.pending > 0 || Boolean(busy)} onClick={() => act('test')}>
+        <Btn small={true} disabled={!status?.ready || Boolean(status.running) || (status.pending ?? 0) > 0 || Boolean(busy)} onClick={() => act('test')}>
           {busy === 'test' ? '正在试画…' : '试画一张'}
         </Btn>
       </Row>
-      {(notice || status?.message) && !status?.running ? <p className="ab-small" role="status">{notice || status.message}</p> : null}
+      {(notice || status?.message) && !status?.running ? <p className="ab-small" role="status">{notice || status?.message}</p> : null}
       {preview ? <img className="ab-img-preview ab-my-2" src={'data:image/png;base64,' + preview} alt="本地生图试画结果" /> : null}
       <Row label="生成步数" hint="步数越多，生成越慢。保存后应用到聊天里的新任务。">{f.num('imageGen.localSteps', { min: 4, max: 50 })}</Row>
     </div>
   )
 }
 
-function CodexSub({ draft, setDraft, toast }: { draft: any; setDraft: (v: any) => void; toast: ToastFn }) {
+function CodexSub({ draft, setDraft, toast }: { draft: AurabotConfig; setDraft: DraftSetter; toast: ToastFn }) {
   const f = useField(draft, setDraft)
-  const [status, setStatus] = useState<any>(null)
+  const [status, setStatus] = useState<ImageCodexStatusResponse | null>(null)
   const [waiting, setWaiting] = useState<{ url: string; needPaste?: boolean } | null>(null)
   const [input, setInput] = useState('')
   const [busy, setBusy] = useState(false)
-  const refresh = () => get('/image/codex/status').then(setStatus).catch(() => setStatus({ loggedIn: false }))
+  const refresh = () => get<ImageCodexStatusResponse>('/image/codex/status').then(setStatus).catch(() => setStatus({ loggedIn: false }))
   useEffect(() => { void refresh() }, [])
   useEffect(() => {
     if (!waiting) return undefined
     let active = true
     const timer = setInterval(async () => {
-      const r = await get('/image/codex/login/status').catch(() => null)
+      const r = await get<ImageCodexStatusResponse>('/image/codex/login/status').catch(() => null)
       if (!active || !r) return
       if (r.state === 'done' || r.state === 'error') {
         clearInterval(timer); setWaiting(null); setInput(''); void refresh()
@@ -97,18 +102,18 @@ function CodexSub({ draft, setDraft, toast }: { draft: any; setDraft: (v: any) =
   }, [Boolean(waiting)])
   const act = (path: string, body: Record<string, unknown> = {}) => async () => {
     setBusy(true)
-    const r = await post(path, body).catch(() => ({ ok: false, message: '请求失败' }))
+    const r = await post<ImageCodexStatusResponse>(path, body).catch(() => ({ ok: false, message: '请求失败', url: undefined, needPaste: undefined }))
     setBusy(false)
     if (!r.ok) { toast(r.message || '操作失败'); return }
     setInput('')
-    if (path.endsWith('/login')) setWaiting({ url: r.url, needPaste: r.needPaste })
+    if (path.endsWith('/login')) setWaiting({ url: r.url || '', needPaste: r.needPaste })
     else { setWaiting(null); void refresh(); toast(path.endsWith('/logout') ? '已退出 ChatGPT' : path.endsWith('/cancel') ? '已取消登录' : '登录成功') }
   }
   return (
     <div>
       <div className="ab-note ab-my-2">实验性订阅接法：使用非公开图片端点，可用性和额度由账号、工作区及服务端决定。登录信息仅存本机。</div>
       <Row label="ChatGPT 账号">
-        <span className="ab-small">{status === null ? '读取登录状态…' : status.loggedIn ? '已登录：' + (status.email || status.accountId) : '尚未登录'}</span>
+        <span className="ab-small">{status === null ? '读取登录状态…' : status.loggedIn ? '已登录：' + (status.email || status.accountId || '') : '尚未登录'}</span>
         <Btn small={true} onClick={act('/image/codex/login')} disabled={busy || Boolean(waiting)}>登录 ChatGPT</Btn>
         {status?.loggedIn ? <Btn small={true} onClick={act('/image/codex/logout')} disabled={busy}>退出</Btn> : null}
       </Row>
@@ -133,16 +138,17 @@ function CodexSub({ draft, setDraft, toast }: { draft: any; setDraft: (v: any) =
   )
 }
 
-function ImageFallbacks({ draft, setDraft }: { draft: any; setDraft: (v: any) => void }) {
+function ImageFallbacks({ draft, setDraft }: { draft: AurabotConfig; setDraft: DraftSetter }) {
   const f = useField(draft, setDraft)
-  const rows: any[] = draft.imageGen.fallbacks || []
-  const write = (list: any[]) => setDraft(setPath(draft, 'imageGen.fallbacks', list))
+  const rows: ImageGenFallbackItem[] = draft.imageGen.fallbacks || []
+  const write = (list: ImageGenFallbackItem[]) => setDraft(setPath(draft, 'imageGen.fallbacks', list))
   const move = (index: number, delta: number) => {
     const list = [...rows]
     const target = index + delta
-    if (target < 0 || target >= list.length) return
     const entry = list[index]
-    list[index] = list[target]
+    const swap = list[target]
+    if (!entry || !swap) return
+    list[index] = swap
     list[target] = entry
     write(list)
   }
@@ -150,9 +156,12 @@ function ImageFallbacks({ draft, setDraft }: { draft: any; setDraft: (v: any) =>
     <Card fold="image-fallbacks" title="备用生图服务" right={f.sw('imageGen.fallbackEnabled')} desc="主服务不可用时按顺序尝试。提示词和参考图会发给尝试的备用服务。试运行会实际生成图片并存入画作库。">
       {rows.map((item, index) => {
         const codex = item.provider === 'codex'
-        const set = (key: string, value: unknown) => write(rows.map((row, i) => (i === index ? { ...row, [key]: value } : row)))
-        const input = (key: string, props: Record<string, any> = {}) => (
-          <input className="ab-input wide" value={item[key] ?? ''} onChange={(e) => set(key, e.target.value)} {...props} />
+        const set = <K extends keyof ImageGenFallbackItem>(key: K, value: ImageGenFallbackItem[K]) => (
+          write(rows.map((row, i) => (i === index ? { ...row, [key]: value } : row)))
+        )
+        const fieldValue = (key: 'baseUrl' | 'model' | 'apiKey') => String(item[key] ?? '')
+        const input = (key: 'baseUrl' | 'model' | 'apiKey', props: React.InputHTMLAttributes<HTMLInputElement> = {}) => (
+          <input className="ab-input wide" value={fieldValue(key)} onChange={(e) => set(key, e.target.value)} {...props} />
         )
         return (
           <fieldset key={item.id} className="ab-card ab-fieldset ab-mb-2">
@@ -190,19 +199,19 @@ function ImageFallbacks({ draft, setDraft }: { draft: any; setDraft: (v: any) =>
   )
 }
 
-function AppearanceCard({ draft, toast }: { draft: any; toast: ToastFn }) {
-  const [d, setD] = useState<any>(null)
+function AppearanceCard({ draft, toast }: { draft: AurabotConfig; toast: ToastFn }) {
+  const [d, setD] = useState<(ImageAppearanceResponse & { ok?: boolean }) | null>(null)
   const [busy, setBusy] = useState('')
   const [desc, setDesc] = useState<string | null>(null)
   const fileRef = useRef<HTMLInputElement | null>(null)
-  const load = () => get('/image/appearance').then((r) => { setD(r); setDesc(null) }).catch(() => setD({ ok: false, list: [] }))
+  const load = () => get<ImageAppearanceResponse>('/image/appearance').then((r) => { setD(r); setDesc(null) }).catch(() => setD({ ok: false, list: [] }))
   useEffect(() => { void load() }, [])
   const upload = async (files: FileList | null) => {
     setBusy('upload')
     let n = 0
     try {
       for (const file of Array.from(files || [])) {
-        const r = await fetch(API + '/image/appearance/upload', { method: 'POST', body: file }).then((x) => x.json()).catch((e) => ({ ok: false, message: e.message }))
+        const r = await fetch(API + '/image/appearance/upload', { method: 'POST', body: file }).then((x) => x.json() as Promise<{ ok?: boolean; message?: string }>).catch((e: unknown) => ({ ok: false, message: errMsg(e) }))
         if (r && r.ok) n++
         else toast((file.name || '图片') + '：' + ((r && r.message) || '没导入成功'), 'err')
       }
@@ -234,7 +243,7 @@ function AppearanceCard({ draft, toast }: { draft: any; toast: ToastFn }) {
         : !list.length ? <Empty icon="🪞" text="还没导入。导入以后，让她发自拍、画她自己时就会照着画。" />
         : (
           <div className="ab-shots">
-            {list.map((it: any) => {
+            {list.map((it) => {
               const src = API + '/image/appearance/image?file=' + encodeURIComponent(it.file)
               return (
                 <div key={it.file} className="ab-shot">
@@ -262,7 +271,7 @@ function AppearanceCard({ draft, toast }: { draft: any; toast: ToastFn }) {
   )
 }
 
-function PaintCell({ it, onDelete }: { it: any; onDelete: () => void }) {
+function PaintCell({ it, onDelete }: { it: ImageGalleryItem; onDelete: () => void }) {
   const src = API + '/image/gallery/image?file=' + encodeURIComponent(it.file)
   const cap = it.prompt ? '「' + it.prompt + '」' : '画作'
   const when = it.at ? timeAgo(it.at) : ''
@@ -275,12 +284,12 @@ function PaintCell({ it, onDelete }: { it: any; onDelete: () => void }) {
   )
 }
 
-export function PaintGallery({ draft, setDraft, toast }: { draft: any; setDraft: (v: any) => void; toast: ToastFn }) {
+export function PaintGallery({ draft, setDraft, toast }: { draft: AurabotConfig; setDraft: DraftSetter; toast: ToastFn }) {
   const f = useField(draft, setDraft)
   const shown = Math.min(50, Math.max(1, Number(draft.imageGen && draft.imageGen.galleryShown) || 20))
-  const [data, setData] = useState<any>(null)
+  const [data, setData] = useState<ImageGalleryResponse | null>(null)
   const load = async () => {
-    const r = await get('/image/gallery?limit=' + shown).catch(() => null)
+    const r = await get<ImageGalleryResponse>('/image/gallery?limit=' + shown).catch(() => null)
     setData(r && r.ok ? r : { items: [], total: 0, dir: '' })
   }
   useEffect(() => { void load() }, [shown])
@@ -290,10 +299,11 @@ export function PaintGallery({ draft, setDraft, toast }: { draft: any; setDraft:
     notify(toast, r, '删掉了')
     void load()
   }
+  const galleryItems = data?.items || []
   return (
     <Card
       fold="image-library"
-      title={'她的画作' + (data ? '（显示最近 ' + data.items.length + ' 张 / 共 ' + data.total + ' 张）' : '')}
+      title={'她的画作' + (data ? '（显示最近 ' + galleryItems.length + ' 张 / 共 ' + (data.total ?? 0) + ' 张）' : '')}
       desc="ta画过的图都存在本机（不会自动删），这里只是面板里显示多少张。想看全部或者清理，点「打开文件夹」。"
       right={(
         <div className="ab-flex">
@@ -308,21 +318,21 @@ export function PaintGallery({ draft, setDraft, toast }: { draft: any; setDraft:
       </Row>
       {data && data.dir ? <div className="ab-muted ab-small ab-mt-1 ab-mb-2 ab-pre-wrap">{'存图目录：' + data.dir}</div> : null}
       {!data ? <Empty icon="⏳" text="加载中…" />
-        : data.items.length === 0 ? <Empty icon="🎨" text="ta还没画过图。在聊天里说「画一张……」，画好的图会出现在这里。" />
-        : <div className="ab-shots">{data.items.map((it: any) => <PaintCell key={it.file} it={it} onDelete={() => del(it.file)} />)}</div>}
+        : galleryItems.length === 0 ? <Empty icon="🎨" text="ta还没画过图。在聊天里说「画一张……」，画好的图会出现在这里。" />
+        : <div className="ab-shots">{galleryItems.map((it) => <PaintCell key={it.file} it={it} onDelete={() => del(it.file)} />)}</div>}
     </Card>
   )
 }
 
-export function ImageGen({ draft, setDraft, toast }: { draft: any; setDraft: (v: any) => void; toast: ToastFn }) {
+export function ImageGen({ draft, setDraft, toast }: { draft: AurabotConfig; setDraft: DraftSetter; toast: ToastFn }) {
   const f = useField(draft, setDraft)
-  const [imageTest, setImageTest] = useState<any>(null)
+  const [imageTest, setImageTest] = useState<{ ok?: boolean; image?: string; message?: string } | null>(null)
   const [testingImage, setTestingImage] = useState(false)
-  const [lastImageError, setLastImageError] = useState<any>(null)
+  const [lastImageError, setLastImageError] = useState<ImageLastError | null>(null)
   const [statusErr, setStatusErr] = useState('')
-  const loadStatus = () => get('/image/status').then((r) => {
+  const loadStatus = () => get<ImageStatusResponse>('/image/status').then((r) => {
     if (r && r.ok !== false) { setLastImageError(r.lastError || null); setStatusErr('') } else setStatusErr(r?.message || '读不到生图状态')
-  }).catch((e) => setStatusErr('连不上插件：' + e.message))
+  }).catch((e: unknown) => setStatusErr('连不上插件：' + errMsg(e)))
   useEffect(() => { void loadStatus() }, [])
   const testImage = async () => {
     if (!(await AB_CONFIRM.ask('画一张测试图？', { hint: '会先保存当前生图设置，再调用当前服务画一张，可能消耗额度。', confirmLabel: '继续' }))) return
@@ -330,9 +340,9 @@ export function ImageGen({ draft, setDraft, toast }: { draft: any; setDraft: (v:
     try {
       const saved = await post('/save', { imageGen: draft.imageGen })
       if (!saved.ok) { setImageTest({ ok: false, message: saved.message || '保存生图设置失败' }); return }
-      const r = await post('/image/test')
+      const r = await post<{ image?: string }>('/image/test')
       setImageTest(r.ok ? { ok: true, image: r.image, message: r.message } : { ok: false, message: r.message || '试画失败' })
-    } catch (e: any) { setImageTest({ ok: false, message: e.message }) } finally { setTestingImage(false) }
+    } catch (e: unknown) { setImageTest({ ok: false, message: errMsg(e) }) } finally { setTestingImage(false) }
   }
   const c = draft.imageGen
   const custom = c.custom || {}
@@ -349,8 +359,8 @@ export function ImageGen({ draft, setDraft, toast }: { draft: any; setDraft: (v:
   const isComfy = c.provider === 'comfyui'
   const isPost = custom.method === 'POST'
   const params: Array<{ key: string; value: string }> = Array.isArray(custom.params) ? custom.params : []
-  const setParams = (next: any[]) => setDraft(setPath(draft, 'imageGen.custom.params', next))
-  const setP = (i: number, k: string, v: string) => setParams(params.map((p, j) => (j === i ? { ...p, [k]: v } : p)))
+  const setParams = (next: Array<{ key: string; value: string }>) => setDraft(setPath(draft, 'imageGen.custom.params', next))
+  const setP = (i: number, k: 'key' | 'value', v: string) => setParams(params.map((p, j) => (j === i ? { ...p, [k]: v } : p)))
 
   return (
     <div className="ab-grid">

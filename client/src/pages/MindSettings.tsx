@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
+import { errMsg, type ApiResponse, type GoFn, type JumpTarget, type MindParamGroup, type MindParamSpec, type MindParamValue, type MindSettingsResponse } from '../types'
 import { get, post } from '../lib/api'
 import { cx, isEnterSubmit, type ToastFn } from '../lib/format'
 import { Btn, Card, Row, Select, Switch } from '../components/Primitives'
@@ -6,19 +7,19 @@ import { Empty, ErrorBlock, Skeleton } from '../components/StateViews'
 import { MindLocalModel } from './MindInner'
 
 export function MindInput({ value, label, number, min, max, step, unit, onCommit, disabled, invalid }: {
-  value: any
+  value: MindParamValue | undefined
   label?: string
   number?: boolean
   min?: number
   max?: number
   step?: number
   unit?: string
-  onCommit: (val: any) => void
+  onCommit: (val: string | number | null) => void
   disabled?: boolean
   invalid?: boolean
 }) {
-  const [v, setV] = useState<string | number>(value ?? '')
-  useEffect(() => { setV(value ?? '') }, [value])
+  const [v, setV] = useState<string | number>(typeof value === 'string' || typeof value === 'number' ? value : '')
+  useEffect(() => { setV(typeof value === 'string' || typeof value === 'number' ? value : '') }, [value])
   const commit = () => {
     if (String(v) === String(value ?? '')) return
     if (number) {
@@ -50,8 +51,8 @@ export function MindInput({ value, label, number, min, max, step, unit, onCommit
   )
 }
 
-export function MindSettings({ toast, jump }: { toast: ToastFn; jump?: any }) {
-  const [d, setD] = useState<any>(null)
+export function MindSettings({ toast, jump, go }: { toast: ToastFn; jump?: JumpTarget | null; go?: GoFn }) {
+  const [d, setD] = useState<ApiResponse<MindSettingsResponse> | null>(null)
   const [advanced, setAdvanced] = useState(false)
   const [group, setGroup] = useState('')
   const [search, setSearch] = useState('')
@@ -61,9 +62,9 @@ export function MindSettings({ toast, jump }: { toast: ToastFn; jump?: any }) {
   const [loadErr, setLoadErr] = useState('')
   const [fieldErr, setFieldErr] = useState<Record<string, string>>({})
 
-  const load = () => get('/mind/settings').then((r) => {
+  const load = () => get<MindSettingsResponse>('/mind/settings').then((r) => {
     if (r && r.ok !== false) { setD(r); setLoadErr('') } else setLoadErr(r?.message || '读不到心智参数')
-  }).catch((e) => setLoadErr('连不上插件：' + e.message))
+  }).catch((e: unknown) => setLoadErr('连不上插件：' + errMsg(e)))
 
   useEffect(() => { void load() }, [])
   useEffect(() => {
@@ -87,7 +88,7 @@ export function MindSettings({ toast, jump }: { toast: ToastFn; jump?: any }) {
         title="心智核心没起来"
         text={d.message || '心智参数读不到，去「模块管理」看看心智核心在不在跑。'}
         action="去模块管理"
-        onAction={() => jump && jump('modules')}
+        onAction={() => go?.('modules')}
       />
     )
   }
@@ -98,27 +99,28 @@ export function MindSettings({ toast, jump }: { toast: ToastFn; jump?: any }) {
     saving.current = true
     setPending(key)
     try {
-      const r = await post(reset ? '/mind/settings/reset' : '/mind/settings/save', body)
+      const r = await post<MindSettingsResponse>(reset ? '/mind/settings/reset' : '/mind/settings/save', body)
       if (!r.ok) {
         setFieldErr((old) => ({ ...old, [key]: String(r.message || '保存失败').slice(0, 160) }))
         toast(r.message || '保存失败', 'err')
         return
       }
       setFieldErr((old) => { if (!old[key]) return old; const next = { ...old }; delete next[key]; return next })
-      setD((old: any) => ({ ...old, values: r.values ?? old.values, saved: r.saved ?? old.saved }))
+      setD((old) => (old ? { ...old, values: r.values ?? old.values, saved: r.saved ?? old.saved } : old))
       toast(reset ? '已恢复默认' : '已保存', 'ok')
     } finally { saving.current = false; setPending('') }
   }
 
-  const check = (p: any, x: unknown) => {
+  const check = (p: MindParamSpec, x: unknown) => {
     if (typeof x !== 'number' || !Number.isFinite(x)) return ''
     if (p.min !== undefined && x < p.min) return `不能小于 ${p.min}${p.unit ? ' ' + p.unit : ''}`
     if (p.max !== undefined && x > p.max) return `不能大于 ${p.max}${p.unit ? ' ' + p.unit : ''}`
     return ''
   }
   const show = (v: unknown) => (v === null || v === undefined || v === '' ? '不填' : typeof v === 'boolean' ? (v ? '开' : '关') : String(v))
-  const ctl = (p: any) => {
-    const v = d.values[p.key]
+  const values = d.values || {}
+  const ctl = (p: MindParamSpec) => {
+    const v = values[p.key]
     const save = (x: unknown) => {
       const bad = check(p, x)
       if (bad) { setFieldErr((old) => ({ ...old, [p.key]: bad })); toast(bad, 'err'); return }
@@ -126,20 +128,21 @@ export function MindSettings({ toast, jump }: { toast: ToastFn; jump?: any }) {
       return update(p.key, { patch: { [p.key]: x } })
     }
     if (typeof p.def === 'boolean') return <Switch on={!!v} label={p.label} disabled={Boolean(pending)} onChange={save} />
-    if (p.options) return <Select value={v} options={p.options} ariaLabel={p.label} disabled={Boolean(pending)} onChange={save} />
+    if (p.options) return <Select value={typeof v === 'string' ? v : ''} options={p.options} ariaLabel={p.label} disabled={Boolean(pending)} onChange={save} />
     const number = typeof p.def === 'number' || p.min !== undefined
     return <MindInput value={v} label={p.label} disabled={Boolean(pending)} number={number} min={p.min} max={p.max} step={p.step} unit={p.unit} invalid={Boolean(fieldErr[p.key])} onCommit={save} />
   }
 
-  const hasAdvanced = d.params.some((p: any) => p.advanced)
+  const paramsAll = d.params || []
+  const hasAdvanced = paramsAll.some((p) => p.advanced)
   const words = search.trim().toLowerCase().split(/\s+/).filter(Boolean)
-  const groups = d.groups.filter((g: any) => d.params.some((p: any) => p.group === g.id && (advanced || !p.advanced)))
-  const current = groups.find((g: any) => g.id === group) || groups[0]
-  const panels = (words.length ? groups : [current].filter(Boolean)).flatMap((g: any) => {
-    const params = d.params.filter((p: any) => p.group === g.id && (advanced || !p.advanced) && (exact ? p.key === exact : words.every((word) => [g.label, p.label, p.hint, p.key].join(' ').toLowerCase().includes(word))))
+  const groups = (d.groups || []).filter((g: MindParamGroup) => paramsAll.some((p) => p.group === g.id && (advanced || !p.advanced)))
+  const current = groups.find((g) => g.id === group) || groups[0]
+  const panels = (words.length ? groups : [current].filter((g): g is MindParamGroup => Boolean(g))).flatMap((g) => {
+    const params = paramsAll.filter((p) => p.group === g.id && (advanced || !p.advanced) && (exact ? p.key === exact : words.every((word) => [g.label, p.label, p.hint, p.key].join(' ').toLowerCase().includes(word))))
     return params.length ? [
       <Card key={g.id} title={g.label}>
-        {params.map((p: any) => (
+        {params.map((p) => (
           <Row
             key={p.key}
             label={p.label}
@@ -176,7 +179,7 @@ export function MindSettings({ toast, jump }: { toast: ToastFn; jump?: any }) {
           ) : null}
         </div>
         <nav className="ab-settings-nav" aria-label="设置分类">
-          {groups.map((g: any) => (
+          {groups.map((g) => (
             <button key={g.id} type="button" aria-current={!words.length && current?.id === g.id ? 'true' : undefined} onClick={() => { setSearch(''); setExact(''); setGroup(g.id) }}>
               {g.label}
             </button>

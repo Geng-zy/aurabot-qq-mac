@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { API, clipboard, get, post } from '../lib/api'
+import { API, clipboard, errMsg, get, post } from '../lib/api'
 import { useConfirm } from '../lib/confirmBus'
 import { REACT_MOOD_BANDS, cx, pct, setPath, type ToastFn } from '../lib/format'
+import type { AurabotConfig, DraftSetter, FacesResponse, HostModelItem, ModelsListResponse, StickerCaptionJob, StickerItem, StickersResponse } from '../types'
 import { Btn, Card, Range, Row, Seg, Select } from '../components/Primitives'
 import { Empty, ErrorBlock, Skeleton } from '../components/StateViews'
 import { notify, useField } from '../components/FormKit'
@@ -9,13 +10,13 @@ import { notify, useField } from '../components/FormKit'
 const QFACE_IMG = (id: string) => 'https://koishi.js.org/QFace/assets/qq_emoji/' + id + '/png/' + id + '.png'
 
 function FaceMapCard() {
-  const [data, setData] = useState<any>(null)
+  const [data, setData] = useState<FacesResponse | null>(null)
   const [q, setQ] = useState('')
   const [kind, setKind] = useState('all')
   const [copied, setCopied] = useState('')
   useEffect(() => {
     let alive = true
-    get('/panel/faces')
+    get<FacesResponse>('/panel/faces')
       .then((r) => { if (alive && r && r.ok !== false) setData(r) })
       .catch(() => {})
     return () => { alive = false }
@@ -23,8 +24,8 @@ function FaceMapCard() {
   const faces = data ? data.faces || [] : []
   const emojis = data ? data.emojis || [] : []
   const all = [
-    ...faces.map((x: any) => ({ kind: 'face', name: String(x.name), id: String(x.id), label: String(x.name) })),
-    ...emojis.map((x: any) => ({ kind: 'emoji', name: String(x.name), id: String(x.id), label: x.char + ' ' + x.name })),
+    ...faces.map((x) => ({ kind: 'face', name: String(x.name), id: String(x.id), label: String(x.name) })),
+    ...emojis.map((x) => ({ kind: 'emoji', name: String(x.name), id: String(x.id), label: x.char + ' ' + x.name })),
   ]
   const key = String(q || '').trim().toLowerCase()
   const rows = all.filter((x) => (kind === 'all' || x.kind === kind) && (!key || x.name.toLowerCase().includes(key) || x.id.includes(key) || x.label.toLowerCase().includes(key)))
@@ -80,7 +81,7 @@ function FaceMapCard() {
 }
 
 function StickerCell({ it, onChanged, toast, picking, selected, onToggle }: {
-  it: any
+  it: StickerItem
   onChanged: () => void
   toast: ToastFn
   picking: boolean
@@ -152,42 +153,42 @@ function StickerCell({ it, onChanged, toast, picking, selected, onToggle }: {
   )
 }
 
-export function Stickers({ draft, setDraft, toast }: { draft: any; setDraft: (v: any) => void; toast: ToastFn }) {
+export function Stickers({ draft, setDraft, toast }: { draft: AurabotConfig; setDraft: DraftSetter; toast: ToastFn }) {
   const f = useField(draft, setDraft)
-  const [items, setItems] = useState<any[] | null>(null)
+  const [items, setItems] = useState<StickerItem[] | null>(null)
   const fileRef = useRef<HTMLInputElement | null>(null)
   const [loadErr, setLoadErr] = useState('')
-  const load = () => get('/stickers').then((r) => {
+  const load = () => get<StickersResponse>('/stickers').then((r) => {
     if (r && r.ok !== false) { setItems(r.items || []); setLoadErr('') } else { setItems([]); setLoadErr(r?.message || '读不到表情库') }
-  }).catch((e) => { setItems([]); setLoadErr('连不上插件：' + e.message) })
+  }).catch((e: unknown) => { setItems([]); setLoadErr('连不上插件：' + errMsg(e)) })
   useEffect(() => { void load() }, [])
   const [newName, setNewName] = useState('')
-  const [models, setModels] = useState<any[] | null>(null)
-  useEffect(() => { void get('/models').then((r) => setModels(r.list || [])).catch(() => setModels([])) }, [])
+  const [models, setModels] = useState<HostModelItem[] | null>(null)
+  useEffect(() => { void get<ModelsListResponse>('/models').then((r) => setModels(r.list || [])).catch(() => setModels([])) }, [])
   const cm = (draft.stickers && draft.stickers.captionModel) || {}
   const cmKey = cm.provider && cm.model ? cm.provider + '::' + cm.model : ''
   const cmHit = cmKey && models ? models.find((m) => m.provider + '::' + m.model === cmKey) : null
   const pickCaptionModel = (v: string) => {
-    const [p, ...rest] = String(v || '').split('::')
+    const [p = '', ...rest] = String(v || '').split('::')
     setDraft(setPath(setPath(draft, 'stickers.captionModel.provider', v ? p : ''), 'stickers.captionModel.model', v ? rest.join('::') : ''))
   }
   const [picking, setPicking] = useState(false)
   const [picked, setPicked] = useState<string[]>([])
   const [dropQQ, setDropQQ] = useState(true)
-  const [job, setJob] = useState<any>(null)
+  const [job, setJob] = useState<StickerCaptionJob | null>(null)
   const [redoAll, setRedoAll] = useState(false)
   const shown = useRef(0)
   const jobRunning = Boolean(job && job.running)
   const confirm = useConfirm()
 
   useEffect(() => {
-    void get('/sticker/caption-status').then((r) => { if (r && r.running) { shown.current = r.done || 0; setJob(r) } })
+    void get<StickerCaptionJob>('/sticker/caption-status').then((r) => { if (r && r.running) { shown.current = r.done || 0; setJob(r) } })
   }, [])
   useEffect(() => {
     if (!jobRunning) return undefined
     let live = true
     const timer = setInterval(async () => {
-      const r = await get('/sticker/caption-status')
+      const r = await get<StickerCaptionJob>('/sticker/caption-status')
       if (!live || !r || r.ok === false) return
       setJob(r)
       if (!r.running) {
@@ -203,7 +204,7 @@ export function Stickers({ draft, setDraft, toast }: { draft: any; setDraft: (v:
   }, [jobRunning])
 
   const startCaption = async () => {
-    const r = await post('/sticker/caption-all', { all: redoAll })
+    const r = await post<{ total?: number }>('/sticker/caption-all', { all: redoAll })
     if (!r.ok) { toast(r.message || '没开始', 'err'); return }
     toast(r.message || '开始了')
     if (!r.total) return
@@ -236,11 +237,11 @@ export function Stickers({ draft, setDraft, toast }: { draft: any; setDraft: (v:
           fr.onerror = () => rej(new Error('读不了这个文件'))
           fr.readAsDataURL(file)
         })
-        const r = await post('/sticker/upload', { data, name: list.length === 1 ? newName.trim().slice(0, 12) : '' })
+        const r = await post<{ reason?: string }>('/sticker/upload', { data, name: list.length === 1 ? newName.trim().slice(0, 12) : '' })
         if (r.ok) ok++
-        else errs.push(file.name + '：' + ((r as any).reason || r.message || '没加成功'))
-      } catch (e: any) {
-        errs.push(file.name + '：' + e.message)
+        else errs.push(file.name + '：' + (r.reason || r.message || '没加成功'))
+      } catch (e: unknown) {
+        errs.push(file.name + '：' + errMsg(e))
       }
     }
     setNewName('')

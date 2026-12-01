@@ -1,7 +1,11 @@
 import React, { Fragment, useEffect, useState } from 'react'
-import { API, clipboard, exPath, get, post } from '../lib/api'
+import { API, clipboard, errMsg, exPath, get, post } from '../lib/api'
 import { useConfirm } from '../lib/confirmBus'
 import { cx, fmtBytes, fmtDur, isEnterSubmit, setPath, timeAgo, type ToastFn } from '../lib/format'
+import type {
+  AurabotConfig, DraftSetter, PanelState, SongAccountResponse,
+  SongInstallState, SongSearchItem, SongSearchResponse, SongStatus,
+} from '../types'
 import { Btn, Card, Row, Select } from '../components/Primitives'
 import { ErrorBlock, Skeleton } from '../components/StateViews'
 import { notify, useField } from '../components/FormKit'
@@ -15,12 +19,12 @@ const SONG_PARTS: Array<[string, string]> = [
   ['separatorModel', '人声分离模型'],
 ]
 
-function RootPicker({ draft, setDraft, s }: { draft: any; setDraft: (v: any) => void; s: any }) {
+function RootPicker({ draft, setDraft, s }: { draft: AurabotConfig; setDraft: DraftSetter; s: SongStatus }) {
   const val = draft.song.root || ''
   const cur = val || s.defaultRoot
-  const [chk, setChk] = useState<any>(null)
+  const [chk, setChk] = useState<SongStatus['rootCheck'] | null>(null)
   useEffect(() => {
-    const t = setTimeout(() => { void get('/song/root/check?path=' + encodeURIComponent(cur)).then(setChk) }, 300)
+    const t = setTimeout(() => { void get<NonNullable<SongStatus['rootCheck']>>('/song/root/check?path=' + encodeURIComponent(cur)).then(setChk) }, 300)
     return () => clearTimeout(t)
   }, [cur])
   const pick = (root: string) => setDraft(setPath(draft, 'song.root', root === s.defaultRoot ? '' : root))
@@ -32,7 +36,7 @@ function RootPicker({ draft, setDraft, s }: { draft: any; setDraft: (v: any) => 
       </div>
       {chk ? (
         <div className={cx('ab-small ab-mt-1', !chk.ok || chk.warn ? 'ab-warn-text' : 'ab-sub-text')}>
-          {!chk.ok ? chk.message : ['装在 ' + cur, chk.freeGB !== null ? '这个磁盘还剩 ' + chk.freeGB + ' GB' : '', chk.warn].filter(Boolean).join('；')}
+          {!chk.ok ? chk.message : ['装在 ' + cur, chk.freeGB !== null && chk.freeGB !== undefined ? '这个磁盘还剩 ' + chk.freeGB + ' GB' : '', chk.warn].filter(Boolean).join('；')}
         </div>
       ) : null}
       {val && val !== s.root && s.voices.length ? <div className="ab-muted ab-small ab-mt-1">换位置后，已导入的音色要重新导入（或把原来的 models 文件夹搬过去）</div> : null}
@@ -40,7 +44,7 @@ function RootPicker({ draft, setDraft, s }: { draft: any; setDraft: (v: any) => 
   )
 }
 
-function InstallProgress({ inst }: { inst: any }) {
+function InstallProgress({ inst }: { inst: SongInstallState }) {
   const pr = inst.progress
   const now = Date.now()
   const steps: string[] = inst.steps || []
@@ -56,7 +60,7 @@ function InstallProgress({ inst }: { inst: any }) {
       </div>
       <div className="ab-flex ab-mt-3">
         <i className="ab-spin" />
-        <b>{'第 ' + (inst.stepIndex + 1) + ' / ' + steps.length + ' 步：' + inst.step}</b>
+        <b>{'第 ' + (inst.stepIndex + 1) + ' / ' + steps.length + ' 步：' + (inst.step || '')}</b>
         <div className="ab-spacer" />
         <span className="ab-muted ab-small">{'这一步 ' + fmtDur(now - inst.stepAt) + ' · 总共 ' + fmtDur(now - inst.startedAt)}</span>
       </div>
@@ -82,7 +86,7 @@ function InstallProgress({ inst }: { inst: any }) {
   )
 }
 
-function VoiceImport({ s, toast, onChange }: { s: any; toast: ToastFn; onChange: () => void }) {
+function VoiceImport({ s, toast, onChange }: { s: SongStatus; toast: ToastFn; onChange: () => void }) {
   const [over, setOver] = useState(false)
   const [busy, setBusy] = useState('')
   const [profFor, setProfFor] = useState('')
@@ -102,7 +106,7 @@ function VoiceImport({ s, toast, onChange }: { s: any; toast: ToastFn; onChange:
       if (!/\.(zip|pth|index|ckpt|yaml)$/i.test(file.name)) { toast('「' + file.name + '」不是 .zip / .pth / .index / .ckpt / .yaml', 'err'); continue }
       setBusy('正在导入「' + file.name + '」（' + Math.round(file.size / 1024 / 1024) + 'MB）…')
       const r = await fetch(API + '/song/import?name=' + encodeURIComponent(file.name), { method: 'POST', body: file })
-        .then((x) => x.json()).catch((e) => ({ ok: false, message: '上传失败：' + e.message }))
+        .then((x) => x.json() as Promise<{ ok?: boolean; message?: string }>).catch((e: unknown) => ({ ok: false, message: '上传失败：' + errMsg(e) }))
       notify(toast, r)
     }
     setBusy('')
@@ -134,7 +138,7 @@ function VoiceImport({ s, toast, onChange }: { s: any; toast: ToastFn; onChange:
         {s.parts && !s.parts.separatorModel && (s.separatorLinks || []).length ? (
           <div className="ab-note ab-mt-3">
             <b>人声分离模型下不动？</b> 安装时会自动试好几个源（断了能接着下，太慢会换源）。实在不行，用浏览器或下载工具把下面还缺的文件下好（同一个文件名的几个地址是同一个文件，任选一个），拖进上面这个框就行，插件会核对文件对不对：
-            {(s.separatorLinks || []).map((u: string) => (
+            {(s.separatorLinks || []).map((u) => (
               <div key={u} className="ab-flex ab-mt-1">
                 <code className="ab-small ab-code-path">{u}</code>
                 <Btn small={true} kind="ghost" onClick={() => { void clipboard(u).then(() => toast('复制了', 'ok'), () => toast('复制失败，手动选中复制吧', 'err')) }}>复制</Btn>
@@ -143,10 +147,10 @@ function VoiceImport({ s, toast, onChange }: { s: any; toast: ToastFn; onChange:
           </div>
         ) : null}
         {s.voices.length && !s.enabled ? <div className="ab-note warn ab-mt-3">音色导入好了，但翻唱开关还没开（这一页最上面），打开并保存后ta才会唱。</div> : null}
-        {s.profileJob ? <div className={cx('ab-note ab-mt-3', s.profileJob.ok === false && 'err')}>{(s.profileJob.running ? '⏳ ' : '') + '音色档案「' + s.profileJob.id + '」：' + s.profileJob.message}</div> : null}
+        {s.profileJob ? <div className={cx('ab-note ab-mt-3', s.profileJob.ok === false && 'err')}>{(s.profileJob.running ? '⏳ ' : '') + '音色档案「' + (s.profileJob.id || '') + '」：' + (s.profileJob.message || '')}</div> : null}
         {s.voices.length === 0 ? <div className="ab-muted ab-small ab-mt-2">还没有音色。</div> : (
           <div className="ab-list ab-mt-3">
-            {s.voices.map((v: any) => (
+            {s.voices.map((v) => (
               <Fragment key={v.id}>
                 <div className="ab-li">
                   <div className="body">
@@ -186,17 +190,17 @@ function VoiceImport({ s, toast, onChange }: { s: any; toast: ToastFn; onChange:
   )
 }
 
-export function Song({ st, draft, setDraft, toast }: { st: any; draft: any; setDraft: (v: any) => void; toast: ToastFn }) {
+export function Song({ st, draft, setDraft, toast }: { st: PanelState; draft: AurabotConfig; setDraft: DraftSetter; toast: ToastFn }) {
   const f = useField(draft, setDraft)
-  const [s, setS] = useState<any>(st.song)
+  const [s, setS] = useState<SongStatus | undefined>(st.song)
   const [q, setQ] = useState('')
-  const [found, setFound] = useState<any[] | null>(null)
+  const [found, setFound] = useState<SongSearchItem[] | null>(null)
   const [pitch, setPitch] = useState(0)
-  const [acct, setAcct] = useState<any>(null)
+  const [acct, setAcct] = useState<(SongAccountResponse & { ok?: boolean; message?: string }) | null>(null)
   const [loadErr, setLoadErr] = useState('')
-  const load = () => get('/song/status').then((r) => {
+  const load = () => get<SongStatus>('/song/status').then((r) => {
     if (r && r.ok !== false) { setS(r); setLoadErr('') } else setLoadErr(r?.message || '读不到翻唱环境')
-  }).catch((e) => setLoadErr('连不上插件：' + e.message))
+  }).catch((e: unknown) => setLoadErr('连不上插件：' + errMsg(e)))
   useEffect(() => {
     void load()
     const busy = s && (s.install.running || s.profileJob?.running || s.current || s.queue.length)
@@ -206,9 +210,9 @@ export function Song({ st, draft, setDraft, toast }: { st: any; draft: any; setD
   }, [s && s.install.running, s?.profileJob?.running, s && Boolean(s.current), s && s.queue.length])
   if (loadErr) return <div className="ab-grid"><ErrorBlock title="读不到翻唱环境" message={loadErr} hint="翻唱环境装在本机数据目录；装没装都能在这一页查看。" onRetry={load} /></div>
   if (!s) return <div className="ab-grid"><Skeleton kind="card" label="正在检查翻唱环境" /><Skeleton kind="row" rows={4} label="正在检查翻唱环境" /></div>
-  const search = async () => { if (!q.trim()) return; setFound(null); const r = await get('/song/search?q=' + encodeURIComponent(q)); setFound(r.list || []); if (!r.ok) toast(r.message, 'err') }
-  const sing = async (song: any) => { const r = await post('/song/request', { songId: song.id, song: song.name, pitch }); notify(toast, r); void load() }
-  const voices = s.voices.map((v: any) => ({ value: v.id, label: v.id, desc: v.hasIndex ? '带 .index' : '' }))
+  const search = async () => { if (!q.trim()) return; setFound(null); const r = await get<SongSearchResponse>('/song/search?q=' + encodeURIComponent(q)); setFound(r.list || []); if (!r.ok) toast(r.message, 'err') }
+  const sing = async (song: SongSearchItem) => { const r = await post('/song/request', { songId: song.id, song: song.name, pitch }); notify(toast, r); void load() }
+  const voices = s.voices.map((v) => ({ value: v.id, label: v.id, desc: v.hasIndex ? '带 .index' : '' }))
 
   return (
     <div className="ab-grid">
@@ -216,7 +220,7 @@ export function Song({ st, draft, setDraft, toast }: { st: any; draft: any; setD
         <div className={cx('ab-note', s.ready ? '' : 'warn')}>{s.message}</div>
         <div className="ab-checks ab-mt-3">
           {SONG_PARTS.map(([k, label]) => <div key={k} className={cx('ab-check', s.parts[k] && 'done')}><i>{s.parts[k] ? '✓' : '·'}</i>{label}</div>)}
-          <div className={cx('ab-check', s.voices.length && 'done')} title={s.voices.map((v: any) => v.id).join('、')}>
+          <div className={cx('ab-check', s.voices.length > 0 && 'done')} title={s.voices.map((v) => v.id).join('、')}>
             <i>{s.voices.length ? '✓' : '·'}</i>
             {s.voices.length ? '音色模型 ×' + s.voices.length : '音色模型（在下面导入）'}
           </div>
@@ -317,7 +321,7 @@ export function Song({ st, draft, setDraft, toast }: { st: any; draft: any; setD
         {s.current ? <div className="ab-note ab-mt-3"><i className="ab-spin" />{' 正在唱「' + s.current.title + '」：' + s.current.stage + (s.queue.length ? '（后面还有 ' + s.queue.length + ' 首）' : '')}</div> : null}
         {s.history.length ? (
           <div className="ab-list ab-mt-3">
-            {s.history.map((x: any, i: number) => (
+            {s.history.map((x, i) => (
               <div key={i} className="ab-li">
                 <div className="meta">{timeAgo(x.at)}</div>
                 <div className="body">{(x.ok ? '✓ ' : '✗ ') + x.title + (x.voice ? ' · ' + x.voice + (x.pitch ? ' ' + (x.pitch > 0 ? '+' : '') + x.pitch : '') : '')}<div className="ab-muted ab-small">{x.message}</div></div>

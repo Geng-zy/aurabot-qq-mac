@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react'
+import { errMsg, type PanelState, type PersonaGetResponse, type PersonaItem } from '../types'
 import { avatarSrc, get, post } from '../lib/api'
 import { AB_CONFIRM, useConfirm } from '../lib/confirmBus'
 import {
@@ -31,7 +32,7 @@ async function pickAvatar(toast: ToastFn, reload: () => void) {
   reload()
 }
 
-function AvatarCard({ st, toast, reload }: { st: any; toast: ToastFn; reload: () => void }) {
+function AvatarCard({ st, toast, reload }: { st: PanelState; toast: ToastFn; reload: () => void }) {
   const custom = st.avatar && st.avatar.custom
   return (
     <div className="ab-card ab-avatar-card">
@@ -107,22 +108,31 @@ function PersonaSection({ sec, lead, first, last, onChange, onMove, onDelete, on
   )
 }
 
-export function Persona({ st, toast, reload }: { st: any; toast: ToastFn; reload: () => void }) {
-  const [list, setList] = useState<any[]>(st.personas)
+interface PersonaDraftRestore {
+  id?: string
+  body: string
+  name?: string
+  nickname?: string
+  tags?: string
+  at: number
+}
+
+export function Persona({ st, toast, reload }: { st: PanelState; toast: ToastFn; reload: () => void }) {
+  const [list, setList] = useState<PersonaItem[]>(st.personas || [])
   const [current, setCurrent] = useState<string>(st.config.persona.current)
   const [sel, setSel] = useState<string>(() => { try { return localStorage.getItem('aurabot.persona.sel') || st.config.persona.current } catch { return st.config.persona.current } })
   const [edit, setEdit] = useState<{ id: string; name: string; nickname: string; tags: string; secs: PersonaSec[] } | null>(null)
   const [dirty, setDirty] = useState(false)
   const [pending, setPending] = useState<Record<number, { text: string; view: 'new' | 'old' }>>({})
   const [whole, setWhole] = useState<boolean>(() => { try { return localStorage.getItem('aurabot.persona.whole') === '1' } catch { return false } })
-  const [restore, setRestore] = useState<any>(null)
+  const [restore, setRestore] = useState<PersonaDraftRestore | null>(null)
   const [loadErr, setLoadErr] = useState('')
   const confirm = useConfirm()
 
   useEffect(() => { try { localStorage.setItem('aurabot.persona.sel', sel) } catch {} }, [sel])
   const load = async (id: string) => {
     try {
-      const r = await get('/persona/get?id=' + encodeURIComponent(id))
+      const r = await get<PersonaGetResponse>('/persona/get?id=' + encodeURIComponent(id))
       if (!r || !r.ok || !r.persona) {
         setEdit(null)
         setDirty(false)
@@ -133,24 +143,26 @@ export function Persona({ st, toast, reload }: { st: any; toast: ToastFn; reload
       }
       setLoadErr('')
       const server = { id: r.persona.id, name: r.persona.name, nickname: r.persona.nickname || '', tags: (r.persona.tags || []).join('，'), secs: splitPersona(r.persona.body) }
-      let draft: any = null
+      let draft: PersonaDraftRestore | null = null
       try {
         const raw = localStorage.getItem(personaDraftKey(id))
         if (raw) {
-          const d = JSON.parse(raw)
-          if (d && d.id === id && typeof d.body === 'string' && d.body !== r.persona.body) draft = d
+          const d = JSON.parse(raw) as Partial<PersonaDraftRestore> | null
+          if (d && d.id === id && typeof d.body === 'string' && d.body !== r.persona.body) {
+            draft = { body: d.body, name: d.name, nickname: d.nickname, tags: d.tags, at: d.at || 0 }
+          }
         }
       } catch {}
       setEdit(server)
       setDirty(false)
-      setRestore(draft ? { body: draft.body, name: draft.name, nickname: draft.nickname, tags: draft.tags, at: draft.at || 0 } : null)
+      setRestore(draft)
       setPending({})
-    } catch (e: any) {
+    } catch (e: unknown) {
       setEdit(null)
       setDirty(false)
       setRestore(null)
       setPending({})
-      setLoadErr('连不上插件：' + e.message)
+      setLoadErr('连不上插件：' + errMsg(e))
     }
   }
   useEffect(() => { void load(sel) }, [sel])
@@ -174,7 +186,10 @@ export function Persona({ st, toast, reload }: { st: any; toast: ToastFn; reload
     setRestore(null)
     toast('已丢弃上次没保存的改动')
   }
-  const refresh = async () => { const r = await get('/personas'); if (r.ok) { setList(r.list); setCurrent(r.current) } }
+  const refresh = async () => {
+    const r = await get<{ list?: PersonaItem[]; current?: string }>('/personas')
+    if (r.ok) { setList(r.list || []); if (r.current) setCurrent(r.current) }
+  }
   const body = edit ? joinPersona(edit.secs) : ''
   const waiting = Object.keys(pending).length
   const save = async () => {
@@ -191,7 +206,14 @@ export function Persona({ st, toast, reload }: { st: any; toast: ToastFn; reload
   const patch = (p: Partial<NonNullable<typeof edit>>) => { if (!edit) return; setEdit({ ...edit, ...p }); setDirty(true) }
   const setSecs = (secs: PersonaSec[]) => patch({ secs })
   const updSec = (k: number, p: Partial<PersonaSec>) => { if (edit) setSecs(edit.secs.map((s) => (s.k === k ? { ...s, ...p } : s))) }
-  const moveSec = (i: number, d: number) => { if (!edit) return; const n = edit.secs.slice(); const [x] = n.splice(i, 1); n.splice(i + d, 0, x); setSecs(n) }
+  const moveSec = (i: number, d: number) => {
+    if (!edit) return
+    const n = edit.secs.slice()
+    const [x] = n.splice(i, 1)
+    if (!x) return
+    n.splice(i + d, 0, x)
+    setSecs(n)
+  }
   const delSec = async (s: PersonaSec) => {
     if (!edit) return
     if (s.text.trim() && !(await confirm.ask('删掉「' + (s.title || '未命名') + '」这一节？', { confirmLabel: '删掉' }))) return
@@ -200,18 +222,23 @@ export function Persona({ st, toast, reload }: { st: any; toast: ToastFn; reload
   const addSec = (title: string) => { if (edit) setSecs([...edit.secs, psec(title, '')]) }
   const polish = async (s: PersonaSec) => {
     if (!edit) return
-    const r = await post('/persona/polish', { name: edit.name, title: s.title === null ? '' : s.title, text: s.text, others: edit.secs.filter((x) => x.k !== s.k).map((x) => (x.title === null ? '开场' : x.title)) })
-    if (!r.ok) { toast(r.message || '润色没成功', 'err'); return }
+    const r = await post<{ text?: string }>('/persona/polish', { name: edit.name, title: s.title === null ? '' : s.title, text: s.text, others: edit.secs.filter((x) => x.k !== s.k).map((x) => (x.title === null ? '开场' : x.title)) })
+    if (!r.ok || typeof r.text !== 'string') { toast(r.message || '润色没成功', 'err'); return }
     if (!s.text.trim()) { updSec(s.k, { text: r.text }); toast('写好了，不满意就接着改', 'ok'); return }
     setPending({ ...pending, [s.k]: { text: r.text, view: 'new' } })
   }
   const pick = (s: PersonaSec, view: 'new' | 'old') => {
+    const curPending = pending[s.k]
     const next = { ...pending }
     delete next[s.k]
     setPending(next)
-    if (view === 'new') updSec(s.k, { text: pending[s.k].text })
+    if (view === 'new' && curPending) updSec(s.k, { text: curPending.text })
   }
-  const flip = (s: PersonaSec) => setPending({ ...pending, [s.k]: { ...pending[s.k], view: pending[s.k].view === 'new' ? 'old' : 'new' } })
+  const flip = (s: PersonaSec) => {
+    const curPending = pending[s.k]
+    if (!curPending) return
+    setPending({ ...pending, [s.k]: { ...curPending, view: curPending.view === 'new' ? 'old' : 'new' } })
+  }
   const setMode = (w: boolean) => { if (w && waiting) { toast('先把 AI 润色的那几节选定一版', 'err'); return } setWhole(w); try { localStorage.setItem('aurabot.persona.whole', w ? '1' : '0') } catch {} }
   const titles = edit ? edit.secs.map((s) => s.title) : []
   const suggest = PSEC_SUGGEST.filter((t) => !titles.includes(t))
@@ -243,8 +270,8 @@ export function Persona({ st, toast, reload }: { st: any; toast: ToastFn; reload
               {edit.id !== current ? <Btn small={true} onClick={async () => { const r = await post('/persona/use', { id: edit.id }); toast(r.message); void refresh(); reload() }}>设为当前</Btn> : null}
               {edit.id !== current ? <Btn small={true} kind="danger" onClick={async () => {
                 if (!(await confirm.ask('删掉这个人格？', { confirmLabel: '删掉' }))) return
-                const r = await post('/persona/delete', { id: edit.id })
-                if (r.ok) { try { localStorage.removeItem(personaDraftKey(edit.id)) } catch {} setList(r.list); setSel(current) } else toast(r.message)
+                const r = await post<{ list?: PersonaItem[] }>('/persona/delete', { id: edit.id })
+                if (r.ok) { try { localStorage.removeItem(personaDraftKey(edit.id)) } catch {} setList(r.list || []); setSel(current) } else toast(r.message)
               }}>删除</Btn> : null}
             </div>
           )}

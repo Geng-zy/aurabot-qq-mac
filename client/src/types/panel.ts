@@ -1,0 +1,145 @@
+import type { PersonaItem, SongStatus } from './api'
+import type { AurabotConfig } from './config'
+import type { MindCounts, MindParamSpec, MindSleepReport, MindUsageSummary } from './mind'
+import type { ModuleDescriptor } from './modules'
+
+export interface ChannelCaps {
+  faces?: boolean
+  stickers?: boolean
+  voice?: boolean
+  files?: boolean
+  recall?: boolean
+  poke?: boolean
+  react?: boolean
+  typing?: boolean
+  history?: boolean
+  forward?: boolean
+  card?: boolean
+  friendRequests?: boolean
+  groupRequests?: boolean
+  profile?: boolean
+  groupAdmin?: boolean
+}
+
+export interface ChannelStatus {
+  platform: string
+  label: string
+  state: string
+  ready?: boolean
+  caps?: ChannelCaps
+  outbox?: { count: number; oldestAt?: number }
+  problem?: string
+  login?: { uin?: string; nickname?: string; username?: string } | null
+  endpoint?: { httpUrl?: string; wsUrl?: string }
+  counts?: { friends?: number; groups?: number }
+}
+
+export interface OneBotStatus {
+  state: string
+  login?: { uin?: string; nickname?: string } | null
+  endpoint?: { httpUrl?: string; wsUrl?: string }
+  problem?: string
+}
+
+export interface PanelSessionRecord {
+  sessionId?: string
+  mode?: string
+  sessions?: Record<string, string>
+  privacyRevision?: Record<string, string>
+  preset?: string
+  level?: string
+  createdAt?: number
+  lastInput?: number
+  lastAt?: number
+  title?: string
+  model?: string
+  debugSeeded?: boolean
+  privacyBlocked?: Record<string, string>
+}
+
+export interface PanelStats {
+  received?: number
+  sent?: number
+  voice?: number
+  stickers?: number
+  errors?: number
+  day?: string
+}
+
+export interface PanelState {
+  ok?: boolean
+  version: string
+  apiVersion?: number
+  home?: string
+  config: AurabotConfig
+  onebot: OneBotStatus
+  channels?: ChannelStatus[]
+  outbox?: { count: number; oldestAt?: number }
+  stats?: PanelStats
+  offpeak?: { peak?: boolean; next?: number }
+  mood?: { value?: number; label?: string; reason?: string; history?: unknown[] }
+  stickers?: { count?: number }
+  diary?: { next?: string; last?: Record<string, unknown> }
+  qzoneSocial?: { count?: number; lastRun?: number; lastReplyCheck?: number; history?: unknown[] }
+  mind?: {
+    sleep?: { at?: number; quality?: number; report?: MindSleepReport }
+    usage?: MindUsageSummary
+    counts?: MindCounts
+    ready?: boolean
+  }
+  avatar?: { custom?: boolean; at?: number }
+  voice?: { edgeInstalled?: boolean; custom?: { url?: string } }
+  song?: SongStatus
+  sessions?: Record<string, PanelSessionRecord>
+  sessionHealth?: Array<{ chatId: string; status: string; detail?: string }>
+  workspaceDir?: string
+  workspaceReal?: string
+  personas?: PersonaItem[]
+  modules?: ModuleDescriptor[]
+  bridge?: Record<string, unknown>
+}
+
+export interface ConnectionSummary {
+  ok: boolean
+  cls: 'ok' | 'warn' | 'err' | ''
+  text: string
+  detail: string
+  warn?: boolean
+}
+
+export interface JumpTarget {
+  section?: string
+  setting?: MindParamSpec
+}
+
+export interface PageLoadState {
+  loading: boolean
+  error: string
+  retry: (signal?: AbortSignal) => Promise<void> | void
+}
+
+export type DraftUpdater = AurabotConfig | ((prev: AurabotConfig) => AurabotConfig)
+export type DraftSetter = (next: DraftUpdater) => void
+export type SaveConfigFn = (patch?: Partial<AurabotConfig>, immediate?: boolean) => Promise<boolean>
+export type GoFn = (id: string, target?: JumpTarget) => void
+export type ToastKind = 'ok' | 'err' | ''
+export type ToastFn = (msg: unknown, kind?: ToastKind) => void
+
+export interface TabPageProps {
+  st: PanelState
+  draft: AurabotConfig
+  setDraft: DraftSetter
+  save: SaveConfigFn
+  toast: ToastFn
+  reload: (signal?: AbortSignal) => Promise<void>
+  go: GoFn
+  jump: JumpTarget | null
+  connection: ConnectionSummary
+  displayName: string
+  coreReady: boolean
+  openWizard: () => void
+  pageState: PageLoadState
+  mod?: string
+  slot?: string
+  embedded?: boolean
+}

@@ -1,17 +1,18 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { get, post } from '../lib/api'
+import { errMsg, get, post } from '../lib/api'
 import { useConfirm } from '../lib/confirmBus'
 import { isEnterSubmit, type ToastFn } from '../lib/format'
+import type { KnowledgeFileItem, KnowledgeHit, KnowledgeListResponse, KnowledgeReadResponse, KnowledgeSearchResponse } from '../types'
 import { Btn, Card, Row, Select } from '../components/Primitives'
 import { Empty, ErrorBlock, Skeleton } from '../components/StateViews'
 
 export function Knowledge({ toast }: { toast: ToastFn }) {
-  const [list, setList] = useState<any[] | null>(null)
+  const [list, setList] = useState<KnowledgeFileItem[] | null>(null)
   const [edit, setEdit] = useState<Record<string, string>>({})
   const [open, setOpen] = useState<{ path: string; text: string; total?: number; truncated?: boolean; offset?: number } | null>(null)
   const readSeq = useRef(0)
   const [q, setQ] = useState('')
-  const [hits, setHits] = useState<any[]>([])
+  const [hits, setHits] = useState<KnowledgeHit[]>([])
   const [hasMore, setHasMore] = useState(false)
   const [submittedQ, setSubmittedQ] = useState('')
   const [renaming, setRenaming] = useState<{ path: string; value: string } | null>(null)
@@ -20,9 +21,9 @@ export function Knowledge({ toast }: { toast: ToastFn }) {
   const [loadErr, setLoadErr] = useState('')
   const confirm = useConfirm()
 
-  const load = () => get('/knowledge/list').then((r) => {
+  const load = () => get<KnowledgeListResponse>('/knowledge/list').then((r) => {
     if (r && r.ok !== false) { setList(r.list || []); setLoadErr('') } else { setList([]); setLoadErr(r?.message || '读不到知识库') }
-  }).catch((e) => { setList([]); setLoadErr('连不上插件：' + e.message) })
+  }).catch((e: unknown) => { setList([]); setLoadErr('连不上插件：' + errMsg(e)) })
 
   useEffect(() => { void load() }, [])
 
@@ -36,24 +37,24 @@ export function Knowledge({ toast }: { toast: ToastFn }) {
   const preview = async (path: string) => {
     const seq = ++readSeq.current
     setOpen({ path, text: '加载中…' })
-    const r = await get('/knowledge/read?path=' + encodeURIComponent(path) + '&offset=0&limit=30000')
+    const r = await get<KnowledgeReadResponse>('/knowledge/read?path=' + encodeURIComponent(path) + '&offset=0&limit=30000')
     if (seq !== readSeq.current) return
-    setOpen(r.ok ? { path, text: r.text, total: r.total, truncated: r.truncated, offset: String(r.text || '').length } : { path, text: r.message || '读取失败' })
+    setOpen(r.ok ? { path, text: r.text || '', total: r.total, truncated: r.truncated, offset: String(r.text || '').length } : { path, text: r.message || '读取失败' })
   }
 
   const loadMore = async () => {
     if (!open?.path || open.truncated === false) return
     const seq = ++readSeq.current
-    const r = await get('/knowledge/read?path=' + encodeURIComponent(open.path) + '&offset=' + encodeURIComponent(open.offset || 0) + '&limit=30000')
+    const r = await get<KnowledgeReadResponse>('/knowledge/read?path=' + encodeURIComponent(open.path) + '&offset=' + encodeURIComponent(open.offset || 0) + '&limit=30000')
     if (seq !== readSeq.current) return
     if (!r.ok) { toast(r.message || '读取失败', 'err'); return }
-    setOpen({ ...open, text: open.text + r.text, total: r.total, truncated: r.truncated, offset: (open.offset || 0) + String(r.text || '').length })
+    setOpen({ ...open, text: open.text + (r.text || ''), total: r.total, truncated: r.truncated, offset: (open.offset || 0) + String(r.text || '').length })
   }
 
   const importScope = (text: string) => {
     const clean = String(text || '').replace(/^\uFEFF/, '').replace(/^\s*?(?=---\s*\n)/u, '')
     const m = /^---\s*\n([\s\S]*?)\n---/u.exec(clean)
-    const line = m && m[1].split(/\r?\n/).find((x) => /^\s*(scope|visibility)\s*:/i.test(x))
+    const line = m?.[1]?.split(/\r?\n/).find((x) => /^\s*(scope|visibility)\s*:/i.test(x))
     if (!line) return note.scope || 'all'
     return line.replace(/^\s*(scope|visibility)\s*:\s*/i, '').trim().replace(/^['"]|['"]$/g, '')
   }
@@ -68,7 +69,7 @@ export function Knowledge({ toast }: { toast: ToastFn }) {
       const r = await post('/knowledge/note', { title: file.name.replace(/\.[^.]+$/, ''), content: text, scope })
       toast(r.ok ? '导入了' : (r.message || '导入失败'), r.ok ? 'ok' : 'err')
       if (r.ok) void load()
-    } catch (error: any) { toast('读取文件失败：' + error.message, 'err') }
+    } catch (error: unknown) { toast('读取文件失败：' + errMsg(error), 'err') }
     e.target.value = ''
   }
 
@@ -77,7 +78,7 @@ export function Knowledge({ toast }: { toast: ToastFn }) {
     if (!needle) { setHits([]); setHasMore(false); return }
     if (reset) setSubmittedQ(needle)
     const offset = reset ? 0 : hits.length
-    const r = await get('/knowledge/search?q=' + encodeURIComponent(needle) + '&limit=30&offset=' + offset)
+    const r = await get<KnowledgeSearchResponse>('/knowledge/search?q=' + encodeURIComponent(needle) + '&limit=30&offset=' + offset)
     const next = r.list || []
     setHits(reset ? next : [...hits, ...next])
     setHasMore(Boolean(r.hasMore))
@@ -96,7 +97,7 @@ export function Knowledge({ toast }: { toast: ToastFn }) {
         if (!scope) { preFailed.push(`${file.name}: scope 为空`); continue }
         ready.push({ file, text, scope })
         previews.push(`${file.name} → ${scope}`)
-      } catch (error: any) { preFailed.push(`${file.name}: ${error.message}`) }
+      } catch (error: unknown) { preFailed.push(`${file.name}: ${errMsg(error)}`) }
     }
     if (!(await confirm.ask('导入 ' + ready.length + ' 份文件？', { hint: (previews.join('\n') + (preFailed.length ? '\n不会提交：' + preFailed.join('\n') : '')).slice(0, 400), confirmLabel: '写入知识库' }))) {
       e.target.value = ''
@@ -106,11 +107,12 @@ export function Knowledge({ toast }: { toast: ToastFn }) {
     const failed = [...preFailed]
     for (const { file, text, scope } of ready) {
       try {
-        const folder = String((file as any).webkitRelativePath || file.name).split('/').slice(0, -1).join('/')
+        const rel = 'webkitRelativePath' in file ? String((file as File & { webkitRelativePath?: string }).webkitRelativePath || '') : ''
+        const folder = String(rel || file.name).split('/').slice(0, -1).join('/')
         const r = await post('/knowledge/note', { title: file.name.replace(/\.[^.]+$/, ''), content: text, scope, folder })
         if (r.ok) ok++
         else failed.push(`${file.name}: ${r.message || '失败'}`)
-      } catch (error: any) { failed.push(`${file.name}: ${error.message}`) }
+      } catch (error: unknown) { failed.push(`${file.name}: ${errMsg(error)}`) }
     }
     toast(`导入 ${ok}/${files.length}${failed.length ? '；失败：' + failed.slice(0, 3).join('；') : ''}`, ok ? 'ok' : 'err')
     void load()

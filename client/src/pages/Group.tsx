@@ -1,22 +1,26 @@
 import React, { useEffect, useState } from 'react'
 import { get } from '../lib/api'
 import { cx, pct, setPath } from '../lib/format'
+import type { AurabotConfig, DraftSetter, GoFn, GroupsTitlesResponse, MemberFilterRule, SecretaryLogItem, SecretaryResponse, SecretaryStats } from '../types'
 import { Btn, Card, ListArea, Row, Select, Switch } from '../components/Primitives'
 import { useField } from '../components/FormKit'
 
-function MemberFilter({ draft, setDraft }: { draft: any; setDraft: (v: any) => void }) {
+function MemberFilter({ draft, setDraft }: { draft: AurabotConfig; setDraft: DraftSetter }) {
   const value = draft.memberFilter || { enabled: true, rules: [] }
-  const rules: any[] = Array.isArray(value.rules) ? value.rules : []
+  const rules: MemberFilterRule[] = Array.isArray(value.rules) ? value.rules : []
   const [input, setInput] = useState('')
   const [selected, setSelected] = useState('')
   const current = rules.find((r) => r.userId === selected) || rules[0] || null
   const qq = input.trim()
-  const saveRules = (next: any[]) => setDraft(setPath(draft, 'memberFilter', { ...value, rules: next }))
-  const change = (patch: Record<string, unknown>) => saveRules(rules.map((r) => (r.userId === current.userId ? { ...r, ...patch } : r)))
+  const saveRules = (next: MemberFilterRule[]) => setDraft(setPath(draft, 'memberFilter', { ...value, rules: next }))
+  const change = (patch: Partial<MemberFilterRule>) => {
+    if (!current) return
+    saveRules(rules.map((r) => (r.userId === current.userId ? { ...r, ...patch } : r)))
+  }
   const valid = /^[1-9]\d{4,11}$/.test(qq) && qq !== String(draft.ownerQQ)
 
   return (
-    <Card fold="qq-member-filter" title="成员触发限制" right={<Switch title="启用成员限制" on={value.enabled} onChange={(enabled) => setDraft(setPath(draft, 'memberFilter', { ...value, enabled }))} />} desc="限制哪些群成员能触发回复（包括 @、引用、戳一戳和模块指令）。私聊和管理员不受影响。">
+    <Card fold="qq-member-filter" title="成员触发限制" right={<Switch title="启用成员限制" on={value.enabled !== false} onChange={(enabled) => setDraft(setPath(draft, 'memberFilter', { ...value, enabled }))} />} desc="限制哪些群成员能触发回复（包括 @、引用、戳一戳和模块指令）。私聊和管理员不受影响。">
       {!value.enabled ? <p className="ab-note warn">名单已暂停，下面的规则暂不生效。</p> : null}
       <div className="ab-flex ab-mb-3">
         <input className="ab-input" aria-label="添加受限的 QQ 号" inputMode="numeric" placeholder="输入一个 QQ 号" value={input} onChange={(e) => setInput(e.target.value)} />
@@ -62,23 +66,23 @@ function MemberFilter({ draft, setDraft }: { draft: any; setDraft: (v: any) => v
   )
 }
 
-function TitleFilter({ draft, setDraft }: { draft: any; setDraft: (v: any) => void }) {
+function TitleFilter({ draft, setDraft }: { draft: AurabotConfig; setDraft: DraftSetter }) {
   const tf = draft.titleFilter || { enabled: true, groups: [], title: '大肥鱼' }
-  const [info, setInfo] = useState<any>(null)
+  const [info, setInfo] = useState<(GroupsTitlesResponse & { message?: string }) | null>(null)
   const [busy, setBusy] = useState(false)
-  const set = (p: Record<string, unknown>) => setDraft(setPath(draft, 'titleFilter', { ...tf, ...p }))
+  const set = (p: Partial<AurabotConfig['titleFilter']>) => setDraft(setPath(draft, 'titleFilter', { ...tf, ...p }))
   const pull = async () => {
     setBusy(true)
-    const r = await get('/groups/titles')
+    const r = await get<GroupsTitlesResponse>('/groups/titles')
     setBusy(false)
     if (r.ok) setInfo(r)
     else setInfo({ groups: [], titles: [], message: r.message || '没拉到' })
   }
   useEffect(() => { void pull() }, [])
   const groups = (draft.allow.groups || []).map(String)
-  const nameOf = (gid: string) => { const g = ((info && info.groups) || []).find((x: any) => x.groupId === gid); return g && g.name && g.name !== gid ? g.name : '' }
+  const nameOf = (gid: string) => { const g = ((info && info.groups) || []).find((x) => x.groupId === gid); return g && g.name && g.name !== gid ? g.name : '' }
   const on = (gid: string) => tf.groups.includes(gid)
-  const hit = info && info.titles ? info.titles.find((t: any) => t.title === tf.title.trim()) : null
+  const hit = info && info.titles ? info.titles.find((t) => t.title === tf.title.trim()) : null
   return (
     <Card fold="qq-title-filter" title="按头衔不理（防机器人互聊）" right={<Switch on={tf.enabled} onChange={(v) => set({ enabled: v })} />} desc="同一个群里有别的机器人时，给它们挂上同一个专属头衔（比如「大肥鱼」），ta在勾选的群里就不理它们：说话、@ ta、戳ta都不回，免得机器人之间互相接话停不下来。只认专属头衔，昵称和群名片不算；私聊不受影响。">
       <Row label="要不理的头衔" hint="一字不差才算。下面列出白名单群里现有的头衔，点一个就填进来。">
@@ -89,14 +93,14 @@ function TitleFilter({ draft, setDraft }: { draft: any; setDraft: (v: any) => vo
           </div>
           {info && info.titles ? (
             <div className="ab-psec-add ab-mt-3">
-              {info.titles.length ? info.titles.slice(0, 30).map((t: any) => (
-                <button key={t.title} type="button" className={cx('ab-chip', t.title === tf.title.trim() && 'on')} title={t.members.map((m: any) => m.name).join('、')} onClick={() => set({ title: t.title })}>
+              {info.titles.length ? info.titles.slice(0, 30).map((t) => (
+                <button key={t.title} type="button" className={cx('ab-chip', t.title === tf.title.trim() && 'on')} title={t.members.map((m) => m.name).join('、')} onClick={() => set({ title: t.title })}>
                   {t.title}<span className="n">{t.count + ' 人'}</span>
                 </button>
               )) : <span className="ab-muted ab-small">{groups.length ? '这些群里还没有人挂专属头衔。' : '群白名单是空的，先在「权限」页加群。'}</span>}
             </div>
           ) : null}
-          {hit ? <div className="ab-tf-who">{'挂着「' + hit.title + '」的：' + hit.members.map((m: any) => m.name + '（' + m.id + '）').join('、') + (hit.count > hit.members.length ? ' 等 ' + hit.count + ' 人' : '')}</div> : null}
+          {hit ? <div className="ab-tf-who">{'挂着「' + hit.title + '」的：' + hit.members.map((m) => m.name + '（' + m.id + '）').join('、') + (hit.count > hit.members.length ? ' 等 ' + hit.count + ' 人' : '')}</div> : null}
           {info && info.message ? <div className="ab-muted ab-small ab-mt-2">{info.message}</div> : null}
         </div>
       </Row>
@@ -116,20 +120,20 @@ function TitleFilter({ draft, setDraft }: { draft: any; setDraft: (v: any) => vo
   )
 }
 
-export function Group({ draft, setDraft, go }: { draft: any; setDraft: (v: any) => void; go?: (tab: string, target?: any) => void }) {
+export function Group({ draft, setDraft, go }: { draft: AurabotConfig; setDraft: DraftSetter; go?: GoFn }) {
   const f = useField(draft, setDraft)
   const overrides = draft.group.overrides || {}
   const [newGid, setNewGid] = useState('')
   const [secChat, setSecChat] = useState('')
-  const [secLog, setSecLog] = useState<any[] | null>(null)
+  const [secLog, setSecLog] = useState<SecretaryLogItem[] | null>(null)
   const [secGroupId, setSecGroupId] = useState('')
   const [secGroupProvider, setSecGroupProvider] = useState('')
   const [secGroupModel, setSecGroupModel] = useState('')
-  const [secStats, setSecStats] = useState<any>({})
+  const [secStats, setSecStats] = useState<SecretaryStats>({})
 
   const loadSecretary = async () => {
     if (!secChat.trim()) { setSecLog([]); setSecStats({}); return }
-    const r = await get('/chat/secretary?chatId=' + encodeURIComponent(secChat.trim()))
+    const r = await get<SecretaryResponse>('/chat/secretary?chatId=' + encodeURIComponent(secChat.trim()))
     setSecLog(r.list || [])
     setSecStats(r.stats || {})
   }
@@ -155,7 +159,7 @@ export function Group({ draft, setDraft, go }: { draft: any; setDraft: (v: any) 
       </Card>
       <Card fold="qq-secretary-groups" title="按群秘书覆盖" desc="只对某个群改秘书模型；没写的群继承上面的全局设置。">
         {Object.keys(draft.chat?.secretary?.groups || {}).length === 0 ? <div className="ab-muted ab-small">还没有单独设置。</div> : (
-          Object.entries(draft.chat.secretary.groups).map(([gid, v]: [string, any]) => (
+          Object.entries(draft.chat.secretary.groups || {}).map(([gid, v]) => (
             <Row key={gid} label={'群 ' + gid}>
               <span className="ab-muted">{`${v.enabled === false ? '关' : '开'} · ${v.provider || '默认'}/${v.model || '默认'}`}</span>
               <Btn small={true} kind="ghost" onClick={() => {
@@ -226,7 +230,7 @@ export function Group({ draft, setDraft, go }: { draft: any; setDraft: (v: any) 
                   <div className="ab-scroll-table">
                     <table className="ab-table">
                       <tbody>
-                        {Object.entries(secStats.days).slice(0, 7).map(([day, n]: [string, any]) => (
+                        {Object.entries(secStats.days).slice(0, 7).map(([day, n]) => (
                           <tr key={day}><td>{day}</td><td>{`放行 ${n.allowed || 0}`}</td><td>{`不接 ${n.blocked || 0}`}</td></tr>
                         ))}
                       </tbody>
@@ -282,7 +286,7 @@ export function Group({ draft, setDraft, go }: { draft: any; setDraft: (v: any) 
       </Card>
       <Card fold="qq-group-overrides" title="按群单独设置" desc="填 0：这个群里她不主动插话（被叫到还是会回）；填 100：这个群每条消息都给她看一眼（说不说还是她自己定，花钱多）。其他数值不起作用——插不插由她自己定。">
         {Object.keys(overrides).length === 0 ? <div className="ab-muted ab-mb-2">还没有单独设置的群。</div> : (
-          Object.entries(overrides).map(([gid, o]: [string, any]) => (
+          Object.entries(overrides).map(([gid, o]) => (
             <Row key={gid} label={'群 ' + gid}>
               <input className="ab-input sm" type="number" min={0} max={100} value={pct(o.interjectChance ?? draft.group.interjectChance)} onChange={(e) => setDraft(setPath(draft, 'group.overrides', { ...overrides, [gid]: { ...o, interjectChance: Number(e.target.value) / 100 } }))} />
               <span className="ab-muted">% 插话</span>

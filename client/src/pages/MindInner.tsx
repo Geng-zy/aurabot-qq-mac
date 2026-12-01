@@ -1,23 +1,27 @@
 import React, { Fragment, useEffect, useState } from 'react'
-import { get, post } from '../lib/api'
+import { errMsg, get, post } from '../lib/api'
 import { AB_CONFIRM } from '../lib/confirmBus'
 import { timeAgo, type ToastFn } from '../lib/format'
+import type {
+  ApiResponse, MindInnerMotive, MindInnerResponse, MindLocalInstallPollResponse,
+  MindSettingsResponse, MindUsageSummary,
+} from '../types'
 import { Btn, Card, Meter, Row } from '../components/Primitives'
 import { Empty, ErrorBlock, Skeleton } from '../components/StateViews'
 import { notify } from '../components/FormKit'
 
-export function MindLocalModel({ toast, usage, settings }: { toast: ToastFn; usage?: any; settings?: any }) {
-  const [status, setStatus] = useState<any>(null)
+export function MindLocalModel({ toast, usage, settings }: { toast: ToastFn; usage?: MindUsageSummary; settings?: MindSettingsResponse | null }) {
+  const [status, setStatus] = useState<MindLocalInstallPollResponse | null>(null)
   const [busy, setBusy] = useState('')
-  const [result, setResult] = useState<any>(null)
-  const load = () => get('/mind/local/install/status').then(setStatus)
+  const [result, setResult] = useState<{ ok?: boolean; message?: string } | null>(null)
+  const load = () => get<MindLocalInstallPollResponse>('/mind/local/install/status').then(setStatus)
   useEffect(() => { void load() }, [settings])
   useEffect(() => {
     if (!status?.running) return
     let cancelled = false
     let timer: ReturnType<typeof setTimeout> | undefined
     const poll = async () => {
-      const next = await get('/mind/local/install/status')
+      const next = await get<MindLocalInstallPollResponse>('/mind/local/install/status')
       if (cancelled) return
       if (typeof next.running === 'boolean') setStatus(next)
       if (next.running !== false) timer = setTimeout(poll, 1000)
@@ -32,7 +36,7 @@ export function MindLocalModel({ toast, usage, settings }: { toast: ToastFn; usa
     try {
       const response = await post('/mind/local/' + action)
       if (action === 'install' && response.ok) {
-        setStatus((current: any) => ({ ...current, running: true, step: '', log: [], message: '' }))
+        setStatus((current) => ({ ...current, running: true, step: '', log: [], message: '' }))
         return
       }
       setResult(response)
@@ -84,12 +88,12 @@ export function MindLocalModel({ toast, usage, settings }: { toast: ToastFn; usa
 }
 
 export function MindInner({ toast }: { toast: ToastFn }) {
-  const [d, setD] = useState<any>(null)
+  const [d, setD] = useState<ApiResponse<MindInnerResponse> | null>(null)
   const [busy, setBusy] = useState('')
   const [err, setErr] = useState('')
-  const load = () => get('/mind/inner').then((r) => {
+  const load = () => get<MindInnerResponse>('/mind/inner').then((r) => {
     if (r && r.ok !== false) { setD(r); setErr('') } else { setD(r || null); setErr(r?.message || '读不到内心') }
-  }).catch((e) => setErr('连不上插件：' + e.message))
+  }).catch((e: unknown) => setErr('连不上插件：' + errMsg(e)))
   useEffect(() => {
     void load()
     const t = setInterval(load, 30000)
@@ -118,33 +122,35 @@ export function MindInner({ toast }: { toast: ToastFn }) {
       void load()
     } finally { setBusy('') }
   }
-  const m = d.motivation
-  const motivesByWant = new Map<string, any>()
+  const m = d.motivation || {}
+  const motivesByWant = new Map<string, MindInnerMotive>()
   for (const motive of d.motives || []) {
     for (const id of motive.wantIds || []) {
       const previous = motivesByWant.get(id)
       if (!previous || (!previous.available && motive.available)) motivesByWant.set(id, motive)
     }
   }
-  const pending = (d.grants.requests || []).filter((r: any) => r.status === 'pending')
-  const grantedKeys = Object.keys(d.grants.granted || {})
+  const grants = d.grants || {}
+  const outreach = d.outreach || {}
+  const pending = (grants.requests || []).filter((r) => r.status === 'pending')
+  const grantedKeys = Object.keys(grants.granted || {})
   const diary = (d.diary || []).slice(0, 40)
   const wants = m.wants || []
   const diaryTime = new Intl.DateTimeFormat('zh-CN', { timeZone: d.timezone, month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
 
   return (
     <Fragment>
-      <Card fold="mind-journal" title={'内心日记（最近 ' + diary.length + ' 条）'} collapseAtEnd={diary.length > 5} desc={'她醒着、空闲时，会结合各会话近况和回忆想一会儿。每条左侧是实际生成时间，正文是她的念头。标有「深想」的是她进一步思考后的结果。' + (d.boredom >= 0.5 ? '　现在有点无聊。' : '')}>
+      <Card fold="mind-journal" title={'内心日记（最近 ' + diary.length + ' 条）'} collapseAtEnd={diary.length > 5} desc={'她醒着、空闲时，会结合各会话近况和回忆想一会儿。每条左侧是实际生成时间，正文是她的念头。标有「深想」的是她进一步思考后的结果。' + ((d.boredom ?? 0) >= 0.5 ? '　现在有点无聊。' : '')}>
         {diary.length ? (
           <div className="ab-list">
-            {diary.map((x: any, i: number) => (
+            {diary.map((x, i) => (
               <div key={i} className="ab-li">
                 <div className="meta">{diaryTime.format(x.at) + ' · ' + timeAgo(x.at) + (x.by === 'local' ? ' · 本地' : ' · 聊天模型') + (x.repeated ? ' · 在重复，放空了' : '')}</div>
                 <div className="body">
                   {x.thought}
-                  {x.feel ? <span className="ab-muted ab-small">{'  （' + x.feel.name + '）'}</span> : null}
+                  {x.feel?.name ? <span className="ab-muted ab-small">{'  （' + x.feel.name + '）'}</span> : null}
                   {x.plan ? <div className="ab-small">{'想去：' + x.plan}</div> : null}
-                  {x.deep ? <div className="ab-note ab-mt-1">{'深想（' + x.deep.reason + '）：' + x.deep.thought}</div> : null}
+                  {x.deep ? <div className="ab-note ab-mt-1">{'深想（' + (x.deep.reason || '') + '）：' + (x.deep.thought || '')}</div> : null}
                 </div>
               </div>
             ))}
@@ -154,9 +160,9 @@ export function MindInner({ toast }: { toast: ToastFn }) {
       <Card fold="mind-wants" title={'她想要的（' + wants.length + ' 项）'} collapseAtEnd={wants.length > 5} desc="这些念头会影响她的动力。醒着、空闲时，她会从能做的事里选一件。">
         {wants.length ? (
           <div className="ab-list ab-mb-3">
-            {wants.map((w: any) => {
+            {wants.map((w) => {
               const motive = motivesByWant.get(w.id)
-              const status = motive?.why || (motive ? (motive.motive < d.actThreshold ? '动力还不够' : '等她空闲时决定') : '没有对应的动作')
+              const status = motive?.why || (motive ? (motive.motive < (d.actThreshold ?? 0) ? '动力还不够' : '等她空闲时决定') : '没有对应的动作')
               return (
                 <div key={w.id} className="ab-li">
                   <div className="meta">{timeAgo(w.at)}</div>
@@ -167,30 +173,33 @@ export function MindInner({ toast }: { toast: ToastFn }) {
             })}
           </div>
         ) : <p className="ab-muted">现在没什么特别想要的</p>}
-        {m.needs.filter((n: any) => n.deficit >= 0.05).sort((a: any, b: any) => b.deficit - a.deficit).slice(0, 8).map((n: any) => (
+        {(m.needs || []).filter((n) => n.deficit >= 0.05).sort((a, b) => b.deficit - a.deficit).slice(0, 8).map((n) => (
           <Meter key={n.id} label={n.name} value={n.deficit} warn={n.deficit >= 0.7} />
         ))}
       </Card>
       <Card fold="mind-actions" title="能做的事" desc="模块交给她的事，什么时候做由她决定：动力 ≈ 觉得能做成 × 有多想要 ÷（1 + 容易分心 × 回报要等多久），再看费不费力、精力和心情。动力没过门槛就犯懒不做。做完按结果学：比预想的开心，下次更想做。">
         {(d.motives || []).length ? (
           <div className="ab-list">
-            {d.motives.map((x: any) => (
-              <div key={x.id} className="ab-li">
-                <div className="meta">{'动力 ' + x.motive.toFixed(2) + (x.why ? ' · ' + x.why : '') + (m.learned[x.id] ? ' · 以前做了 ' + m.learned[x.id].runs + ' 次，满意度 ' + Math.round(m.learned[x.id].expect * 100) + '%' : '')}</div>
-                <div className="body">{x.label}{x.wants.length ? <span className="ab-muted ab-small">{'  惦记着：' + x.wants.join('、')}</span> : null}</div>
-                <Btn small={true} disabled={!x.available || Boolean(busy)} onClick={() => act('/mind/act', { id: x.id }, x.id)}>{busy === x.id ? '在做…' : '让她现在去'}</Btn>
-              </div>
-            ))}
+            {(d.motives || []).map((x) => {
+              const learned = m.learned?.[x.id]
+              return (
+                <div key={x.id} className="ab-li">
+                  <div className="meta">{'动力 ' + x.motive.toFixed(2) + (x.why ? ' · ' + x.why : '') + (learned ? ' · 以前做了 ' + learned.runs + ' 次，满意度 ' + Math.round(learned.expect * 100) + '%' : '')}</div>
+                  <div className="body">{x.label}{x.wants.length ? <span className="ab-muted ab-small">{'  惦记着：' + x.wants.join('、')}</span> : null}</div>
+                  <Btn small={true} disabled={!x.available || Boolean(busy)} onClick={() => act('/mind/act', { id: x.id }, x.id)}>{busy === x.id ? '在做…' : '让她现在去'}</Btn>
+                </div>
+              )
+            })}
           </div>
         ) : <Empty text="还没有模块交给她事情做" />}
         {(m.log || []).length ? (
           <div className="ab-mt-3">
             <b>最近做过的</b>
             <div className="ab-list">
-              {m.log.slice(0, 10).map((x: any, i: number) => (
+              {(m.log || []).slice(0, 10).map((x, i) => (
                 <div key={i} className="ab-li">
                   <div className="meta">{timeAgo(x.at)}</div>
-                  <div className="body">{(x.ok ? '' : '没做成：') + x.label + (x.summary ? '——' + x.summary : '')}</div>
+                  <div className="body">{(x.ok ? '' : '没做成：') + (x.label || '') + (x.summary ? '——' + x.summary : '')}</div>
                 </div>
               ))}
             </div>
@@ -198,10 +207,10 @@ export function MindInner({ toast }: { toast: ToastFn }) {
         ) : null}
       </Card>
       <Card fold="mind-outreach" title="主动找你" desc="想你了、有事想分享、答应你的事做好了、要申请权限时，她自己决定找不找你。你没回之前她不会追着发；一直没回她会有点失落。勿扰时段和每天上限在「设置 → 动机与行动」里设（默认不设，由她自己拿捏）。">
-        {d.outreach.pending ? <p>{'刚找过你，还在等你回：' + d.outreach.pending.reason}</p> : null}
-        {(d.outreach.log || []).length ? (
+        {outreach.pending ? <p>{'刚找过你，还在等你回：' + (outreach.pending.reason || '')}</p> : null}
+        {(outreach.log || []).length ? (
           <div className="ab-list">
-            {d.outreach.log.slice(0, 10).map((x: any, i: number) => (
+            {(outreach.log || []).slice(0, 10).map((x, i) => (
               <div key={i} className="ab-li">
                 <div className="meta">{timeAgo(x.at) + (x.kind === 'permission' ? ' · 申请权限' : '')}</div>
                 <div className="body">{x.reason}</div>
@@ -213,7 +222,7 @@ export function MindInner({ toast }: { toast: ToastFn }) {
       <Card fold="mind-grants" title="权限申请" desc="她想要一项还没有的权限时会私聊问你，说清楚要什么、为什么。你在 QQ 私聊里回「同意 #编号」或「不同意 #编号」就行（群里有人替你说不算），这里也能批。批过的随时可以收回。">
         {pending.length ? (
           <div className="ab-list">
-            {pending.map((r: any) => (
+            {pending.map((r) => (
               <div key={r.n} className="ab-li">
                 <div className="meta">{'#' + r.n + ' · ' + timeAgo(r.at)}</div>
                 <div className="body">{r.what}{r.why ? <div className="ab-muted ab-small">{'因为：' + r.why}</div> : null}</div>

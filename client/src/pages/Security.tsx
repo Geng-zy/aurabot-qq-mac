@@ -1,12 +1,13 @@
 import React from 'react'
+import type { AurabotConfig, DraftSetter, PanelState } from '../types'
 import { useField } from '../components/FormKit'
 import { Card, Row, Seg, Switch } from '../components/Primitives'
 import { setPath } from '../lib/format'
 
 export function Security({ st: _st, draft, setDraft }: {
-  st?: any
-  draft: any
-  setDraft: (v: any) => void
+  st?: PanelState
+  draft: AurabotConfig
+  setDraft: DraftSetter
 }) {
   const f = useField(draft, setDraft)
   const mode = (draft.security && draft.security.ssrfMode) || 'strict'

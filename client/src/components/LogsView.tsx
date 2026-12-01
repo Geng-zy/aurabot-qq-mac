@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react'
+import type { LogsResponse } from '../types'
 import { get } from '../lib/api'
 import { cx } from '../lib/format'
 import { Btn, Card } from './Primitives'
@@ -31,7 +32,7 @@ export function RecentLogs({ go }: { go: (tab: string) => void }) {
     const load = () => {
       controller?.abort()
       controller = typeof AbortController === 'function' ? new AbortController() : null
-      return get('/logs?limit=8&level=info', { signal: controller?.signal }).then((r) => {
+      return get<LogsResponse>('/logs?limit=8&level=info', { signal: controller?.signal }).then((r) => {
         if (alive && !r?.aborted) setItems(r.entries || [])
       })
     }

@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
+import type { AurabotConfig, GoFn, MindParamSpec, MindSettingsResponse, ModuleDescriptor, PanelState } from '../types'
 import { get } from '../lib/api'
 import { cx, isEnterSubmit, runMode } from '../lib/format'
 import { isMacLike } from '../lib/primitives'
@@ -9,7 +10,7 @@ import { WhaleIcon } from './WhaleIcon'
 export function PageNav({ group, current, go, dirtyOf, expanded, rail }: {
   group: NavGroup
   current: NavPage
-  go: (id: string, target?: any) => void
+  go: GoFn
   dirtyOf: (id: string) => boolean
   expanded: boolean
   rail?: boolean
@@ -34,7 +35,7 @@ export function PageNav({ group, current, go, dirtyOf, expanded, rail }: {
 export function WorkspaceNav({ groups, current, go, dirtyOf, version, collapsedGroup, toggleGroup }: {
   groups: NavGroup[]
   current: NavPage
-  go: (id: string, target?: any) => void
+  go: GoFn
   dirtyOf: (id: string) => boolean
   version: string
   collapsedGroup: string | null
@@ -64,7 +65,8 @@ export function WorkspaceNav({ groups, current, go, dirtyOf, version, collapsedG
                 aria-controls={hasPages ? pageNavId(g, true) + (active ? ' ' + pageNavId(g, false) : '') : undefined}
                 className={cx('ab-rail-item', active && 'on')}
                 onClick={() => {
-                  if (!active) go(g.pages[0].id)
+                  const first = g.pages[0]
+                  if (!active && first) go(first.id)
                   else if (hasPages) toggleGroup(g.id)
                 }}
               >
@@ -90,7 +92,7 @@ export function WorkspaceNav({ groups, current, go, dirtyOf, version, collapsedG
 
 export function SectionNav({ pageId, go, sections, activeId }: {
   pageId: string
-  go: (id: string, target?: any) => void
+  go: GoFn
   sections?: Array<[string, string, string]>
   activeId?: string
 }) {
@@ -116,18 +118,18 @@ interface CatalogEntry {
   search?: string
   section?: string
   aliases?: string[]
-  setting?: any
+  setting?: MindParamSpec
 }
 
 export function FeatureFinder({ groups, go, st, embeddedModules }: {
   groups: NavGroup[]
-  go: (id: string, target?: any) => void
-  st: any
-  embeddedModules: Record<string, any[]>
+  go: GoFn
+  st: PanelState
+  embeddedModules: Record<string, ModuleDescriptor[]>
 }) {
   const [find, setFind] = useState<string | null>(null)
   const [hi, setHi] = useState(0)
-  const [params, setParams] = useState<any[] | null>(null)
+  const [params, setParams] = useState<MindParamSpec[] | null>(null)
   const box = useRef<HTMLDivElement | null>(null)
   const dialogRef = useRef<HTMLDivElement | null>(null)
   const trigger = useRef<HTMLButtonElement | null>(null)
@@ -153,9 +155,9 @@ export function FeatureFinder({ groups, go, st, embeddedModules }: {
       }
       if (e.key === 'Tab' && dialogRef.current) {
         const focusables = [...dialogRef.current.querySelectorAll<HTMLElement>('input:not([disabled]), button:not([disabled]), [tabindex]:not([tabindex="-1"])')]
-        if (!focusables.length) return
         const first = focusables[0]
         const last = focusables[focusables.length - 1]
+        if (!first || !last) return
         const active = document.activeElement
         if (!dialogRef.current.contains(active)) { e.preventDefault(); first.focus(); return }
         if (e.shiftKey && active === first) { e.preventDefault(); last.focus() }
@@ -175,7 +177,7 @@ export function FeatureFinder({ groups, go, st, embeddedModules }: {
     if (!open || !hasMindSettings || params) return
     let active = true
     const controller = typeof AbortController === 'function' ? new AbortController() : null
-    get('/mind/settings', { signal: controller?.signal }).then((r) => { if (active && r.ok) setParams(r.params || []) })
+    get<MindSettingsResponse>('/mind/settings', { signal: controller?.signal }).then((r) => { if (active && r.ok) setParams(r.params || []) })
     return () => { active = false; controller?.abort() }
   }, [open, hasMindSettings, params])
 
@@ -241,7 +243,7 @@ export function FeatureFinder({ groups, go, st, embeddedModules }: {
                 onKeyDown={(e) => {
                   if (e.key === 'ArrowDown' && hits.length) { e.preventDefault(); setHi((i) => Math.min(i + 1, hits.length - 1)) }
                   else if (e.key === 'ArrowUp') { e.preventDefault(); setHi((i) => Math.max(i - 1, 0)) }
-                  else if (isEnterSubmit(e) && hits[hi]) { e.preventDefault(); pick(hits[hi]) }
+                  else if (isEnterSubmit(e)) { const picked = hits[hi]; if (picked) { e.preventDefault(); pick(picked) } }
                 }}
               />
               <button type="button" className="ab-finder-esc" onClick={close}>Esc</button>
@@ -278,7 +280,7 @@ export function FeatureFinder({ groups, go, st, embeddedModules }: {
 }
 
 export function RunControls({ cfg, busy, onToggle, onMode }: {
-  cfg: any
+  cfg: Pick<AurabotConfig, 'enabled' | 'debug' | 'dryRun'>
   busy?: boolean
   onToggle: (enabled: boolean) => void
   onMode: (mode: string) => void

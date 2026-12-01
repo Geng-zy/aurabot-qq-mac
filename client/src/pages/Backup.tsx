@@ -1,19 +1,72 @@
 import React, { useEffect, useRef, useState } from 'react'
+import { errMsg, type ApiResponse, type BackupEntry, type BackupStateResponse } from '../types'
 import { API, exPath, get } from '../lib/api'
 import { AB_CONFIRM } from '../lib/confirmBus'
 import { cx, type ToastFn } from '../lib/format'
 import { Btn, Card, ConfirmInline, Seg } from '../components/Primitives'
 import { ErrorBlock, Skeleton } from '../components/StateViews'
 
+interface RemoteBackupState {
+  nextAt?: number | string
+  job?: { running?: boolean; error?: string; result?: { message?: string } } | null
+  remote?: {
+    provider?: string
+    enabled?: boolean
+    owner?: string
+    repo?: string
+    branch?: string
+    time?: string
+    keep?: number
+    autoCreate?: boolean
+    forceOverwrite?: boolean
+    hasToken?: boolean
+    webdav?: { url?: string; username?: string; configOnly?: boolean; hasPassword?: boolean }
+  }
+}
+
+interface RemoteFormState {
+  provider: 'gitee' | 'webdav'
+  enabled: boolean
+  owner: string
+  repo: string
+  token: string
+  branch: string
+  time: string
+  keep: number
+  autoCreate: boolean
+  forceOverwrite: boolean
+  webdavUrl: string
+  webdavUsername: string
+  webdavPassword: string
+  webdavConfigOnly: boolean
+}
+
+type RemoteBoolKey = 'enabled' | 'autoCreate' | 'forceOverwrite' | 'webdavConfigOnly'
+type RemoteStrKey = 'owner' | 'repo' | 'token' | 'branch' | 'time' | 'webdavUrl' | 'webdavUsername' | 'webdavPassword'
+type RemoteFieldKey = RemoteBoolKey | RemoteStrKey | 'keep'
+
+interface BackupApiResult {
+  ok?: boolean
+  message?: string
+  files?: number | string[]
+  configOnly?: boolean
+  version?: string
+  sessions?: number
+  busy?: boolean
+}
+
 function RemoteBackup({ toast }: { toast: ToastFn }) {
-  const [s, setS] = useState<any>(null)
-  const [form, setForm] = useState<any>(null)
-  const set = (k: string) => (e: React.ChangeEvent<HTMLInputElement>) => setForm((old: any) => ({
-    ...old,
-    [k]: k === 'keep' ? Math.max(1, Math.round(Number(e.target.value) || 1))
-      : (k === 'enabled' || k === 'autoCreate' || k === 'forceOverwrite' || k === 'webdavConfigOnly' ? e.target.checked : e.target.value),
-  }))
-  const load = (refreshForm = false) => get('/backup/remote/state').then((st) => {
+  const [s, setS] = useState<ApiResponse<RemoteBackupState> | null>(null)
+  const [form, setForm] = useState<RemoteFormState | null>(null)
+  const set = (k: RemoteFieldKey) => (e: React.ChangeEvent<HTMLInputElement>) => setForm((old) => {
+    if (!old) return old
+    if (k === 'keep') return { ...old, keep: Math.max(1, Math.round(Number(e.target.value) || 1)) }
+    if (k === 'enabled' || k === 'autoCreate' || k === 'forceOverwrite' || k === 'webdavConfigOnly') {
+      return { ...old, [k]: e.target.checked }
+    }
+    return { ...old, [k]: e.target.value }
+  })
+  const load = (refreshForm = false) => get<RemoteBackupState>('/backup/remote/state').then((st) => {
     if (!st.ok) { if (refreshForm) toast(st.message || '读不到云备份设置', 'err'); return }
     setS(st)
     if (!refreshForm) return
@@ -28,19 +81,22 @@ function RemoteBackup({ toast }: { toast: ToastFn }) {
   useEffect(() => { void load(true) }, [])
   const running = Boolean(s && s.job && s.job.running)
   useEffect(() => { if (!running) return; const t = setInterval(load, 1000); return () => clearInterval(t) }, [running])
-  const call = (p: string, body?: unknown) => fetch(API + p, { method: 'POST', headers: { 'x-aurabot-backup': '1', 'content-type': 'application/json' }, body: JSON.stringify(body || {}) }).then((r) => r.json()).catch((error) => ({ ok: false, message: '备份请求失败：' + error.message }))
-  const after = (r2: any, refreshForm = false) => { toast(r2.ok ? (r2.message || '好了') : r2.message, r2.ok ? 'ok' : 'err'); void load(r2.ok && refreshForm) }
+  const call = (p: string, body?: unknown): Promise<BackupApiResult> =>
+    fetch(API + p, { method: 'POST', headers: { 'x-aurabot-backup': '1', 'content-type': 'application/json' }, body: JSON.stringify(body || {}) })
+      .then((r) => r.json() as Promise<BackupApiResult>)
+      .catch((error: unknown) => ({ ok: false, message: '备份请求失败：' + errMsg(error) }))
+  const after = (r2: BackupApiResult, refreshForm = false) => { toast(r2.ok ? (r2.message || '好了') : r2.message, r2.ok ? 'ok' : 'err'); void load(Boolean(r2.ok && refreshForm)) }
   if (!form) return null
   const job = s && s.job
   const webdav = form.provider === 'webdav'
-  const FieldBox = (label: string, k: string, placeholder: string, type?: string) => (
+  const FieldBox = (label: string, k: RemoteStrKey | 'keep', placeholder: string, type?: string) => (
     <div className="ab-flex-1">
       <div className="ab-small ab-muted ab-mb-1">{label}</div>
-      <input className="ab-input ab-w-full" type={type || 'text'} placeholder={placeholder} value={form[k]} onChange={set(k)} />
+      <input className="ab-input ab-w-full" type={type || 'text'} placeholder={placeholder} value={String(form[k])} onChange={set(k)} />
     </div>
   )
   const saveBody = () => {
-    const b: any = { provider: form.provider, enabled: form.enabled, time: form.time, keep: form.keep }
+    const b: Record<string, unknown> = { provider: form.provider, enabled: form.enabled, time: form.time, keep: form.keep }
     if (webdav) {
       b.webdav = { url: form.webdavUrl.trim(), username: form.webdavUsername.trim(), configOnly: form.webdavConfigOnly, ...(form.webdavPassword ? { password: form.webdavPassword } : {}) }
     } else {
@@ -136,38 +192,41 @@ function RemoteBackup({ toast }: { toast: ToastFn }) {
 }
 
 export function Backup({ toast }: { toast: ToastFn }) {
-  const [s, setS] = useState<any>(null)
+  const [s, setS] = useState<ApiResponse<BackupStateResponse> | null>(null)
   const [path, setPath] = useState('')
   const [busy, setBusy] = useState(false)
   const [over, setOver] = useState(false)
   const [remoteFiles, setRemoteFiles] = useState<string[] | null>(null)
   const [remoteBusy, setRemoteBusy] = useState(false)
-  const [checks, setChecks] = useState<Record<string, any>>({})
+  const [checks, setChecks] = useState<Record<string, BackupApiResult>>({})
   const fileRef = useRef<HTMLInputElement | null>(null)
   const [loadErr, setLoadErr] = useState('')
   const [pendingFile, setPendingFile] = useState<File | null>(null)
   const [pendingRemote, setPendingRemote] = useState('')
   const [confirmCancelSessions, setConfirmCancelSessions] = useState(false)
 
-  const load = () => get('/backup/state').then((r) => {
+  const load = () => get<BackupStateResponse>('/backup/state').then((r) => {
     if (r && r.ok !== false) { setS(r); setLoadErr('') } else { setS(null); setLoadErr(r?.message || '读不到备份状态') }
-  }).catch((e) => setLoadErr('连不上插件：' + e.message))
+  }).catch((e: unknown) => setLoadErr('连不上插件：' + errMsg(e)))
   useEffect(() => { void load() }, [])
   const running = Boolean(s && s.job && s.job.running)
   useEffect(() => { if (!running) return; const t = setInterval(load, 1000); return () => clearInterval(t) }, [running])
-  const call = (p: string, body?: unknown) => fetch(API + p, { method: 'POST', headers: { 'x-aurabot-backup': '1', 'content-type': 'application/json' }, body: JSON.stringify(body || {}) }).then((r) => r.json()).catch((error) => ({ ok: false, message: '备份请求失败：' + error.message }))
-  const after = (r: any) => { toast(r.ok ? (r.message || ('备份已导入（' + r.files + ' 个文件），重启 DSH 后换上')) : r.message, r.ok ? 'ok' : 'err'); void load() }
+  const call = (p: string, body?: unknown): Promise<BackupApiResult> =>
+    fetch(API + p, { method: 'POST', headers: { 'x-aurabot-backup': '1', 'content-type': 'application/json' }, body: JSON.stringify(body || {}) })
+      .then((r) => r.json() as Promise<BackupApiResult>)
+      .catch((error: unknown) => ({ ok: false, message: '备份请求失败：' + errMsg(error) }))
+  const after = (r: BackupApiResult) => { toast(r.ok ? (r.message || ('备份已导入（' + String(r.files ?? 0) + ' 个文件），重启 DSH 后换上')) : r.message, r.ok ? 'ok' : 'err'); void load() }
   const upload = async (file?: File | null) => { if (file) setPendingFile(file) }
   const uploadConfirmed = async () => {
     const file = pendingFile
     setPendingFile(null)
     if (!file) return
     setBusy(true)
-    try { after(await fetch(API + '/backup/upload', { method: 'POST', headers: { 'x-aurabot-backup': '1' }, body: file }).then((r) => r.json())) } catch (e: any) { toast(e.message) } finally { setBusy(false) }
+    try { after(await fetch(API + '/backup/upload', { method: 'POST', headers: { 'x-aurabot-backup': '1' }, body: file }).then((r) => r.json() as Promise<BackupApiResult>)) } catch (e: unknown) { toast(errMsg(e), 'err') } finally { setBusy(false) }
   }
   const loadRemote = async () => {
     setRemoteBusy(true)
-    try { const r = await call('/backup/remote/list'); if (!r.ok) toast(r.message, 'err'); else setRemoteFiles(r.files || []) } finally { setRemoteBusy(false) }
+    try { const r = await call('/backup/remote/list'); if (!r.ok) toast(r.message, 'err'); else setRemoteFiles(Array.isArray(r.files) ? r.files : []) } finally { setRemoteBusy(false) }
   }
   const restoreRemote = async (name: string) => setPendingRemote(name)
   const restoreRemoteConfirmed = async () => {
@@ -177,7 +236,7 @@ export function Backup({ toast }: { toast: ToastFn }) {
     setBusy(true)
     try { after(await call('/backup/remote/restore', { name })) } finally { setBusy(false) }
   }
-  const deferredHint = () => (s?.deferredSessions?.remaining ? `\n\n注意：现在还有 ${s.deferredSessions.remaining} 个会话等待工作区「${s.deferredSessions.target}」，导入新备份会替换这个等待任务。` : '')
+  const deferredHint = () => (s?.deferredSessions?.remaining ? `\n\n注意：现在还有 ${s.deferredSessions.remaining} 个会话等待工作区「${s.deferredSessions.target || ''}」，导入新备份会替换这个等待任务。` : '')
   const retrySessions = async () => { setBusy(true); try { after(await call('/backup/sessions/retry')) } finally { setBusy(false) } }
   const cancelSessions = async () => { setConfirmCancelSessions(false); setBusy(true); try { after(await call('/backup/sessions/cancel')) } finally { setBusy(false) } }
   const size = (n: number) => (n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.ceil(n / 1024) + ' KB')
@@ -190,14 +249,14 @@ export function Backup({ toast }: { toast: ToastFn }) {
   const job = s && s.job
   const backupRows = s?.list?.length ? (
     <div className="ab-mt-3">
-      {s.list.slice(0, 8).map((b: any) => {
+      {s.list.slice(0, 8).map((b: BackupEntry) => {
         const c = checks[b.name] || {}
         return (
           <div key={b.name} className="ab-small ab-mt-1">
             <div>{b.name + ' · ' + size(b.bytes) + (b.createdAt ? ' · ' + String(b.createdAt).replace(/^(\d{4})(\d{2})(\d{2})-(\d{6}).*$/, '$1-$2-$3 $4') : '')}</div>
             <div className="ab-flex ab-gap-1 ab-mt-1">
               <Btn small={true} disabled={c.busy} onClick={() => verify(b.name)}>{c.busy ? '校验中…' : '验证'}</Btn>
-              {c.ok ? <span className="ab-muted">{`✓ ${c.files} 个文件 · ${c.configOnly ? '仅配置' : '完整'} · ${c.version || '版本未知'}${c.sessions ? ' · ' + c.sessions + ' 个会话' : ''}`}</span> : c.message ? <span className="ab-err-text">{c.message}</span> : null}
+              {c.ok ? <span className="ab-muted">{`✓ ${String(c.files ?? 0)} 个文件 · ${c.configOnly ? '仅配置' : '完整'} · ${c.version || '版本未知'}${c.sessions ? ' · ' + c.sessions + ' 个会话' : ''}`}</span> : c.message ? <span className="ab-err-text">{c.message}</span> : null}
             </div>
           </div>
         )
@@ -213,12 +272,12 @@ export function Backup({ toast }: { toast: ToastFn }) {
         <div className="ab-note warn ab-mb-3">备份文件里有账号凭证和聊天记录，别发给别人，也别传到公开的地方。</div>
         <div className="ab-flex">
           <Btn small={true} kind="primary" disabled={running} onClick={async () => after(await call('/backup/create'))}>
-            {running ? '打包中 ' + (job.done || 0) + ' / ' + (job.total || '…') : '立即备份'}
+            {running ? '打包中 ' + (job?.done || 0) + ' / ' + (job?.total || '…') : '立即备份'}
           </Btn>
           <Btn small={true} onClick={async () => { const r = await call('/backup/open'); if (!r.ok) toast(r.message) }}>打开备份文件夹</Btn>
         </div>
         {job && job.error ? <div className="ab-note err ab-mt-3">{'备份失败：' + job.error}</div> : null}
-        {job && job.result ? <div className="ab-small ab-muted ab-mt-3">{'刚生成：' + job.result.name + '，' + job.result.files + ' 个文件' + (job.result.skipped.length ? '；有 ' + job.result.skipped.length + ' 个文件没能带上：' + job.result.skipped.slice(0, 5).join('、') : '')}</div> : null}
+        {job && job.result ? <div className="ab-small ab-muted ab-mt-3">{'刚生成：' + (job.result.name || '') + '，' + (job.result.files ?? 0) + ' 个文件' + (job.result.skipped?.length ? '；有 ' + job.result.skipped.length + ' 个文件没能带上：' + job.result.skipped.slice(0, 5).join('、') : '')}</div> : null}
         {s?.ok === false ? <div className="ab-note err" role="status">{s.message || '读不到备份状态'}</div> : null}
         {backupRows}
       </Card>

@@ -1,8 +1,29 @@
 import React, { useCallback, useEffect, useState } from 'react'
-import { get } from '../lib/api'
-import { Card, Select, Switch } from '../components/Primitives'
+import type { LogsResponse } from '../types'
+import { errMsg, get } from '../lib/api'
+import { Card, Select, Switch, type SelectOption } from '../components/Primitives'
 import { Empty, ErrorBlock, Skeleton } from '../components/StateViews'
 import { LogLine, type LogEntry } from '../components/LogsView'
+
+const LEVEL_OPTIONS: SelectOption<string>[] = [
+  { value: 'debug', label: '全部' },
+  { value: 'info', label: '一般' },
+  { value: 'warn', label: '警告' },
+  { value: 'error', label: '错误' },
+]
+
+const AREA_OPTIONS: SelectOption<string>[] = [
+  { value: '', label: '所有模块' },
+  { value: 'core', label: '核心' },
+  { value: 'chat', label: '聊天' },
+  { value: 'onebot', label: 'QQ 网关' },
+  { value: 'snowluma', label: 'SnowLuma' },
+  { value: 'sticker', label: '表情' },
+  { value: 'qzone', label: '空间' },
+  { value: 'voice', label: '语音' },
+  { value: 'imagegen', label: '生图' },
+  { value: 'mind', label: '心智' },
+]
 
 export function Logs() {
   const [items, setItems] = useState<LogEntry[] | null>(null)
@@ -10,9 +31,9 @@ export function Logs() {
   const [area, setArea] = useState('')
   const [auto, setAuto] = useState(true)
   const [err, setErr] = useState('')
-  const load = useCallback(() => get('/logs?limit=400&level=' + level + '&area=' + area).then((r) => {
+  const load = useCallback(() => get<LogsResponse>('/logs?limit=400&level=' + level + '&area=' + area).then((r) => {
     if (r && r.ok !== false) { setItems(r.entries || []); setErr('') } else { setItems([]); setErr(r?.message || '读不到日志') }
-  }).catch((e) => { setItems([]); setErr('连不上插件：' + e.message) }), [level, area])
+  }).catch((e: unknown) => { setItems([]); setErr('连不上插件：' + errMsg(e)) }), [level, area])
   useEffect(() => {
     void load()
     if (!auto) return
@@ -25,8 +46,8 @@ export function Logs() {
       desc={'所有后台动作都在这里，令牌和密码已自动打码。完整日志文件在 ~/.dsh/plugins-data/aurabot/logs/。'}
       right={(
         <div className="ab-flex">
-          <Select value={level} onChange={setLevel} width={110} options={[['debug', '全部'], ['info', '一般'], ['warn', '警告'], ['error', '错误']].map(([value, label]) => ({ value, label }))} />
-          <Select value={area} onChange={setArea} width={130} options={[['', '所有模块'], ['core', '核心'], ['chat', '聊天'], ['onebot', 'QQ 网关'], ['snowluma', 'SnowLuma'], ['sticker', '表情'], ['qzone', '空间'], ['voice', '语音'], ['imagegen', '生图'], ['mind', '心智']].map(([value, label]) => ({ value, label }))} />
+          <Select value={level} onChange={setLevel} width={110} options={LEVEL_OPTIONS} />
+          <Select value={area} onChange={setArea} width={130} options={AREA_OPTIONS} />
           <span className="ab-switch-row"><Switch on={auto} onChange={setAuto} /><span className="ab-muted ab-small">自动刷新</span></span>
         </div>
       )}

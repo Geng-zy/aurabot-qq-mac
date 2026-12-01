@@ -1,12 +1,13 @@
 import React, { Fragment, useState } from 'react'
-import { exPath, get, post } from '../lib/api'
+import { errMsg, exPath, get, post } from '../lib/api'
 import { useConfirm } from '../lib/confirmBus'
 import { cx, type ToastFn } from '../lib/format'
+import type { AurabotConfig, ChannelStatus, DraftSetter, GoFn, OnebotDiagnoseResponse, PanelState } from '../types'
 import { Btn, Card, Row } from '../components/Primitives'
 import { Empty, ErrorBlock, Skeleton } from '../components/StateViews'
 import { notify, useField } from '../components/FormKit'
 
-export function OneBotFields({ draft: _draft, f }: { draft?: any; f: ReturnType<typeof useField> }) {
+export function OneBotFields({ draft: _draft, f }: { draft?: AurabotConfig; f: ReturnType<typeof useField> }) {
   return (
     <Fragment>
       <Row label="WebSocket 地址" hint="正向 WebSocket（OneBot v11），收消息靠它，必填。DSH 在 Docker 里的话，要填 DSH 容器能访问到的地址">
@@ -25,7 +26,7 @@ export function OneBotFields({ draft: _draft, f }: { draft?: any; f: ReturnType<
   )
 }
 
-export function Platforms({ st, go, draft, setDraft }: { st: any; go: (tab: string) => void; draft: any; setDraft: (v: any) => void }) {
+export function Platforms({ st, go, draft, setDraft }: { st: PanelState; go: GoFn; draft: AurabotConfig; setDraft: DraftSetter }) {
   const list = st.channels || []
   const f = useField(draft, setDraft)
   const label = (s: string) => ({ connected: '已连接', connecting: '连接中', stopped: '未启动', error: '异常' }[s] || s || '未知')
@@ -36,10 +37,10 @@ export function Platforms({ st, go, draft, setDraft }: { st: any; go: (tab: stri
     text: '文字', reply: '回复', images: '图片',
   }
   const scrollTo = (id: string) => document.getElementById('ab-section-' + id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-  const tg = list.find((p: any) => p.platform === 'telegram')
+  const tg = list.find((p: ChannelStatus) => p.platform === 'telegram')
   const items = list.length ? (
     <div className="ab-list">
-      {list.map((p: any) => (
+      {list.map((p: ChannelStatus) => (
         <div key={p.platform} className="ab-li ab-platform-row">
           <div className="meta">
             <i className={cx('ab-dot', p.state === 'connected' ? 'ok' : p.state === 'connecting' ? 'warn' : 'err')} />
@@ -88,9 +89,9 @@ export function Platforms({ st, go, draft, setDraft }: { st: any; go: (tab: stri
 }
 
 export function Connect({ st, draft, setDraft, toast, reload, openWizard }: {
-  st: any
-  draft: any
-  setDraft: (v: any) => void
+  st: PanelState
+  draft: AurabotConfig
+  setDraft: DraftSetter
   toast: ToastFn
   reload: () => void
   openWizard?: () => void
@@ -99,7 +100,7 @@ export function Connect({ st, draft, setDraft, toast, reload, openWizard }: {
   const [moveTo, setMoveTo] = useState('')
   const conn = st.onebot.state === 'connected'
   const login = st.onebot.login
-  const [diag, setDiag] = useState<any>(null)
+  const [diag, setDiag] = useState<OnebotDiagnoseResponse | null>(null)
   const [diagErr, setDiagErr] = useState('')
   const confirm = useConfirm()
 
@@ -107,9 +108,9 @@ export function Connect({ st, draft, setDraft, toast, reload, openWizard }: {
     setDiag({ busy: true })
     setDiagErr('')
     try {
-      const r = await get('/onebot/diagnose')
+      const r = await get<OnebotDiagnoseResponse>('/onebot/diagnose')
       if (r && r.ok === false) { setDiag(null); setDiagErr(r.message || '诊断没跑起来') } else setDiag(r)
-    } catch (e: any) { setDiag(null); setDiagErr('连不上插件：' + e.message) }
+    } catch (e: unknown) { setDiag(null); setDiagErr('连不上插件：' + errMsg(e)) }
   }
 
   const diagView = diagErr ? (
@@ -125,7 +126,7 @@ export function Connect({ st, draft, setDraft, toast, reload, openWizard }: {
         <div className="ab-scroll-table ab-mt-2">
           <table className="ab-table">
             <tbody>
-              {(diag.items || []).map((it: any, i: number) => (
+              {(diag.items || []).map((it, i) => (
                 <tr key={i}>
                   <td className="ab-col-icon">{it.ok === true ? '✓' : it.ok === false ? '✗' : '·'}</td>
                   <td>{it.label}</td>
@@ -146,7 +147,7 @@ export function Connect({ st, draft, setDraft, toast, reload, openWizard }: {
       <Btn small={true} onClick={async () => { const r = await post('/onebot/reconnect'); notify(toast, r); reload() }}>重新连接</Btn>
     </div>
   )
-  const noEndpoint = !st.onebot.endpoint.wsUrl && !st.onebot.endpoint.httpUrl
+  const noEndpoint = !st.onebot.endpoint?.wsUrl && !st.onebot.endpoint?.httpUrl
   const stateMap: Record<string, string> = {
     connected: '已连上', connecting: '连接中', disconnected: '断开了，正在重连',
     stopped: '没启动（总开关关着）', unconfigured: '还没配置',
@@ -179,9 +180,9 @@ export function Connect({ st, draft, setDraft, toast, reload, openWizard }: {
             </span>
           </span>
           <span>登录的号</span>
-          <span>{login ? login.nickname + '（' + login.uin + '）' + (login.uin !== (draft.platforms?.qq?.botQQ || draft.botQQ) ? ' ⚠ 不是机器人号！' : '') : '—'}</span>
-          <span>HTTP</span><span>{st.onebot.endpoint.httpUrl || '—'}</span>
-          <span>WebSocket</span><span>{st.onebot.endpoint.wsUrl || '—'}</span>
+          <span>{login ? `${login.nickname || ''}（${login.uin || ''}）${login.uin !== (draft.platforms?.qq?.botQQ || draft.botQQ) ? ' ⚠ 不是机器人号！' : ''}` : '—'}</span>
+          <span>HTTP</span><span>{st.onebot.endpoint?.httpUrl || '—'}</span>
+          <span>WebSocket</span><span>{st.onebot.endpoint?.wsUrl || '—'}</span>
         </div>
         {!conn && st.onebot.problem ? <div className="ab-note warn ab-mt-3">{st.onebot.problem}</div> : null}
         {testBtns}
