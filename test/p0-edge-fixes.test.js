@@ -1,6 +1,5 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { Worker } from 'node:worker_threads'
 import { createQzoneClient, jsonFromBody, parseJsLiteral } from '../src/channels/qq/qzone-web.js'
 import { runWorkerTask } from '../src/mind/people-graph-worker.js'
 import { createPeopleGraph } from '../src/mind/people-graph.js'
@@ -73,35 +72,20 @@ test('people-graph-worker：worker 内抛错能通过消息通道清晰传回，
   assert.equal(messages[0].ok, false)
   assert.match(messages[0].error.message, /测试图数据异常/)
 
-  // 真实 Worker 线程异常路径：传入不可正常处理的 people 结构导致 worker 内部报错，主线程快速 reject 且后续调用不受阻塞
+  // 真实 Worker 线程异常路径：worker 内部 computePeopleGraph 抛错，主线程通过 createPeopleGraph().peopleGraphAsync() 快速 reject 且后续调用不受阻塞
   let throwOnce = true
   const graph = createPeopleGraph({
     relations: {
-      list: () => {
-        if (throwOnce) return [{ id: 'a', name: 'A', get rel() { return {} } }]
-        return [{ id: 'a', name: 'A', rel: { closeness: 0.5 } }]
-      },
+      list: () => [{ id: 'a', name: 'A', rel: { closeness: 0.5 } }],
     },
     store: {
       prep: (sql) => {
         if (sql.includes('COUNT(*)')) return { get: () => ({ c: throwOnce ? 1 : 2, maxId: throwOnce ? 1 : 2 }) }
-        return { all: () => (throwOnce ? [{ json: { notJson: true } }] : []) }
+        return { all: () => (throwOnce ? [{ json: '{"who":{"notAnArray":true}}' }] : []) }
       },
     },
   })
-  // 在真实 worker 里传入触发 TypeError 的 episodeJsons（如非字符串对象让 JSON.parse 或 map 正常、或用直接 postMessage 测试）：
-  // 再单独验证 Worker 加载 people-graph-worker.js 收到 bad payload 时快速返回 error：
-  const workerErr = await new Promise((resolve, reject) => {
-    const w = new Worker(new URL('../src/mind/people-graph-worker.js', import.meta.url), {
-      workerData: { people: 123 },
-      execArgv: [],
-    })
-    w.once('message', (msg) => resolve(msg))
-    w.once('error', (err) => resolve({ ok: false, error: { message: err.message } }))
-    w.once('exit', (code) => { if (code !== 0) reject(new Error(`unexpected exit ${code}`)) })
-  })
-  assert.equal(workerErr.ok, false)
-  assert.ok(workerErr.error.message.length > 0)
+  await assert.rejects(() => graph.peopleGraphAsync(), /who\.map is not a function/)
 
   throwOnce = false
   const ok = await graph.peopleGraphAsync()

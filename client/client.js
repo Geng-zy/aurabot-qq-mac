@@ -4105,8 +4105,9 @@ window.__ModuleLoader__.load({
     // client/src/pages/Modules.tsx
     var import_react26 = __toESM(require("react"), 1);
     function panelSandboxHtml(token, source, settings, draft) {
-      const safe = (v) => JSON.stringify(v).replace(/</g, "\\u003c");
+      const safe = (v) => JSON.stringify(v ?? null).replace(/</g, "\\u003c");
       const shim = [
+        "(function(){",
         "const TOKEN=" + safe(token) + ";",
         "const SOURCE=" + safe(source) + ";",
         "const SETTINGS=" + safe(settings) + ";",
@@ -4134,7 +4135,8 @@ window.__ModuleLoader__.load({
         "var React={createElement:h,Fragment:'div',useState:useState,useEffect:useEffect,useMemo:useMemo,useRef:useRef,useCallback:useCallback};",
         "var ui={Card:function(p){return h('section',{className:'card'},p.title?h('h3',null,p.title):null,p.desc?h('p',{className:'muted'},p.desc):null,p.right?h('div',{className:'right'},p.right):null,p.children)},Btn:function(p){return h('button',{className:'btn '+(p.kind||'')+(p.small?' small':''),disabled:p.disabled,onClick:p.onClick},p.children)},Switch:function(p){return h('input',{type:'checkbox',checked:!!p.value,onChange:p.onChange})},Row:function(p){return h('div',{className:'row'},p.label?h('label',null,p.label):null,h('div',null,p.children))},Empty:function(p){return h('div',{className:'empty'},p.text||'暂无')},Select:function(p){return h('select',{value:p.value,onChange:function(e){p.onChange&&p.onChange(e.target.value)}}, (p.options||[]).map(function(o){var v=typeof o==='string'?o:o.value;var l=typeof o==='string'?o:o.label;return h('option',{value:v,key:v,selected:String(v)===String(p.value)},l)}))},Seg:function(p){return h('div',{className:'seg'},p.children)},Range:function(p){return h('input',{type:'range',min:p.min,max:p.max,step:p.step,value:p.value,onChange:function(e){p.onChange&&p.onChange(Number(e.target.value))}})}};",
         "var C;try{C=new Function('React','h','ui','call','save','toast','reload','settings','draftSettings','setSettings',SOURCE)(React,h,ui,call,save,toast,reload,current,draft,setSettings);if(typeof C!=='function')throw new Error('panel.js 最后要 return 一个组件（函数）')}catch(e){root.textContent='面板加载失败：'+String(e&&e.message||e);post('error',{message:String(e&&e.message||e)});throw e}",
-        "render();post('ready',{});"
+        "render();post('ready',{});",
+        "})();"
       ].join("\n");
       return '<!doctype html><html><head><meta charset="utf-8"><style>body{font:13px/1.5 system-ui,sans-serif;margin:0;padding:8px;color:#ddd;background:transparent}.card{border:1px solid #333;border-radius:8px;padding:10px;margin:8px 0}.muted{color:#999;font-size:12px}.btn{border:1px solid #444;background:#222;color:#eee;border-radius:6px;padding:4px 10px;cursor:pointer}.btn.primary{background:#3b6ea8}.btn.small{padding:2px 7px;font-size:12px}.row{display:flex;gap:8px;align-items:center;margin:6px 0}.row>label{min-width:90px;color:#aaa}.right{float:right}.empty{color:#888;padding:12px}.seg{display:flex;gap:4px}select,input{background:#1c1c1c;color:#eee;border:1px solid #444;border-radius:4px;padding:3px}</style></head><body><div id="root"></div><script>' + shim + "<\/script></body></html>";
     }
@@ -4188,7 +4190,9 @@ window.__ModuleLoader__.load({
       );
       (0, import_react26.useEffect)(() => {
         const base = m.routesAtRoot ? "" : "/ext/" + m.id;
+        const allowedRootRoutes = m.routesAtRoot ? new Set(Array.isArray(m.routes) ? m.routes : []) : null;
         const onMessage = async (event) => {
+          if (event.origin !== "null") return;
           if (!frame.current || event.source !== frame.current.contentWindow) return;
           const data = event.data;
           if (!data || data.token !== token) return;
@@ -4203,10 +4207,16 @@ window.__ModuleLoader__.load({
                   decoded = decodeURIComponent(p);
                 } catch {
                 }
-                if (!p.startsWith("/") || decoded.includes("..") || decoded.includes("\\") || decoded.includes("://")) {
+                if (!p.startsWith("/") || p.startsWith("//") || decoded.includes("..") || decoded.includes("\\") || decoded.includes("://")) {
                   throw new Error("panel 接口路径不合法");
                 }
-                result = payload.body === void 0 ? await get(base + p) : await post(base + p, payload.body);
+                const u = new URL(p, "http://localhost");
+                if (u.origin !== "http://localhost") throw new Error("panel 接口路径不合法");
+                if (allowedRootRoutes && !allowedRootRoutes.has(u.pathname)) {
+                  throw new Error("panel 接口路径不合法");
+                }
+                const safePath = u.pathname + u.search;
+                result = payload.body === void 0 ? await get(base + safePath) : await post(base + safePath, payload.body);
               } else if (type === "save") {
                 result = await post("/save", { ext: { [m.id]: payload.patch } });
               }

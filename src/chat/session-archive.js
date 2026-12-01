@@ -61,6 +61,15 @@ export function createSessionArchive({
     })
   }
 
+  /** @param {string} sid */
+  function clearSessionState(sid) {
+    const key = sessionKey(sid)
+    sessionToChat.delete(key)
+    turnState.delete(key)
+    stopTyping(key)
+    clearSlowNotices(key)
+  }
+
   /** 只让一个聊天重新开始，下一条消息开新会话。 @param {string} chatId */
   function resetChat(chatId) {
     const m = map()
@@ -70,10 +79,7 @@ export function createSessionArchive({
     // 正式和调试两条都归档
     for (const sid of sessionsOf(e)) {
       archiveQuietly(sid)
-      sessionToChat.delete(sessionKey(sid))
-      turnState.delete(sessionKey(sid))
-      stopTyping(sessionKey(sid))
-      clearSlowNotices(sessionKey(sid))
+      clearSessionState(sid)
     }
     outputSources.delete(chatId)
     delete m.chats[chatId]
@@ -93,10 +99,7 @@ export function createSessionArchive({
       encodeForHandoff(chatId)
       for (const sid of sessionsOf(entry)) {
         ids.add(sid)
-        sessionToChat.delete(sessionKey(sid))
-        turnState.delete(sessionKey(sid))
-        stopTyping(sessionKey(sid))
-        clearSlowNotices(sessionKey(sid))
+        clearSessionState(sid)
       }
       outputSources.delete(chatId)
       delete m.chats[chatId]
