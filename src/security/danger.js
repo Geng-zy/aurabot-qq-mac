@@ -1,6 +1,6 @@
 // 危险终端命令确认（可选保护，默认关）。
 // 规则与 shell 解析在 danger-rules.js；这里只做 QQ 确认、超时、回复消费和会话归属判断。
-import { isOwner } from '../chat/access.js'
+import { isOwner } from '../core/access.js'
 import { isDangerousCommand } from './danger-rules.js'
 
 export { isDangerousCommand } from './danger-rules.js'

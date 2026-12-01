@@ -8,7 +8,7 @@
 // 能发给谁：白名单里的人和群（或者只能发给管理员，看设置）。总开关、试运行照常管着。
 
 import { randomBytes, timingSafeEqual } from 'node:crypto'
-import { defineTool } from '../tools/tools.js'
+import { defineTool } from './tools.js'
 import { describeDelivery } from './delivery-text.js'
 import { checkAllowed } from './access.js'
 import { parseChat } from './ids.js'

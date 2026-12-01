@@ -257,5 +257,12 @@
     "owner": "tooling-typecheck",
     "verdict": "keep",
     "evidence": "Phase 1-C1 前端严格 TS 配置（strict/noImplicitAny/noUncheckedIndexedAccess）；被 package.json 的 typecheck 脚本（tsc -p tsconfig.client.json --noEmit）执行，不进发布 files[]"
+  },
+  {
+    "path": ".dependency-cruiser.cjs",
+    "area": "config",
+    "owner": "tooling-arch",
+    "verdict": "keep",
+    "evidence": "Phase 1-C1 全仓 DAG 与零循环依赖守卫（no-circular + docs/REFACTOR-PLAN.md §1 跨层禁令）；被 package.json 的 arch:check 脚本与 .github/workflows/pr-check.yml 执行，不进发布 files[]"
   }
 ]

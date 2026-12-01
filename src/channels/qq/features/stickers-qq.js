@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs'
 import { fetchImage, segmentBytes } from '../../../core/net.js'
 import { defineTool, int, str } from '../../../tools/tools.js'
-import { ownerOrFree } from '../../../chat/access.js'
+import { ownerOrFree } from '../../../core/access.js'
 import { parseChat } from '../../ids.js'
 import { resolvePainting } from '../../../features/paintings.js'
 

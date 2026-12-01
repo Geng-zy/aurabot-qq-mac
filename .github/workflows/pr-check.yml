@@ -53,6 +53,8 @@ jobs:
         run: npm run check
       - name: Typecheck
         run: npm run typecheck
+      - name: Architecture DAG check
+        run: npm run arch:check
       - name: Independent lint
         run: npm run lint
       - name: Client build is in sync

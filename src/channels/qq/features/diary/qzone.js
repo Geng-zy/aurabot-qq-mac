@@ -3,8 +3,8 @@
 import { dataDir, readJson, writeJson } from '../../../../core/store.js'
 import { fetchImage } from '../../../../core/net.js'
 import { resolveAudience } from './qzone-audience.js'
-import { cleanOutboundText } from '../../../../chat/reply.js'
-import { dayKey, inRange, minuteOfDay, parseRange } from '../../../../mind/clock.js'
+import { cleanOutboundText } from '../../../../security/outbound-clean.js'
+import { dayKey, inRange, minuteOfDay, parseRange } from '../../../../core/clock.js'
 import { createQzoneOneBot } from '../../qzone-web.js'
 
 /** 写和发是同一件事；浏览、评论及发送翻唱各有自己的能力。 */

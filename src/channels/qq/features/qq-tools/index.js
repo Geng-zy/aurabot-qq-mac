@@ -4,8 +4,8 @@ import { defineTool, str, int } from '../../../../tools/tools.js'
 import { readQqFile } from './qq-file.js'
 import { isLegacyDirectRecord, parseMessageEvent } from '../../convert.js'
 import { normChat, parseChat, platformOf } from '../../../ids.js'
-import { isOwner } from '../../../../chat/access.js'
-import { describeDelivery } from '../../../../chat/reply.js'
+import { isOwner } from '../../../../core/access.js'
+import { describeDelivery } from '../../../../core/delivery-text.js'
 
 /** 真实网关对不在群里的人也回成功、角色写 member，只有 join_time 是空的：没有它就不算成员。 */
 async function isGroupMember(onebot, groupId, userId) {

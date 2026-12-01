@@ -4,8 +4,8 @@
 import { defineTool, str } from '../../../../tools/tools.js'
 import { QQ_API, paramsOf } from './actions.js'
 import { clipText } from '../../../../core/text.js'
-import { cleanOutboundText } from '../../../../chat/reply.js'
-import { isOwner as ownerMatches } from '../../../../chat/access.js'
+import { cleanOutboundText } from '../../../../security/outbound-clean.js'
+import { isOwner as ownerMatches } from '../../../../core/access.js'
 import { platformOf } from '../../../ids.js'
 
 const RESULT_CHARS = 3000

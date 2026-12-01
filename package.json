@@ -20,14 +20,17 @@
     "mind:privacy": "node scripts/replay-privacy.js",
     "check": "node scripts/check-syntax.mjs",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.client.json --noEmit",
+    "arch:check": "depcruise src client/src --config .dependency-cruiser.cjs",
     "lint": "oxlint src client/src scripts",
     "build:client": "node scripts/build-client.mjs",
     "inventory": "node scripts/repo-inventory.mjs --write",
     "verify": "node scripts/verify-release.mjs"
   },
   "devDependencies": {
+    "@swc/core": "^1.16.22",
     "@types/node": "^26.6.11",
     "@types/react": "^18.3.32",
+    "dependency-cruiser": "^18.9.0",
     "esbuild": "^0.28.2",
     "oxlint": "1.94.0",
     "typescript": "^7.0.2"

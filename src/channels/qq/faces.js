@@ -2,8 +2,8 @@
 // 目录从网关现取（SnowLuma 的 fetch_sys_faces，缓存一天）；接的是别的 OneBot、取不到时用下面这份常用的兜底。
 
 import { FACE_TABLE } from './face-table.js'
-import { FACE_TAG, faceTagName, stripFaceTags, splitSpeakable, speakableText } from '../../chat/tags.js'
-export { stripFaceTags, splitSpeakable, speakableText }
+import { FACE_TAG, FACE_EXAMPLES, faceTagName, stripFaceTags, splitSpeakable, speakableText } from '../../core/tags.js'
+export { FACE_EXAMPLES, stripFaceTags, splitSpeakable, speakableText }
 
 /**
  * 系统表情（名字 → 编号），取不到网关目录时用。
@@ -17,8 +17,7 @@ export const COMMON_FACES = (() => {
   return out
 })()
 
-/** 给她看的几个例子（提示词里用，别太长）。 */
-export const FACE_EXAMPLES = ['微笑', '呲牙', '偷笑', '捂脸', '斜眼笑', '笑哭', '吃瓜', '白眼', '委屈', '裂开', '摸鱼', '抱拳', '赞', 'OK']
+/** 给她看的几个例子在 core/tags.js（由顶部 re-export）。 */
 
 
 /**

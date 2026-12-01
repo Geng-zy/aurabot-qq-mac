@@ -6,7 +6,7 @@
 
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { defineTool, str, bool } from '../../../../tools/tools.js'
-import { profileToolVisible, profilePermits, ownerOrFree } from '../../../../chat/access.js'
+import { profileToolVisible, profilePermits, ownerOrFree } from '../../../../core/access.js'
 
 const PENDING_MAX = 50
 const ID_RE = /^\d{5,12}$/

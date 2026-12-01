@@ -264,5 +264,33 @@
     "owner": "security-rules",
     "verdict": "keep",
     "evidence": "64 行：危险命令判定用的命令串切分（token 化、去引号、取 basename、按 ; | && 分段、sudo/env 前缀跳过与参数标志表）。纯字符串处理，从 security/danger-rules.js 拆出，可独立测试。"
+  },
+  {
+    "path": "src/core/tools.js",
+    "area": "core",
+    "owner": "core-tools",
+    "verdict": "keep",
+    "evidence": "36 行；0 内部依赖；被 core/modules.js、core/tasks.js、core/bridge.js 及 tools/tools.js（兼容 re-export）引用，由 test/imagegen-blocks.test.js 覆盖 defineTool/str/int/bool 契约。"
+  },
+  {
+    "path": "src/core/tags.js",
+    "area": "core",
+    "owner": "core-tags",
+    "verdict": "keep",
+    "evidence": "34 行；0 内部依赖；提供 FACE_TAG/FACE_EXAMPLES/stripFaceTags/splitSpeakable/speakableText，被 channels/qq/faces.js、persona/personas.js 与 chat/tags.js（兼容 re-export）引用，受 test/faces.test.js 覆盖。"
+  },
+  {
+    "path": "src/security/html-fragments.js",
+    "area": "security",
+    "owner": "security",
+    "verdict": "keep",
+    "evidence": "203 行；0 内部依赖；块级 HTML 残片配对剥离（保留代码围栏与 <br>），被 security/outbound-clean.js 与 chat/html-fragments.js（兼容 re-export）引用，受 test/html-fragments.test.js 覆盖。"
+  },
+  {
+    "path": "src/security/outbound-clean.js",
+    "area": "security",
+    "owner": "security",
+    "verdict": "keep",
+    "evidence": "397 行；内部依赖 security/leak-guard.js 与 security/html-fragments.js；统一承接 chat 与 channels 共用的出站清洗/Markdown 剥离/提示词防漏逻辑（chat/outbound-clean.js 保留兼容出口），受 test/dsml-leak.test.js 与 test/output-guard.test.js 覆盖。"
   }
 ]

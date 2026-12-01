@@ -4,8 +4,8 @@
 //
 // 依赖全部由调用方传入（api / looks / 看图判断 / 图片探测），所以这一组可以单独看、单独改。
 
-import { DESCRIBE_SYSTEM, MAX_APPEARANCE } from './appearance.js'
-import { canUnderstandImages } from '../core/llm.js'
+import { DESCRIBE_SYSTEM, MAX_APPEARANCE } from '../../features/appearance.js'
+import { canUnderstandImages } from '../../core/llm.js'
 
 /**
  * @param {object} api 内置模块 API（route / core.http / config / ask / dsh）
