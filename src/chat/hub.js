@@ -769,7 +769,7 @@ export function createHub({ dsh, getConfig, log, channels, onebot, outbox, stick
       ])
     } finally { clearTimeout(timer) }
     assertActive()
-    const reg = dsh.workspaceRegistry || dsh.get('workspaceRegistry')
+    const reg = optionalService('workspaceRegistry')
     if (typeof reg?.archiveSession !== 'function') throw new Error('宿主没有归档会话的能力')
     if (!current.archived && !(reg.archivedSessionIds || []).includes(sessionId)) {
       await archiveOwnedSession(sessionId)

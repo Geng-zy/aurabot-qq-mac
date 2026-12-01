@@ -1,7 +1,7 @@
 export function createWorkspaceHelpers({ channels, chatInfo, dsh, getConfig, groupKey, groupNames, log, mkdirSync, ownerLabel, parseChat, workspaceDirOf, workspaceTitleOf }) {
   async function ensureWorkspace(platform = 'qq') {
-    const reg = dsh.workspaceRegistry || dsh.get('workspaceRegistry')
-    if (!reg) throw new Error('宿主没有 workspaceRegistry')
+    const reg = dsh.get?.('workspaceRegistry') ?? (() => { try { return dsh.workspaceRegistry } catch { return null } })()
+    if (!reg) throw new Error('宿主没有 workspaceRegistry（需要 DSH 桌面版 / Web 组合）')
     const dir = workspaceDirOf(getConfig(), platform)
     mkdirSync(dir, { recursive: true })
     const norm = (p) => String(p || '').replace(/[\\/]+$/, '').toLowerCase()

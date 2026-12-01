@@ -38,8 +38,10 @@ export function createSessionRecovery({ SESSION_BACKOFF, assertActive, dsh, isCu
     return (workspace.sessionIds || []).some((id) => sessionKey(id) === sessionKey(sid))
   }
 
+  const getRegistry = () => dsh.get?.('workspaceRegistry') ?? (() => { try { return dsh.workspaceRegistry } catch { return null } })()
+
   function recoveryWorkspace(ws, sid) {
-    const reg = dsh.workspaceRegistry || dsh.get('workspaceRegistry')
+    const reg = getRegistry()
     const workspaces = reg?.list?.() || []
     const current = workspaces.find((entry) => entry.id === ws.id && entry.path === ws.path)
     if (!current ||
@@ -74,7 +76,7 @@ export function createSessionRecovery({ SESSION_BACKOFF, assertActive, dsh, isCu
   /** 只处理 create 确认的新会话，已有归属或已归档的会话交给宿主管理。 */
   async function cleanOrphan(error, ws, c) {
     const sid = freshSessionId(error, ws)
-    const reg = dsh.workspaceRegistry || dsh.get('workspaceRegistry')
+    const reg = getRegistry()
     if (!sid || (reg?.list?.() || []).some((workspace) => workspaceHasSession(workspace, sid)) ||
         (reg?.archivedSessionIds || []).some((id) => sessionKey(id) === sessionKey(sid))) {
       log.debug?.('新会话挂载失败：无法确认孤儿会话身份，未清理')

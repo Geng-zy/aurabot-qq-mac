@@ -4,11 +4,11 @@
 事实（行数、依赖、被依赖、测试引用）来自 `git ls-files` + 源码解析；结论来自 `docs/repo-audit/*.json`。
 口径见 [REFACTOR-PLAN.md](REFACTOR-PLAN.md)；宿主兼容判定见 [HOST-COMPAT.md](HOST-COMPAT.md)。
 
-纳入清单的文件：**1022**（受版本控制 + 未提交的新文件）；其中自有代码（src / client 片段 / 脚本）**493**。
+纳入清单的文件：**1023**（受版本控制 + 未提交的新文件）；其中自有代码（src / client 片段 / 脚本）**493**。
 
 | 结论 | 文件数 |
 |---|---|
-| 保留 | 722 |
+| 保留 | 723 |
 | 待审 | 214 |
 | 保留·生成物 | 39 |
 | 保留·补文档 | 38 |
@@ -569,7 +569,7 @@
 | `src/chat/session-create.js` | source | chat | 87 | 1 | 0 | 保留·补文档 | chat-session | 84 行；唯一 importer src/chat/hub.js（L1344）；内部依赖 0、注入依赖 22 个；0 个直接测试，经 test/system-session-backoff.test.js、test/hub-lifecycle.test.js 间接覆盖；docs/SESSION-HANDOFF.md 的 4.2 拆分清单未收录本文件、无职责说明。 |
 | `src/chat/session-events.js` | source | chat | 215 | 2 | 1 | 保留 | chat-turn | 215 行（1.6.36 已执行：记账规则进 chat/usage-accounting.js 50 行，依赖 43 → 41）；补了 test/chat-session-events.test.js 10 个直接用例（原先 0 个）。 |
 | `src/chat/session-ownership.js` | source | chat | 61 | 1 | 0 | 保留 | chat-hub | 61 行：createSessionOwnership —— 六个纯查询（ownerPrivateChat / turnHasOwner / turnSenders / turnSendersAllOwner / chatOfSession / isOwnedSession），依赖注入后可单测：直接调用返回 true/["1"]/private:1 等预期值。 |
-| `src/chat/session-recovery.js` | source | chat | 96 | 1 | 0 | 保留·补文档 | chat-session | 96 行；唯一 importer src/chat/hub.js（L1375）；内部依赖 0、注入依赖 12 个；0 个直接测试，经 test/system-session-backoff.test.js 与 test/backup-restart.test.js 间接覆盖；docs/SESSION-HANDOFF.md 的 4.2 清单未收录本文件。L11-15 的 backoffError 与 hub.js:936-941 的 systemFailed 构成两套并行退避（hub.js:171-173 三套梯度常量）。 |
+| `src/chat/session-recovery.js` | source | chat | 98 | 1 | 0 | 保留·补文档 | chat-session | 96 行；唯一 importer src/chat/hub.js（L1375）；内部依赖 0、注入依赖 12 个；0 个直接测试，经 test/system-session-backoff.test.js 与 test/backup-restart.test.js 间接覆盖；docs/SESSION-HANDOFF.md 的 4.2 清单未收录本文件。L11-15 的 backoffError 与 hub.js:936-941 的 systemFailed 构成两套并行退避（hub.js:171-173 三套梯度常量）。 |
 | `src/chat/steps.js` | source | chat | 63 | 2 | 1 | 保留 | chat-turn | 63 行；importer 2（src/chat/hub.js L34、test/steps.test.js）；内部依赖 0；test/steps.test.js 直接覆盖 takeInterim/reasoningOf/rescueFromThinking；纯函数。 |
 | `src/chat/sticker-collect.js` | source | chat | 25 | 1 | 0 | 保留 | chat-ondemand | 28 行：collectStickers —— 按 collectMode（auto 全收 / ask 她挑 / owner 只听管理员）决定是否收下别人发的表情，返回本次可能收的编号；只听管理员时对非管理员静默清零。从 chat/on-message.js 拆出。 |
 | `src/chat/sticker-stash.js` | source | chat | 67 | 1 | 0 | 保留·补文档 | chat-ingest | 67 行；唯一 importer src/chat/hub.js（L186）；内部依赖 1 个（core/store）、注入依赖 3 个；0 个直接测试，经 test/sticker-pick.test.js 间接覆盖；死导出 1 个：STICKER_STASH_TTL 除本文件外 0 引用（grep -rn STICKER_STASH_TTL src/ test/ scripts/ → 仅 src/chat/sticker-stash.js）。 |
@@ -582,7 +582,7 @@
 | `src/chat/typing-indicator.js` | source | chat | 34 | 1 | 0 | 保留 | chat-hub | 34 行：createTypingIndicator —— 私聊/开启/非试运行且渠道支持 typing 时每 15 秒 ping，最长 6 分钟；stopAll 供卸载时统一停表。 |
 | `src/chat/usage-accounting.js` | source | chat | 50 | 2 | 1 | 保留 | chat-usage | 50 行；一次调用的 token 归属规则（四类 token 求和、system 会话累 st.system.tokens、紧跟 tool/call 的算到工具模块、其余按 sessionTarget 的 provider/model）；被 src/chat/session-events.js 调用 1 处；test/chat-session-events.test.js 里 3 个用例直接测它。 |
 | `src/chat/voice-file.js` | source | chat | 37 | 3 | 1 | 保留 | chat-transport | 37 行；importer 2（src/chat/hub.js L415、src/chat/send-voice.js:5）；内部依赖 2 个（core/img.js、voice/duration.js）、注入依赖 5 个；test/audio-duration.test.js 直接覆盖 audioDurationSec；工作区有未提交改动（git status: M src/chat/voice-file.js，v1.6.31 语音修复）。 |
-| `src/chat/workspace.js` | source | chat | 46 | 1 | 0 | 保留 | chat-session | 46 行；唯一 importer src/chat/hub.js（L1339）；内部依赖 0、注入依赖 12 个；0 个直接测试，test/system-session-backoff.test.js 覆盖工作区挂载失败与退避（ensureWorkspace/workspacePathOf）；docs/SESSION-HANDOFF.md:424 记『工作区/平台/标题』。L37 重写了 src/chat/access.js:7-14 的平台 owner 解析（重复实现之一）。 |
+| `src/chat/workspace.js` | source | chat | 46 | 1 | 1 | 保留 | chat-session | 46 行；唯一 importer src/chat/hub.js（L1339）；内部依赖 0、注入依赖 12 个；0 个直接测试，test/system-session-backoff.test.js 覆盖工作区挂载失败与退避（ensureWorkspace/workspacePathOf）；docs/SESSION-HANDOFF.md:424 记『工作区/平台/标题』。L37 重写了 src/chat/access.js:7-14 的平台 owner 解析（重复实现之一）。 |
 | `src/core/access.js` | source | core | 147 | 3 | 0 | 保留 | core-access | 147 行；谁能跟她说话与权限档位（LEVELS/checkAllowed/profilePermDefault），只依赖 core/ids.js；被 config 归一化、chat/hub、features 多处引用（原路径 chat/access.js 现在是 re-export）；test/group-owner-tools.test.js、test/h05-*.test.js 覆盖权限判定。 |
 | `src/core/backup-fs.js` | source | core | 135 | 3 | 1 | 保留 | core-backup | 135 行；备份的路径安全层：dataBoundary（真实根 + id）、checkPath（逐段 lstat + realpath + 祖先链 key）、safeName（拒绝 ../、Windows 保留名、控制字符）、openCheckedOutput/verifyFile/removeChecked、moveChecked/runRestoreMoves。被 backup.js 引用 12 个符号；备份四个测试文件 + 本轮 6 个暂存用例覆盖。 |
 | `src/core/backup-publish.js` | source | core | 97 | 2 | 1 | 保留 | core-backup | 97 行；恢复的发布事务：withRestoreStage（单飞锁）、publishStage（先写 .restore-publish.json 日志、runRestoreMoves 换上去、成功才删日志）、recoverPublish（启动/取消/新导入前按日志回滚或只清旧目录）、restoreBusy。只依赖 backup-fs.js 与 node 内置；被 backup.js 的 stageBackup / cancelRestore / applyPendingRestore / retryPendingSessions 引用；test/backup-stage.test.js 6 个用例 + backup/backup-restart 覆盖。 |
@@ -658,7 +658,7 @@
 | `src/features/sticker-caption.js` | source | features | 177 | 1 | 0 | 保留 | features-stickers | 177 行；2 个内部依赖（core/image-info.js 的 mimeOf、features/sticker-library.js 经注入）；1 处 import（features/stickers.js）；被 test/stickers.test.js 与 test/e2e.test.js 覆盖。职责：看图起名（caption：先问能看清图，再要一行备注 + 1~3 个标签，预算被思考吃光时关思考重试）、整库补名（run：逐张 350ms 节流、连续失败 5 张收手、跑到一半模型换成看不了图的立即停）、任务状态与取消（status/cancel/targets/shutdown）。依赖全部注入，任务状态也归这个模块。 |
 | `src/features/sticker-library.js` | source | features | 83 | 7 | 3 | 保留 | features-stickers | 83 行；2 个内部依赖（core/store.js、core/sticker-path.js）；3 处 import（features/stickers.js、modules/stickers/index.js、channels/qq/features/diary/{sources,diary-image}.js）；1 个测试（test/sticker-library.test.js 5 个用例）。职责：表情库的纯逻辑——标签表、库文件读写（loadLibrary/saveLibrary/stickerPath/stickerDir）、模糊匹配（matchSticker）、回复时挑一张（pickForReply）、淘汰谁（pickEvict）。不碰网络、不碰 DSH、可纯测。B36 从 features/stickers.js（459 行）拆出来：那边只剩采集与收藏（386 行，要网络、限额、串行写）。消费者已直连本文件，不再经 stickers.js 再导出。 |
 | `src/features/stickers.js` | source | features | 295 | 3 | 4 | 保留 | feature-stickers | 388 行（>300）、7 个内部依赖（node:crypto:4、node:fs:5、node:path:6、core/store.js:7、core/image-info.js:8、core/llm.js:9、features/sticker-hash.js:10）。4 处 import：src/core/media.js:8、src/modules/stickers/index.js:5、src/channels/qq/features/diary/sources.js:6、src/channels/qq/features/diary/diary-image.js:5；另被 src/modules/stickers/index.js:18 的 files 清单声明。测试 4 个：test/stickers.test.js、test/sticker-pick.test.js、test/sticker-record.test.js、test/featurestest（test/features.test.js）。职责 ≥2：纯库层 71 行（loadLibrary、stickerPath、matchSticker、pickForReply、pickEvict，第 16-86 行，无 IO 副作用、可纯测）+ 采集存储 374 行（createStickerStore，第 87-460 行：caption 视觉起名 107、nearDuplicate 148、collectInner 161、addFromBufferInner 227、trim 262、remove 284、removeMany 298、captionLibrary 390）。拆成 stickers/library.js（纯库 + 吸收 sticker-hash.js）+ stickers/store.js（采集、去重、限额、QQ 同步）。 B36 已把纯库层（标签/匹配/挑一张/淘汰谁 + 库文件读写）拆成 features/sticker-library.js（83 行），本文件 459 → 388 行，只剩采集与收藏；仍 >300 但职责单一（偷表情 → 收藏到 QQ → 视觉模型起备注 → 同步备注）。 B46 已把「视觉起名」（caption / 进度 / 取消 / 整库补名）拆成 features/sticker-caption.js（177 行），本文件 388 → 252 行，只剩采集与收藏；<300 且职责单一，split 改判 keep。2026-11-30 R2 收尾：并入原 sticker-hash.js（dHash/dHashDistance/toWebP，42 行），只有本文件用。 |
-| `src/host.js` | source | src-root | 559 | 14 | 26 | 拆分 | host | 666 → **588** 行（2026-11-30 R3 第十四刀：审批/提问上报的文案与入口拆到 host/notice-compose.js 与 host/notice-handlers.js）。剩余：组合根本体（依赖装配、平台连接、模块加载、启动与看门狗、面板接口递依赖）。仍记 split；剩余部分本质是「把 40 个依赖连起来」，继续拆只会得到互相转发的中转文件。 |
+| `src/host.js` | source | src-root | 570 | 14 | 27 | 拆分 | host | 666 → **588** 行（2026-11-30 R3 第十四刀：审批/提问上报的文案与入口拆到 host/notice-compose.js 与 host/notice-handlers.js）。剩余：组合根本体（依赖装配、平台连接、模块加载、启动与看门狗、面板接口递依赖）。仍记 split；剩余部分本质是「把 40 个依赖连起来」，继续拆只会得到互相转发的中转文件。 |
 | `src/host/avatar.js` | source | host | 12 | 1 | 0 | 保留 | host | 12 行；头像文件位置与状态（file/info）的唯一来源，被 src/host.js（概览）与 src/host/routes.js（头像路由）共用；删掉会让两处各写一份 statSync 判断。 |
 | `src/host/backup-schedule.js` | source | host | 103 | 2 | 1 | 保留 | host | 87 行；云备份定时器（pushJob/pushTimer/pushDueAt 三个状态与失败重排）从 host.js 搬出；被 src/host.js 在 setConfig、卸载、路由依赖三处调用；返回 { doPush, schedule, nextAt, getPushJob, dispose } 五个方法；行为由 test/backup-push.test.js、test/backup-webdav.test.js 间接覆盖。 B32 每次推送持有一个 AbortController 并暴露 cancelPush()：在途 PUT/DELETE 被 abort，job 落成 { running:false, ok:false, cancelled:true, error:'已取消' }（cancelled 是新增字段，原契约字段不变）；空闲时如实返回「当前没有在跑的推送」。 |
 | `src/host/http.js` | source | host | 211 | 1 | 0 | 保留 | host-http | 211 行；唯一 importer src/host.js（L77 import、L424 调用 createHttpKit）；内部依赖 1 个（src/core/redact.js）；0 个直接测试，但 test/panel-access-gate.test.js:64-117 与 test/csrf-publicbase.test.js:58-138 经 src/host.js 入口断言 403，覆盖 panelBlocked/adminHostBlocked/csrfBlocked 三条闸；docs/OVERLAP-AUDIT.md:45 记录『保留本机/Host/CSRF 闸』的结论。 |
@@ -905,7 +905,7 @@
 | `test/group-owner-tools.test.js` | test | test | — | 0 | 0 | 保留 | test | 测试文件：验证依据是全量运行（node --test "test/**/*.test.js"）；本行由 scripts/repo-inventory.mjs 自动生成。 |
 | `test/h01-cross-read.test.js` | test | test | — | 0 | 0 | 保留 | test | 测试文件：验证依据是全量运行（node --test "test/**/*.test.js"）；本行由 scripts/repo-inventory.mjs 自动生成。 |
 | `test/h01-mixed-owner.test.js` | test | test | — | 0 | 0 | 保留 | test | 测试文件：验证依据是全量运行（node --test "test/**/*.test.js"）；本行由 scripts/repo-inventory.mjs 自动生成。 |
-| `test/helpers/fake-dsh.js` | test | test | — | 26 | 0 | 保留 | test | 测试文件：验证依据是全量运行（node --test "test/**/*.test.js"）；本行由 scripts/repo-inventory.mjs 自动生成。 |
+| `test/helpers/fake-dsh.js` | test | test | — | 27 | 0 | 保留 | test | 测试文件：验证依据是全量运行（node --test "test/**/*.test.js"）；本行由 scripts/repo-inventory.mjs 自动生成。 |
 | `test/helpers/mock-onebot.js` | test | test | — | 7 | 0 | 保留 | test | 测试文件：验证依据是全量运行（node --test "test/**/*.test.js"）；本行由 scripts/repo-inventory.mjs 自动生成。 |
 | `test/helpers/qq-in.js` | test | test | — | 11 | 0 | 保留 | test | 测试文件：验证依据是全量运行（node --test "test/**/*.test.js"）；本行由 scripts/repo-inventory.mjs 自动生成。 |
 | `test/her-voice.test.js` | test | test | — | 0 | 0 | 保留 | test | 测试文件：验证依据是全量运行（node --test "test/**/*.test.js"）；本行由 scripts/repo-inventory.mjs 自动生成。 |
@@ -989,6 +989,7 @@
 | `test/platform-modules.test.js` | test | test | — | 0 | 0 | 保留 | test | 测试文件：验证依据是全量运行（node --test "test/**/*.test.js"）；本行由 scripts/repo-inventory.mjs 自动生成。 |
 | `test/primitives-guard.test.js` | test | test | — | 0 | 0 | 保留 | test | 测试文件：验证依据是全量运行（node --test "test/**/*.test.js"）；本行由 scripts/repo-inventory.mjs 自动生成。 |
 | `test/privacy-gate.test.js` | test | test | — | 0 | 0 | 保留 | test | 测试文件：验证依据是全量运行（node --test "test/**/*.test.js"）；本行由 scripts/repo-inventory.mjs 自动生成。 |
+| `test/profile-compat.test.js` | test | test | — | 0 | 0 | 保留 | test | 测试文件：验证依据是全量运行（node --test "test/**/*.test.js"）；本行由 scripts/repo-inventory.mjs 自动生成。 |
 | `test/profile.test.js` | test | test | — | 0 | 0 | 保留 | test | 测试文件：验证依据是全量运行（node --test "test/**/*.test.js"）；本行由 scripts/repo-inventory.mjs 自动生成。 |
 | `test/pure.test.js` | test | test | — | 0 | 0 | 保留 | test | 测试文件：验证依据是全量运行（node --test "test/**/*.test.js"）；本行由 scripts/repo-inventory.mjs 自动生成。 |
 | `test/qq-api-guard.test.js` | test | test | — | 0 | 0 | 保留 | test | 测试文件：验证依据是全量运行（node --test "test/**/*.test.js"）；本行由 scripts/repo-inventory.mjs 自动生成。 |

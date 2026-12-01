@@ -4,7 +4,7 @@
 export function createNoticeComposer({ ctx, herVoice, hub }) {
   function workspaceList() {
     try {
-      const reg = ctx.workspaceRegistry || ctx.get?.('workspaceRegistry')
+      const reg = ctx.get?.('workspaceRegistry') ?? ctx.workspaceRegistry
       return reg?.list?.() || []
     } catch { return [] }
   }

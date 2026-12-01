@@ -60,9 +60,10 @@ import { POST_ONLY } from './host/post-only.js'
 import { createBackupScheduler } from './host/backup-schedule.js'
 
 export const name = 'aurabot'
-// tools：B17 起面板要能只读探测「根作用域里有哪些可限制的全局工具」。cordis 的 ctx 对未声明的
-// 服务属性会直接抛 cannot get property … without inject（rc.3 实测），所以必须显式声明。
-export const inject = ['agents', 'sessions', 'webServer', 'timer', 'workspaceRegistry', 'attachments', 'systemPrompt', 'llm', 'tools']
+// Cordis 的 ctx 对未声明的服务属性会直接抛 cannot get property … without inject（rc.3 实测）。
+// 仅声明 desktop / web / headless 三套 profile 都提供的核心基础服务；
+// webServer 与 workspaceRegistry 仅存在于 desktop / web，通过 ctx.inject / ctx.get 按需挂载，避免阻塞 headless。
+export const inject = ['agents', 'sessions', 'timer', 'attachments', 'systemPrompt', 'llm', 'tools']
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const PKG = (() => {
@@ -323,7 +324,7 @@ export function apply(ctx) {
     },
   })
 
-  // ---------- 面板接口的小工具 ----------
+  // ---------- 面板接口的小工具（按需随 webServer 挂载，headless 下自动跳过） ----------
   const { send, readBody, readRaw, query, answer, panelBlocked, adminHostBlocked, csrfBlocked } = createHttpKit({
     getConfig,
     log,
@@ -333,40 +334,59 @@ export function apply(ctx) {
   const knowledge = createKnowledge()
   // 写操作统一拒绝 GET：具体 handler 仍可做更严格的方法校验。
   const writeLike = /(?:^|\/)(?:save|delete|reset|restore|remove|create|reload|install|upload|push|config|revoke|share|change|feed|wake|sleepnow|sleep|close|drop|edit|use|pin|infer|confirm|act|test-send|move|trust|setup|sync|reconnect|tidy|organize|forget|boost|private|scope|note)(?:\/|$)/
-  const route = (path, handler, opts = {}) => ctx.effect(() => ctx.webServer.register({
-    kind: 'exact',
-    path: PREFIX + path,
-    handler: (req, res) => answer(res, () => {
-      if (panelBlocked(req, res)) return undefined
-      if (!opts.skipHostCheck && adminHostBlocked(req, res)) return undefined // DNS rebinding 防护（含 GET）
-      if (csrfBlocked(req, res)) return undefined
-      // 写操作/需要包体的接口只能 POST：路径词根兜底 + 显式登记（见 host/post-only.js）
-      if ((writeLike.test(path) || POST_ONLY.has(path)) && !['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method)) {
-        try { res.setHeader('Allow', 'POST') } catch {}
-        send(res, 405, { ok: false, message: '这个接口只能用 POST' })
-        return undefined
-      }
-      return handler(req, res)
-    }),
-  }), `aurabot: 路由 ${path}`)
-  ctx.effect(() => ctx.webServer.register({
-    kind: 'prefix',
-    path: PREFIX, // DSH 按「路径 = 前缀 或 以 前缀/ 开头」匹配，前缀本身不带结尾的 /
-    handler: (req, res) => answer(res, () => {
-      let path = ''
-      try { path = new URL(req.url, 'http://x').pathname } catch {}
-      // 【复审 2·P1-2】模块 prefix 路由也过 CSRF：实测本机 socket + 恶意 Origin 能跨站打
-      // POST /aurabot/api/<模块>/run、/ext/<模块>/run 等无 token 的模块路由。
-      // 模块路由有自己的 Host 闸与鉴权，但同样缺跨站防护；外部模块客户端不带 Origin，
-      // 不受影响；桌面面板的 fetch 是同源，也不受影响。
-      if (csrfBlocked(req, res)) return undefined
-      // 模块路由默认全部属于管理面：先过 Host/回环闸。外部客户端以后要访问，
-      // 必须显式增加带独立 token 的 client 路由，不能靠 access:null 裸跑。
-      if (adminHostBlocked(req, res)) return undefined
-      if (panelBlocked(req, res, true)) return undefined
-      return mods.handle(path, req, res)
-    }),
-  }), 'aurabot: 模块接口')
+  const registerWebRoutes = (webCtx) => {
+    const route = (path, handler, opts = {}) => webCtx.effect(() => webCtx.webServer.register({
+      kind: 'exact',
+      path: PREFIX + path,
+      handler: (req, res) => answer(res, () => {
+        if (panelBlocked(req, res)) return undefined
+        if (!opts.skipHostCheck && adminHostBlocked(req, res)) return undefined // DNS rebinding 防护（含 GET）
+        if (csrfBlocked(req, res)) return undefined
+        // 写操作/需要包体的接口只能 POST：路径词根兜底 + 显式登记（见 host/post-only.js）
+        if ((writeLike.test(path) || POST_ONLY.has(path)) && !['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method)) {
+          try { res.setHeader('Allow', 'POST') } catch {}
+          send(res, 405, { ok: false, message: '这个接口只能用 POST' })
+          return undefined
+        }
+        return handler(req, res)
+      }),
+    }), `aurabot: 路由 ${path}`)
+    webCtx.effect(() => webCtx.webServer.register({
+      kind: 'prefix',
+      path: PREFIX, // DSH 按「路径 = 前缀 或 以 前缀/ 开头」匹配，前缀本身不带结尾的 /
+      handler: (req, res) => answer(res, () => {
+        let path = ''
+        try { path = new URL(req.url, 'http://x').pathname } catch {}
+        // 【复审 2·P1-2】模块 prefix 路由也过 CSRF：实测本机 socket + 恶意 Origin 能跨站打
+        // POST /aurabot/api/<模块>/run、/ext/<模块>/run 等无 token 的模块路由。
+        // 模块路由有自己的 Host 闸与鉴权，但同样缺跨站防护；外部模块客户端不带 Origin，
+        // 不受影响；桌面面板的 fetch 是同源，也不受影响。
+        if (csrfBlocked(req, res)) return undefined
+        // 模块路由默认全部属于管理面：先过 Host/回环闸。外部客户端以后要访问，
+        // 必须显式增加带独立 token 的 client 路由，不能靠 access:null 裸跑。
+        if (adminHostBlocked(req, res)) return undefined
+        if (panelBlocked(req, res, true)) return undefined
+        return mods.handle(path, req, res)
+      }),
+    }), 'aurabot: 模块接口')
+    registerAllRoutes({
+      route, http: { send, readBody, readRaw, query },
+      getConfig, setConfig, getMind: () => mind, getBackupJob: () => backupJob, setBackupJob: (next) => { backupJob = next },
+      getPushJob: backupScheduler.getPushJob, nextPushAt: backupScheduler.nextAt, doPush: backupScheduler.doPush, cancelPush: backupScheduler.cancelPush,
+      hub, ctx: webCtx, onebot, qq, channels, mods, bridge, local, knowledge, log, logger,
+      overview, usageReport, applyPanelSave, mergeFromPanel, clearReasoningCache, clearVisionCache,
+      startWatchdog: () => setTimeout(safe(watchdog, '看门狗'), 100),
+      commandList, root: ROOT, version: VERSION, changelogSection, moveWorkspace, workspaceDirOf,
+      backgroundText, listProviderModels, listModels, askModel, shortRef, parsePerson, legacyPlatform: LEGACY_PLATFORM,
+      readPersona, savePersona, listPersonas, deletePersona, dataDir, trashDir, mimeOf, ensureDir, send,
+      avatarFile: avatar.file, avatarInfo: avatar.info,
+      workspaceList, normalizeWorkspace, community, parseCommand, apiVersion: API_VERSION,
+      localAudioFile, localImageBuffer,
+      listBackups, pendingRestore, pendingSessions, pendingModules, inspectBackup, createBackup,
+      stageReceivedBackup, stageRestore, cancelRestore, retryPendingSessions, cancelPendingSessions,
+      listWebdavBackups, downloadWebdavBackup,
+    })
+  }
 
   // ---------- 模块 ----------
   const core = {
@@ -528,24 +548,15 @@ export function apply(ctx) {
     workspaceDirOf, version: VERSION,
   })
 
-  // ---------- 面板：对外接口（路由表在 host/routes.js，这里只递依赖） ----------
-  registerAllRoutes({
-    route, http: { send, readBody, readRaw, query },
-    getConfig, setConfig, getMind: () => mind, getBackupJob: () => backupJob, setBackupJob: (next) => { backupJob = next },
-    getPushJob: backupScheduler.getPushJob, nextPushAt: backupScheduler.nextAt, doPush: backupScheduler.doPush, cancelPush: backupScheduler.cancelPush,
-    hub, ctx, onebot, qq, channels, mods, bridge, local, knowledge, log, logger,
-    overview, usageReport, applyPanelSave, mergeFromPanel, clearReasoningCache, clearVisionCache,
-    startWatchdog: () => setTimeout(safe(watchdog, '看门狗'), 100),
-    commandList, root: ROOT, version: VERSION, changelogSection, moveWorkspace, workspaceDirOf,
-    backgroundText, listProviderModels, listModels, askModel, shortRef, parsePerson, legacyPlatform: LEGACY_PLATFORM,
-    readPersona, savePersona, listPersonas, deletePersona, dataDir, trashDir, mimeOf, ensureDir, send,
-    avatarFile: avatar.file, avatarInfo: avatar.info,
-    workspaceList, normalizeWorkspace, community, parseCommand, apiVersion: API_VERSION,
-    localAudioFile, localImageBuffer,
-    listBackups, pendingRestore, pendingSessions, pendingModules, inspectBackup, createBackup,
-    stageReceivedBackup, stageRestore, cancelRestore, retryPendingSessions, cancelPendingSessions,
-    listWebdavBackups, downloadWebdavBackup,
-  })
+  // ---------- 面板：按需随 webServer 注册对外接口（路由表在 host/routes.js） ----------
+  if (typeof ctx.inject === 'function') {
+    if (!ctx.get?.('webServer')) log.info('当前宿主未挂载 webServer，将以 headless 模式运行（webServer 就绪后自动注册面板路由）')
+    ctx.inject(['webServer'], registerWebRoutes)
+  } else if (ctx.get?.('webServer') || (() => { try { return ctx.webServer } catch { return null } })()) {
+    registerWebRoutes(ctx)
+  } else {
+    log.info('当前宿主无 webServer 服务，跳过面板路由注册')
+  }
 
   backupScheduler.schedule() // 云备份：到点自动打包推送（配置里关着就是空操作）
   log.info(`Aurabot v${VERSION} 已加载｜总开关 ${cfg.enabled ? '开' : '关'}｜试运行 ${cfg.dryRun ? '开' : '关'}｜工作区 ${workspaceDirOf(cfg)}`)
