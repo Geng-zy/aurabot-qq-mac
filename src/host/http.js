@@ -53,7 +53,7 @@ export function createHttpKit({ getConfig, log, prefix: PREFIX }) {
     return Buffer.concat(parts)
   }
   const query = (req) => {
-    try { return Object.fromEntries(new URL(req.url, 'http://x').searchParams) } catch (error) { return {} }
+    try { return Object.fromEntries(new URL(req.url, 'http://x').searchParams) } catch { return {} }
   }
   // 核心自己的接口登记成精确路径；模块的接口都走一个前缀路由，请求进来再查表
   // （模块随时开关、重新加载；关着的模块的接口回「模块没开」，面板不会白屏）
@@ -78,7 +78,7 @@ export function createHttpKit({ getConfig, log, prefix: PREFIX }) {
     const s = String(ip || '').trim().replace(/^\[|\]$/g, '')
     if (s === '::1') return true
     const fam = isIP(s)
-    if (fam === 4) return /^127\./.test(s)
+    if (fam === 4) return s.startsWith('127.')
     if (fam === 6) return /^::ffff:127\./i.test(s) || /^::ffff:7f00:/i.test(s)
     return false
   }

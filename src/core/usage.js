@@ -25,7 +25,7 @@ const DAY_MS = 86_400_000
 // 认不出来的模型 = 未定价（面板里单列，不计花费）——想加自己的价，在 config.usage.pricing.models
 // 里补一条即可（match 写成字符串形式的正则，例如 "^my-llm-"）。
 // 计费与模块归属搬到了 core/usage-pricing.js（纯查表），这里保留存储/聚合/报告。
-import { DEFAULT_PRICING, OTHER_BACKGROUND, costOf, moduleLabel, moduleOf, moduleOfTool, priceOf, setPricing } from './usage-pricing.js'
+import { DEFAULT_PRICING, costOf, moduleOf, setPricing } from './usage-pricing.js'
 export { DEFAULT_PRICING, OTHER_BACKGROUND, costOf, moduleLabel, moduleOf, moduleOfTool, priceOf } from './usage-pricing.js'
 
 // 存储位置与按天分键（只服务本文件的落盘与聚合）
@@ -145,7 +145,7 @@ export function initUsage(override, holidayList) {
   const holidays = Array.isArray(holidayList) ? holidayList : []
   lastHolidays = holidays
   setPricing(override && typeof override === 'object'
-    ? { ...DEFAULT_PRICING, ...override, models: { ...DEFAULT_PRICING.models, ...(override.models || {}) } }
+    ? { ...DEFAULT_PRICING, ...override, models: { ...DEFAULT_PRICING.models, ...(typeof override.models === 'object' && override.models ? override.models : null) } }
     : DEFAULT_PRICING, holidays)
   lastPricing = override && typeof override === 'object' ? { ...DEFAULT_PRICING, ...override } : DEFAULT_PRICING
   return state

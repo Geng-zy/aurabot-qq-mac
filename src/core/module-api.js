@@ -56,10 +56,10 @@ export function createModuleApi({ state, isDisposed, logger, getConfig, setConfi
       config: () => structuredClone(getConfig()),
 
       setConfig: writable('setConfig', (patch) => setConfig(typeof patch === 'function' ? patch(getConfig()) : deepMerge(getConfig(), patch))),
-      settings: () => ({ ...(def.defaults || {}), ...(getConfig().ext?.[id] || {}) }),
+      settings: () => ({ ...(typeof def.defaults === 'object' && def.defaults ? def.defaults : null), ...(typeof getConfig().ext?.[id] === 'object' && getConfig().ext?.[id] ? getConfig().ext[id] : null) }),
       saveSettings: writable('saveSettings', (patch) => {
         const cfg = getConfig()
-        setConfig({ ...cfg, ext: { ...cfg.ext, [id]: { ...(cfg.ext?.[id] || {}), ...patch } } })
+        setConfig({ ...cfg, ext: { ...cfg.ext, [id]: { ...(typeof cfg.ext?.[id] === 'object' && cfg.ext?.[id] ? cfg.ext[id] : null), ...patch } } })
         return api.settings()
       }),
       dataDir: (...parts) => { const d = dataDir('modules-data', id); mkdirSync(d, { recursive: true }); return join(d, ...parts) },

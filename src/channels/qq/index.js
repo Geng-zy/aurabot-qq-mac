@@ -35,7 +35,7 @@ export { PLATFORM, QQ_CAPS, qqTarget, qqChat } from './contract.js'
 export function createQqChannel({ getConfig, log, client = null, outbox = null, flushEveryMs = 10_000, canReplayDelivery, outboxBarrier = null }) {
   let outboxBeforeSend = outboxBarrier
   const listeners = new Set()
-  const emit = (e) => { for (const fn of [...listeners]) { try { fn(e) } catch (error) { log.warn('处理 QQ 事件出错：', error.message) } } }
+  const emit = (e) => { for (const fn of listeners) { try { fn(e) } catch (error) { log.warn('处理 QQ 事件出错：', error.message) } } }
 
   const { endpoint, enabled, botAccount, connectionProblem: baseConnectionProblem } = createConfigApi({ getConfig })
 

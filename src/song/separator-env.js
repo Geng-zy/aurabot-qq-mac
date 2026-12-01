@@ -47,7 +47,7 @@ export async function fetchFile(python, dest, urls, note, log, onProgress, label
         onProgress?.(Number(m[1]), Number(m[2]))
         const pct = Math.floor((Number(m[1]) / Number(m[2])) * 10) * 10
         if (pct !== lastPct) { lastPct = pct; note?.(`  ${rel}：${pct}%`) }
-      } else if (/^retry /.test(line)) note?.('  ' + line.replace(/^retry /, '断了，换个源接着下：'))
+      } else if (line.startsWith('retry ')) note?.('  ' + line.replace(/^retry /, '断了，换个源接着下：'))
     },
   })
 }
@@ -257,7 +257,6 @@ export function pathsOf(root) {
 
 // 音色库的文件操作（列出/导入/删除/清缓存、python 与 rubberband 的位置）在 voice-library.js
 export { applioPython, findRubberband, looksLikePth, listVoices, importModels, deleteVoice, pruneCache } from './voice-library.js'
-import { applioPython, findRubberband, looksLikePth, listVoices, importModels, deleteVoice, pruneCache } from './voice-library.js'
 
 /** 人声小于这个音量（dB）就当作没有唱：纯音乐不做翻唱。 */
 

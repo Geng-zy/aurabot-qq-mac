@@ -17,7 +17,7 @@ export function memberNames(members) {
     if (!qq) continue
     for (const raw of [m.card, m.nickname]) {
       add(raw, qq)
-      add(String(raw || '').replace(/\s*[（(【\[][^）)】\]]*[）)】\]]\s*$/, ''), qq)
+      add(String(raw || '').replace(/\s*[（(【[][^）)】\]]*[）)】\]]\s*$/, ''), qq)
     }
   }
   return byName
@@ -28,7 +28,7 @@ export function memberNames(members) {
  * 数字 QQ 直接信任：群成员列表可能拉取失败/不全（SnowLuma 限流时），
  * 不能因为列表里没有就把她明确写的 <at:QQ号> 降级成文字（#77）。
  */
-export function resolveMember(who, byName, qqs) {
+export function resolveMember(who, byName, _qqs) {
   const w = String(who || '').replace(/^@/, '').trim()
   if (/^\d{5,12}$/.test(w)) return w
   const hit = byName.get(w)

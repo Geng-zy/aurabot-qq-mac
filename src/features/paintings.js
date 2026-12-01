@@ -68,7 +68,7 @@ export function listPaintings ({ limit = 20 } = {}) {
   let names = []
   try {
     names = readdirSync(dir()).filter((f) => IMG_EXT.has(extname(f).toLowerCase()))
-  } catch (error) {
+  } catch {
     return { items: [], total: 0, limit: n }
   }
   const all = []

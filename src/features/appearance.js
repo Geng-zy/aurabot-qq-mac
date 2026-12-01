@@ -46,7 +46,7 @@ export function createAppearance({ dir, trashDir, shrink = async (b) => b, now =
     mkdirSync(dir, { recursive: true })
     writeFileSync(join(dir, name), out)
     const m = meta()
-    m.added = { ...(m.added || {}), [name]: now() }
+    m.added = { ...(typeof m.added === 'object' && m.added ? m.added : null), [name]: now() }
     if (!m.primary) m.primary = name
     saveMeta(m)
     return { ok: true, file: name }

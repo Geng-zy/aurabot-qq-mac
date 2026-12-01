@@ -1,6 +1,6 @@
 // Codex（OpenAI）OAuth：起本地回调服务、换 token、刷新。纯函数在 codex-pkce.js / codex-jwt.js。
 import { buildAuthUrl, createPkce, REDIRECT_URI } from './codex-pkce.js'
-import { accountIdOf, decodeJwt, emailOf } from './codex-jwt.js'
+import { accountIdOf, emailOf } from './codex-jwt.js'
 
 // 对外接口保持不变：拆分前这些函数都从这个模块导出，调用方（imagegen、测试）不用改。
 export { buildAuthUrl, createPkce, REDIRECT_URI } from './codex-pkce.js'
@@ -15,7 +15,7 @@ export { accountIdOf, decodeJwt, emailOf } from './codex-jwt.js'
 //
 // 令牌只存在本机 data/codex-auth.json，不写日志、不回传给面板。
 
-import { createHash, randomBytes } from 'node:crypto'
+import { randomBytes } from 'node:crypto'
 import { existsSync, unlinkSync, mkdirSync, writeFileSync, renameSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { createServer } from 'node:http'
@@ -23,14 +23,10 @@ import { spawn } from 'node:child_process'
 import { dataDir, readJson } from '../core/store.js'
 
 const CLIENT_ID = 'app_EMoamEEZ73f0CkXaXp7hrann'
-const AUTHORIZE_URL = 'https://auth.openai.com/oauth/authorize'
 const TOKEN_URL = 'https://auth.openai.com/oauth/token'
-const SCOPE = 'openid profile email offline_access'
 const CALLBACK_HOST = '127.0.0.1'
 const CALLBACK_PORT = 1455
 const CALLBACK_PATH = '/auth/callback'
-// 这条流程的 redirect_uri 必须是注册过的固定地址（Codex CLI 用的就是它），不能随机端口
-const JWT_CLAIM_PATH = 'https://api.openai.com/auth'
 const REFRESH_SKEW_MS = 2 * 60_000
 
 /** PKCE：verifier 随机串，challenge 是它的 sha256(b64url)。 */

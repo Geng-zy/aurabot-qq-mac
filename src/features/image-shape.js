@@ -39,7 +39,7 @@ export function sizesForProvider(provider) {
 }
 
 /** 把工具请求的尺寸收敛到 provider 真正接受的档位；比例优先，其次面积。 */
-export function fitSizeForProvider(provider, size, shape) {
+export function fitSizeForProvider(provider, size, _shape) {
   const allowed = PROVIDER_SIZES[provider]
   if (!allowed || !size) return size
   if (allowed.includes(size)) return size

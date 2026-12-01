@@ -1,3 +1,4 @@
+// @ts-check
 import { parentPort, workerData } from 'node:worker_threads'
 import { computePeopleGraph } from './people-graph.js'
 
@@ -9,12 +10,13 @@ export function runWorkerTask(data = workerData, port = parentPort) {
     port.postMessage({ ok: true, result })
   } catch (error) {
     const err = error instanceof Error ? error : new Error(String(error))
+    const code = /** @type {{ code?: unknown }} */ (err).code
     port.postMessage({
       ok: false,
       error: {
         name: err.name || 'Error',
         message: err.message || '关系星图工作线程计算失败',
-        code: typeof err.code === 'string' ? err.code : 'GRAPH_WORKER_ERROR',
+        code: typeof code === 'string' ? code : 'GRAPH_WORKER_ERROR',
       },
     })
   }

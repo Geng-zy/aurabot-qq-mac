@@ -6,7 +6,7 @@ import { ownerOrFree } from '../../../chat/access.js'
 import { parseChat } from '../../ids.js'
 import { resolvePainting } from '../../../features/paintings.js'
 
-export function createQqStickerHooks({ onebot, log }) {
+export function createQqStickerHooks({ onebot, log: _log }) {
   return {
     async addCustomFace(buf) {
       return onebot.call('add_custom_face', { file: 'base64://' + buf.toString('base64') })
@@ -75,7 +75,7 @@ export function createQqStickerFeature({ api, store, bridge }) {
   const { hub, onebot } = api.core
   const isQq = (chat) => parseChat(chat?.chatId)?.platform === 'qq'
 
-  function tools({ chat, level, sessionId }) {
+  function tools({ chat, level: _level, sessionId }) {
     if (!isQq(chat)) return []
     const current = chat.chatId
     const list = []

@@ -38,7 +38,6 @@ export function createTelegramChannel({ getConfig, log = {}, fetchImpl = globalT
   let startedAt = 0
   let running = false
   let controller = null
-  let polling = null
   let generation = 0
   let lastError = ''
   let manualStop = false
@@ -46,7 +45,7 @@ export function createTelegramChannel({ getConfig, log = {}, fetchImpl = globalT
   const token = () => String(cfg().token || '').trim()
   const base = () => `${String(cfg().apiBase || 'https://api.telegram.org').replace(/\/+$/, '')}/bot${token()}`
   const ready = () => state === 'connected' && Boolean(me)
-  const emit = (e) => { for (const fn of [...listeners]) { try { fn(e) } catch (error) { log.warn?.('Telegram 事件处理失败：', error.message) } } }
+  const emit = (e) => { for (const fn of listeners) { try { fn(e) } catch (error) { log.warn?.('Telegram 事件处理失败：', error.message) } } }
   const setState = (next) => { if (state === next) return; state = next; emit({ type: 'state', state: next }) }
 
   // Bot API 明确回了 ok:false：服务端处理过这次请求。4xx 说明没接受（肯定没发出去）；
@@ -211,7 +210,7 @@ export function createTelegramChannel({ getConfig, log = {}, fetchImpl = globalT
         if (identity !== offsetIdentity) { offset = 0; offsetIdentity = identity }
         setState('connected')
         log.info?.(`Telegram 已连接：@${me.username || me.id}`)
-        polling = pollLoop(ctl, gen)
+        void pollLoop(ctl, gen)
       } catch (error) {
         if (generation !== gen || !running) return
         running = false; lastError = String(error?.message || error); setState('stopped'); controller = null; me = null

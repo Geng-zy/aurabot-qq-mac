@@ -5,7 +5,7 @@
 const DAY = 86400000
 const clamp01 = (x) => Math.min(1, Math.max(0, Number(x) || 0))
 
-export function createDream({ store, mem, now, random, log, name, parseJson, setting, sourceUnchanged }) {
+export function createDream({ store, mem, now, random, log: _log, name, parseJson: _parseJson, setting, sourceUnchanged }) {
   const S = (k) => setting('memory.' + k)
   const DREAM_SYSTEM = () => `你是${name()}的梦。把下面这些最近的经历、旧记忆和心事打散了拼在一起，写一段梦（第一人称，一两百字，像真的梦那样跳跃、不讲逻辑）。
 最后单独一行写：情绪强度=0到1之间的数。`

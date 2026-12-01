@@ -27,7 +27,7 @@ export function createTypingIndicator({ getConfig, channelOf, isDisposed }) {
 
   /** 卸载时把所有还在跳的心跳停掉（原来是 hub 里遍历 Map 逐个 stopTyping）。 */
   function stopAll() {
-  for (const key of [...typing.keys()]) stopTyping(key)
+  for (const key of typing.keys()) stopTyping(key)
   }
 
   return { startTyping, stopTyping, stopAll, typing }

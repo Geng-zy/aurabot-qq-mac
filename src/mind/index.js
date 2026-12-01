@@ -4,10 +4,10 @@
 // 感知记录（收到和发出的每条消息）、认识的人、版本管理、删除记录、快照备份。
 
 import { join } from 'node:path'
-import { appendFileSync, readFileSync, readdirSync, statSync, renameSync, rmSync, existsSync, mkdirSync } from 'node:fs'
+import { statSync, existsSync } from 'node:fs'
 import { openRecoverableStore, GENERATED_COLUMNS } from './store.js'
 import { resolveSettings, paramOf, clampParam } from './params.js'
-import { currentAge, dayKey, describeNow, isBirthday, validTimeZone } from './clock.js'
+import { dayKey, describeNow, validTimeZone } from './clock.js'
 import { createBudget } from './budget.js'
 import { createMemory } from './memory/index.js'
 import { createSleep } from './memory/sleep.js'
@@ -20,7 +20,6 @@ import { createSelf } from './self/index.js'
 import { createRelations } from './relations/index.js'
 import { makePlace, shortId } from './place.js'
 import { createConversation } from './conversation.js'
-import { publicPersonaStyle } from './self/public-style.js'
 
 export { PARAMS, GROUPS, paramOf } from './params.js'
 export { effortForScene, speechScene } from './conversation.js'
@@ -69,7 +68,7 @@ export function createMind(opts) {
 
   // 同平台 id 归一在 identity-map.js
   const identityMap = createIdentityMap({ store, opts })
-  const { sameMap, canon, getOwnerId, setOwnerId, keepOwnerPrivate, privateOwners } = identityMap
+  const { sameMap, canon, getOwnerId, setOwnerId, privateOwners } = identityMap
 
   // 设置在 settings.js（惰性：它要在「管理员日常原话」开关变化时通知记忆）
   let settingsApi = null
@@ -102,7 +101,6 @@ export function createMind(opts) {
     addVersion: (...a) => addVersion(...a), log,
   }))
   const personaCard = (...a) => personaOf().personaCard(...a)
-  const lastOwnerPersona = (...a) => personaOf().lastOwnerPersona(...a)
   const publicPersona = (...a) => personaOf().publicPersona(...a)
   const setPersonaCard = (...a) => personaOf().setPersonaCard(...a)
   const isOwnerWindow = (...a) => personaOf().isOwnerWindow(...a)

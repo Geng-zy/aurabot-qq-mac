@@ -3,7 +3,6 @@
 
 import { contextInjectionRanges, currentPromptSources, promptFingerprint, promptTextRanges } from '../security/leak-guard.js'
 import { stripHtmlFragments } from './html-fragments.js'
-import { codeFences } from './output-guard.js'
 
 export const SILENCE = '[沉默]'
 
@@ -105,7 +104,7 @@ function toolTag (token) {
   // 内部推理标记：begin_of_thought / end_of_thought / thinking / <|/thinking|>
   if (/^(?:begin[\s_-]*of[\s_-]*thought|end[\s_-]*of[\s_-]*thought)$/i.test(bare)) return { key: 'thinking', closing: /^end/i.test(bare) }
   if (/^think(?:ing)?$/i.test(bare)) return { key: 'thinking', closing }
-  // 标签名内部可能被插了全角空格/换行（<in　voke>、<in\nvoke>）；去掉属性部分再认协议名
+  // 标签名内部可能被插了全角空格/换行（<in\u3000voke>、<in\nvoke>）；去掉属性部分再认协议名
   const eq = body.indexOf('=')
   const head = FULLWIDTH(eq >= 0 ? body.slice(0, eq) : body).replace(/[\s\u3000_:-]+/g, '').toLowerCase()
   for (const name of [...PROTO_NAMES].sort((a, b) => b.length - a.length)) {
@@ -199,7 +198,7 @@ function toolTextRanges (raw, { ownerPrivate = false } = {}) {
         found.push({ start: stack[hit].start, end: range.end, kind: 'tag', paired: true })
         stack.splice(hit)
       }
-    } else if (/[>＞]$/.test(match[0]) && !/[\/／]\s*[>＞]$/.test(match[0])) {
+    } else if (/[>＞]$/.test(match[0]) && !/[/／]\s*[>＞]$/.test(match[0])) {
       stack.push({ key: tag.key, start: range.start })
     }
   }
@@ -247,7 +246,7 @@ function toolTextRanges (raw, { ownerPrivate = false } = {}) {
 
   // 4) 通用下划线标签：只认 tool/param/invoke 类名（<x_1>、<snake_case> 这类正常文字不删）
   // 只认协议类名和本插件当前和旧版工具的已知前缀，避免 <x_1>、<snake_case> 这类正常文字被误删。
-  for (const match of raw.matchAll(/[<＜]\s*[\/／]?\s*(?:tool|function|invoke|param(?:eter)?|antml|dsml|arguments?|call|qq|qzone|song|memory|mood|sticker|diary|video|voice|contact|profile|purpose|speak|draw|image|send|get|set)[_:\s]+[a-z0-9_]+["＂]?\s*[>＞]/gi)) {
+  for (const match of raw.matchAll(/[<＜]\s*[/／]?\s*(?:tool|function|invoke|param(?:eter)?|antml|dsml|arguments?|call|qq|qzone|song|memory|mood|sticker|diary|video|voice|contact|profile|purpose|speak|draw|image|send|get|set)[_:\s]+[a-z0-9_]+["＂]?\s*[>＞]/gi)) {
     if (toolTag(match[0])) continue // 已知协议标签已单独处理，这里只补通用下划线形式
     found.push({ start: match.index, end: match.index + match[0].length, kind: 'generic', paired: false })
   }

@@ -11,7 +11,7 @@
 export function createForgetting({
   store, canon, isOwner, person, savePerson, now, log,
   getMemory, getEmotion, getConversation, getInner,
-  recordDeletion, writeDeletion, addVersion, GENERATED_COLUMNS,
+  recordDeletion, writeDeletion, addVersion: _addVersion, GENERATED_COLUMNS,
 }) {
   // 删掉的东西先放进恢复区（kv 里 forgotten:<id>），FORGET_KEEP_DAYS 天内能整份放回去，过期才真的没了。
   const FORGET_KEEP_DAYS = 30
@@ -80,7 +80,7 @@ export function createForgetting({
       getEmotion().forgetAppraisals(pid, wins)
       if (!keepPerson) { store.prep('DELETE FROM people WHERE id = ?').run(pid); recordDeletion(pid, 'person') }
       else if (p) {
-        const { rel, tom, ...rest } = p
+        const { rel: _rel, tom: _tom, ...rest } = p
         savePerson({ ...rest, noMemory: true })
       }
       getMemory().touchAudience()

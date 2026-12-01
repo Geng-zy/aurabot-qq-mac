@@ -103,9 +103,9 @@ export async function runCommand(cmd, msg, deps) {
   const inGroup = msg.kind === 'group'
   const here = inGroup ? '这个群' : '这里'
   const setGroup = (patch) => {
-    const overrides = { ...(cfg.group.overrides || {}) }
+    const overrides = { ...(typeof cfg.group.overrides === 'object' && cfg.group.overrides ? cfg.group.overrides : null) }
     if (patch === null) delete overrides[msg.groupId]
-    else overrides[msg.groupId] = { ...(overrides[msg.groupId] || {}), ...patch }
+    else overrides[msg.groupId] = { ...(typeof overrides[msg.groupId] === 'object' && overrides[msg.groupId] ? overrides[msg.groupId] : null), ...patch }
     setConfig({ ...cfg, group: { ...cfg.group, overrides } })
   }
   switch (cmd.name) {

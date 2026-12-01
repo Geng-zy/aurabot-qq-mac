@@ -12,7 +12,7 @@
 
 // 出站文本清洗在 chat/outbound-clean.js（纯字符串处理）；这里保留解析与投递，并把清洗接口原样再导出。
 import { codeFences } from './output-guard.js'
-import { SILENCE, capOutboundText, cleanOutboundSegments, cleanOutboundText, codeRanges, insideCode, isSilence, stripMarkdown, stripModelArtifacts, stripToolText } from './outbound-clean.js'
+import { cleanOutboundText, codeRanges, insideCode, isSilence, stripMarkdown, stripModelArtifacts } from './outbound-clean.js'
 export { SILENCE, stripMarkdown, stripModelArtifacts, isSilence, stripToolText, cleanOutboundText, cleanOutboundSegments, capOutboundText } from './outbound-clean.js'
 
 export function parseReply(text, options) {

@@ -1,7 +1,7 @@
 // 版本历史：人格卡 / 自我 / 特质 / 习惯 每一版都存一份，可回看、删除、置顶、按保留数清理。
 // 从 mind/index.js 抽出来：这一支只碰 versions 表，另有两个注入：读设置（保留数）与恢复人格卡。
 
-export function createVersions({ store, now, setting, setPersonaCard, getMemory }) {
+export function createVersions({ store, now, setting, setPersonaCard, getMemory: _getMemory }) {
   function addVersion(kind, data, { by = 'owner', reason = '', pinned = false } = {}) {
     const r = store.prep('INSERT INTO versions (kind, at, by, reason, pinned, json) VALUES (?, ?, ?, ?, ?, ?)')
       .run(kind, now(), by, reason, pinned ? 1 : 0, JSON.stringify(data))

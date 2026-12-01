@@ -411,7 +411,7 @@ export function normalize(raw) {
   br.owner = String(br.owner || '').trim().replace(/^https?:\/\//i, '').replace(/^gitee\.com\//i, '').split(/[/?]/)[0].replace(/\.git$/, '').replace(/[^A-Za-z0-9_.-]/g, '').slice(0, 100)
   br.repo = String(br.repo || '').trim().replace(/\.git$/, '').replace(/[^A-Za-z0-9_.-]/g, '').slice(0, 100)
   br.token = String(br.token || '').trim()
-  br.branch = String(br.branch || '').trim().replace(/^refs\/heads\//, '').replace(/[^A-Za-z0-9._/-]/g, '').replace(/^[.\-]+/, '').replace(/\.\.+/g, '.').slice(0, 100) || 'master'
+  br.branch = String(br.branch || '').trim().replace(/^refs\/heads\//, '').replace(/[^A-Za-z0-9._/-]/g, '').replace(/^[.-]+/, '').replace(/\.\.+/g, '.').slice(0, 100) || 'master'
   br.time = hhmm(br.time, '03:30')
   br.keep = Math.round(num(br.keep, 7, 1, 365))
   br.autoCreate = bool(br.autoCreate, true)

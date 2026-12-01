@@ -147,7 +147,7 @@ export function failFacts(title, why, generated = false) {
   ].join('\n')
 }
 
-const SILENT = /^[\[【(（]\s*沉默\s*[\]】)）]$/
+const SILENT = /^[[【(（]\s*沉默\s*[\]】)）]$/
 // 模型万一把内部信息念出来了（报错原文、路径、额度），这句就不能发，交给兜底
 const LEAK = /error|enoent|traceback|http:\/\/|https:\/\/|api[ _-]?key|token|额度|字节|\d+\s*(?:mb|gb)\b/i
 

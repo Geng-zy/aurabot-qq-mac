@@ -3,7 +3,7 @@
 
 import { publicPersonaStyle } from './self/public-style.js'
 
-export function createPersona({ store, opts, now, place, isOwner, canon, privateOwners, addVersion, log }) {
+export function createPersona({ store, opts, now: _now, place, isOwner, canon, privateOwners, addVersion, log: _log }) {
   // ---------- 人格卡与自我（带版本） ----------
   function personaCard() {
     return store.get('self.persona', '')

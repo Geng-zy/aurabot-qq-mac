@@ -72,7 +72,7 @@ export function createDeepThink({ getAsk, budgetAllow, memory, emotion, motivati
       emotion.feel([{ name: out.feel.n, intensity, reg: out.feel.reg, why: clip(out.thought, 30), importance: 0.3 }], { source: 'deep' })
     }
     // 深想是聊天模型认真想的：「我觉得……」可以记成她的看法（仍然只是看法，不是事实）
-    if (out.belief && /^我觉得/.test(String(out.belief).trim())) memory.insert({ at: now(), gist: clip(out.belief, 120), kind: 'belief', importance: 0.6, speaker: 'self', attention: 1 })
+    if (out.belief && String(out.belief).trim().startsWith('我觉得')) memory.insert({ at: now(), gist: clip(out.belief, 120), kind: 'belief', importance: 0.6, speaker: 'self', attention: 1 })
     if (out.want) motivation.want(out.want, { strength: 0.6, internal: true })
     return { thought: clip(out.thought, 160), reason, ...(reappraised ? { reappraised } : {}) }
   }

@@ -172,7 +172,7 @@ export function createCommunity({ mods, getConfig, setConfig, log, version, aliv
 
   async function download(index, e) {
     const url = String(e.assetsBase ?? index.assetsBase ?? '') + e.path
-    if (!/^https:\/\//.test(url)) throw new Error('下载地址不对')
+    if (!url.startsWith('https://')) throw new Error('下载地址不对')
     const buf = await withRetry(async () => {
       progress = { id: e.id, name: e.name, stage: 'download', received: 0, total: 0 }
       const r = await fetcher(url, { signal: AbortSignal.timeout(120_000), redirect: 'follow' })
@@ -271,7 +271,7 @@ export function createCommunity({ mods, getConfig, setConfig, log, version, aliv
 
   /** 升级后把搬走的模块自动装回来：每个 id 只成功处理一次，失败下次启动重试。 */
   async function migrate() {
-    const done = { ...(getConfig().communityMigrated || {}) }
+    const done = { ...(typeof getConfig().communityMigrated === 'object' && getConfig().communityMigrated ? getConfig().communityMigrated : null) }
     const result = []
     for (const [id, inUse] of Object.entries(MOVED)) {
       if (!alive()) return result

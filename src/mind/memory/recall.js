@@ -1,7 +1,7 @@
 // 按线索想起：向量、关键词、身边人、时间范围、精排和联想扩散。
 const DAY = 86400000
 
-export function createRecall({ store, now, S, getState, embedText, vectors, embedModel, keywordHits, row, visibleIn, visibleForRecall, visibleForAudience, rOf, levelOf, levels, getRerank, log, deps, render, hasSecretScope }) {
+export function createRecall({ store, now, S, getState, embedText, vectors, embedModel, keywordHits, row, visibleIn: _visibleIn, visibleForRecall: _visibleForRecall, visibleForAudience, rOf, levelOf, levels, getRerank, log, deps, render, hasSecretScope }) {
   // ---------- 想起 ----------
   /**
    * 按线索想起。

@@ -67,7 +67,7 @@ export const inject = ['agents', 'sessions', 'timer', 'attachments', 'systemProm
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const PKG = (() => {
-  try { return JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')) } catch (error) { return { version: '?' } }
+  try { return JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')) } catch { return { version: '?' } }
 })()
 const VERSION = PKG.version
 const PREFIX = '/aurabot/api'

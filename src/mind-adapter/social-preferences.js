@@ -45,7 +45,7 @@ export function createSocialPreferences({ mind, mem, isOwnerChat, shortId, speak
       const fx = effects()?.chatty ?? 1
       const chance = Math.min(0.8, base * (1 + 3 * rel) * (1 + close) * fx * scale)
       return { chance, relevance: rel, why: `爱社交 ${soc.toFixed(2)}，话题相关 ${rel.toFixed(2)}，在场最亲近 ${close.toFixed(2)}，心情倍数 ${fx.toFixed(2)}` }
-    } catch (error) {
+    } catch {
       return { chance: 0.1, relevance: 0, why: '算不出来，按一般' }
     }
   }

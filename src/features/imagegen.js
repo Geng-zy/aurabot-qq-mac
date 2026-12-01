@@ -4,8 +4,7 @@
 // 地址和密钥由管理员在面板里填；生成结果统一成 Buffer 交给 QQ 发出。
 
 import { lstatSync, readFileSync, unlinkSync } from 'node:fs'
-import { randomUUID } from 'node:crypto'
-import { fetchImage, withTimeoutSignal } from '../core/net.js'
+import { fetchImage } from '../core/net.js'
 import { resolvePainting } from './paintings.js'
 import { createCodexAuth } from './codex-auth.js'
 import { createCodexImage } from './codex-image.js'
@@ -258,7 +257,7 @@ export function createImageGen({ getConfig, log, local, localImage, fetchImpl, c
   }
 
   /** xAI 编辑：官方要求 JSON（图片用 data URL），不能沿用 OpenAI 的 multipart。 */
-  const { viaXaiEdit, viaOpenAI, viaComfy, viaGemini, viaCustom } = createProviders({ request, valueToBuffer, serviceError, customRequest, log })
+  const { viaXaiEdit: _viaXaiEdit, viaOpenAI, viaComfy, viaGemini, viaCustom } = createProviders({ request, valueToBuffer, serviceError, customRequest, log })
 
   const enabled = () => {
     const c = getConfig().imageGen

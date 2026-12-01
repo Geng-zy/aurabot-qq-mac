@@ -3,8 +3,7 @@
 // 采集与收藏（createStickerStore，374 行）才需要网络、限额与串行写。
 // 库文件路径与读写仍在这里（loadLibrary/stickerPath），四个消费者直接从这里取。
 
-import { readFileSync, writeFileSync, mkdirSync, unlinkSync } from 'node:fs'
-import {join} from 'node:path'
+import { join } from 'node:path'
 import { dataDir, readJson, writeJson } from '../core/store.js'
 import { stickerFileIn } from '../core/sticker-path.js'
 

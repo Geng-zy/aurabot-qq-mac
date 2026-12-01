@@ -2,7 +2,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-export function createSnapshot({ opts, mind, log, trashDir }) {
+export function createSnapshot({ opts, mind, log, trashDir: _trashDir }) {
   function dailySnapshot() {
     if (opts.memoryDb) return null
     const day = mind.today()

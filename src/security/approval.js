@@ -104,7 +104,7 @@ export function createApprovalRelay({ getConfig, deliver, speak, chatOfSession, 
 
   function dispose() {
     disposed = true
-    for (const item of [...queue]) settle(item, 'unavailable')
+    for (const item of Array.from(queue)) settle(item, 'unavailable')
   }
 
   return { onRequest, handleReply, handles, dispose, pending: () => queue.length, askedRecently: () => Date.now() - lastAsked < 10_000 }

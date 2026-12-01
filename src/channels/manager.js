@@ -7,7 +7,7 @@ export function createChannelManager({ log } = {}) {
   const offs = new Map()
 
   function emit(event) {
-    for (const fn of [...handlers]) {
+    for (const fn of handlers) {
       try { fn(event) } catch (error) { log?.warn?.('平台事件处理失败：', error.message) }
     }
   }
@@ -44,7 +44,7 @@ export function createChannelManager({ log } = {}) {
       for (const off of offs.values()) { try { off() } catch {} }
       offs.clear()
       handlers.clear()
-      for (const ch of registry.list()) { try { ch.dispose ? ch.dispose() : ch.stop() } catch (error) { log?.warn?.(`平台 ${ch.platform} 关闭失败：`, error.message) } }
+      for (const ch of registry.list()) { try { if (ch.dispose) ch.dispose(); else ch.stop() } catch (error) { log?.warn?.(`平台 ${ch.platform} 关闭失败：`, error.message) } }
     },
   }
 }

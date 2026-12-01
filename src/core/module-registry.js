@@ -5,7 +5,7 @@ import { dirname, join, relative, sep } from 'node:path'
 import { rewriteImports } from './module-code.js'
 
 export function createModuleRegistry({ state, builtinDefs, getConfig, setConfig, version, API_VERSION, ID_RE, BUILTIN_DIR, SRC, DOC, TYPES, userDir, libKeys, scanUser, routesAtRoot, modCfg }) {
-  const { live, errors, routes, userSeen } = state
+  const { live, errors, routes } = state
 
   /** 模块声明的能力（module.json 的 capabilities 数组）：内置模块没有 module.json 就当未声明（[]）。 */
   function capabilitiesOf(id) {

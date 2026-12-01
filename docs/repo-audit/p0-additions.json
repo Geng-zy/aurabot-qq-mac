@@ -54,5 +54,19 @@
     "owner": "modules-recovery",
     "verdict": "keep",
     "evidence": "53 行；内置连续输入拒收管理员提醒模块，记录 input_rejected 状态而不清空历史，由 modules/index.js 装配，test/session-deadlock-recovery.test.js 覆盖。"
+  },
+  {
+    "path": "tsconfig.json",
+    "area": "tooling",
+    "owner": "tooling",
+    "verdict": "keep",
+    "evidence": "仓库 TypeScript 静态类型检查配置（strict + @ts-check 渐进覆盖后端及全部前端 TSX），由 npm run typecheck 使用，不进入 npm 发布包。"
+  },
+  {
+    "path": "types/dsh-host.d.ts",
+    "area": "tooling",
+    "owner": "tooling",
+    "verdict": "keep",
+    "evidence": "DSH 宿主运行期注入模块（react、@deepseek-ai/dsh-client-ui-primitives）与 Cordis 上下文契约的类型声明，仅作编译期检查，不进发布包。"
   }
 ]

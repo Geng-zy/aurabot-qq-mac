@@ -97,7 +97,6 @@ export function createLocal({ getConfig, log }) {
   function rememberTrust(slot, hash) {
     try { writeFileSync(sidecar(), JSON.stringify({ ...storedHashes(), [slot]: hash }), { encoding: 'utf8', mode: 0o600 }) } catch {}
   }
-  const approved = (slot) => trustState(slot).approved
   /** 这一项现在由本地脚本接管吗。本地脚本是可信代码：开关打开且文件在就生效。 */
   function active(slot) {
     return Boolean(getConfig().local?.[slot]) && existsSync(pathOf(slot))

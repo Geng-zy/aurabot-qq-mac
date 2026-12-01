@@ -1,5 +1,5 @@
 // 工作记忆、跟谁说过什么、特意记下来。
-export function createWorking({ store, now, S, deps, recall, row, visibleIn, visibleForRecall, save, keywords, markAsked, strengthen, dueIntentions, dueFollowups, memorySummary, specialDays, visibleOriginalLines, embedText, vectors, embedModel, sharesIn, insert, queueJob, hash, nameOf, dayKey, shortTime }) {
+export function createWorking({ store: _store, now, S, deps, recall, row, visibleIn: _visibleIn, visibleForRecall, save, keywords, markAsked, strengthen, dueIntentions, dueFollowups, memorySummary, specialDays, visibleOriginalLines, embedText, vectors, embedModel, sharesIn, insert, queueJob, hash, nameOf, dayKey, shortTime }) {
   // ---------- 跟谁说过什么 ----------
   const lastRecalled = new Map() // window → 这一轮想起来的内容和待确认的跟进事项
   /**
@@ -28,7 +28,7 @@ export function createWorking({ store, now, S, deps, recall, row, visibleIn, vis
       if (!ks.length) continue
       const hit = ks.filter((k) => said.includes(k.w)).length
       if (hit < Math.min(2, ks.length) || hit / ks.length < 0.35) continue
-      e.data.toldTo = { ...(e.data.toldTo || {}) }
+      e.data.toldTo = { ...(typeof e.data.toldTo === 'object' && e.data.toldTo ? e.data.toldTo : null) }
       for (const p of audience) if (p && p !== 'self') e.data.toldTo[p] = now()
       save(e)
       out.push(e.id)

@@ -1,6 +1,7 @@
 // 关系星图：她认识的人和他们之间的联系 —— 点是人（越亲近越大），线是「在她的记忆里一起出现过」（次数越多越粗）。
 // 只用她自己记得的事，不另外存一份。从 mind/index.js 抽出来，只碰 store 与 relations。
 
+// @ts-check
 import { Worker } from 'node:worker_threads'
 
 const GRAPH_CACHE_TTL_MS = 10_000
@@ -109,8 +110,7 @@ function runGraphWorker(workerData, onCancel) {
       if (finish(error)) void running.terminate().catch(() => {})
     }
     const timer = setTimeout(() => {
-      const error = new Error('关系星图计算超时，请稍后重试')
-      error.code = 'GRAPH_LAYOUT_TIMEOUT'
+      const error = Object.assign(new Error('关系星图计算超时，请稍后重试'), { code: 'GRAPH_LAYOUT_TIMEOUT' })
       cancel(error)
     }, GRAPH_WORKER_TIMEOUT_MS)
     timer.unref?.()
@@ -119,9 +119,11 @@ function runGraphWorker(workerData, onCancel) {
       if (payload && typeof payload === 'object' && 'ok' in payload) {
         if (payload.ok) finish(null, payload.result)
         else {
-          const err = new Error(payload.error?.message || '关系星图计算失败')
+          const err = Object.assign(
+            new Error(payload.error?.message || '关系星图计算失败'),
+            payload.error?.code ? { code: payload.error.code } : {},
+          )
           err.name = payload.error?.name || 'Error'
-          if (payload.error?.code) err.code = payload.error.code
           finish(err)
         }
         return
@@ -137,8 +139,10 @@ function runGraphWorker(workerData, onCancel) {
 export function createPeopleGraph({ store, relations }) {
   const episodeQuery = store.prep(`SELECT json FROM episodes WHERE status = 'live' AND json LIKE '%"who":["%",%'`)
   const versionQuery = store.prep(`SELECT COUNT(*) AS c, COALESCE(MAX(id), 0) AS maxId FROM episodes WHERE status = 'live'`)
+  /** @type {{ key: string, at: number, result: any } | null} */
   let cache = null
   const pending = new Map()
+  /** @type {Set<(err: Error) => void>} */
   const activeCancels = new Set()
   let disposed = false
 

@@ -41,7 +41,7 @@ export default {
 
     // 3. 给她用的工具（她自己决定什么时候调用）。where.level：full = 管理员私聊，social = 群聊和别人
     //    返回 [] 就是这个会话里不给；where.chat 是当前聊天，where.sessionId 是会话 id
-    api.tool((where) => api.defineTool({
+    api.tool((_where) => api.defineTool({
       name: '__TOOL___keywords',
       description: '看看自动回复配了哪些关键词',
       properties: {}, // 参数，JSON Schema 写法，比如 { city: { type: 'string', description: '城市' } }

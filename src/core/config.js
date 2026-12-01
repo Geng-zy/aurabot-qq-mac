@@ -139,7 +139,7 @@ export function mergeFromPanel(current, incoming) {
     const newProvider = String(after.provider || oldProvider)
     const endpointOf = (ig) => String(ig?.provider === 'custom' ? ig?.custom?.url : ig?.provider === 'comfyui' ? ig?.comfy?.baseUrl : ig?.baseUrl || '').trim().replace(/\/+$/, '')
     const oldBase = endpointOf(before)
-    const newBase = endpointOf({ ...before, ...after, provider: newProvider, custom: { ...(before.custom || {}), ...(after.custom || {}) }, comfy: { ...(before.comfy || {}), ...(after.comfy || {}) } })
+    const newBase = endpointOf({ ...before, ...after, provider: newProvider, custom: { ...(typeof before.custom === 'object' && before.custom ? before.custom : null), ...(typeof after.custom === 'object' && after.custom ? after.custom : null) }, comfy: { ...(typeof before.comfy === 'object' && before.comfy ? before.comfy : null), ...(typeof after.comfy === 'object' && after.comfy ? after.comfy : null) } })
     if (after.apiKey !== null && !after.apiKey && (oldProvider !== newProvider || oldBase !== newBase)) next.imageGen.apiKey = ''
   }
   // ASR Key 也跟实际识别端点绑定（内置 provider 的空地址用预设地址）。

@@ -78,16 +78,6 @@ export function createStickerCaption({ dsh, getConfig, log, canSeeImages, askMod
     return { running: true, message: '这一张跑完就停' }
   }
 
-  /** 模块卸载 / 重载：叫停后台任务（循环里每张之前也会看 cancel）。 */
-  function dispose() {
-    disposed = true
-    if (captionJob && captionJob.running) {
-      captionJob.cancel = true
-      captionJob.message = '模块重载，这一轮先停了'
-      log.info('表情库批量起名：模块卸载，停止后台任务')
-    }
-  }
-
   /** 哪些要补：默认只补名字或标签空着的（文件丢了的跳过）；all = 全库重做。 */
   function captionTargets({ all = false } = {}) {
     const items = loadLibrary().items.filter((i) => existsSync(join(dir(), i.file)))

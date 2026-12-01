@@ -18,7 +18,7 @@ import { createLocalModel } from './local-runner.js'
 import { defineTool, str, int } from '../tools/tools.js'
 import {
   LEGACY_PLATFORM, normChat as windowOf, normPerson as personOf,
-  parseChat, parsePerson, personIdOf, privateChatOf, refOfChat,
+  parseChat, parsePerson, privateChatOf, refOfChat,
 } from '../channels/ids.js'
 
 export { personIn, deliveryChat } from './identity.js'

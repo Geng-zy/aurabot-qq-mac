@@ -32,7 +32,7 @@ export function topicRelevance(recentTexts, interests, memoryScore = 0) {
 
 /** 合并全局策略和单群覆盖。 */
 export function policyFor(global, overrides, groupId) {
-  const g = { ...DEFAULT_GROUP_POLICY, ...(global || {}) }
+  const g = { ...DEFAULT_GROUP_POLICY, ...(typeof global === 'object' && global ? global : null) }
   const o = overrides && overrides[String(groupId)]
   return o ? { ...g, ...o } : g
 }

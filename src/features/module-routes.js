@@ -11,7 +11,7 @@ export function registerModuleRoutes({
     try { return { ok: true, ...(await community.list({ force: query(req).force === '1' })) } } catch (error) { return { ok: false, message: error.message, list: [] } }
   })
   route('/modules/tutorial', async () => {
-    try { return { ok: true, text: readFileSync(join(root, 'docs', 'MODULE-TUTORIAL.md'), 'utf8') } } catch (error) { return { ok: false, message: '教程文件不见了' } }
+    try { return { ok: true, text: readFileSync(join(root, 'docs', 'MODULE-TUTORIAL.md'), 'utf8') } } catch { return { ok: false, message: '教程文件不见了' } }
   })
   route('/modules/community/progress', async () => ({ ok: true, progress: community.progress() }))
   route('/modules/community/install', async (req) => {

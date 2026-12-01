@@ -13,7 +13,7 @@ import { searchSongs, songUrl } from './netease.js'
 import { findLocalSong, MUSIC_DIR } from './local_music.js'
 import { runPipeline } from './pipeline.js'
 import { run } from './run.js'
-import { PIPELINE_MODELS, ENHANCE_DEFAULTS } from './pipeline.js'
+import { ENHANCE_DEFAULTS } from './pipeline.js'
 import { listVoices, applioPython, findRubberband, pruneCache } from './voice-library.js'
 import { separatorCommand, ensureReadable, SEPARATOR_FILES } from './separator-env.js'
 import { delimiter } from 'node:path'
@@ -142,7 +142,7 @@ export function createSession({ getConfig, log, local, say, sendText, onSung, se
   /** 换声参数：特征检索比例、音量包络、清辅音保护和增强流程开关（面板「翻唱」页可调）。 */
   function convertSettings() {
     const c = cfg()
-    return { indexRate: c.indexRate, volumeEnvelope: c.volumeEnvelope, protect: c.protect, enhance: { ...ENHANCE_DEFAULTS, ...(c.enhance || {}) } }
+    return { indexRate: c.indexRate, volumeEnvelope: c.volumeEnvelope, protect: c.protect, enhance: { ...ENHANCE_DEFAULTS, ...(typeof c.enhance === 'object' && c.enhance ? c.enhance : null) } }
   }
 
   /**
@@ -168,7 +168,7 @@ export function createSession({ getConfig, log, local, say, sendText, onSung, se
     }
     const r = await runPipeline({
       input: vocals, output: out, pitch, duet, env, settings, log,
-      run: (cmd, args, o = {}) => run(cmd, args, { cwd: o.cwd || p.applio, log, env: { ...pyEnv(), ...(o.env || {}) }, timeoutMs: 20 * 60_000, signal }),
+      run: (cmd, args, o = {}) => run(cmd, args, { cwd: o.cwd || p.applio, log, env: { ...pyEnv(), ...(typeof o.env === 'object' && o.env ? o.env : null) }, timeoutMs: 20 * 60_000, signal }),
     })
     const tag = r.shift ? (r.shift > 0 ? '+' : '') + r.shift : ''
     log.info(`换声完成（${speech ? '语音条，' : ''}${voice.id}，变调 ${pitch}${tag}${r.octave ? '，人声另挪 ' + r.octave : ''}）${r.notes.length ? ' ' + r.notes.join('；') : ''}`)

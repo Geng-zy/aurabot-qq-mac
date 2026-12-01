@@ -1,5 +1,5 @@
 // 惦记别人的事和到期的约定。
-export function createFollowups({ store, now, S, DAY, save, row, keywordHits, visibleIn, visibleForRecall, deps }) {
+export function createFollowups({ store, now, S, DAY, save, row, keywordHits, visibleIn, visibleForRecall: _visibleForRecall, deps }) {
   function pendingRows({ open = false, sourceWindow } = {}) {
     return store.prep(`SELECT * FROM episodes WHERE kind = 'pending' AND status = 'live'${open ? " AND json_extract(json, '$.followup.done') IS NULL" : ''} AND (? IS NULL OR window = ?) ORDER BY at DESC LIMIT 200`).all(sourceWindow ?? null, sourceWindow ?? null)
       .map((r) => ({ ...r, data: JSON.parse(r.json) }))
@@ -35,7 +35,7 @@ export function createFollowups({ store, now, S, DAY, save, row, keywordHits, vi
   function closeFollowup(id, why = 'done') {
     const e = row(id)
     if (!e || e.data.kind !== 'pending') return false
-    e.data.followup = { ...(e.data.followup || {}), done: now(), why }
+    e.data.followup = { ...(typeof e.data.followup === 'object' && e.data.followup ? e.data.followup : null), done: now(), why }
     save(e)
     return true
   }

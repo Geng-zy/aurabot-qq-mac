@@ -24,7 +24,7 @@ export function createNotifyEvents({
         const groupChatId = groupId ? `${platform}:group:${groupId}` : ''
         const m = groupId ? await channel.member(groupChatId, id, { timeoutMs: 3000, retries: 0 }) : null
         names.set(id, `${m?.card || m?.nickname || (channel.label || '平台') + ' 用户'}(${id})`)
-      } catch (error) { names.set(id, `${channel.label || '平台'} 用户(${id})`) }
+      } catch { names.set(id, `${channel.label || '平台'} 用户(${id})`) }
     }
     if (isDisposed()) return
     const note = channel.noticeText(notice, { name: (id) => names.get(String(id)) || String(id), ownMessage: (id) => sentIds.has(`${notice.platform}:${id}`) })

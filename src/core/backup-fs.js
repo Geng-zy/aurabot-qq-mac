@@ -47,10 +47,13 @@ export function checkPath(base, rel, { directory = false, create = false } = {})
   if (relative(path, realpathSync.native(path))) throw unsafePath(rel)
   return { path, info, key: ids.join('/'), parentKey: ids.slice(0, -1).join('/') }
 }
+const WIN_FORBIDDEN_CHARS = '<>:"|?*'
+const hasWinForbiddenChar = (seg) => Array.from(seg).some((ch) => ch.charCodeAt(0) < 32 || WIN_FORBIDDEN_CHARS.includes(ch))
+
 export function safeName(name) {
   if (!name || name.includes('\\') || name.includes('\0') || name.startsWith('/') || /^[a-zA-Z]:/.test(name)) return false
   return name.split('/').every((seg) => seg && seg !== '.' && seg !== '..'
-    && (process.platform !== 'win32' || (!/[<>:"|?*\x00-\x1f]|[ .]$/u.test(seg)
+    && (process.platform !== 'win32' || (!hasWinForbiddenChar(seg) && !/[ .]$/u.test(seg)
       && !/^(?:CON|PRN|AUX|NUL|COM[1-9¹²³]|LPT[1-9¹²³])(?:\.|$)/iu.test(seg))))
 }
 export async function openCheckedOutput(data, rel) {

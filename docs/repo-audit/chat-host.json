@@ -130,7 +130,35 @@
     "area": "chat",
     "owner": "chat",
     "verdict": "split",
-    "evidence": "1434 → **1229** 行（已落七刀：typing 心跳、补历史、图片准入、上下文备注、会话/轮次归属、贴表情、面板调试对话）。剩余：createHub 编排主体（会话创建与恢复、引用消息、子智能体委派、发送落盘、注意力接线、pushToSession 其余、dispose 编排）。仍记 split；dispose / 注意力接线 / pushToSession 与几十个局部量耦合，硬抽只会造巨型参数对象，故不拆。"
+    "evidence": "1434 → **1049** 行（在先前七刀基础上，P1-A 续拆识图路由 vision-routing.js、会话归档重置 session-archive.js、子智能体委派 subagent-delegation.js、隐私与出站清洗 privacy-cleaning.js 四块内聚深模块）。剩余：createHub 编排主体（消息入口接收、pushToSession 投递闸门、注意力队列与 dispose 编排）。仍记 split；pushToSession 与 group-owner-tools 门禁及数十局部状态紧耦合，按架构约束保留在 hub.js。"
+  },
+  {
+    "path": "src/chat/privacy-cleaning.js",
+    "area": "chat",
+    "owner": "chat-privacy",
+    "verdict": "keep",
+    "evidence": "109 行；唯一 importer src/chat/hub.js；按对象版本隔离提示词来源与隐私屏蔽标记、记录会话用量及清理被网关拒收上下文，启用 @ts-check 严格类型检查。"
+  },
+  {
+    "path": "src/chat/session-archive.js",
+    "area": "chat",
+    "owner": "chat-session",
+    "verdict": "keep",
+    "evidence": "107 行；唯一 importer src/chat/hub.js；管理 Aurabot 映射会话的安全归档（保留自建 worktree 会话）与单聊/全量重置，启用 @ts-check 严格类型检查。"
+  },
+  {
+    "path": "src/chat/subagent-delegation.js",
+    "area": "chat",
+    "owner": "chat-subagent",
+    "verdict": "keep",
+    "evidence": "82 行；唯一 importer src/chat/hub.js；维护子智能体常驻父级句柄、管理员活跃来源判定与卸载中止清理，test/subagent-delegation.test.js 覆盖。"
+  },
+  {
+    "path": "src/chat/vision-routing.js",
+    "area": "chat",
+    "owner": "chat-vision",
+    "verdict": "keep",
+    "evidence": "92 行；唯一 importer src/chat/hub.js；处理看图能力判定、独立识图模型转述与不支持看图时的降级文字提示，test/vision-model.test.js 覆盖。"
   },
   {
     "path": "src/chat/images.js",

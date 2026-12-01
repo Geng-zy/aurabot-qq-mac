@@ -40,7 +40,7 @@ export function createPersonality(deps) {
       // kv 没有 SQL 迁移：旧结构缺字段时补默认值，避免人格页/每轮工具构建直接 TypeError。
       const mid = Object.fromEntries(TRAIT_IDS.map((id) => [id, 0.5]))
       const d = { base: { ...mid }, cur: { ...mid }, shadow: null, confirmed: false, inferred: null, lastStep: {}, consumed: {}, run: {}, peak: {}, alerts: [], obs: [], habitObs: [], habits: [], pending: [] }
-      return { ...d, ...s, base: { ...d.base, ...(s.base || {}) }, cur: { ...d.cur, ...(s.cur || {}) }, lastStep: s.lastStep || {}, consumed: s.consumed || {}, run: s.run || {}, peak: s.peak || {}, alerts: Array.isArray(s.alerts) ? s.alerts : [], obs: Array.isArray(s.obs) ? s.obs : [], habitObs: Array.isArray(s.habitObs) ? s.habitObs : [], habits: Array.isArray(s.habits) ? s.habits : [], pending: Array.isArray(s.pending) ? s.pending : [] }
+      return { ...d, ...s, base: { ...d.base, ...(typeof s.base === 'object' && s.base ? s.base : null) }, cur: { ...d.cur, ...(typeof s.cur === 'object' && s.cur ? s.cur : null) }, lastStep: s.lastStep || {}, consumed: s.consumed || {}, run: s.run || {}, peak: s.peak || {}, alerts: Array.isArray(s.alerts) ? s.alerts : [], obs: Array.isArray(s.obs) ? s.obs : [], habitObs: Array.isArray(s.habitObs) ? s.habitObs : [], habits: Array.isArray(s.habits) ? s.habits : [], pending: Array.isArray(s.pending) ? s.pending : [] }
     }
     const mid = Object.fromEntries(TRAIT_IDS.map((id) => [id, 0.5]))
     return { base: { ...mid }, cur: { ...mid }, shadow: null, confirmed: false, inferred: null, lastStep: {}, consumed: {}, run: {}, peak: {}, alerts: [], obs: [], habitObs: [], habits: [], pending: [] }
@@ -114,8 +114,8 @@ ${TRAITS.map((t) => `${t.id}：${t.label}（低：${t.bands[0]} 高：${t.bands[
     const v = deps.getVersion(id)
     if (v?.kind !== 'traits') throw new Error('没有这个版本')
     const s = load()
-    s.base = { ...s.base, ...(v.data.base || {}) }
-    s.cur = { ...s.cur, ...(v.data.cur || {}) }
+    s.base = { ...s.base, ...(typeof v.data.base === 'object' && v.data.base ? v.data.base : null) }
+    s.cur = { ...s.cur, ...(typeof v.data.cur === 'object' && v.data.cur ? v.data.cur : null) }
     s.shadow = null
     delete s.shadowProgress
     s.run = {}

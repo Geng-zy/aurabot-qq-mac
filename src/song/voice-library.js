@@ -22,7 +22,7 @@ export function looksLikePth(buf) {
   return buf.length > 1024 * 1024 && ((buf[0] === 0x50 && buf[1] === 0x4b) || buf[0] === 0x80)
 }
 
-const safeName = (n) => basename(String(n).replace(/\\/g, '/')).replace(/[<>:"|?*\x00-\x1f]/g, '_').trim()
+const safeName = (n) => Array.from(basename(String(n).replace(/\\/g, '/')), (ch) => (ch.charCodeAt(0) < 32 || '<>:"|?*'.includes(ch) ? '_' : ch)).join('').trim()
 
 /**
  * 导入音色：.pth / .index，或者装着它们的 zip。存进 models 目录。

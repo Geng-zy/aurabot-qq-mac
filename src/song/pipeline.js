@@ -56,7 +56,7 @@ export const lastJson = (s) => { try { return JSON.parse(String(s).trim().split(
  * @returns {Promise<{file: string, notes: string[], shift: number, octave: number}>}
  */
 export async function runPipeline({ input, output, pitch, duet = false, env, settings, run, log }) {
-  const en = { ...ENHANCE_DEFAULTS, ...(settings.enhance || {}) }
+  const en = { ...ENHANCE_DEFAULTS, ...(typeof settings.enhance === 'object' && settings.enhance ? settings.enhance : null) }
   const base = Math.round(Number(pitch) || 0)
   const notes = []
   const hasProfile = Boolean(env.profile && existsSync(env.profile))
@@ -76,7 +76,7 @@ export async function runPipeline({ input, output, pitch, duet = false, env, set
     await infer(src, baseOut, p, envelope)
     try {
       const alts = []
-      for (const o of [...new Set(segs.map((s) => s[2]))]) {
+      for (const o of new Set(segs.map((s) => s[2]))) {
         const f = dst.replace(/\.wav$/i, `.oct${o}.wav`)
         await infer(src, f, p + o, envelope)
         alts.push(`${o}=${f}`)
@@ -161,7 +161,7 @@ export async function runPipeline({ input, output, pitch, duet = false, env, set
         renameSync(tmp, src)
         shift = k
       }
-      const { lead, back, ...brief } = plan || {}
+      const { lead: _lead, back: _back, ...brief } = plan || {}
       notes.push('定调 ' + JSON.stringify(brief))
     } catch (error) {
       plan = null

@@ -45,7 +45,7 @@ function siteRequest(url, { method = 'GET', headers = {}, body = null, timeoutMs
       res.on('end', () => {
         const text = Buffer.concat(chunks).toString('utf8')
         let json = {}
-        try { json = JSON.parse(text) } catch (error) { json = {} }
+        try { json = JSON.parse(text) } catch { json = {} }
         // set-cookie 只取「名字=值」，丢掉 Path/HttpOnly 这些属性
         const cookies = (res.headers['set-cookie'] || []).map((v) => String(v).split(';')[0].trim()).filter(Boolean)
         resolve({ status: res.statusCode || 0, headers: res.headers, text, json, cookies, location: res.headers.location })
@@ -157,7 +157,7 @@ export async function breezeClaim(c = {}, { log, tier = 'discord' } = {}) {
   let session = breezeSession()
   if (session && (session.siteUrl !== siteOf(c) || session.email !== email)) session = null
   const send = async (which) => {
-    if (!session?.cookie) { await breezeLogin(c, { log }); session = { ...(session || {}), ...(breezeSession() || {}) } }
+    if (!session?.cookie) { await breezeLogin(c, { log }); session = { ...session, ...breezeSession() } }
     return siteRequest(`${siteOf(c)}/api/credits/daily-claim`, {
       method: 'POST',
       headers: siteHeaders(c, { 'content-type': 'application/json', cookie: session.cookie }),
@@ -170,7 +170,7 @@ export async function breezeClaim(c = {}, { log, tier = 'discord' } = {}) {
   const statusOf = (x) => x.status
   if (statusOf(out) === 401) {
     // 会话过期：重登一次再试
-    await breezeLogin(c, { log }); session = { ...(session || {}), ...(breezeSession() || {}) }
+    await breezeLogin(c, { log }); session = { ...session, ...breezeSession() }
     out = await send(used)
   }
   const already = (x) => x.status === 409 || x.json?.already_claimed === true || /already|claimed/i.test(String(x.text || ''))
@@ -184,7 +184,7 @@ export async function breezeClaim(c = {}, { log, tier = 'discord' } = {}) {
   if (!ok) throw new Error(`Breeze 领取额度失败 HTTP ${status}：${String(text || JSON.stringify(j)).slice(0, 140)}`)
   const reward = Number(j.credits_issued ?? j.reward ?? j.amount ?? j?.data?.reward ?? j?.data?.amount)
   const balance = Number(j.balance ?? j?.data?.balance)
-  writeJson(sessionFile(), { ...(session || {}), email, lastClaimAt: Date.now(), lastTier: used })
+  writeJson(sessionFile(), { ...session, email, lastClaimAt: Date.now(), lastTier: used })
   const msg = j.claimed === true
     ? `领到 ${Number.isFinite(reward) ? reward : '?'} 额度` + (Number.isFinite(balance) ? `，当前 ${balance}` : '')
     : already(out)

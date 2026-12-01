@@ -234,9 +234,6 @@ export function createStickerStore({ dsh, getConfig, log, qq = null, downloadSeg
   // 整理整个表情库：一张张交给模型看图起名（复用 caption，和偷表情同一套提示词），后台跑、面板轮询进度。
   // 任务状态留在闭包里，关掉面板也照跑；模块卸载 / 重载时 dispose 负责叫停 —— 不然旧实例会接着调模型、写库，
   // 和新实例互相覆盖。
-  let captionJob = null
-  let disposed = false
-
   const captionCtl = createStickerCaption({
     dsh, getConfig, log, canSeeImages, askModel, loadLibrary, saveLibrary, stickerDir, modifyCustomFace, DEFAULT_TAGS,
   })

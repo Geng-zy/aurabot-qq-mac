@@ -83,7 +83,7 @@ export function createInstaller({ getConfig, log, installRef, findFfmpeg }) {
           await fetchFile(p.python, zip, [`https://github.com/IAHispano/Applio/archive/${APPLIO_COMMIT}.zip`, `https://codeload.github.com/IAHispano/Applio/zip/${APPLIO_COMMIT}`], note, log, (done, total) => {
             getInstall().progress = { kind: 'file', name: 'Applio', done, total }
           })
-        } catch (error) {
+        } catch {
           note('  换个方式再下一次')
           await fetchWithProgress(`https://github.com/IAHispano/Applio/archive/${APPLIO_COMMIT}.zip`, zip)
         }

@@ -224,7 +224,7 @@ export function registerMindLiveRoutes({ route, readBody, getMind, getConfig, sh
 // 心智关系、遗忘/恢复、惦记事项、权限和本地小模型。
 
 export function registerMindPeopleRoutes({
-  route, readBody, getMind, getConfig, parsePerson, legacyPlatform, hub, log, localInstaller,
+  route, readBody, getMind, getConfig: _getConfig, parsePerson, legacyPlatform, hub, log, localInstaller,
 }) {
 
   route('/mind/want/close', async (req) => {
@@ -406,7 +406,7 @@ export function registerMindSelfRoutes({ route, readBody, query, getMind, getCon
     if (!['persona', 'self', 'traits', 'habits'].includes(kind)) return { ok: false, message: '不认识的版本类别' }
     const cursor = Number(before)
     const versions = mind.mind.listVersions(kind, 51, Number.isSafeInteger(cursor) && cursor > 0 ? cursor : undefined)
-    return { ok: true, items: versions.slice(0, 50).map(({ data, ...meta }) => meta), hasMore: versions.length > 50 }
+    return { ok: true, items: versions.slice(0, 50).map(({ data: _data, ...meta }) => meta), hasMore: versions.length > 50 }
   })
 
   route('/mind/version/compare', async (req) => {

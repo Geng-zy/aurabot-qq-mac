@@ -156,7 +156,7 @@ export function createChannels() {
         label: ch.label || ch.platform,
         state: typeof ch.state === 'function' ? ch.state() : '',
         ready: typeof ch.ready === 'function' ? Boolean(ch.ready()) : false,
-        caps: { ...(ch.caps || {}) },
+        caps: { ...(typeof ch.caps === 'object' && ch.caps ? ch.caps : null) },
         outbox: ch.outbox?.status ? ch.outbox.status() : null,
       }))
     },

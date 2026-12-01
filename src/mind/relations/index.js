@@ -39,7 +39,7 @@ export function createRelations(deps) {
 
   function relOf(p, id) {
     const owner = deps.isOwner(id)
-    const r = { ...fresh(deps.trustBase?.() ?? 0.5), ...(p?.rel || {}) }
+    const r = { ...fresh(deps.trustBase?.() ?? 0.5), ...(typeof p?.rel === 'object' && p?.rel ? p.rel : null) }
     if (owner && !p?.rel) Object.assign(r, { closeness: 0.8, liking: 0.8, trust: 0.8, respect: 0.6, intimacy: 0.7, commitment: 0.8, investment: 0.6, first: 1 })
     return r
   }
@@ -48,7 +48,7 @@ export function createRelations(deps) {
     const key = String(id)
     const p = deps.person(key)
     const rel = relOf(p, key)
-    const tom = { ...freshMind(), ...(p?.tom || {}) }
+    const tom = { ...freshMind(), ...(typeof p?.tom === 'object' && p?.tom ? p.tom : null) }
     const ownerFields = Array.isArray(p?.ownerFields) ? [...p.ownerFields] : []
     return { id: key, name: p?.name || '', aliases: p?.aliases || [], owner: deps.isOwner(key), rel, tom, ownerFields, type: typeOf(key, rel, p) }
   }
@@ -255,7 +255,7 @@ export function createRelations(deps) {
   }
   function groupOf(gid) {
     const g = store.get('rel.group.' + gid, null)
-    return { style: [], rules: [], note: '', at: 0, ...(g || {}) }
+    return { style: [], rules: [], note: '', at: 0, ...(typeof g === 'object' && g ? g : null) }
   }
 
   // ---------- 每晚：不联系慢慢变淡 ----------

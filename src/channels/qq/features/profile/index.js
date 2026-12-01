@@ -191,7 +191,7 @@ export default {
             return { ok: true, message: 'QQ 头像换好了' }
           }
           // ③ 自己画的图：只认「画作」「画作 #1」「#1」或完整文件名；绝对路径一律不认
-          const paintingRef = /^画作/i.test(raw) ? (raw.replace(/^画作\s*[:：#]?\s*/i, '').trim() || '画作') : raw
+          const paintingRef = raw.startsWith('画作') ? (raw.replace(/^画作\s*[:：#]?\s*/i, '').trim() || '画作') : raw
           const looksLikePath = /^[a-zA-Z]:[\\/]|^\/(?!\/)|^file:|^base64:/i.test(raw)
           const isPainting = !looksLikePath && (/^#?\d{1,2}$/.test(paintingRef) || /^画作$/i.test(paintingRef) || /\.(png|jpe?g|webp|gif)$/i.test(paintingRef))
           if (isPainting) {

@@ -239,7 +239,7 @@ export function createOneBotClient({ endpoint, onEvent, onState, log, retryDelay
       stopped = true
       explicitlyStopped = true
       stopGeneration++
-      for (const done of [...retryWaits]) done()
+      for (const done of retryWaits) done()
       clearTimeout(timer)
       const sock = ws
       ws = null

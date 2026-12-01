@@ -44,7 +44,7 @@ export function createEmotionPresent({ getState, isOwner, closeness, displacemen
    * 只描述行为倾向和对象，不输出情绪名、强度、原因，避免她把状态汇报出来。
    * @param {{ people?: string[], body?: any, window?: string, publicOnly?: boolean, name?: (id: string) => string }} o
    */
-  function prompt({ people = [], body, window, publicOnly = false, name = (x) => x } = {}) {
+  function prompt({ people = [], body, window: _window, publicOnly = false, name: _name = (x) => x } = {}) {
     const { mood, active } = getState(body)
     const here = new Set(people)
     const cues = [moodCue(mood)]

@@ -1,7 +1,7 @@
 // 批量导入：把旧数据 / 别的系统搬过来 —— 整批一个事务、同一个 tag 只导一次、重复 id 自动跳过。
 // 从 mind/index.js 抽出来：那边是心智各层的装配与对外接口，本文件只碰库与几个小工具。
 
-export function createImport({ store, person, savePerson, now, log = { debug() {}, info() {}, warn() {} } }) {
+export function createImport({ store, person, savePerson: _savePerson, now, log = { debug() {}, info() {}, warn() {} } }) {
   /**
    * 一次性导入一批数据，整批在一个事务里，失败整体回滚。
    * 同一个 tag 只导一次（再调直接返回上次的结果）；每条都有稳定 id，重复的自动跳过。
@@ -31,7 +31,7 @@ export function createImport({ store, person, savePerson, now, log = { debug() {
         if (!e.id || !String(e.gist || '').trim()) continue
         const strength = Math.min(1, Math.max(0, Number(e.strength ?? 0.5)))
         const stability = Math.max(0.1, Number(e.stability ?? 1))
-        const r = eIns.run(String(e.id), Number(e.at) || 0, e.window ? String(e.window) : null, String(e.gist), e.detail ? String(e.detail) : null, strength, stability, e.lastRecall ? Number(e.lastRecall) : null, String(e.status || 'live'), JSON.stringify({ ...(e.data || {}), source: tag }))
+        const r = eIns.run(String(e.id), Number(e.at) || 0, e.window ? String(e.window) : null, String(e.gist), e.detail ? String(e.detail) : null, strength, stability, e.lastRecall ? Number(e.lastRecall) : null, String(e.status || 'live'), JSON.stringify({ ...(typeof e.data === 'object' && e.data ? e.data : null), source: tag }))
         c.episodes += r.changes
       }
       for (const p of bundle.people || []) {
@@ -41,7 +41,7 @@ export function createImport({ store, person, savePerson, now, log = { debug() {
         const n = String(p.name || '').trim()
         if (n && !cur.name) cur.name = n
         else if (n && n !== cur.name && !cur.aliases.includes(n)) cur.aliases.push(n)
-        cur.imported = { ...(cur.imported || {}), [tag]: p.data || {} }
+        cur.imported = { ...(typeof cur.imported === 'object' && cur.imported ? cur.imported : null), [tag]: p.data || {} }
         store.prep('INSERT INTO people (id, json) VALUES (?, ?) ON CONFLICT(id) DO UPDATE SET json = excluded.json').run(key, JSON.stringify(cur))
         c.people++
       }

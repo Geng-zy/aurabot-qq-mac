@@ -53,7 +53,7 @@ export function registerNoticeRoutes({ route, readBody, query, getConfig, setCon
     if (ws) {
       if (!ws.startsWith('/')) return { ok: false, message: '工作区要填完整路径' }
       const key = normalizeWorkspace(ws)
-      notice.workspaces[key] = { ...(notice.workspaces[key] || {}), [kind]: value }
+      notice.workspaces[key] = { ...(typeof notice.workspaces[key] === 'object' && notice.workspaces[key] ? notice.workspaces[key] : null), [kind]: value }
     } else {
       notice[kind] = value
     }
@@ -81,7 +81,7 @@ export function registerLocalRoutes({ route, readBody, getConfig, setConfig, loc
     const r = local.trust?.(slot)
     if (!r?.ok) return r || { ok: false, message: '没有这一项' }
     const cur = getConfig()
-    setConfig({ ...cur, local: { ...cur.local, hashes: { ...(cur.local?.hashes || {}), [slot]: r.hash } } })
+    setConfig({ ...cur, local: { ...cur.local, hashes: { ...(typeof cur.local?.hashes === 'object' && cur.local?.hashes ? cur.local.hashes : null), [slot]: r.hash } } })
     return { ok: true, message: '脚本已确认；以后改了脚本要重新确认', hash: r.hash }
   })
   route('/local/open', async () => openFolder(local.dir()))

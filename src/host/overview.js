@@ -29,7 +29,7 @@ export function createOverview({
         try {
           const f = mind.mind.feeling()
           return { value: Math.round((f.mood.v + 1) * 50), label: f.body.asleep ? '睡着了' : f.mood.label, reason: f.emotions[0] ? f.emotions[0].name : '', history: [] }
-        } catch (error) {
+        } catch {
           return { value: 0, label: '心智核心没起来', reason: '', history: [] }
         }
       })(),

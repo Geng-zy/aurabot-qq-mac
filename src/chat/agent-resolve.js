@@ -131,7 +131,7 @@ export function createAgentResolve({ applyModel, archiveQuietly, assertActive, a
     const sync = map()
     const curEntry = sync.chats[chat.chatId] || {}
     if (curEntry.sessionId !== sid || (curEntry.mode || 'live') !== mode) {
-      sync.chats[chat.chatId] = { ...curEntry, sessionId: sid, mode, sessions: { ...(curEntry.sessions || {}), [mode]: sid } }
+      sync.chats[chat.chatId] = { ...curEntry, sessionId: sid, mode, sessions: { ...(typeof curEntry.sessions === 'object' && curEntry.sessions ? curEntry.sessions : null), [mode]: sid } }
       saveMap(sync)
     }
     sessionToChat.set(sessionKey(sid), chat.chatId)

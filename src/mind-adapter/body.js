@@ -1,5 +1,5 @@
 // 身体 tick：睡眠、醒来补消息、自己吃东西；以及睡着时谁来找过她。
-export function createBody({ mind, mem, opts, log, now, isClosed, windowOf, deliveryChat, parseChat, checkPromises, dailySnapshot, missOwner }) {
+export function createBody({ mind, mem, opts, log, now: _now, isClosed, windowOf, deliveryChat, parseChat, checkPromises, dailySnapshot, missOwner }) {
   let sleeping = false
   const missed = new Map()
 

@@ -169,7 +169,6 @@ const isUnsupportedEffort = (error) => {
 async function runStream (llm, params, onUsage) {
   let out = ''
   const types = {}
-  let finish = ''
   let usage = null
   try {
     for await (const chunk of llm.stream(params)) {
@@ -177,7 +176,6 @@ async function runStream (llm, params, onUsage) {
       types[chunk.type] = (types[chunk.type] || 0) + 1
       // 有的适配器会分片上报用量：只留最后一次，保证「一次调用只记一行」，不会重复计费
       if (chunk.type === 'usage') usage = chunk.usage
-      if (chunk.type === 'finish') finish = JSON.stringify(chunk.reason || {}).slice(0, 120)
       if (chunk.type === 'text-delta') out += chunk.text
       if (chunk.type === 'finish' && chunk.reason && chunk.reason.kind === 'error') {
         const f = chunk.reason.failure || {}

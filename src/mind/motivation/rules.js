@@ -2,8 +2,6 @@
 // 从 motivation/index.js 抽出来：那边是状态（加载/存盘/推进/满足/登记动作与结果学习），
 // 这边只给输入算结果——不碰 store、不碰 now，可以直接单测。
 
-const clamp = (x, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, Number(x) || 0))
-
 /**
  * 16 项基本需要：综合自我决定理论（Deci & Ryan）、Reiss 的 16 种基本欲望、信息缺口理论（Loewenstein 1994）和生理需要。
  * rise：没被满足时每小时涨多少（经验值；陪伴约一整天没人理就涨满）。

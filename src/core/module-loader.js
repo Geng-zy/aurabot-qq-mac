@@ -6,7 +6,7 @@ import { dirname, join, relative } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { registerSecretField } from './config.js'
 
-export function createModuleLoader({ state, builtinDefs, builtins, getConfig, setConfig, version, API_VERSION, SRC, makeApi, exportsOf, emit, cleanup, installDocs, status, publicHandle, log, modCfg, isEnabled, isUserOn, scanUser, checkDef, stampOf, filesOf, SNAP, loadLib, lib, platformAllowed = () => true, refreshBridge }) {
+export function createModuleLoader({ state, builtinDefs, builtins, getConfig, setConfig, version, API_VERSION, SRC, makeApi, exportsOf: _exportsOf, emit, cleanup, installDocs, status, publicHandle, log, modCfg, isEnabled, isUserOn, scanUser, checkDef, stampOf, filesOf, SNAP, loadLib, lib, platformAllowed = () => true, refreshBridge }) {
   const { live, errors, routes, listeners, revisions, userSeen } = state
   let watching = null
   let disposed = false
@@ -225,7 +225,7 @@ export function createModuleLoader({ state, builtinDefs, builtins, getConfig, se
         if (back) { back.fallback = true; log.warn(`模块「${id}」：你的版本没加载成功，先用内置的`) }
       }
     }
-    for (const id of [...userSeen.keys()]) if (!users.some((u) => u.id === id)) { userSeen.delete(id); if (errors.get(id)?.source === 'user') errors.delete(id) }
+    for (const id of userSeen.keys()) if (!users.some((u) => u.id === id)) { userSeen.delete(id); if (errors.get(id)?.source === 'user') errors.delete(id) }
   }
 
   function sync() {

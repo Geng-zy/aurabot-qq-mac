@@ -1,5 +1,5 @@
 // QQ 的人和群：只做 OneBot action 封装，不负责消息收发或业务策略。
-export function createPeopleApi({ call, targetOf, platform = 'qq' }) {
+export function createPeopleApi({ call, targetOf, platform: _platform = 'qq' }) {
   return {
     /** 群成员：{ user_id, nickname, card, role, title, join_time … }（OneBot 的样子）。 */
     async member(chatId, userId, { timeoutMs = 5000, retries, fresh = false } = {}) {

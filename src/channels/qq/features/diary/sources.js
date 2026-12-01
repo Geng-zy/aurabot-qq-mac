@@ -44,7 +44,7 @@ function archiveMetadata(file) {
     const author = clip(metadata.author, 40)
     if (!title || !publicText(title + author)) return {}
     return { sourceKind: 'browsing', platform: metadata.platform, title, author, url: canonical, caption: '浏览归档：' + metadata.platform + '《' + title + '》' }
-  } catch (error) { return {} }
+  } catch { return {} }
 }
 
 /** 最多三层、1500 个目录项、60 张图；空目录配置不会扫描任何地方。 */

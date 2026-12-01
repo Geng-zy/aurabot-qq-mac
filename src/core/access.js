@@ -116,7 +116,7 @@ export const PROFILE_PERM_LEVELS = ['off', 'owner', 'all']
 const OWNER_PROFILE_KEYS = ['qqNickname', 'qqSignature', 'qqAvatar', 'qqFriendRequest', 'whitelist']
 export const PROFILE_PERM_KEYS = [...OWNER_PROFILE_KEYS]
 /** 没设过的档位：一律默认仅管理员；需要放开时在面板单独开。 */
-export const profilePermDefault = (key) => 'owner'
+export const profilePermDefault = (_key) => 'owner'
 export const permOf = (cfg, key) => {
   const p = cfg?.profilePerms?.[key]
   return PROFILE_PERM_LEVELS.includes(p) ? p : profilePermDefault(key)

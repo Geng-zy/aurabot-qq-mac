@@ -73,7 +73,7 @@ export function createSessionCreate({
     const prev = m.chats[chat.chatId] || {}
     const mode = debug ? 'debug' : 'live'
     // 每种模式各记一条：切回调试 / 正式时能接上原来那条；档位（preset / level）变了就都作废（来自原项目 2a89b90）
-    const sessions = prev.preset === preset && prev.level === level ? { ...(prev.sessions || {}) } : {}
+    const sessions = prev.preset === preset && prev.level === level ? { ...(typeof prev.sessions === 'object' && prev.sessions ? prev.sessions : null) } : {}
     const privacyRevision = { ...prev.privacyRevision, [mode]: audienceRevision(chat.chatId) }
     if (prev.sessionId && prev.preset === preset && prev.level === level && !sessions[prev.mode || 'live']) sessions[prev.mode || 'live'] = prev.sessionId
     sessions[mode] = sid

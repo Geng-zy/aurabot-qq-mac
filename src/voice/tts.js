@@ -6,7 +6,6 @@
 import { spawn } from 'node:child_process'
 import { existsSync, mkdirSync, statSync, readdirSync, unlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { homedir } from 'node:os'
 import { randomUUID } from 'node:crypto'
 import { buildWav } from './wav.js'
 import { isZeroSampleWav } from './duration.js'
@@ -34,13 +33,13 @@ function run(cmd, args, { timeoutMs = 60000, input, env } = {}) {
     let err = ''
     let child
     try {
-      child = spawn(cmd, args, { env: { ...process.env, PYTHONIOENCODING: 'utf-8', PYTHONUTF8: '1', ...(env || {}) } })
+      child = spawn(cmd, args, { env: { ...process.env, PYTHONIOENCODING: 'utf-8', PYTHONUTF8: '1', ...(typeof env === 'object' && env ? env : null) } })
     } catch (error) {
       resolve({ code: -1, out, err: error.message })
       return
     }
     const t = setTimeout(() => {
-      try { child.kill() } catch (e) {}
+      try { child.kill() } catch {}
       err += '\n超时'
     }, timeoutMs)
     child.stdout.on('data', (d) => { out += d })

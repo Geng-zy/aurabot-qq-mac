@@ -1,7 +1,7 @@
 // 线索词命中：全文索引/字面查找，并按词的分量归一。
 import { keywords } from './words.js'
 
-export function createKeywordHits({ store, visibleIn, visibleForRecall, visibleForAudience, row }) {
+export function createKeywordHits({ store, visibleIn: _visibleIn, visibleForRecall: _visibleForRecall, visibleForAudience, row }) {
   const ftsQ = () => store.prep("SELECT e.id FROM episodes_fts f JOIN episodes e ON e.rowid = f.rowid WHERE episodes_fts MATCH ? AND e.status = 'live' LIMIT 30")
   const likeQ = () => store.prep("SELECT id FROM episodes WHERE status = 'live' AND (gist LIKE ? ESCAPE '\\' OR detail LIKE ? ESCAPE '\\') ORDER BY at DESC LIMIT 30")
   return function keywordHits(text, audienceWindow) {

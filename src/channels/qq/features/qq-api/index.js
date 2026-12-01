@@ -182,7 +182,7 @@ export default {
   files: ['channels/qq/features/qq-api/actions.js'],
   setup(api) {
     const { hub, onebot } = api.core
-    api.tool(({ chat, level, sessionId }) => {
+    api.tool(({ chat, level, sessionId: _sessionId }) => {
       if (platformOf(chat.chatId) !== 'qq' || api.config().qqApi?.enabled === false) return []
       const isOwner = () => chat.kind === 'private' && level === 'full' && ownerMatches(api.config(), chat.userId, chat.chatId)
       return [
@@ -206,7 +206,7 @@ export default {
           required: ['action'],
           execute: async ({ action, param }) => {
             let params = {}
-            try { params = JSON.parse(param || '{}') } catch (error) { return { ok: false, message: 'param 不是合法的 JSON' } }
+            try { params = JSON.parse(param || '{}') } catch { return { ok: false, message: 'param 不是合法的 JSON' } }
             if (!params || typeof params !== 'object' || Array.isArray(params)) return { ok: false, message: 'param 要是 JSON 对象' }
             const name = String(action || '')
             if (PAGED_ACTIONS.has(name) && params.offset !== undefined && (!Number.isSafeInteger(params.offset) || params.offset < 0)) {

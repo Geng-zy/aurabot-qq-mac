@@ -8,7 +8,7 @@ import { withTimeoutSignal } from '../core/net.js'
 import { randomUUID } from 'node:crypto'
 import { fetchImage } from '../core/net.js'
 import { mimeOf } from '../core/image-info.js'
-import { dimsOf, dotted, fill, findImage, multiReference } from './imagegen-template.js'
+import { dotted, findImage, multiReference } from './imagegen-template.js'
 import { GIF_FIELDS } from './image-format.js'
 
 /**
