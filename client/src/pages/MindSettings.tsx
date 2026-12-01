@@ -105,7 +105,7 @@ export function MindSettings({ toast, jump }: { toast: ToastFn; jump?: any }) {
         return
       }
       setFieldErr((old) => { if (!old[key]) return old; const next = { ...old }; delete next[key]; return next })
-      setD((old: any) => ({ ...old, values: r.values, saved: r.saved }))
+      setD((old: any) => ({ ...old, values: r.values ?? old.values, saved: r.saved ?? old.saved }))
       toast(reset ? '已恢复默认' : '已保存', 'ok')
     } finally { saving.current = false; setPending('') }
   }

@@ -191,19 +191,18 @@ export function Overview({ st, toast, go, connection, displayName = '大肥鱼',
     const r = usage.ranges[key]
     const active = usageRange === param
     return (
-      <div
+      <button
         key={key}
-        role="button"
-        tabIndex={0}
+        type="button"
+        aria-pressed={active}
         className={cx('ab-utile', 'pick', active && 'hi')}
         title={active ? '下面三张表就是在看' + label : '点一下，下面三张表换成' + label}
         onClick={pickRange(param)}
-        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pickRange(param)(e) } }}
       >
         <div className="k">{label}{active ? <span className="ab-utile-cur"> · 明细中</span> : null}</div>
         <div className="v">{fmtTokens(r.totalTokens)}</div>
         <div className="s">{fmtCost(r.cost, usage.currency) + ' · ' + r.runs + ' 次' + (r.promptTokens ? ' · 命中 ' + Math.round(r.cacheHitRate * 100) + '%' : '')}</div>
-      </div>
+      </button>
     )
   }
 
@@ -276,24 +275,32 @@ export function Overview({ st, toast, go, connection, displayName = '大肥鱼',
   return (
     <div className="ab-overview">
       <UpdateNotes st={st} />
-      <section className="ab-cover" aria-label="运行概览">
-        <div className="ab-cover-copy">
-          <div className="ab-cover-meta">
-            <i className={cx('ab-dot', connection.cls)} aria-hidden={true} />
-            {connection.text}
-            <span aria-hidden={true}>·</span>
-            {cfg.enabled ? runMode(cfg) : '已停用'}
+      <section className="ab-hero-bar" aria-label="运行概览">
+        <button type="button" className="ab-hero-portrait" aria-label="查看人格卡和头像" onClick={() => go('selfmind')}>
+          <img src={avatarSrc(st)} alt="" />
+        </button>
+        <div className="ab-hero-info">
+          <div className="ab-hero-status">
+            <span className="ab-hero-pill">
+              <i className={cx('ab-dot', connection.cls)} aria-hidden={true} />
+              {connection.text}
+            </span>
+            <span className="ab-badge accent">{cfg.enabled ? runMode(cfg) : '已停用'}</span>
           </div>
           <h1>{displayName}</h1>
-          <p>聊天模型<strong>{chatModel}</strong></p>
-          <button type="button" className="ab-cover-link" onClick={() => go(conn ? 'now' : 'connect')}>
+          <div className="ab-hero-chips">
+            <span className="ab-hero-chip"><span>聊天模型</span><strong>{chatModel}</strong></span>
+          </div>
+        </div>
+        <div className="ab-hero-actions">
+          <button type="button" className="ab-hero-cta" onClick={() => go(conn ? 'now' : 'connect')}>
             {conn ? '查看她现在' : '检查 QQ 连接'}
             {navIcon('next')}
           </button>
+          <button type="button" className="ab-hero-cta-sub" onClick={() => go('selfmind')}>
+            人格与设定
+          </button>
         </div>
-        <button type="button" className="ab-cover-portrait" aria-label="查看人格卡和头像" onClick={() => go('selfmind')}>
-          <img src={avatarSrc(st)} alt="" />
-        </button>
       </section>
       {emptyHint}
       {cfg.enabled && !conn ? <div className="ab-note err">{st.onebot.problem || 'QQ 网关未就绪。请检查 OneBot 连接。'}</div> : null}
@@ -308,67 +315,80 @@ export function Overview({ st, toast, go, connection, displayName = '大肥鱼',
         </Card>
       ) : null}
       {cfg.enabled && !cfg.debug && cfg.dryRun ? <div className="ab-note">试运行会照常记录记忆，回复只写日志。</div> : null}
-      <section className="ab-card ab-activity" aria-label="今日活动">
-        <div className="ab-section-heading">
-          <h2>今日活动</h2>
-          <button type="button" className="ab-inline-link" aria-expanded={usageOpen} onClick={openUsage}>
-            {usageOpen ? '收起用量' : '查看用量'}
-            {navIcon('chevron')}
-          </button>
+      <section className="ab-kpi-grid" aria-label="今日活动">
+        <h2 className="ab-sr">今日活动</h2>
+        <div className="ab-kpi-card">
+          <div className="ab-kpi-head"><span>收到消息</span>{navIcon('chat')}</div>
+          <div className="ab-kpi-val">{s.received ?? '—'}</div>
+          <div className="ab-kpi-sub">今日入站事件</div>
         </div>
-        <dl className="ab-metrics">
-          {[
-            ['收到消息', s.received ?? '—'],
-            ['发出消息', s.sent ?? '—'],
-            ['发出语音', s.voice ?? '—'],
-            ['表情使用', s.stickers ?? '—'],
-            ['今日 token', usageToday ? fmtTokens(usageToday.totalTokens ?? usageToday.total ?? 0) : '—'],
-          ].map(([label, value]) => (
-            <div key={String(label)} className="ab-metric">
-              <dt>{label}</dt>
-              <dd>{value}</dd>
-            </div>
-          ))}
-        </dl>
+        <div className="ab-kpi-card">
+          <div className="ab-kpi-head"><span>发出消息</span>{navIcon('next')}</div>
+          <div className="ab-kpi-val">{s.sent ?? '—'}</div>
+          <div className="ab-kpi-sub">今日发送回复</div>
+        </div>
+        <div className="ab-kpi-card">
+          <div className="ab-kpi-head"><span>语音 · 表情</span>{navIcon('sparkles')}</div>
+          <div className="ab-kpi-val">{(s.voice ?? '—') + ' / ' + (s.stickers ?? '—')}</div>
+          <div className="ab-kpi-sub">{'语音 ' + (s.voice ?? 0) + ' · 表情 ' + (s.stickers ?? 0)}</div>
+        </div>
+        <button
+          type="button"
+          className={cx('ab-kpi-card', 'ab-kpi-btn', usageOpen && 'on')}
+          aria-expanded={usageOpen}
+          onClick={openUsage}
+        >
+          <div className="ab-kpi-head"><span>今日 token</span>{navIcon('chevron')}</div>
+          <div className="ab-kpi-val">{usageToday ? fmtTokens(usageToday.totalTokens ?? usageToday.total ?? 0) : '—'}</div>
+          <div className="ab-kpi-sub">{usageOpen ? '收起用量明细' : '点击查看明细与花费'}</div>
+        </button>
       </section>
       {usagePanel}
-      <div className="ab-overview-pair">
-        <section className="ab-card ab-reception">
-          <div className="ab-section-heading">
+      <div className="ab-bento-grid">
+        <section className="ab-bento-card">
+          <div className="ab-bento-head">
             <h2>QQ 接收能力</h2>
-            <span>{sessionCount + ' 个会话'}</span>
+            <span className="ab-badge">{sessionCount + ' 个会话'}</span>
           </div>
-          <ul className="ab-data-list">
+          <ul className="ab-bento-list">
             {capabilities.map(([label, state, target, icon]) => (
               <li key={label}>
                 {target ? (
-                  <button type="button" onClick={() => go(target)}>
-                    {navIcon(icon)}<b>{label}</b><small>{state}</small>{navIcon('next')}
+                  <button type="button" className="ab-bento-item" onClick={() => go(target)}>
+                    <span className="ab-tile-ic">{navIcon(icon)}</span>
+                    <span className="ab-bento-copy"><b>{label}</b><small>{state}</small></span>
+                    {navIcon('next')}
                   </button>
                 ) : (
-                  <div>{navIcon(icon)}<b>{label}</b><small>{state}</small></div>
+                  <div className="ab-bento-item">
+                    <span className="ab-tile-ic">{navIcon(icon)}</span>
+                    <span className="ab-bento-copy"><b>{label}</b><small>{state}</small></span>
+                  </div>
                 )}
               </li>
             ))}
           </ul>
         </section>
-        <section className="ab-card ab-overview-paths">
-          <div className="ab-section-heading"><h2>常用入口</h2></div>
-          <ul className="ab-data-list">
+        <section className="ab-bento-card">
+          <div className="ab-bento-head">
+            <h2>常用入口</h2>
+            <span className="ab-muted ab-small">高频配置直达</span>
+          </div>
+          <div className="ab-quick-grid">
             {[
-              ['记忆', '跨会话使用与私聊隐私', 'mood', 'memory'],
-              ['生图配置', imageLabel, modOn(st, 'imagegen') ? 'imagegen' : 'modules', 'sparkles'],
-              ['回复规则', '群聊插话、连发合并', 'group', 'chat'],
-              ['白名单与权限', '谁可以和她聊天', 'access', 'lock'],
-              ['聊天模型', '默认模型与每个会话的模型', 'model', 'settings'],
-            ].map(([label, description, id, icon]) => (
-              <li key={id}>
-                <button type="button" onClick={() => go(id)}>
-                  {navIcon(icon)}<b>{label}</b><small>{description}</small>{navIcon('next')}
-                </button>
-              </li>
+              ['记忆', '跨会话使用与私聊隐私', 'mood', 'memory', false],
+              ['生图配置', imageLabel, modOn(st, 'imagegen') ? 'imagegen' : 'modules', 'sparkles', false],
+              ['回复规则', '群聊插话、连发合并', 'group', 'chat', false],
+              ['白名单与权限', '谁可以和她聊天', 'access', 'lock', false],
+              ['聊天模型', '默认模型与每个会话的模型', 'model', 'settings', true],
+            ].map(([label, description, id, icon, span]) => (
+              <button key={String(id)} type="button" className={cx('ab-quick-tile', span && 'ab-quick-span')} onClick={() => go(String(id))}>
+                <span className="ab-tile-ic">{navIcon(String(icon))}</span>
+                <span className="ab-bento-copy"><b>{label}</b><small>{description}</small></span>
+                {navIcon('next')}
+              </button>
             ))}
-          </ul>
+          </div>
         </section>
       </div>
       <RecentLogs go={go} />

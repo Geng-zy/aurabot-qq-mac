@@ -376,12 +376,14 @@ export function SaveBar({ state = 'dirty', onSave, onReset, saving, isMac, note 
   if (state === 'saved') {
     return (
       <div className="ab-savebar saved" role="status">
+        <span className="ab-savebar-dot ok" aria-hidden={true} />
         <span className="msg">{note || '已保存'}</span>
       </div>
     )
   }
   return (
     <div className="ab-savebar" role="status">
+      <span className="ab-savebar-dot" aria-hidden={true} />
       <span className="msg">{note || '有改动还没保存'}</span>
       <kbd className="ab-kbd">{isMac ? '⌘ S' : 'Ctrl S'}</kbd>
       <Btn kind="ghost" disabled={saving} onClick={onReset}>撤销</Btn>

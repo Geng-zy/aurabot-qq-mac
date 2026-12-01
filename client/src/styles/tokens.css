@@ -1,42 +1,110 @@
-/*
- * 语义 token —— 面板里唯一允许写颜色字面量的地方。
- *
- * 三层：宿主 token（字体/滚动条）→ 这里的语义 token → 组件类。
- * 深色只覆盖这一组值，组件里不出现十六进制颜色（test/client-tokens.test.js 会拦）。
- * 命名按用途，不按颜色：surface/card/text/dim/line/accent/ok/warn/err/focus/hover/rail。
- */
 :root,.ab-root{
+  --ab-bg:#f6f7f9;
+  --ab-card:#ffffff;
+  --ab-card-2:#eef1f5;
+  --ab-text:#111827;
+  --ab-sub:#4b5563;
+  --ab-dim:#64748b;
+  --ab-deep:#0f766e;
+  --ab-sea:#0f766e;
+  --ab-sky:#0d9488;
+  --ab-foam:#eefaf8;
+  --ab-foam-2:#d5f2ed;
+  --ab-line:#e2e6ed;
+  --ab-line-2:#cfd6e0;
+  --ab-hover:#e9edf3;
+  --ab-ok:#15803d;
+  --ab-warn:#b45309;
+  --ab-err:#dc2626;
+  --ab-rail:#f1f3f6;
+  --ab-rail-label:#475569;
+  --ab-rail-active:#ffffff;
+  --ab-rail-ink:#0f172a;
+  --ab-rail-border:#e2e6ed;
+  --ab-rail-mark:#0f766e;
+  --ab-rail-mark-bg:#e6f6f3;
+  --ab-rail-accent:#0f766e;
+  --ab-on-accent:#ffffff;
+  --ab-unsaved:#d97706;
+  --ab-psec-1:#0f766e;
+  --ab-psec-2:#2563eb;
+  --ab-psec-3:#4f46e5;
+  --ab-psec-4:#7c3aed;
+  --ab-psec-5:#db2777;
+  --ab-psec-6:#c2410c;
+  --ab-psec-7:#b45309;
+  --ab-psec-8:#059669;
+  --ab-psec-9:#0284c7;
+  --ab-psec-10:#475569;
+  --ab-on-dark:rgba(255,255,255,.94);
+  --ab-warn-bg:color-mix(in srgb,var(--ab-warn) 10%,var(--ab-card));
+  --ab-warn-line:color-mix(in srgb,var(--ab-warn) 34%,transparent);
+  --ab-warn-text:var(--ab-warn);
+  --ab-ink-shadow:rgba(15,23,42,.08);
+  --ab-ink-shadow-2:rgba(15,23,42,.18);
+  --ab-rim:inset 0 1px 0 rgba(255,255,255,.8);
+  --ab-radius:14px;
+  --ab-shadow:0 1px 2px rgba(15,23,42,.04),0 6px 18px rgba(15,23,42,.04);
+  --ab-shadow-lg:0 12px 32px rgba(15,23,42,.10),0 2px 6px rgba(15,23,42,.04);
+  --ab-ease:cubic-bezier(.22,1,.36,1);
+  --ab-quick:.15s;
+  --ab-reveal:.22s;
   color-scheme:light;
-  --ab-bg:#f4f5f1;--ab-card:#fffffe;--ab-card-2:#eef1ec;--ab-text:#1b2621;--ab-sub:#46584f;--ab-dim:#56675d;
-  --ab-deep:#195443;--ab-sea:#26735e;--ab-sky:#4d8470;--ab-foam:#e9f2ec;--ab-foam-2:#d9eae0;
-  --ab-line:#dfe5dc;--ab-line-2:#c7d3c9;--ab-hover:#ecf2ed;--ab-ok:#1f7758;--ab-warn:#946017;--ab-err:#b03d3a;
-  --ab-rail:#eaefe8;--ab-rail-label:#42564c;--ab-rail-active:#d7e7dd;
-  --ab-rail-ink:#1f382e;--ab-rail-border:#cdd9cf;--ab-rail-mark:#276652;--ab-rail-mark-bg:#dce9df;--ab-rail-accent:#26735e;
-  --ab-shadow:0 1px 2px #142b210a,0 6px 20px #142b2107;--ab-radius:14px;
-  --ab-on-accent:#ffffff;--ab-on-dark:#f9fcf2;--ab-unsaved:#dc9d48;--ab-ink-shadow:#0918102c;--ab-ink-shadow-2:#123a2f22;
-  --ab-warn-bg:#b7870016;--ab-warn-line:#b787003d;--ab-warn-text:#946017;
-  --ab-cover-from:#123b35eb;--ab-cover-mid:#10382f7d;--ab-cover-to:#123c2c05;--ab-cover-base:#17493f;
-  --ab-cover-text:#edf6eb;--ab-cover-body:#dfede5;--ab-cover-strong:#f7fcf0;--ab-cover-border:#e4f1dca3;
-  --ab-cover-link-bg:#eaf3e9;--ab-cover-link-ink:#1c3d32;--ab-cover-link-hover:#fffdf1;
-  --ab-cover-ring:#fff4d8b0;--ab-cover-ring-2:#f6f3db34;--ab-cover-halo:#f6f3db22;--ab-cover-portrait-bg:#f5f1df;
-  --ab-cover-ok:#a5edbb;--ab-cover-err:#ffa79e;--ab-cover-warn:#f4cd96;--ab-cover-dim:#c7d0c6;
-  --ab-psec-1:#4f9a8c;--ab-psec-2:#8a7bc0;--ab-psec-3:#c08a4a;--ab-psec-4:#5f8fc7;--ab-psec-5:#c47a90;
-  --ab-psec-6:#6f9f68;--ab-psec-7:#5c6fae;--ab-psec-8:#b9775a;--ab-psec-9:#8d9450;--ab-psec-10:#a173b5;
-  --ab-quick:140ms;--ab-reveal:200ms;--ab-ease:cubic-bezier(.23,1,.32,1);
 }
 body[data-ds-dark-theme] .ab-root{
+  --ab-bg:#0b0d11;
+  --ab-card:#131720;
+  --ab-card-2:#1a1f2b;
+  --ab-text:#f3f4f6;
+  --ab-sub:#9ca3af;
+  --ab-dim:#8b95a7;
+  --ab-deep:#5eead4;
+  --ab-sea:#14b8a6;
+  --ab-sky:#2dd4bf;
+  --ab-foam:#0f2626;
+  --ab-foam-2:#163837;
+  --ab-line:#222836;
+  --ab-line-2:#2f374a;
+  --ab-hover:#1f2533;
+  --ab-ok:#4ade80;
+  --ab-warn:#fbbf24;
+  --ab-err:#f87171;
+  --ab-rail:#0f1218;
+  --ab-rail-label:#94a3b8;
+  --ab-rail-active:#1a1f2b;
+  --ab-rail-ink:#f8fafc;
+  --ab-rail-border:#1d2330;
+  --ab-rail-mark:#5eead4;
+  --ab-rail-mark-bg:#112a29;
+  --ab-rail-accent:#2dd4bf;
+  --ab-on-accent:#042f2e;
+  --ab-unsaved:#fbbf24;
+  --ab-psec-1:#2dd4bf;
+  --ab-psec-2:#60a5fa;
+  --ab-psec-3:#818cf8;
+  --ab-psec-4:#a78bfa;
+  --ab-psec-5:#f472b6;
+  --ab-psec-6:#fb923c;
+  --ab-psec-7:#fbbf24;
+  --ab-psec-8:#34d399;
+  --ab-psec-9:#38bdf8;
+  --ab-psec-10:#94a3b8;
+  --ab-ink-shadow:rgba(0,0,0,.38);
+  --ab-ink-shadow-2:rgba(0,0,0,.64);
+  --ab-rim:inset 0 1px 0 rgba(255,255,255,.05);
+  --ab-shadow:0 1px 2px rgba(0,0,0,.38),0 10px 26px rgba(0,0,0,.28);
+  --ab-shadow-lg:0 24px 64px rgba(0,0,0,.64),0 2px 8px rgba(0,0,0,.36);
   color-scheme:dark;
-  --ab-bg:#121816;--ab-card:#1a221f;--ab-card-2:#222c28;--ab-text:#eef3ee;--ab-sub:#b3c4ba;--ab-dim:#9db1a6;
-  --ab-deep:#afdec8;--ab-sea:#62b59a;--ab-sky:#7fc5ad;--ab-foam:#23372f;--ab-foam-2:#2c463d;
-  --ab-line:#2c3731;--ab-line-2:#415049;--ab-hover:#26322c;--ab-ok:#8ad7ad;--ab-warn:#ecc289;--ab-err:#f39c97;
-  --ab-rail:#161c1a;--ab-rail-label:#aebfb5;--ab-rail-active:#263d34;
-  --ab-rail-ink:#edf4ed;--ab-rail-border:#2e3a34;--ab-rail-mark:#b6e5ce;--ab-rail-mark-bg:#264237;--ab-rail-accent:#7ec6aa;
-  --ab-shadow:0 1px 2px #00000028,0 10px 26px #00000022;
-  --ab-on-accent:#0b1411;--ab-on-dark:#0f1a16;--ab-unsaved:#e8b878;--ab-ink-shadow:#00000060;--ab-ink-shadow-2:#00000040;
-  --ab-warn-bg:#ecc2891d;--ab-warn-line:#ecc28945;--ab-warn-text:#ecc289;
-  --ab-cover-from:#0d211ceb;--ab-cover-mid:#0b1b1782;--ab-cover-to:#0c1f1808;--ab-cover-base:#0f2a24;
-  --ab-cover-text:#dceae2;--ab-cover-body:#c8d9d0;--ab-cover-strong:#eef6ef;--ab-cover-border:#e4f1dc3d;
-  --ab-cover-link-bg:#1d3229;--ab-cover-link-ink:#dff0e4;--ab-cover-link-hover:#264134;
-  --ab-cover-ring:#fff4d83d;--ab-cover-ring-2:#f6f3db1a;--ab-cover-halo:#f6f3db14;--ab-cover-portrait-bg:#16241f;
-  --ab-cover-ok:#8fd8a8;--ab-cover-err:#f3a09b;--ab-cover-warn:#ecc289;--ab-cover-dim:#7e8f86;
 }
+.ab-root{
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display","PingFang SC","Inter",ui-sans-serif,system-ui,sans-serif;
+  color:var(--ab-text);background:var(--ab-bg);font-size:13.5px;line-height:1.55;
+  width:100%;height:100%;overflow:auto;overscroll-behavior:contain;container-type:inline-size;box-sizing:border-box;
+  -webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-rendering:optimizeLegibility;
+}
+.ab-root *,.ab-root *::before,.ab-root *::after{box-sizing:border-box}
+.ab-root :where(button,input,select,textarea){font-family:inherit;color:inherit}
+.ab-root :focus-visible{outline:2px solid var(--ab-sky);outline-offset:2px}
+.ab-root a{color:var(--ab-deep);text-decoration-thickness:1px;text-underline-offset:3px}
+.ab-root a:hover{color:var(--ab-sea)}
+.ab-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}

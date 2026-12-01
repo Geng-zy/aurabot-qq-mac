@@ -43,9 +43,13 @@ export function WorkspaceNav({ groups, current, go, dirtyOf, version, collapsedG
   return (
     <aside className="ab-rail">
       <button type="button" className="ab-wordmark" onClick={() => go('overview')} aria-label="AuraBot 概览">
-        <span className="ab-brand-mark"><WhaleIcon size={21} /></span>
-        <b>AuraBot</b>
+        <span className="ab-brand-mark"><WhaleIcon size={20} /></span>
+        <span className="ab-wordmark-text">
+          <b>AuraBot</b>
+          <small className="ab-wordmark-sub">工作台</small>
+        </span>
       </button>
+      <div className="ab-rail-caption">工作区</div>
       <nav className="ab-work-nav" aria-label="AuraBot 功能">
         {groups.map((g) => {
           const active = current.group === g.id
@@ -125,7 +129,9 @@ export function FeatureFinder({ groups, go, st, embeddedModules }: {
   const [hi, setHi] = useState(0)
   const [params, setParams] = useState<any[] | null>(null)
   const box = useRef<HTMLDivElement | null>(null)
+  const dialogRef = useRef<HTMLDivElement | null>(null)
   const trigger = useRef<HTMLButtonElement | null>(null)
+  const backdropDown = useRef(false)
   const open = find !== null
   const hasMindSettings = groups.some((g) => g.pages.some((t) => t.id === 'mindsettings'))
   const close = () => { setFind(null); trigger.current?.focus() }
@@ -136,6 +142,24 @@ export function FeatureFinder({ groups, go, st, embeddedModules }: {
         e.preventDefault()
         if (open) close()
         else toggle()
+        return
+      }
+      if (!open) return
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        e.stopPropagation()
+        close()
+        return
+      }
+      if (e.key === 'Tab' && dialogRef.current) {
+        const focusables = [...dialogRef.current.querySelectorAll<HTMLElement>('input:not([disabled]), button:not([disabled]), [tabindex]:not([tabindex="-1"])')]
+        if (!focusables.length) return
+        const first = focusables[0]
+        const last = focusables[focusables.length - 1]
+        const active = document.activeElement
+        if (!dialogRef.current.contains(active)) { e.preventDefault(); first.focus(); return }
+        if (e.shiftKey && active === first) { e.preventDefault(); last.focus() }
+        else if (!e.shiftKey && active === last) { e.preventDefault(); first.focus() }
       }
     }
     window.addEventListener('keydown', onKey)
@@ -143,15 +167,16 @@ export function FeatureFinder({ groups, go, st, embeddedModules }: {
   }, [open])
   useEffect(() => {
     if (!open) return
-    const onDown = (e: MouseEvent) => { if (!box.current?.contains(e.target as Node)) setFind(null) }
+    const onDown = (e: MouseEvent) => { if (!box.current?.contains(e.target as Node)) close() }
     document.addEventListener('mousedown', onDown)
     return () => document.removeEventListener('mousedown', onDown)
   }, [open])
   useEffect(() => {
     if (!open || !hasMindSettings || params) return
     let active = true
-    get('/mind/settings').then((r) => { if (active && r.ok) setParams(r.params || []) })
-    return () => { active = false }
+    const controller = typeof AbortController === 'function' ? new AbortController() : null
+    get('/mind/settings', { signal: controller?.signal }).then((r) => { if (active && r.ok) setParams(r.params || []) })
+    return () => { active = false; controller?.abort() }
   }, [open, hasMindSettings, params])
 
   const query = (find || '').trim().toLowerCase()
@@ -190,47 +215,61 @@ export function FeatureFinder({ groups, go, st, embeddedModules }: {
   return (
     <div className="ab-find" ref={box}>
       <button type="button" className="ab-find-btn" ref={trigger} aria-label="查找功能" aria-expanded={open} onClick={toggle}>
-        {navIcon('find')}
-        <span>搜索功能或设置</span>
+        <span className="ab-find-btn-l">{navIcon('find')}<span>搜索功能或设置</span></span>
         <kbd className="ab-kbd">{isMacLike() ? '⌥ K' : 'Alt K'}</kbd>
       </button>
       {open ? (
-        <div className="ab-finder" onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); close() } }}>
-          <input
-            className="ab-input"
-            autoFocus={true}
-            role="combobox"
-            aria-label="搜索功能"
-            aria-expanded={true}
-            aria-controls="ab-finder-list"
-            aria-activedescendant={hits[hi] ? 'ab-hit-' + hi : undefined}
-            placeholder="例如：精排、生图、群聊必回"
-            value={find || ''}
-            onChange={(e) => { setFind(e.target.value); setHi(0) }}
-            onKeyDown={(e) => {
-              if (e.key === 'ArrowDown' && hits.length) { e.preventDefault(); setHi((i) => Math.min(i + 1, hits.length - 1)) }
-              else if (e.key === 'ArrowUp') { e.preventDefault(); setHi((i) => Math.max(i - 1, 0)) }
-              else if (isEnterSubmit(e) && hits[hi]) { e.preventDefault(); pick(hits[hi]) }
-            }}
-          />
-          <div className="ab-finder-list" id="ab-finder-list" role="listbox" aria-label="功能搜索结果">
-            {hits.length
-              ? hits.map((entry, i) => (
-                <button
-                  key={entry.id}
-                  id={'ab-hit-' + i}
-                  type="button"
-                  role="option"
-                  aria-selected={i === hi}
-                  className={cx('ab-finder-item', i === hi && 'on')}
-                  onMouseEnter={() => setHi(i)}
-                  onClick={() => pick(entry)}
-                >
-                  <span className="ab-finder-title">{entry.label}</span>
-                  <small>{entry.path}</small>
-                </button>
-              ))
-              : <div className="ab-finder-empty">没有匹配的功能</div>}
+        <div
+          className="ab-finder-backdrop"
+          onPointerDown={(e) => { backdropDown.current = e.target === e.currentTarget }}
+          onClick={(e) => { if (backdropDown.current && e.target === e.currentTarget) close(); backdropDown.current = false }}
+        >
+          <div ref={dialogRef} className="ab-finder" role="dialog" aria-modal="true" aria-label="快速命令与功能查找">
+            <div className="ab-finder-head">
+              {navIcon('find')}
+              <input
+                className="ab-input"
+                autoFocus={true}
+                role="combobox"
+                aria-label="搜索功能"
+                aria-expanded={true}
+                aria-controls="ab-finder-list"
+                aria-activedescendant={hits[hi] ? 'ab-hit-' + hi : undefined}
+                placeholder="输入关键词直达功能：精排、生图、群聊必回…"
+                value={find || ''}
+                onChange={(e) => { setFind(e.target.value); setHi(0) }}
+                onKeyDown={(e) => {
+                  if (e.key === 'ArrowDown' && hits.length) { e.preventDefault(); setHi((i) => Math.min(i + 1, hits.length - 1)) }
+                  else if (e.key === 'ArrowUp') { e.preventDefault(); setHi((i) => Math.max(i - 1, 0)) }
+                  else if (isEnterSubmit(e) && hits[hi]) { e.preventDefault(); pick(hits[hi]) }
+                }}
+              />
+              <button type="button" className="ab-finder-esc" onClick={close}>Esc</button>
+            </div>
+            <div className="ab-finder-list" id="ab-finder-list" role="listbox" aria-label="功能搜索结果">
+              {hits.length
+                ? hits.map((entry, i) => (
+                  <button
+                    key={entry.id}
+                    id={'ab-hit-' + i}
+                    type="button"
+                    role="option"
+                    aria-selected={i === hi}
+                    className={cx('ab-finder-item', i === hi && 'on')}
+                    onMouseEnter={() => setHi(i)}
+                    onClick={() => pick(entry)}
+                  >
+                    <span className="ab-finder-title">{entry.label}</span>
+                    <small>{entry.path}</small>
+                    <span className="ab-finder-go" aria-hidden={true}>↵</span>
+                  </button>
+                ))
+                : <div className="ab-finder-empty">没有匹配的功能</div>}
+            </div>
+            <div className="ab-finder-foot">
+              <span>↑ ↓ 选择 · ↵ 打开 · Esc 关闭</span>
+              <span>{hits.length ? `共 ${hits.length} 项` : '换个关键词试试'}</span>
+            </div>
           </div>
         </div>
       ) : null}

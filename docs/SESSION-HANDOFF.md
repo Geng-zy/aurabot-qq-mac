@@ -19,7 +19,7 @@
 ```text
 上一个发布             v1.7.50（终验版本；1.6.31–1.6.49 共 19 个批发布都在 docs/ACCEPTANCE-LOG.md）
 package.json           1.7.50
-当前分支               ag-optimize（已完成 P0 + Phase 1-A + Phase 1-B：TS/TSX 底座、现代桌面 UI 设计系统与 28 页面精修、Chrome DevTools 四视口自审）
+当前分支               ag-optimize（已完成 P0 + Phase 1-A + Phase 1-B + Phase 1-B2：TS/TSX 底座、Porcelain/Obsidian + Deep Sea Teal 视觉重设计、Bento 概览与居中 Raycast `⌥ K` 命令面板、四视口实机复检及安全/双视角审查修复）
 类型检查               npm run typecheck → 0 errors（strict + @ts-check 渐进覆盖后端及全部前端 client/src）
 语法检查               585 个文件通过
 oxlint                 0 errors / 0 warnings（oxlint src client/src scripts，417 files）

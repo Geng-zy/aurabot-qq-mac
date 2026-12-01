@@ -78,7 +78,7 @@ html,body{margin:0;height:100%;background:var(--ab-bg,#fff)}#root{height:100%}
 .ab-root button[data-variant="outline"],.ab-confirm-sheet button[data-variant="outline"]{background:var(--ab-card);border-color:var(--ab-line-2);color:var(--ab-text)}
 .ab-root button[data-variant]:disabled{opacity:.5;cursor:not-allowed}
 .ab-root button[role="switch"]{position:relative;display:inline-flex;align-items:center;flex:none;width:36px;height:20px;padding:0;border-radius:999px;border:1px solid var(--ab-line-2);background:var(--ab-line-2);cursor:pointer;transition:background .16s,border-color .16s}
-.ab-root button[role="switch"]::after{content:"";position:absolute;left:2px;top:50%;width:14px;height:14px;border-radius:50%;background:var(--ab-card);box-shadow:0 1px 2px rgba(0,0,0,.22);transform:translateY(-50%);transition:transform .16s}
+.ab-root button[role="switch"]::after{content:"";position:absolute;left:2px;top:50%;width:14px;height:14px;border-radius:50%;background:var(--ab-on-dark,#fff);box-shadow:0 1px 2px rgba(0,0,0,.28);transform:translateY(-50%);transition:transform .16s}
 .ab-root button[role="switch"][aria-checked="true"]{background:var(--ab-sea);border-color:var(--ab-sea)}
 .ab-root button[role="switch"][aria-checked="true"]::after{transform:translate(16px,-50%)}
 .ab-root button[role="switch"]:disabled{opacity:.5;cursor:not-allowed}
@@ -118,12 +118,35 @@ if ((q.get('theme') || 'light') === 'dark') document.body.setAttribute('data-ds-
 
 const JSON_OK = (v) => ({ ok: true, status: 200, json: async () => v, text: async () => JSON.stringify(v) })
 window.__realFetch = window.fetch.bind(window)
-window.fetch = async (url) => {
+window.fetch = async (url, init) => {
   const path = String(url).replace(/^.*\\/aurabot\\/api/, '')
   if (mode === 'loading') { await new Promise((r) => setTimeout(r, 3600000)); return JSON_OK({ ok: true }) }
   if (mode === 'error') return { ok: false, status: 500, json: async () => ({ ok: false, message: '预览：这一块故意失败（用来看错误态）' }), text: async () => '' }
   const live = window.__PREVIEW_STATE__ || {}
   const fixtures = window.__PREVIEW_FIXTURES__ || {}
+  if (path === '/mind/settings/save' || path === '/mind/settings/reset') {
+    const emptyMind = state === 'empty'
+    if (emptyMind) return JSON_OK({ ok: true, values: {}, saved: {} })
+    const base = window.__PREVIEW_MIND_SETTINGS__ || (fixtures['/mind/settings'] ? JSON.parse(JSON.stringify(fixtures['/mind/settings'])) : { values: {}, saved: {}, params: [] })
+    let body = {}
+    if (init && init.body) { try { body = JSON.parse(String(init.body)) || {} } catch {} }
+    const forbidden = new Set(['__proto__', 'constructor', 'prototype'])
+    const allowed = new Set((base.params || []).map((p) => p && p.key).filter(Boolean))
+    const canKey = (k) => typeof k === 'string' && !forbidden.has(k) && (!allowed.size || allowed.has(k))
+    if (path === '/mind/settings/save' && body.patch && typeof body.patch === 'object') {
+      base.values = base.values || {}
+      base.saved = base.saved || {}
+      for (const [k, v] of Object.entries(body.patch)) {
+        if (canKey(k)) { base.values[k] = v; base.saved[k] = v }
+      }
+    } else if (path === '/mind/settings/reset' && canKey(body.key)) {
+      const def = ((base.params || []).find((p) => p.key === body.key) || {}).def
+      if (base.values) base.values[body.key] = def
+      if (base.saved) delete base.saved[body.key]
+    }
+    window.__PREVIEW_MIND_SETTINGS__ = base
+    return JSON_OK({ ok: true, values: base.values || {}, saved: base.saved || {} })
+  }
   if (fixtures[path.split('?')[0]]) return JSON_OK(state === 'empty' ? window.__PREVIEW_EMPTY_API__[path.split('?')[0]] || fixtures[path.split('?')[0]] : fixtures[path.split('?')[0]])
   if (path.startsWith('/persona/get')) {
     const id = new URLSearchParams(path.split('?')[1] || '').get('id') || 'default'
