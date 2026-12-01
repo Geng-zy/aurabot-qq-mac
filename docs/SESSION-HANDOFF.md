@@ -19,10 +19,10 @@
 ```text
 上一个发布             v1.7.50（终验版本；1.6.31–1.6.49 共 19 个批发布都在 docs/ACCEPTANCE-LOG.md）
 package.json           1.7.50
-全量测试               1844 passed / 0 failed / 0 skipped（基线；dsh-purge 集成已于 ag-optimize 移除）
-语法检查               690 个文件通过
-oxlint                 0 errors / 295 warnings
-全仓清单               1030 行，0 待审（docs/REPO-INVENTORY.md）
+全量测试               1839 passed / 0 failed / 0 skipped（ag-optimize：移除 dsh-purge 集成并完成 P0 改造）
+语法检查               699 个文件通过
+oxlint                 0 errors / 294 warnings
+全仓清单               1040 行，0 待审（docs/REPO-INVENTORY.md）
 终验脚本               node scripts/verify-release.mjs（清单 0 待审 + 19 个 Release 资产哈希 + 版本一致）
 Mac mini               装的是 1.7.50；每批实机证据见 ACCEPTANCE-LOG
 ```
@@ -51,8 +51,8 @@ caffeinate -dimsu node --test --test-concurrency=1 --test-timeout=120000 "test/*
 期望：
 
 ```text
-tests 1562
-pass 1562
+tests 1839
+pass 1839
 fail 0
 skipped 0
 ```
