@@ -5809,3 +5809,62 @@ scope 不掐原型、`deepMerge` 不挡 `__proto__`、`rewriteImports` 不改动
 全量 1844 passed / 0 failed（+11）· 语法 690 文件 · 该文件 oxlint 0 error · 清单 495 文件 / 0 待审
 发布物变化：仅 scripts/check-syntax.mjs（3 行，修缺目录崩溃）；不影响运行时行为，随下次版本发出
 ```
+
+---
+
+## 1.7.50 已打包但**未发布**：mini 的 DSH 应用包坏了（2026-12-01 09:32–09:40）
+
+### 现象
+
+```
+open -a "DeepSeek Harness"
+  → The application ... cannot be opened for an unexpected reason,
+    error=Error Domain=RBSRequestErrorDomain Code=5 "Launch failed."
+    underlying: OSLaunchdErrorDomain Code=125 "Domain does not support specified action"
+```
+
+### 诊断（证据链）
+
+```text
+spctl -a -vv  →  /Applications/DeepSeek Harness.app: a sealed resource is missing or invalid
+codesign -v --verbose=2
+  →  a sealed resource is missing or invalid
+  →  file added: Contents/Resources/app/renderer/update-close.svg
+     file added: .../renderer/mandatory-update.html
+     file added: .../renderer/mandatory-update-frame.js
+     file added: .../renderer/update-dialog.html
+     file added: .../renderer/welcome.html  等十余个
+xattr -l      →  com.apple.quarantine: 01c1;…;Chrome;…
+```
+
+结论：应用包里有**签名之后新增的 renderer 文件**（看着像一次应用内自更新写进去的），代码签名封条因此失效；
+再加上从 Chrome 下载带下来的 quarantine 标记，LaunchServices 拒绝启动。**与我的插件安装无关** ——
+我只动 `~/.dsh/profiles/desktop/node_modules`，且此前 1.7.49 在同一台机器上验收通过。
+
+### 我做了什么
+
+```text
+1) 直接执行二进制：/Applications/…/MacOS/DeepSeek Harness
+   → 进程起来了（主进程 + GPU/网络 Helper），但插件**没有加载**：
+     当天日志停在 04:51「QQ 网关：stopped」，无新的 "Aurabot v1.7.50 已加载"，也没有监听端口
+2) 因此无法做真实宿主验收
+3) 把 mini 的插件回滚到 1.7.49（node_modules 从 20261201-093229 备份恢复），保持与最近一次已验收版本一致
+```
+
+### 现在的状态
+
+```text
+代码     check-syntax 缺目录崩溃已修（scripts/check-syntax.mjs），单测 11 条已在 main 上，全量 1844 通过
+打包     /tmp/dsh-aurabot-qq-1.7.50.tgz 19,774,975 字节
+         sha256 60648a55b7f46ef7dcdb08ca10c4c609753873bfa31d738ee86972759037635b
+未发布   未打 tag、未建 Release（Mini 没验收就不发，纪律不变）
+Mini    插件已回滚到 1.7.49；应用包需要修复
+```
+
+### 需要你这边二选一
+
+1. **重装 mini 上的 DeepSeek Harness**（推荐）：重新下载安装包覆盖安装，封条恢复、quarantine 清掉；
+   之后我接着装 1.7.50 → 健康检查 → 打 tag → 发版。
+2. **授权我现场修补这个包**：`xattr -dr com.apple.quarantine` 去掉 quarantine，再
+   `codesign --force --deep --sign -` 用临时签名重签（会改变这个 app 的签名身份，之后系统更新可能提示异常）。
+   这条会动 `/Applications` 里的真实应用，属于系统级修改，所以我没有擅自做。
