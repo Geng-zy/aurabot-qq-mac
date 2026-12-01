@@ -99,7 +99,7 @@
 | `docs/MODULE-TUTORIAL.md` | doc | docs | 118 | 0 | 0 | 保留·补文档 | doc | 118 行；示例模块的 api 版本/路由/工具写法与 src/modules/API.md 对齐（test/module-copy.test.js 断言 API.md 含 group-admin 表格）；L5「Node.js 22.13 或更高版本」与 package.json engines >=24.0.0、README.md:221 的 24 不一致 |
 | `docs/OVERLAP-AUDIT.md` | doc | docs | 47 | 0 | 0 | 保留 | doc | 47 行；对照 DSH 0.2.2-rc.3 的 @deepseek-ai/dsh-* 包清单分「真重复/名义重复/AuraBot 独有」三类，与 docs/REFACTOR-PLAN.md 第 4 节的 rc.5 判定方法同一口径；不含过期版本号 |
 | `docs/P2-MIGRATION.md` | doc | docs | 76 | 0 | 0 | 保留 | doc | 76 行；L26 记录 client 拆分结论（build-client.mjs 拼回单文件、test/client-build.test.js 校验可重建），与现存 client/parts 的 104 个片段一致；modules.js 900 行的判断属 P2 排期文档 |
-| `docs/REFACTOR-PLAN.md` | doc | docs | 161 | 0 | 0 | 保留 | docs | 133 行；定义目标分层（host/core/channels/chat/panel/feature/mind/mind-adapter/media/modules/security/integration/client/tooling/test）、verdict 口径与 B0-B10 批次表；被 docs/HOST-COMPAT.md 与 docs/REPO-INVENTORY.md 引用。 |
+| `docs/REFACTOR-PLAN.md` | doc | docs | 162 | 0 | 0 | 保留 | docs | 133 行；定义目标分层（host/core/channels/chat/panel/feature/mind/mind-adapter/media/modules/security/integration/client/tooling/test）、verdict 口径与 B0-B10 批次表；被 docs/HOST-COMPAT.md 与 docs/REPO-INVENTORY.md 引用。 |
 | `docs/repo-audit/batch0-additions.json` | doc | docs | — | 0 | 0 | 保留·生成物 | audit | 审计数据（本清单的输入）；由 scripts/repo-inventory.mjs 读取，test/repo-inventory.test.js 校验结构。 |
 | `docs/repo-audit/batch1-additions.json` | doc | docs | — | 0 | 0 | 保留·生成物 | audit | 审计数据（本清单的输入）；由 scripts/repo-inventory.mjs 读取，test/repo-inventory.test.js 校验结构。 |
 | `docs/repo-audit/batch10-moves.json` | doc | docs | — | 0 | 0 | 保留·生成物 | audit | 审计数据（本清单的输入）；由 scripts/repo-inventory.mjs 读取，test/repo-inventory.test.js 校验结构。 |
@@ -158,7 +158,7 @@
 | `docs/screenshots/aurabot-stickers.png` | doc | docs | — | 0 | 0 | 保留 | docs | README.md 表情包页示例图（真实表情库 + 批量起名），来自 docs/ui-baseline/pages/stickers.png；1.7.5 起引用。 |
 | `docs/screenshots/aurabot-whitelist.png` | doc | docs | — | 0 | 0 | 保留 | docs | README.md 白名单页示例图（号码名单校验），来自 docs/ui-baseline/pages/access.png；1.7.4 起引用。 |
 | `docs/screenshots/aurabot-workbench-overview.png` | doc | docs | — | 0 | 0 | 保留 | docs | README.md 与 README_EN.md 的面板导览直接 <img> 引用（工作台截图）；由 scripts/ui-shot.mjs 从 docs/ui-baseline/pages/overview.png 复制而来。 |
-| `docs/SESSION-HANDOFF.md` | doc | docs | 1313 | 0 | 0 | 保留 | docs | 随发布更新（行数见清单「行」列）：交接文档；含接手五步、机器与路径、部署流程、测试体系、排障 playbook（10.8.1 语音条）；test/wording.test.js 扫全仓时约束它的用词。 |
+| `docs/SESSION-HANDOFF.md` | doc | docs | 1326 | 0 | 0 | 保留 | docs | 随发布更新（行数见清单「行」列）：交接文档；含接手五步、机器与路径、部署流程、测试体系、排障 playbook（10.8.1 语音条）；test/wording.test.js 扫全仓时约束它的用词。 |
 | `docs/ui-baseline/api-fixtures.json` | doc | docs | — | 0 | 0 | 保留 | docs | 真机接口抓包快照（/mind/* /modules /song/status /image/status 等 19 个接口），供 scripts/ui-preview.mjs 渲染真实形状；由 Mini 上一次性抓取，不参与产品运行。 |
 | `docs/ui-baseline/archive/1.7.7/narrow.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
 | `docs/ui-baseline/archive/1.7.7/pages/about.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
@@ -625,7 +625,7 @@
 | `src/host/channel-wiring.js` | source | host | 188 | 1 | 0 | 保留 | host-core | Phase 1-C1 从 src/host.js 拆出的多平台连接管理器装配、入站串行链分发与模型能力缓存模块（createHostChannels），启用 @ts-check 严格类型检查，由 src/host.js 调用并经 test/platform-hub.test.js 与 test/e2e.test.js 覆盖。 |
 | `src/host/config-reactions.js` | source | host | 137 | 1 | 0 | 保留 | host-core | Phase 1-C1 从 src/host.js 拆出的凭据脱敏登记与配置变更联动模块（registerConfigSecrets/applyConfigTransitions），启用 @ts-check 严格类型检查，由 src/host.js 调用并经 test/e2e.test.js 与 test/profile-compat.test.js 覆盖。 |
 | `src/host/http.js` | source | host | 211 | 1 | 0 | 保留 | host-http | 211 行；唯一 importer src/host.js（L77 import、L424 调用 createHttpKit）；内部依赖 1 个（src/core/redact.js）；0 个直接测试，但 test/panel-access-gate.test.js:64-117 与 test/csrf-publicbase.test.js:58-138 经 src/host.js 入口断言 403，覆盖 panelBlocked/adminHostBlocked/csrfBlocked 三条闸；docs/OVERLAP-AUDIT.md:45 记录『保留本机/Host/CSRF 闸』的结论。 |
-| `src/host/mind.js` | source | host | 89 | 1 | 0 | 保留 | host | 89 行；心智核心装配（createMindAdapter 的 18 个回调）从 host.js 搬出，接口是 createMind(d) 返回实例或 null；被 src/host.js import 1 次；test/mind-core.test.js、test/mind-adapter.test.js（44 个用例）覆盖对应行为。 |
+| `src/host/mind.js` | source | host | 90 | 1 | 0 | 保留 | host | 89 行；心智核心装配（createMindAdapter 的 18 个回调）从 host.js 搬出，接口是 createMind(d) 返回实例或 null；被 src/host.js import 1 次；test/mind-core.test.js、test/mind-adapter.test.js（44 个用例）覆盖对应行为。 |
 | `src/host/notice-compose.js` | source | host | 44 | 1 | 0 | 保留 | host-core | 44 行：createNoticeComposer —— 按 sessionId 反查工作区、把审批/提问写成 facts 交给她用自己的话说，带 10 秒节流（没说出去的留队列重试）。从 src/host.js 拆出；直接调用验证 workspaceOfSession 与 compose 节流。 |
 | `src/host/notice-handlers.js` | source | host | 53 | 1 | 0 | 保留 | host-core | 52 行：createNoticeHandlers —— notifyApproval / noticeQuestion（只上报不代答；tool/call 认 ask_user_question、tool/result 撤销待发）。从 src/host.js 拆出；直接调用验证 approval 与 question 两条入队、cancel 一条撤销。 |
 | `src/host/overview.js` | source | host | 52 | 1 | 0 | 保留·补文档 | host-panel | 52 行；唯一 importer src/host.js（L693 createOverview）；内部依赖 0、注入依赖 21 个；0 个直接测试；对外是面板 /state 的返回字段契约（本文件 L12-50 的 ok/config/onebot/channels/stats/mood/sessions/modules 等），docs/HOST-COMPAT.md 只记文件位置、没有字段清单。 |

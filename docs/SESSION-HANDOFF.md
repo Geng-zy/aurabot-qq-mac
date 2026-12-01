@@ -1,7 +1,7 @@
 # AuraBot macOS 新会话交接
 
 ```text
-最后更新   2026-12-01
+最后更新   2026-12-02
 适用版本   v1.7.50
 仓库目录   /Users/gengzhiyu/Desktop/antigravity/aurabot-qq-mac
 维护仓库   https://github.com/Geng-zy/aurabot-qq-mac
@@ -19,14 +19,25 @@
 ```text
 上一个发布             v1.7.50（终验版本；1.6.31–1.6.49 共 19 个批发布都在 docs/ACCEPTANCE-LOG.md）
 package.json           1.7.50
-当前分支               ag-optimize（已完成 P0 + Phase 1-A + Phase 1-B + Phase 1-B2：TS/TSX 底座、Porcelain/Obsidian + Deep Sea Teal 视觉重设计、Bento 概览与居中 Raycast `⌥ K` 命令面板、四视口实机复检及安全/双视角审查修复）
-类型检查               npm run typecheck → 0 errors（strict + @ts-check 渐进覆盖后端及全部前端 client/src）
-语法检查               585 个文件通过
-oxlint                 0 errors / 0 warnings（oxlint src client/src scripts，417 files）
-全仓清单               981 行，0 待审（docs/REPO-INVENTORY.md，439 个自有代码文件）
+当前分支               ag-optimize（已完成 P0 + Phase 1-A + Phase 1-B + Phase 1-B2 + Phase 1-C1：前端严格 TS 零 any、全仓 dependency-cruiser 零违规、Top 4 巨石文件深模块重构与 @ts-check）
+类型检查               npm run typecheck → 0 errors（strict + @ts-check + tsconfig.client.json noImplicitAny/noUncheckedIndexedAccess）
+架构依赖检查           npm run arch:check → 0 violations（452 modules, 1283 dependencies, 0 circular）
+语法检查               604 个文件通过
+oxlint                 0 errors / 0 warnings（oxlint src client/src scripts，442 files）
+全仓清单               1008 行，0 待审（docs/REPO-INVENTORY.md）
 终验脚本               node scripts/verify-release.mjs（清单 0 待审 + 48 个版本哈希 + 版本一致）
 Mac mini               装的是 1.7.50；每批实机证据见 ACCEPTANCE-LOG
 ```
+
+### 0.1.1 Phase 1-C1 结构与类型指标（相对于 5185aa0）
+
+- 前端 `client/src/` + `types/`：`any` 数量归零，`tsconfig.client.json` 启用 `strict: true`、`noImplicitAny: true`、`noUncheckedIndexedAccess: true`，`0` `@ts-ignore` / `@ts-nocheck`。
+- 全仓依赖拓扑：引入 `dependency-cruiser`（仅 `devDependencies`）与 `.dependency-cruiser.cjs`，消除 17 处跨层违例（`tools.js`/`tags.js`/`html-fragments.js`/`outbound-clean.js` 等归位），`npm run arch:check` 接入 CI。
+- Top 4 巨石文件深模块重构（均启用 `// @ts-check` 与 JSDoc 强类型，`0 any`、`0 typecheck errors`）：
+  - `src/core/backup.js`：`688` → `30` 行（拆出 `backup-policy.js`、`backup-pack.js`、`backup-restore.js`）
+  - `src/channels/qq/qzone-web.js`：`723` → `106` 行（拆出 `qzone-parse.js`、`qzone-session.js`、`qzone-ops.js`，消除模块全局 `networkTail` 并发耦合）
+  - `src/chat/hub.js`：`1049` → `348` 行（拆出 `hub-runtime.js`、`hub-media.js`、`hub-delivery.js`、`hub-push.js`、`owner-intake.js` 并扩展 `run-system-turn.js` / `hub-pure.js` / `mount.js`）
+  - `src/host.js`：`570` → `240` 行（拆出 `host/config-reactions.js`、`host/channel-wiring.js`、`host/web-routes.js`、`host/safety-lifecycle.js`）
 
 清单口径（1.6.49 起）：`test/**` 与 `docs/repo-audit/**` 的结论自动生成，**源码 / 客户端 / 脚本 / 文档
 仍必须人工结论** —— 闸门里有反向断言防止用自动规则绕开源码审计。
@@ -63,6 +74,7 @@ skipped 0
 ```bash
 npm run build:client && git diff --exit-code -- client/client.js
 npm run typecheck
+npm run arch:check
 npm run check
 npm run lint
 ```
@@ -71,8 +83,9 @@ npm run lint
 
 ```text
 typecheck              0 errors
-check-syntax           585 个文件语法检查通过
-oxlint                 0 errors / 0 warnings（417 files）
+arch:check             0 violations（452 modules, 1283 dependencies）
+check-syntax           604 个文件语法检查通过
+oxlint                 0 errors / 0 warnings（442 files）
 ```
 
 ### 0.5 不要做的事
