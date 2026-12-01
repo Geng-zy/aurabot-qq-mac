@@ -81,7 +81,6 @@ import { createToolScope, isGuestSafeTool } from './tool-scope.js'
 import { createStickerStash } from './sticker-stash.js'
 import { createChatLog } from './chat-log.js'
 import { isPrivilegedQqTool } from './privileged-tools.js'
-import { createPurgeScope } from '../integration/purge-scope.js'
 
 // QQ 会话的工作区目录，第一次收到消息时自动创建。面板「连接」页能改（config.workspaceDir，#32）；
 // 没填就用环境变量 AURABOT_WORKSPACE，再没有就是 ~/Aurabot/qq-chats
@@ -144,8 +143,7 @@ export function assistantReplyText (message) {
   return message.content.filter((b) => b && b.type === 'text' && typeof b.text === 'string').map((b) => b.text).join('\n').trim()
 }
 
-export function createHub({ dsh, getConfig, log, channels, onebot, outbox, stickers, tts, buildTools, contextProviders, onActivity, memoryScore, onCommand, isMuted, dislikes, random = Math.random, moodEffects, localApi, hooks, availableModels, toolsGeneration, capabilitiesOf, mind, trashDir, purge }) {
-  const purgeScope = purge || createPurgeScope({ log })
+export function createHub({ dsh, getConfig, log, channels, onebot, outbox, stickers, tts, buildTools, contextProviders, onActivity, memoryScore, onCommand, isMuted, dislikes, random = Math.random, moodEffects, localApi, hooks, availableModels, toolsGeneration, capabilitiesOf, mind, trashDir }) {
   const toolScope = createToolScope({ log })
   // 心情对行为的影响（表情 / 语音概率、回复快慢、插话积极程度），没接就是 1
   /** 她现在怎么叫管理员：心智核心里她自己改过就用她的，没改过用管理员设定的。 */
@@ -1021,7 +1019,6 @@ export function createHub({ dsh, getConfig, log, channels, onebot, outbox, stick
     slowNoticeSent, clearSlowNotices, clearRunning, stopTyping, rescueFromThinking, isSilence,
     requestReplyRewrite, completedTurn, redact, recoverReply, debugWaiters, turnSessionCurrent,
     outputSources, turnEpochs, sendChain,
-    notePreset: (id, preset, info) => purge.notePreset(id, preset, info),
   })
 
   const onMessage = createOnMessageHandler({
@@ -1102,7 +1099,6 @@ export function createHub({ dsh, getConfig, log, channels, onebot, outbox, stick
     SESSION_BACKOFF_MS, assertActive, audienceRevision, backoffError: (...a) => backoffError(...a),
     cleanOrphan: (...a) => cleanOrphan(...a), controller, ensureWorkspace, getConfig, getMind: () => mind,
     isDisposed: () => disposed, log, map, parseChat, presetFor, recoverSessionAttach: (...a) => recoverSessionAttach(...a),
-    notePreset: (...a) => purge.notePreset(...a),
     recoveredAttachStillCurrent: (...a) => recoveredAttachStillCurrent(...a), saveMap, sessionCreating,
     sessionFailure: (...a) => sessionFailure(...a), sessionFailures, titleFor, workspaceDirOf,
   })
@@ -1122,7 +1118,7 @@ export function createHub({ dsh, getConfig, log, channels, onebot, outbox, stick
     CHAT_STYLE_INSTRUCTION, CODE_INSTRUCTION, DIRECT_REPLY_INSTRUCTION, MARKER_INSTRUCTION, agentFor,
     assertActive, buildTools, busy, cleanText, contextProviders, currentPromptSources, getConfig, hooks,
     isBusy, isDisposed: () => disposed, isGuestSafeTool, isPrivilegedQqTool, levelFor, log, map, mounted,
-    mounts, outputSources, ownerAuthorizationRevision, ownerLabel, purgeScope,
+    mounts, outputSources, ownerAuthorizationRevision, ownerLabel,
     pushToSession: (...a) => pushToSession(...a), release, running, saveMap,
     sendText: (...a) => sendText(...a), sessionKey, slowNoticeSent, slowTimers, sourcesFor, toolDisposers,
     toolScope, toolsGeneration, turnSendersAllOwner, turnState,

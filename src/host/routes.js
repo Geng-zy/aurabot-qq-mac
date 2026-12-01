@@ -37,7 +37,7 @@ import { createLocalInstaller } from '../mind-adapter/install.js'
 export function registerAllRoutes(d) {
   const {
     route, http, getConfig, setConfig, getMind, hub, ctx, onebot, qq, channels, mods, bridge, local, knowledge,
-    log, logger, purge,
+    log, logger,
   } = d
   const { send, readBody, readRaw, query } = http
 
@@ -128,7 +128,7 @@ export function registerAllRoutes(d) {
     ensureDir: d.ensureDir,
   })
 
-  registerHostRoutes({ route, ctx, getConfig, presetFor: (id) => purge.presetFor?.(id) || '', lastPreset: () => purge.lastPreset?.() || null, recentPresets: () => purge.recentPresets?.() || [] })
+  registerHostRoutes({ route, ctx, getConfig })
 
 
   // ---------- 模块（面板「扩展」页） ----------

@@ -6,7 +6,6 @@
 import { captureSystemPrompt } from '../security/leak-guard.js'
 import { cleanText } from '../core/text.js'
 import { currentPersonaText, rulesText } from '../persona/personas.js'
-import { IDENTITY_LOCK_TEXT } from '../integration/purge-scope.js'
 
 /**
  * @param {object} ctx DSH 插件上下文
@@ -63,10 +62,6 @@ export function installPromptVariables(ctx, { getConfig, getMind, getMods } = {}
     }
     return rewrite('persona', core || currentPersonaText(cfg.persona.current))
   })
-
-  // 身份边界：宿主维护插件追加提示词时，人设、称呼和语气以人格卡为准。
-  // 关掉 purge.identityLock 时返回空串，preset 里的引用自然消失。
-  variable('aurabot_identity_lock', () => (getConfig().purge?.identityLock === false ? '' : IDENTITY_LOCK_TEXT))
 
   variable('aurabot_persona_public', () => {
     try { return getMind()?.selfPrompt({ publicOnly: true }) || '你是大肥鱼。' } catch { return '你是大肥鱼。' }

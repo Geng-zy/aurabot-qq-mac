@@ -60,7 +60,7 @@
     "area": "config",
     "owner": "host",
     "verdict": "keep",
-    "evidence": "239 行；6 个 id（aurabot 本体 + 5 个 preset：private L14 / private-long L65 / subagent L124 / social L163 / group-owner L191）；`AURABOT:PERSONA:START` 与 `{{aurabot_identity_lock}}` 各 4 处，与 test/integration-architecture.test.js 的 4/4/4 断言一致；preset 清单属 docs/REFACTOR-PLAN.md 1.1-2 契约，改动需迁移方案"
+    "evidence": "239 行；6 个 id（aurabot 本体 + 5 个 preset：private / private-long / subagent / social / group-owner）；preset 清单属 docs/REFACTOR-PLAN.md 1.1-2 契约，已于 ag-optimize 移除 dsh-purge 专属标记"
   },
   {
     "path": ".github/workflows/pr-check.yml",
@@ -159,13 +159,6 @@
     "owner": "doc",
     "verdict": "keep",
     "evidence": "76 行；L26 记录 client 拆分结论（build-client.mjs 拼回单文件、test/client-build.test.js 校验可重建），与现存 client/parts 的 104 个片段一致；modules.js 900 行的判断属 P2 排期文档"
-  },
-  {
-    "path": "docs/PURGE-COMPAT.md",
-    "area": "doc",
-    "owner": "doc",
-    "verdict": "keepDoc",
-    "evidence": "57 行；L3 写「适用 AuraBot 1.5.10，DSH 0.2.2-rc.3」，AuraBot 版本落后于 package.json 的 1.6.31；DSH 与 dsh-purge 1.7.20 的口径与 docs/HANDOFF.md:93 一致；建议改版本号或标注「1.5.10 起未变」"
   },
   {
     "path": "docs/USER-MANUAL.md",

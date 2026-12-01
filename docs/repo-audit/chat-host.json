@@ -32,7 +32,7 @@
     "area": "host",
     "owner": "host-prompt",
     "verdict": "keep",
-    "evidence": "94 行；唯一 importer src/host.js（L74 import、L165 调用）；内部依赖 4 个（security/leak-guard、core/text、persona/personas、integration/purge-scope）；test/integration-architecture.test.js:52-54 断言本文件的 variable('aurabot_identity_lock') 与 IDENTITY_LOCK_TEXT；cordis.patch.yml 的 4 个预设引用其 {{aurabot_persona}}/{{aurabot_rules_*}} 变量。"
+    "evidence": "89 行；唯一 importer src/host.js；内部依赖 3 个（security/leak-guard、core/text、persona/personas）；cordis.patch.yml 的 4 个预设引用其 {{aurabot_persona}}/{{aurabot_rules_*}} 变量，test/e2e.test.js 覆盖变量求值。"
   },
   {
     "path": "src/chat/access.js",

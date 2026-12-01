@@ -3,7 +3,7 @@
 本文件是这次全仓重构的唯一口径。任何一批的改动、审计结论和验收证据都对齐这里；口径要改，先改这里再动手。
 
 - 起点：`main@3658ee3`（`v1.6.30`），工作区带未提交的 `1.6.31` 语音修复。
-- 唯一宿主兼容目标：**DSH Desktop `0.2.2-rc.3` + dsh-purge `1.7.20`**。
+- 唯一宿主兼容目标：**DSH Desktop `0.2.2-rc.3`**（`dsh-purge` 专属集成已于 `ag-optimize` 阶段移除）。
 - 不做的事：改远端历史、覆盖已有 tag、动用户的真实数据与会话标识。
 
 ## 1. 目标架构
@@ -54,8 +54,8 @@ tooling / test ──→ 可依赖任意层
 这些不是重构对象，改动必须有迁移和回滚方案：
 
 1. `package.json` 的 `main` / `exports` / `dsh.bundle.patch` / `files` 形状；
-2. `cordis.patch.yml` 的五个 preset id 与 `<!-- AURABOT:PERSONA:START/END -->` 标记；
-3. `dsh-purge*` 段名、`purge_*` 工具名、`rewritePromptAssembly` 接缝行为；
+2. `cordis.patch.yml` 的五个 preset id；
+3. （已移除）`dsh-purge` 专属集成契约已废弃并清理；
 4. 面板路由 `/aurabot/api/*` 的路径与返回字段；
 5. 配置键名与默认值（`config.json`）、数据目录布局（`~/.dsh/plugins-data/aurabot`、`~/Aurabot`）；
 6. 会话标识格式（`private:<qq>` / `group:<gid>` / telegram 对应形式）、`sessions.json` 映射；

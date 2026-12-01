@@ -31,7 +31,6 @@
   "/aurabot/api/debug/session",
   "/aurabot/api/groups/titles",
   "/aurabot/api/host/mount-plan",
-  "/aurabot/api/host/preset",
   "/aurabot/api/host/tools",
   "/aurabot/api/knowledge/delete",
   "/aurabot/api/knowledge/list",

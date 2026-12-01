@@ -1,7 +1,7 @@
 import { planMount } from './mount-plan.js'
 import { createDebugSession } from './mount-debug.js'
 
-export function createMount({ CHAT_STYLE_INSTRUCTION, CODE_INSTRUCTION, DIRECT_REPLY_INSTRUCTION, MARKER_INSTRUCTION, agentFor, assertActive, buildTools, busy, cleanText, contextProviders, currentPromptSources, getConfig, hooks, isBusy, isDisposed, isGuestSafeTool, isPrivilegedQqTool, levelFor, log, map, mounted, mounts, outputSources, ownerAuthorizationRevision, ownerLabel, purgeScope, pushToSession, release, running, saveMap, sendText, sessionKey, slowNoticeSent, slowTimers, sourcesFor, toolDisposers, toolScope, toolsGeneration, turnSendersAllOwner, turnState }) {
+export function createMount({ CHAT_STYLE_INSTRUCTION, CODE_INSTRUCTION, DIRECT_REPLY_INSTRUCTION, MARKER_INSTRUCTION, agentFor, assertActive, buildTools, busy, cleanText, contextProviders, currentPromptSources, getConfig, hooks, isBusy, isDisposed, isGuestSafeTool, isPrivilegedQqTool, levelFor, log, map, mounted, mounts, outputSources, ownerAuthorizationRevision, ownerLabel, pushToSession, release, running, saveMap, sendText, sessionKey, slowNoticeSent, slowTimers, sourcesFor, toolDisposers, toolScope, toolsGeneration, turnSendersAllOwner, turnState }) {
   // 调试会话的创建与开场白在 mount-debug.js；这里只把它拼进返回值。
   const ensureDebugSession = createDebugSession({
     getConfig, ownerLabel, map, agentFor, log, isBusy, isDisposed, pushToSession, saveMap, busy, release,
@@ -9,8 +9,6 @@ export function createMount({ CHAT_STYLE_INSTRUCTION, CODE_INSTRUCTION, DIRECT_R
 
   function unmount(rec) {
     mounts.delete(rec)
-    // 会话卸载后「当前预设」这条记录就没意义了，别让表无限长
-    try { purgeScope.forgetPreset?.(rec.agent?.session?.id ?? '') } catch { /* 只是清理 */ }
     toolScope.releaseAgent(rec.agent)
     for (const off of rec.offs.splice(0).reverse()) {
       try { if (typeof off === 'function') off() } catch (error) { log.warn('注销会话挂载失败：', error.message) }
@@ -23,23 +21,17 @@ export function createMount({ CHAT_STYLE_INSTRUCTION, CODE_INSTRUCTION, DIRECT_R
     const tools = level !== 'chat' && typeof buildTools === 'function' ? buildTools({ chat, level, sessionId: sid }) : []
     const denied = (() => { try { return hooks?.deniedTools?.() || [] } catch { return [] } })()
     const configAtMount = getConfig()
-    // 管理员完整权限的会话不设收窄，但**仍然探测一次**：B17 要的证据正是「这台机器上到底认出了哪些
-    // 维护工具」，豁免路径恰恰是最该被看见的那一条。探测本身只读（view/definitions），不改变收窄结果。
-    const detected = purgeScope.toolNames(agent, { chatId: chat.chatId, sessionId: sid })
     // 模块（重）启动代际也进 key：热重载后工具名通常不变，但工具对象是旧实例的闭包（issue #73），
     // 只比名字会一直 return，会话里永远用旧实现/旧状态；带上代际就整套重挂。
     let gen = 0
     try { gen = typeof toolsGeneration === 'function' ? Number(toolsGeneration()) || 0 : 0 } catch { gen = 0 }
-    // 决策本身是纯函数（chat/mount-plan.js）：豁免条件、收窄结果、指纹都在那里，这里只负责把事实递进去。
+    // 决策本身是纯函数（chat/mount-plan.js）：豁免条件与指纹都在那里，这里只负责把事实递进去。
     const plan = planMount({
       chatKind: chat.kind, level, groupLevel: levelFor(configAtMount, chat),
       botQQ: configAtMount.botQQ, ownerRevision: ownerAuthorizationRevision(configAtMount),
-      detected, denied, toolNames: tools.map((t) => t.name), generation: gen,
+      denied, toolNames: tools.map((t) => t.name), generation: gen,
     })
-    const { ownerMaintenance, denyMaintenance: maintenance, key: toolsKey } = plan
-    // 执行期守卫要拿“挂载时”的机器人号与授权版本跟当前配置比对：换了管理员就必须拒绝维护工具
-    const maintenanceBot = configAtMount.botQQ
-    const maintenanceRevision = ownerMaintenance ? ownerAuthorizationRevision(configAtMount) : ''
+    const { ownerMaintenance, key: toolsKey } = plan
     const prev = mounted.get(sid)
     // 工具清单变了（比如面板里开了生图）就整套重挂；同一个 agent 且没变就别动（改工具会让前缀缓存失效）
     if (prev && prev.agent === agent && prev.chatId === chat.chatId && prev.toolsKey === toolsKey) return
@@ -48,9 +40,6 @@ export function createMount({ CHAT_STYLE_INSTRUCTION, CODE_INSTRUCTION, DIRECT_R
     // 联动工具是给 DSH 其他会话用的，她自己的 QQ 会话里不该有（陌生人的会话更不行）
     if (denied.length) {
       try { offs.push(agent.ctx.tools.restrict({ deny: denied })) } catch (error) { log.debug('屏蔽联动工具：', error.message) }
-    }
-    if (maintenance.length) {
-      try { offs.push(agent.ctx.tools.restrict({ deny: maintenance })) } catch (error) { log.warn('屏蔽宿主维护工具失败：', error.message) }
     }
     {
       for (const tool of tools) {
@@ -142,12 +131,6 @@ export function createMount({ CHAT_STYLE_INSTRUCTION, CODE_INSTRUCTION, DIRECT_R
       const localNames = new Set(tools.map((tool) => tool.name))
       offs.push(agent.ctx.tools.guard((exec) => {
         const name = String(exec?.name || '')
-        if (purgeScope.isTool(name)) {
-          const current = getConfig()
-          if (!ownerMaintenance || levelFor(current, chat) !== 'full' || current.botQQ !== maintenanceBot
-            || ownerAuthorizationRevision(current) !== maintenanceRevision) return '宿主维护工具仅限完整权限的管理员私聊。'
-          return
-        }
         if (ownerMaintenance || localNames.has(name)) return
         if (chat.kind === 'group' && level === 'group-full' && turnSendersAllOwner(sid)) return
         if (chat.kind !== 'system' && !isGuestSafeTool(name)) return '当前会话没有本机或宿主工具权限。'

@@ -1,9 +1,9 @@
 # AuraBot macOS 新会话交接
 
 ```text
-最后更新   2026-11-26
-适用版本   v1.6.49
-仓库目录   /Users/geng/Desktop/Project/dsh/aurabot-qq-mac
+最后更新   2026-12-01
+适用版本   v1.7.50
+仓库目录   /Users/gengzhiyu/Desktop/antigravity/aurabot-qq-mac
 维护仓库   https://github.com/Geng-zy/aurabot-qq-mac
 默认分支   main（发布只用 main + 版本 tag + GitHub Release）
 ```
@@ -19,12 +19,12 @@
 ```text
 上一个发布             v1.7.50（终验版本；1.6.31–1.6.49 共 19 个批发布都在 docs/ACCEPTANCE-LOG.md）
 package.json           1.7.50
-全量测试               1645 passed / 0 failed / 0 skipped
-语法检查               600 个文件通过
-oxlint                 0 errors / 158 warnings
-全仓清单               688 行，自有代码文件 430 个，0 待审（docs/REPO-INVENTORY.md）
+全量测试               1844 passed / 0 failed / 0 skipped（基线；dsh-purge 集成已于 ag-optimize 移除）
+语法检查               690 个文件通过
+oxlint                 0 errors / 295 warnings
+全仓清单               1030 行，0 待审（docs/REPO-INVENTORY.md）
 终验脚本               node scripts/verify-release.mjs（清单 0 待审 + 19 个 Release 资产哈希 + 版本一致）
-Mac mini               装的是 1.7.50；真实 purge 1.7.500；每批实机证据见 ACCEPTANCE-LOG
+Mac mini               装的是 1.7.50；每批实机证据见 ACCEPTANCE-LOG
 ```
 
 清单口径（1.6.49 起）：`test/**` 与 `docs/repo-audit/**` 的结论自动生成，**源码 / 客户端 / 脚本 / 文档
@@ -399,7 +399,7 @@ src/chat/                   QQ 聊天中枢及拆分模块
 src/mind/                   心智核心（身体/情绪/关系/记忆/人格/动机/内心）
 src/mind-adapter/           心智与聊天/DSH 的对接层
 src/modules/                内置模块、模块 API、模块文档
-src/integration/            dsh-purge、host-tools 等宿主接缝
+src/integration/            host-tools 等宿主工具只读探测接缝
 src/song/                   翻唱/RVC/Applio
 src/voice/                  TTS/ASR/Breeze
 src/security/               危险命令、安全策略
@@ -1248,16 +1248,15 @@ client.template.js 280 行
 - 不要把 `~/.dsh/plugins-data/aurabot` 打包进 Release。
 - 不要在日志/issue 里贴未脱敏 Token。
 - 测试账号与正式账号分开。
-- `dsh-purge` 等宿主维护工具会改变审批行为，实机验收时单独核对。
 
 ---
 
 ## 16. 新会话开场提示词（可直接复制）
 
 ```text
-你在 /Users/geng/Desktop/Project/dsh/aurabot-qq-mac 继续维护 AuraBot macOS 插件。
+你在 /Users/gengzhiyu/Desktop/antigravity/aurabot-qq-mac 继续维护 AuraBot macOS 插件。
 先读 docs/SESSION-HANDOFF.md 和 docs/EXTERNAL-ACCEPTANCE.md。
-当前基线：v1.6.49，3658ee3，1562 tests passed，0 lint errors。
+当前基线：v1.7.50，1844 tests passed，0 lint errors。
 先跑 caffeinate 全量测试确认基线，不要假设上次状态。
 不要为清 warning 改 API/正则；不要只替换 node_modules 目录升级 Mac mini。
 Mac mini：gengzhiyu@100.89.128.72，SSH key ~/.ssh/aurabot_macmini_ed25519，Tailscale 名称 gengmac-mini。
@@ -1274,10 +1273,9 @@ docs/EXTERNAL-ACCEPTANCE.md      外部验收清单
 docs/HANDOFF.md                  维护交接（环境/数据/发布）
 docs/P2-MIGRATION.md             模块/client 迁移审计
 docs/OVERLAP-AUDIT.md            与 DSH 能力重叠审计
-docs/PURGE-COMPAT.md             dsh-purge 兼容
 docs/REFACTOR-PLAN.md            重构总纲（目标架构 / 审计口径 / 批次表）
 docs/REPO-INVENTORY.md           全仓清单与每文件结论（生成物）
-docs/HOST-COMPAT.md              宿主兼容判定（rc.3 / purge 1.7.500）
+docs/HOST-COMPAT.md              宿主兼容判定（rc.3）
 docs/ACCEPTANCE-LOG.md           每批验收证据（自动测试 / 模拟网关 / 真实 purge / Mini 实机）
 docs/repo-audit/*.json           审计结论数据（清单的唯一来源）
 client/README.md                 client 单文件构建

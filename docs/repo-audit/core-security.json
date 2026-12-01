@@ -200,28 +200,14 @@
     "area": "integration",
     "owner": "integration",
     "verdict": "keep",
-    "evidence": "54 行；0 import（文档类，仓库事实表把 src/ 前缀记为 source 才需要结论）；描述 integration 三文件的边界（22-30 行表）、契约（36-46 行）与测试命令（48-53 行）；与代码一致——AURABOT_PERSONA_PRESETS 4 个预设对应 cordis.patch.yml 里 4 处 AURABOT:PERSONA 标记，test/integration-architecture.test.js:34-44 断言该数量"
+    "evidence": "21 行；0 import；描述 integration 目录中 host-tools.js 的边界、只读探测契约与测试入口；已于 ag-optimize 移除 dsh-purge 专属文档与段落。"
   },
   {
     "path": "src/integration/host-tools.js",
     "area": "integration",
     "owner": "integration",
     "verdict": "keep",
-    "evidence": "117 行（B17）：四条发现路径收敛到 describeDiscovery 并标注来源；hostMaintenanceToolNames 在挂载时记录 {source,names,chatId,sessionId,at}；新增 probeGlobalTools 对全局视图只读探测。被 mount.js / purge-scope.js 与面板路由使用；test/host-tools + host-tools-runtime + host-tools-route 共 17 个用例。"
-  },
-  {
-    "path": "src/integration/persona-hoist.js",
-    "area": "integration",
-    "owner": "integration",
-    "verdict": "keepDoc",
-    "evidence": "154 行；0 内部依赖；仅被 src/host.js:78 引用；被 test/persona-hoist.test.js（6 test）覆盖 split/hoist/rewrite，test/integration-architecture.test.js 断言 4 处标记。补文档（宿主假设）：包装对象是 llm.adapters（DSH 0.2.2-rc.3 里为 dsh-llm/lib/index.js:1917 的私有字段 Map）与每个 adapter 的 prepareCall(provider, model, signal)/stream(options)（同文件 1854、2334、2428 行），并对 deep-frozen 请求做浅拷贝重建；dsh-llm/README.md 第 12、109 行写明请求 deep-frozen「adapters read them and never rewrite them」，这套做法与宿主设计相反，须进 docs/repo-audit/host-compat.json"
-  },
-  {
-    "path": "src/integration/purge-scope.js",
-    "area": "integration",
-    "owner": "integration",
-    "verdict": "keep",
-    "evidence": "约 155 行（1.6.48 已执行：当前预设改为 自记 > agent.preset > header，新增 notePreset/presetFor/forgetPreset）；新增 test/purge-preset.test.js 4 个用例。"
+    "evidence": "72 行：提供 parseKnownToolNames / probeGlobalTools / describeDiscovery / knownGlobalToolNames；被 chat/tool-scope.js 与 features/host-routes.js 使用；test/host-tools + host-tools-runtime + host-tools-route 覆盖。"
   },
   {
     "path": "src/persona/personas.js",

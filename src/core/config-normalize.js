@@ -100,7 +100,6 @@ export function normalize(raw) {
   // 旧默认称呼迁移：老配置里的旧默认值统一改成“管理员”；自定义称呼保持原样。
   if (c.ownerName === '\u4e3b\u4eba') c.ownerName = '管理员'
   c.ownerLevel = LEVELS.includes(c.ownerLevel) ? c.ownerLevel : 'full'
-  c.purge = { identityLock: c.purge?.identityLock !== false }
   c.longTasks = bool(c.longTasks, true)
   c.subagentBackground = bool(c.subagentBackground, false)
   c.chatModels = normalizeChatModels(c.chatModels)

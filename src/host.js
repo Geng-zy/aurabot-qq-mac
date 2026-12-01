@@ -50,7 +50,6 @@ import { setSsrpMode } from './core/net.js'
 import { BUILTINS } from './modules/index.js'
 import { createKnowledge } from './features/knowledge.js'
 import { createMind } from './host/mind.js'
-import { createPurgeScope } from './integration/purge-scope.js'
 import { installPromptVariables } from './host/prompt-vars.js'
 import { applyPanelSave } from './host/panel-save.js'
 import { createOverview } from './host/overview.js'
@@ -59,7 +58,6 @@ import { registerAllRoutes } from './host/routes.js'
 import { createAvatarStore } from './host/avatar.js'
 import { POST_ONLY } from './host/post-only.js'
 import { createBackupScheduler } from './host/backup-schedule.js'
-import { installPersonaHoist } from './integration/persona-hoist.js'
 
 export const name = 'aurabot'
 // tools：B17 起面板要能只读探测「根作用域里有哪些可限制的全局工具」。cordis 的 ctx 对未声明的
@@ -272,10 +270,8 @@ export function apply(ctx) {
     legacyPlatform: LEGACY_PLATFORM, use,
   })
 
-  const purge = createPurgeScope({ log: logger.child('purge') })
   hub = createHub({
     mind,
-    purge,
     trashDir,
     localApi: local,
     dsh: ctx,
@@ -326,31 +322,6 @@ export function apply(ctx) {
       journal: (row) => mods?.emit('chat/log', row),
     },
   })
-
-  // 宿主维护插件（dsh-purge 等）会往所有会话里追加提示词。QQ 会话用完整的大肥鱼人设：
-  // 身份锁定在 persona 变量里（人格卡尾部），这里只补执行约束；做事方式照维护段的约束，
-  // 身份/称呼/语气仍以人设为唯一来源。
-  ctx.effect(() => {
-    const off = purge.installPromptGuard(ctx, {
-      enabled: () => getConfig().purge?.identityLock !== false,
-      isAurabotAgent: (agent) => {
-        try { return Boolean(hub?.chatOfSession?.(agent?.session?.id)) } catch { return false }
-      },
-    })
-    return () => { try { if (typeof off === 'function') off() } catch { /* ignore */ } }
-  }, 'aurabot: 宿主维护插件提示词边界')
-
-  // 宿主维护插件会把注入排到最前面；在模型请求出口把人设块搬回最前。
-  ctx.effect(() => {
-    const off = installPersonaHoist(ctx, {
-      llm: ctx.llm,
-      log,
-      isAurabotRequest: (options) => {
-        try { return Boolean(options?.sessionId && hub?.chatOfSession?.(options.sessionId)) } catch { return false }
-      },
-    })
-    return () => { try { if (typeof off === 'function') off() } catch { /* ignore */ } }
-  }, 'aurabot: 人设前置')
 
   // ---------- 面板接口的小工具 ----------
   const { send, readBody, readRaw, query, answer, panelBlocked, adminHostBlocked, csrfBlocked } = createHttpKit({
@@ -562,7 +533,7 @@ export function apply(ctx) {
     route, http: { send, readBody, readRaw, query },
     getConfig, setConfig, getMind: () => mind, getBackupJob: () => backupJob, setBackupJob: (next) => { backupJob = next },
     getPushJob: backupScheduler.getPushJob, nextPushAt: backupScheduler.nextAt, doPush: backupScheduler.doPush, cancelPush: backupScheduler.cancelPush,
-    hub, ctx, onebot, qq, channels, mods, bridge, local, knowledge, log, logger, purge,
+    hub, ctx, onebot, qq, channels, mods, bridge, local, knowledge, log, logger,
     overview, usageReport, applyPanelSave, mergeFromPanel, clearReasoningCache, clearVisionCache,
     startWatchdog: () => setTimeout(safe(watchdog, '看门狗'), 100),
     commandList, root: ROOT, version: VERSION, changelogSection, moveWorkspace, workspaceDirOf,
