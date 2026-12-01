@@ -179,14 +179,14 @@ export function createHttpKit({ getConfig, log, prefix: PREFIX }) {
    *    ④ 两者都没有 = 非浏览器客户端（curl / 脚本）——不是 CSRF 载体，放行，
    *       它们的防线是各自的鉴权（管理面 = 本机闸，/open/* = Bearer 密钥）。 */
   const csrfBlocked = (req, res) => {
-    const method = String(req.method || 'GET').toUpperCase()
-    if (method === 'GET' || method === 'HEAD' || method === 'OPTIONS') return false
     const site = String(req.headers?.['sec-fetch-site'] || '').trim().toLowerCase()
     if (site && !['same-origin', 'same-site', 'none'].includes(site)) {
       log.warn(`CSRF 拒绝（Sec-Fetch-Site=${site}）：${req.method} ${req.url}`)
       send(res, 403, { ok: false, message: '跨站请求被拒绝（Sec-Fetch-Site 不符）' })
       return true
     }
+    const method = String(req.method || 'GET').toUpperCase()
+    if (method === 'GET' || method === 'HEAD' || method === 'OPTIONS') return false
     const origin = String(req.headers?.origin || '').trim()
     if (origin) {
       let host = ''

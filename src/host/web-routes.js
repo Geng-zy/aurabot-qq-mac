@@ -5,9 +5,35 @@ import { createHttpKit } from './http.js'
 import { registerAllRoutes } from './routes.js'
 import { POST_ONLY } from './post-only.js'
 
-const WRITE_LIKE_PATH = /(?:^|\/)(?:save|delete|reset|restore|remove|create|reload|install|upload|push|config|revoke|share|change|feed|wake|sleepnow|sleep|close|drop|edit|use|pin|infer|confirm|act|test-send|move|trust|setup|sync|reconnect|tidy|organize|forget|boost|private|scope|note)(?:\/|$)/
+const WRITE_LIKE_PATH = /(?:^|\/)(?:save|delete|delete-batch|reset|restore|remove|create|reload|install|upload|push|config|revoke|share|change|feed|wake|sleepnow|sleep|close|drop|edit|use|pin|infer|confirm|act|test-send|move|trust|setup|sync|reconnect|tidy|organize|forget|boost|private|scope|note)(?:\/|$)/
+const MODULE_POST_ONLY = new Set([
+  '/image/open-folder',
+  '/image/appearance/primary',
+  '/image/appearance/description',
+  '/image/appearance/describe',
+  '/image/codex/login',
+  '/image/codex/logout',
+  '/image/codex/complete',
+  '/image/codex/cancel',
+  '/sticker/primary',
+  '/sticker/caption-all',
+  '/sticker/caption-stop',
+  '/song/voice/profile',
+  '/voice/asr-prepare',
+  '/voice/breeze-claim',
+])
 
 /** @typedef {Record<string, unknown>} DynamicRecord */
+
+/** @param {string} method */
+const isWriteMethod = (method) => ['POST', 'PUT', 'PATCH', 'DELETE'].includes(String(method || 'GET').toUpperCase())
+
+/** @param {DynamicRecord & { setHeader?: (k: string, v: string) => void }} res @param {(r: unknown, code: number, body: unknown) => void} send */
+function rejectGetOnly(res, send) {
+  try { res.setHeader?.('Allow', 'POST') } catch {}
+  send(res, 405, { ok: false, message: '这个接口只能用 POST' })
+  return undefined
+}
 
 /**
  * 装配 HTTP 面板套件并按宿主环境挂载精确路由与 `/aurabot/api` 模块前缀路由。
@@ -43,11 +69,7 @@ export function createWebMount({ ctx, prefix, getConfig, log, getMods, getRouteD
         if (panelBlocked(req, res)) return undefined
         if (!opts.skipHostCheck && adminHostBlocked(req, res)) return undefined
         if (csrfBlocked(req, res)) return undefined
-        if ((WRITE_LIKE_PATH.test(path) || POST_ONLY.has(path)) && !['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method)) {
-          try { res.setHeader?.('Allow', 'POST') } catch {}
-          send(res, 405, { ok: false, message: '这个接口只能用 POST' })
-          return undefined
-        }
+        if ((WRITE_LIKE_PATH.test(path) || POST_ONLY.has(path)) && !isWriteMethod(req.method)) return rejectGetOnly(res, send)
         return handler(req, res)
       }),
     }), `aurabot: 路由 ${path}`)
@@ -55,12 +77,16 @@ export function createWebMount({ ctx, prefix, getConfig, log, getMods, getRouteD
     effectFn(() => webServer.register({
       kind: 'prefix',
       path: prefix,
-      handler: (/** @type {DynamicRecord & { url?: string }} */ req, /** @type {DynamicRecord} */ res) => answer(res, () => {
+      handler: (/** @type {DynamicRecord & { url?: string, method?: string }} */ req, /** @type {DynamicRecord & { setHeader?: (k: string, v: string) => void }} */ res) => answer(res, () => {
         let path = ''
         try { path = new URL(String(req.url || ''), 'http://x').pathname } catch {}
         if (csrfBlocked(req, res)) return undefined
         if (adminHostBlocked(req, res)) return undefined
         if (panelBlocked(req, res, true)) return undefined
+        const subPath = path.startsWith(prefix) ? path.slice(prefix.length) : path
+        if ((WRITE_LIKE_PATH.test(subPath) || MODULE_POST_ONLY.has(subPath)) && !isWriteMethod(req.method || 'GET')) {
+          return rejectGetOnly(res, send)
+        }
         return getMods().handle(path, req, res)
       }),
     }), 'aurabot: 模块接口')

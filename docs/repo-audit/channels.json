@@ -389,20 +389,20 @@
     "area": "channels/qq",
     "owner": "qq-qzone",
     "verdict": "keep",
-    "evidence": "Phase 1-C1 从 src/channels/qq/qzone-web.js 拆出的纯解析与响应映射模块（cookieJar/bknFromJar/jsonFromBody/parseJsLiteral/mapMsgList/mapDetail/mapFeeds），0 副作用，被 qzone-session.js、qzone-web.js 与 test/p0-edge-fixes.test.js 覆盖。"
+    "evidence": "479 行、0 个内部依赖（// @ts-check）；从 qzone-web.js 拆出的纯解析与响应映射模块（cookieJar/bknFromJar/jsonFromBody/parseJsLiteral 递归下降解析及 mapMsgList/mapDetail/mapFeeds），无外部依赖且 JSDoc 类型契约集中于此文件，保留单文件内聚，被 qzone-session.js、qzone-web.js 与 test/p0-edge-fixes.test.js 覆盖。"
   },
   {
     "path": "src/channels/qq/qzone-session.js",
     "area": "channels/qq",
     "owner": "qq-qzone",
     "verdict": "keep",
-    "evidence": "Phase 1-C1 从 src/channels/qq/qzone-web.js 拆出的凭据缓存与实例级限速传输模块（createQzoneSession/createQzoneRateLimiter），消除模块全局 networkTail 状态耦合，被 qzone-web.js 引用与 test/qzone-web.test.js 覆盖。"
+    "evidence": "179 行、1 个内部依赖（// @ts-check）；从 qzone-web.js 拆出的凭据缓存与实例级限速传输模块（createQzoneSession/createQzoneRateLimiter，使用 AbortSignal.timeout），消除模块全局 networkTail 状态耦合，被 qzone-web.js 引用与 test/qzone-web.test.js 覆盖。"
   },
   {
     "path": "src/channels/qq/qzone-ops.js",
     "area": "channels/qq",
     "owner": "qq-qzone",
     "verdict": "keep",
-    "evidence": "Phase 1-C1 从 src/channels/qq/qzone-web.js 拆出的 8 个 QZone Web CGI 请求构造模块（createQzoneOps），依赖 qzone-parse.js 与 qzone-session.js，被 qzone-web.js 装配并用 test/qzone-web.test.js 覆盖。"
+    "evidence": "325 行、1 个内部依赖（// @ts-check）；从 qzone-web.js 拆出的 8 个 QZone Web CGI 端点请求构造模块（createQzoneOps，复用 postFormJson 统一表单提交），仅包含同构端点映射，被 qzone-web.js 装配并用 test/qzone-web.test.js 覆盖。"
   }
 ]

@@ -4,7 +4,7 @@
     "area": "host",
     "owner": "host",
     "verdict": "keep",
-    "evidence": "Phase 1-C1 从 570 行精简至 < 250 行（Cordis 插件组合根）：拆出 host/config-reactions.js、host/channel-wiring.js、host/web-routes.js、host/safety-lifecycle.js 并启用 @ts-check 严格类型检查，保留 desktop/web/headless 三档 profile 兼容与 /aurabot/api/* 路由契约，由 test/profile-compat.test.js 与 test/host-routes.test.js 覆盖。"
+    "evidence": "240 行、36 个内部依赖（原 570 行降至 240 行；启用 // @ts-check）；Cordis 插件组合根，拆出 host/config-reactions.js、host/channel-wiring.js、host/web-routes.js、host/safety-lifecycle.js，保留 desktop/web/headless 三档 profile 兼容与 /aurabot/api/* 路由契约，由 test/profile-compat.test.js 与 test/host-routes.test.js 覆盖。"
   },
   {
     "path": "src/host/http.js",
@@ -130,7 +130,7 @@
     "area": "chat",
     "owner": "chat",
     "verdict": "keep",
-    "evidence": "Phase 1-C1 从 1049 行精简至 < 350 行（组合根与对外表面）：将运行时状态与确定性 dispose 迁至 hub-runtime.js、媒体感知迁至 hub-media.js、出站投递迁至 hub-delivery.js、会话入队迁至 hub-push.js、外部管理员消息摄入迁至 owner-intake.js，并启用 @ts-check 严格类型检查；test/hub-lifecycle.test.js 与 test/e2e.test.js 完整覆盖。"
+    "evidence": "348 行、51 个内部依赖（原 1049 行降至 348 行；启用 // @ts-check）；仅作为消息中枢组合根与对外导出表面，已拆出 hub-runtime.js、hub-media.js、hub-delivery.js、hub-push.js 与 owner-intake.js，继续拆只会得到中转文件；由 test/hub-lifecycle.test.js 与 test/e2e.test.js 覆盖。"
   },
   {
     "path": "src/chat/privacy-cleaning.js",
@@ -284,7 +284,7 @@
     "area": "chat",
     "owner": "chat-turn",
     "verdict": "keep",
-    "evidence": "Phase 1-C1 并入原先留在 hub.js 内的 systemFailed 与 recoverSystemTurn 并启用 @ts-check 严格类型检查；唯一 importer src/chat/hub.js，由 test/system-turn-recovery.test.js 与 test/system-session-backoff.test.js 覆盖。"
+    "evidence": "205 行、0 个内部依赖（// @ts-check）；并入原先留在 hub.js 内的 systemFailed 与 recoverSystemTurn，唯一 importer src/chat/hub.js，由 test/system-turn-recovery.test.js 与 test/system-session-backoff.test.js 覆盖。"
   },
   {
     "path": "src/chat/send-file.js",
@@ -515,62 +515,62 @@
     "area": "chat",
     "owner": "chat-hub",
     "verdict": "keep",
-    "evidence": "Phase 1-C1 从 src/chat/hub.js 拆出的运行时状态、串行队列、统计、capture/simulateTurn 与确定性 dispose 控制器，启用 @ts-check 严格类型检查，由 hub.js 装配并经 test/hub-lifecycle.test.js 与 test/e2e.test.js 覆盖。"
+    "evidence": "511 行、5 个内部依赖（// @ts-check）；从 src/chat/hub.js 拆出的统一运行时状态映射表与确定性 dispose 生命周期控制器（确保定时器/队列/挂载按固定顺序原子释放且暴露 capture/simulateTurn/membersOf/groupName），合在一处保证释放顺序不漏 Map/Set，由 test/hub-lifecycle.test.js 与 test/e2e.test.js 覆盖。"
   },
   {
     "path": "src/chat/hub-media.js",
     "area": "chat",
     "owner": "chat-ingest",
     "verdict": "keep",
-    "evidence": "Phase 1-C1 从 src/chat/hub.js 拆出的媒体感知与输入预备管线（引用解析、转写、图片准入、输入状态、历史补全、视觉路由），启用 @ts-check 严格类型检查，由 hub.js 装配并经 test/e2e.test.js 覆盖。"
+    "evidence": "147 行、16 个内部依赖（// @ts-check）；从 src/chat/hub.js 拆出的媒体感知与输入预备管线（引用解析、转写、图片准入、输入状态、历史补全、视觉路由），由 hub.js 装配并经 test/e2e.test.js 覆盖。"
   },
   {
     "path": "src/chat/hub-delivery.js",
     "area": "chat",
     "owner": "chat-output",
     "verdict": "keep",
-    "evidence": "Phase 1-C1 从 src/chat/hub.js 拆出的出站投递与多气泡回复管线（fileRelay/sendSegments/sendText/sendVoice/sendFile/sendSticker/sendImage/deliverTurn），启用 @ts-check 严格类型检查，由 hub.js 装配并经 test/e2e.test.js 覆盖。"
+    "evidence": "292 行、22 个内部依赖（// @ts-check）；从 src/chat/hub.js 拆出的出站投递与多气泡回复管线（fileRelay/sendSegments/sendText/sendVoice/sendFile/sendSticker/sendImage/deliverTurn），由 hub.js 装配并经 test/e2e.test.js 覆盖。"
   },
   {
     "path": "src/chat/hub-push.js",
     "area": "chat",
     "owner": "chat-turn",
     "verdict": "keep",
-    "evidence": "Phase 1-C1 从 src/chat/hub.js 拆出的 pushToSession 会话入队与轮次调度模块（含提示词钩子、心智前置、工具门禁与 steer/followup 恢复），启用 @ts-check 严格类型检查，由 test/e2e.test.js 与 test/turn-timeout.test.js 覆盖。"
+    "evidence": "245 行、0 个内部依赖（// @ts-check）；从 src/chat/hub.js 拆出的 pushToSession 会话入队与轮次调度模块（含提示词钩子、心智前置、工具门禁与 steer/followup 恢复），由 test/e2e.test.js 与 test/turn-timeout.test.js 覆盖。"
   },
   {
     "path": "src/chat/owner-intake.js",
     "area": "chat",
     "owner": "chat-hub",
     "verdict": "keep",
-    "evidence": "Phase 1-C1 从 src/chat/hub.js 拆出的外部已鉴权管理员消息摄入模块（receiveOwnerMessage），启用 @ts-check 严格类型检查，由 test/module-chat-api.test.js 覆盖。"
+    "evidence": "100 行、1 个内部依赖（// @ts-check）；从 src/chat/hub.js 拆出的外部已鉴权管理员消息摄入模块（receiveOwnerMessage），由 test/module-chat-api.test.js 覆盖。"
   },
   {
     "path": "src/host/config-reactions.js",
     "area": "host",
     "owner": "host-core",
     "verdict": "keep",
-    "evidence": "Phase 1-C1 从 src/host.js 拆出的凭据脱敏登记与配置变更联动模块（registerConfigSecrets/applyConfigTransitions），启用 @ts-check 严格类型检查，由 src/host.js 调用并经 test/e2e.test.js 与 test/profile-compat.test.js 覆盖。"
+    "evidence": "137 行、2 个内部依赖（// @ts-check）；从 src/host.js 拆出的启动恢复与配置变更联动模块（restorePendingOnBoot/registerConfigSecrets/applyConfigTransitions），由 src/host.js 调用并经 test/e2e.test.js 与 test/profile-compat.test.js 覆盖。"
   },
   {
     "path": "src/host/channel-wiring.js",
     "area": "host",
     "owner": "host-core",
     "verdict": "keep",
-    "evidence": "Phase 1-C1 从 src/host.js 拆出的多平台连接管理器装配、入站串行链分发与模型能力缓存模块（createHostChannels），启用 @ts-check 严格类型检查，由 src/host.js 调用并经 test/platform-hub.test.js 与 test/e2e.test.js 覆盖。"
+    "evidence": "188 行、3 个内部依赖（// @ts-check）；从 src/host.js 拆出的多平台连接管理器装配、入站串行链分发、媒体/钩子代理与模型能力缓存模块（createHostChannels/createMediaProxies/createHubHooks），由 test/platform-hub.test.js 与 test/e2e.test.js 覆盖。"
   },
   {
     "path": "src/host/web-routes.js",
     "area": "host",
     "owner": "host-core",
     "verdict": "keep",
-    "evidence": "Phase 1-C1 从 src/host.js 拆出的 Web 面板路由与 desktop/web/headless 按需挂载模块（createWebMount），启用 @ts-check 严格类型检查，由 test/host-routes.test.js、test/profile-compat.test.js 与 test/panel-access-gate.test.js 覆盖。"
+    "evidence": "121 行、3 个内部依赖（// @ts-check）；从 src/host.js 拆出的 Web 面板路由（含 prefix 写方法与 CSRF 防护）与 desktop/web/headless 按需挂载模块（createWebMount），由 test/host-routes.test.js、test/profile-compat.test.js 与 test/csrf-publicbase.test.js 覆盖。"
   },
   {
     "path": "src/host/safety-lifecycle.js",
     "area": "host",
     "owner": "host-core",
     "verdict": "keep",
-    "evidence": "Phase 1-C1 从 src/host.js 拆出的安全守卫、审批/提问上报、看门狗启动与确定性卸载清理模块（createSafetyAndLifecycle），启用 @ts-check 严格类型检查，由 test/hub-lifecycle.test.js 与 test/e2e.test.js 覆盖。"
+    "evidence": "231 行、11 个内部依赖（// @ts-check）；从 src/host.js 拆出的安全守卫、审批/提问上报、看门狗启动与确定性卸载清理模块（createSafetyAndLifecycle），由 test/hub-lifecycle.test.js 与 test/e2e.test.js 覆盖。"
   }
 ]

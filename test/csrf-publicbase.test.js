@@ -173,4 +173,15 @@ test('模块 prefix 路由也过 CSRF（复审 2·P1-2 回归）', async () => {
   }, '127.0.0.1')
   assert.equal(r.status, 403, '模块 prefix 路由的跨站 POST 必须被 CSRF 拦下（先于路由匹配）')
   assert.match(String(r.raw() || ''), /跨站/, '拒绝理由是 CSRF')
+
+  const crossGet = await fake.call('/diary/run', null, {
+    host: '127.0.0.1:5099',
+    'sec-fetch-site': 'cross-site',
+  }, '127.0.0.1')
+  assert.equal(crossGet.status, 403, '模块 prefix 路由的 cross-site GET 也必须被 CSRF 拦下')
+
+  const badGet = await fake.call('/image/open-folder', null, {
+    host: '127.0.0.1:5099',
+  }, '127.0.0.1')
+  assert.equal(badGet.status, 405, '写操作性质的模块路由 GET 请求必须返回 405')
 })

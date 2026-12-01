@@ -152,8 +152,6 @@ export function createQzoneSession({
   async function requestText(url, { method = 'GET', body, referer, headers = {} } = {}) {
     const cred = await credential()
     return rateLimiter.schedule(async () => {
-      const controller = new AbortController()
-      const timer = setTimeout(() => controller.abort(), timeoutMs)
       try {
         const response = await fetchImpl(url, {
           method,
@@ -164,17 +162,15 @@ export function createQzoneSession({
             ...headers,
           },
           body,
-          signal: controller.signal,
+          signal: AbortSignal.timeout(timeoutMs),
         })
         const text = await response.text()
         if (response.status === 401 || response.status === 403) invalidate()
         if (!response.ok) throw new Error(`QZone HTTP ${response.status}: ${text.slice(0, 200)}`)
         return text
       } catch (err) {
-        if (err instanceof Error && err.name === 'AbortError') throw new Error('QZone 请求超时')
+        if (err instanceof Error && (err.name === 'TimeoutError' || err.name === 'AbortError')) throw new Error('QZone 请求超时')
         throw err
-      } finally {
-        clearTimeout(timer)
       }
     })
   }
