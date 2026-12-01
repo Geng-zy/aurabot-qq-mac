@@ -10,12 +10,13 @@ import { createMindAdapter } from '../mind-adapter/index.js'
  * @param {() => object} d.getConfig
  * @param {object} d.log 已带 'mind' 前缀的日志
  * @param {string} d.trashDir 丢弃物的去处（测试里指向临时目录）
- * @param {(spec: object) => Promise<string>} d.askModel
+ * @param {(dsh: object, spec: { system: string, text: string }) => Promise<string>} d.askModel
  * @param {object} d.ctx DSH 上下文
  * @param {() => object|null} d.getHub 聊天中枢（可能还没起来）
  * @param {() => string} d.ownerCall 当着她面怎么称呼管理员
  * @param {Function} d.backgroundText 后台发消息
- * @param {Function} d.readPersona / d.savePersona 人格卡
+ * @param {Function} d.readPersona 人格卡
+ * @param {Function} d.savePersona 人格卡
  * @param {string} d.legacyPlatform 老平台名（群名只在 QQ 上有）
  * @param {(id: string) => object|null} d.use 取正在跑的模块
  * @returns {object|null} 心智核心实例；起不来就 null，聊天照常

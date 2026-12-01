@@ -3,8 +3,8 @@
     "path": "src/host.js",
     "area": "host",
     "owner": "host",
-    "verdict": "split",
-    "evidence": "666 → **588** 行（2026-11-30 R3 第十四刀：审批/提问上报的文案与入口拆到 host/notice-compose.js 与 host/notice-handlers.js）。剩余：组合根本体（依赖装配、平台连接、模块加载、启动与看门狗、面板接口递依赖）。仍记 split；剩余部分本质是「把 40 个依赖连起来」，继续拆只会得到互相转发的中转文件。"
+    "verdict": "keep",
+    "evidence": "Phase 1-C1 从 570 行精简至 < 250 行（Cordis 插件组合根）：拆出 host/config-reactions.js、host/channel-wiring.js、host/web-routes.js、host/safety-lifecycle.js 并启用 @ts-check 严格类型检查，保留 desktop/web/headless 三档 profile 兼容与 /aurabot/api/* 路由契约，由 test/profile-compat.test.js 与 test/host-routes.test.js 覆盖。"
   },
   {
     "path": "src/host/http.js",
@@ -544,5 +544,33 @@
     "owner": "chat-hub",
     "verdict": "keep",
     "evidence": "Phase 1-C1 从 src/chat/hub.js 拆出的外部已鉴权管理员消息摄入模块（receiveOwnerMessage），启用 @ts-check 严格类型检查，由 test/module-chat-api.test.js 覆盖。"
+  },
+  {
+    "path": "src/host/config-reactions.js",
+    "area": "host",
+    "owner": "host-core",
+    "verdict": "keep",
+    "evidence": "Phase 1-C1 从 src/host.js 拆出的凭据脱敏登记与配置变更联动模块（registerConfigSecrets/applyConfigTransitions），启用 @ts-check 严格类型检查，由 src/host.js 调用并经 test/e2e.test.js 与 test/profile-compat.test.js 覆盖。"
+  },
+  {
+    "path": "src/host/channel-wiring.js",
+    "area": "host",
+    "owner": "host-core",
+    "verdict": "keep",
+    "evidence": "Phase 1-C1 从 src/host.js 拆出的多平台连接管理器装配、入站串行链分发与模型能力缓存模块（createHostChannels），启用 @ts-check 严格类型检查，由 src/host.js 调用并经 test/platform-hub.test.js 与 test/e2e.test.js 覆盖。"
+  },
+  {
+    "path": "src/host/web-routes.js",
+    "area": "host",
+    "owner": "host-core",
+    "verdict": "keep",
+    "evidence": "Phase 1-C1 从 src/host.js 拆出的 Web 面板路由与 desktop/web/headless 按需挂载模块（createWebMount），启用 @ts-check 严格类型检查，由 test/host-routes.test.js、test/profile-compat.test.js 与 test/panel-access-gate.test.js 覆盖。"
+  },
+  {
+    "path": "src/host/safety-lifecycle.js",
+    "area": "host",
+    "owner": "host-core",
+    "verdict": "keep",
+    "evidence": "Phase 1-C1 从 src/host.js 拆出的安全守卫、审批/提问上报、看门狗启动与确定性卸载清理模块（createSafetyAndLifecycle），启用 @ts-check 严格类型检查，由 test/hub-lifecycle.test.js 与 test/e2e.test.js 覆盖。"
   }
 ]
