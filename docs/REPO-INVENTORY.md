@@ -4,11 +4,11 @@
 事实（行数、依赖、被依赖、测试引用）来自 `git ls-files` + 源码解析；结论来自 `docs/repo-audit/*.json`。
 口径见 [REFACTOR-PLAN.md](REFACTOR-PLAN.md)；宿主兼容判定见 [HOST-COMPAT.md](HOST-COMPAT.md)。
 
-纳入清单的文件：**1029**（受版本控制 + 未提交的新文件）；其中自有代码（src / client 片段 / 脚本）**495**。
+纳入清单的文件：**1030**（受版本控制 + 未提交的新文件）；其中自有代码（src / client 片段 / 脚本）**495**。
 
 | 结论 | 文件数 |
 |---|---|
-| 保留 | 727 |
+| 保留 | 728 |
 | 待审 | 214 |
 | 保留·补文档 | 40 |
 | 保留·生成物 | 39 |
@@ -22,6 +22,7 @@
 | `.github/workflows/pr-check.yml` | ci | .github | — | 0 | 0 | 保留 | ci | 59 行；job test 跑 ubuntu-latest + macos-latest 矩阵、node-version 24、timeout 30min；步骤为 清单闸门(node scripts/repo-inventory.mjs --write) → npm install --ignore-scripts → npm run check → npm run lint → client 构建漂移检查 → npm pack → tar 三条路径校验 → npm test；触发分支为 main 与 v* tag（历史分支 beta/v1.5.10 已移除）；2026-11-26 的 run 45678450101 双平台 success |
 | `.gitignore` | config | root | — | 0 | 0 | 保留 | repo | 随发布更新（行数见清单「行」列）：node_modules/、*.log、*.tmp-*、__pycache__/、*.pyc、.DS_Store、**/.DS_Store；不忽略 `*.tgz`，而 CI 与自己发布都会在仓库根跑 `npm pack`（pr-check.yml 的 Pack artifact 步骤），产物会以未跟踪文件出现 |
 | `.oxlintrc.json` | config | root | — | 0 | 0 | 保留 | tooling-lint | 15 行；rules 只有 no-undef:error 与 no-unused-vars:warn；ignorePatterns 忽略 client/client.template.js 与 client/parts/**，被忽略的是源片段、被 lint 的反而是生成物 client/client.js；本次 `./node_modules/.bin/oxlint src client` 实测 282 个文件、165 warning / 0 error；scripts/ 与 test/ 不在 `npm run lint` 的目录参数里 |
+| `AGENTS.md` | config | root | — | 0 | 0 | 保留 | repo | 48 行；Agent 自动路由表、现代代码/UI 基线与项目硬约束；不进 package.json files[] 发布白名单，由 test/repo-inventory.test.js 校验归属 |
 | `assets/dafeiyu.jpg` | asset | assets | — | 0 | 0 | 保留 | asset | 位图 315748 字节；署名与许可写在 THIRD-PARTY-NOTICES.md（上游原图、CC BY-NC-SA 4.0）；src/features/avatar-routes.js:16 在用户未上传头像时读它作为 /avatar 回退 |
 | `assets/panel-sea.jpg` | asset | assets | — | 0 | 0 | 保留 | asset | 位图 148399 字节；被 src/features/avatar-routes.js:20 读作面板背景（`join(root, 'assets', 'panel-sea.jpg')`，路由 /panel/sea），属运行时资产 |
 | `assets/platform-architecture.svg` | asset | assets | 43 | 0 | 0 | 保留 | asset | 43 行 SVG / 4381 字节；README.md:21 与 README_EN.md:21 用作「平台架构」示意图 |

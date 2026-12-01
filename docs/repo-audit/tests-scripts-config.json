@@ -250,5 +250,12 @@
     "owner": "vendor-model",
     "verdict": "vendor",
     "evidence": "压缩 ES module 77024 字节（bundle 内 `versions.web = '1.31.1'`）；src/mind-adapter/local-embedding-worker.js:78 用 `await import(pathToFileURL(...))` 加载；不在语法/lint 范围内（scripts/check-syntax.mjs 的 SKIP 含 models）"
+  },
+  {
+    "path": "AGENTS.md",
+    "area": "root",
+    "owner": "repo",
+    "verdict": "keep",
+    "evidence": "48 行；Agent 自动路由表、现代代码/UI 基线与项目硬约束；不进 package.json files[] 发布白名单，由 test/repo-inventory.test.js 校验归属"
   }
 ]
