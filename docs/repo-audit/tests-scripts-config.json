@@ -11,28 +11,28 @@
     "area": "tooling",
     "owner": "tooling-check",
     "verdict": "keep",
-    "evidence": "40 行；package.json 的 scripts.check 调用；.github/workflows/pr-check.yml 的 `npm run check` 步骤执行；遍历 src/scripts/client/test 四目录逐个 spawnSync `node --check`（L9 TARGETS、L29），本次实测输出 `✓ 558 个文件语法检查通过`（当时由 555 个受控 .js/.mjs 与 3 个未跟踪文件组成）；test/ 下 0 个测试文件引用 check-syntax；与 `npm test` 分工：只查语法不执行用例"
+    "evidence": "40 行；package.json 的 scripts.check 调用；.github/workflows/pr-check.yml 的 `npm run check` 步骤执行；遍历 src/scripts/client/test 四目录逐个 spawnSync `node --check`（L9 TARGETS、L29），本次实测输出 `✓ 558 个文件语法检查通过`（当时由 555 个受控 .js/.mjs 与 3 个未跟踪文件组成）；test/ 下 0 个测试文件引用 check-syntax；与 `npm test` 分工：只查语法不执行用例。T5（2026-12-01）补 test/scripts-smoke.test.js 2 条：整仓通过并报出文件数；坏文件退出 1 并指出路径。**测试顺带发现并修掉一个真 bug**：原实现 `try { entries = walk(...) }` 抓不到生成器惰性抛出的 ENOENT，缺目录（安装包里没有 test/、临时树里没有 client/）时会拿堆栈当结论；改为先 existsSync 再遍历。"
   },
   {
     "path": "scripts/replay-mind.js",
     "area": "tooling",
     "owner": "tooling-replay",
     "verdict": "keepDoc",
-    "evidence": "24 行；package.json 的 scripts.mind:replay + files[] 白名单；import src/mind/replay.js 的 replayMind/exampleMindReplay（L3）与 ./mind-replay-report.js 的 renderMindReplay（L4）；0 个测试覆盖（test/ 下 grep replay-mind 无命中），文档只有 --help 文本与 src/mind/README.md:58-59；建议补 `--help` 与空输入的 smoke test；与 replay-privacy.js 职责不重叠（前者回放心智曲线并出 HTML，后者只统计隐私泄漏）"
+    "evidence": "24 行；package.json 的 scripts.mind:replay + files[] 白名单；import src/mind/replay.js 的 replayMind/exampleMindReplay（L3）与 ./mind-replay-report.js 的 renderMindReplay（L4）；0 个测试覆盖（test/ 下 grep replay-mind 无命中），文档只有 --help 文本与 src/mind/README.md:58-59；建议补 `--help` 与空输入的 smoke test；与 replay-privacy.js 职责不重叠（前者回放心智曲线并出 HTML，后者只统计隐私泄漏）。T5 补 3 条：--help 用法、默认样例产出可解析报告（天数/检查点/每日字段）、--input/--html/--cost-per-million 全链路与负数单价拒绝。"
   },
   {
     "path": "scripts/replay-privacy.js",
     "area": "tooling",
     "owner": "tooling-replay",
     "verdict": "keepDoc",
-    "evidence": "63 行；package.json 的 scripts.mind:privacy + files[]；import src/mind/index.js 的 createMind（L3），在内联 12 条合成样例（L10 起）上跑 encodeWindow/recallMore 统计泄漏；0 个测试覆盖（test/ 下 grep replay-privacy 无命中）；同类隐私契约由 test/mind-design.test.js 的 6 个分享/私密用例覆盖，脚本只做人工统计；建议补 --input 分支 smoke 断言；与 replay-mind.js 不重叠（只统计分享/泄漏，不产报告）"
+    "evidence": "63 行；package.json 的 scripts.mind:privacy + files[]；import src/mind/index.js 的 createMind（L3），在内联 12 条合成样例（L10 起）上跑 encodeWindow/recallMore 统计泄漏；0 个测试覆盖（test/ 下 grep replay-privacy 无命中）；同类隐私契约由 test/mind-design.test.js 的 6 个分享/私密用例覆盖，脚本只做人工统计；建议补 --input 分支 smoke 断言；与 replay-mind.js 不重叠（只统计分享/泄漏，不产报告）。T5 补 3 条：默认合成样例的泄漏**恰好只有一条**（「毫无可观察线索的暗语」，已知限制，钉住防止恶化）、--owner-only 时普通话题也不再分享、输入不是数组时明确报错。"
   },
   {
     "path": "scripts/mind-replay-report.js",
     "area": "tooling",
     "owner": "tooling-replay",
     "verdict": "keepDoc",
-    "evidence": "54 行；全仓唯一 importer 是 scripts/replay-mind.js:4（`import { renderMindReplay }`），自身 import src/mind/personality/traits.js 的 TRAIT 表（L1）；package.json files[] 收录但无独立 script 入口；0 个测试覆盖（test/ 下 grep renderMindReplay 无命中）；纯 SVG/HTML 渲染，建议随 replay-mind 补一条快照断言；与 replay-mind.js 不重叠（只负责渲染，不做回放）"
+    "evidence": "54 行；全仓唯一 importer 是 scripts/replay-mind.js:4（`import { renderMindReplay }`），自身 import src/mind/personality/traits.js 的 TRAIT 表（L1）；package.json files[] 收录但无独立 script 入口；0 个测试覆盖（test/ 下 grep renderMindReplay 无命中）；纯 SVG/HTML 渲染，建议随 replay-mind 补一条快照断言；与 replay-mind.js 不重叠（只负责渲染，不做回放）。T5 补 2 条：报告渲染与 **<> 转义**（防注入）、无单价时不画费用段且单日数据不炸。变异验证 5/5 被杀。"
   },
   {
     "path": "scripts/repo-inventory.mjs",

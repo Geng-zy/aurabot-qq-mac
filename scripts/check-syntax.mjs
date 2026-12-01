@@ -1,6 +1,6 @@
 // 全仓语法检查：node --check 每个 .js / .mjs 源文件。
 // 用法：node scripts/check-syntax.mjs
-import { readdirSync, statSync } from 'node:fs'
+import { existsSync, readdirSync, statSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
@@ -22,9 +22,10 @@ function* walk(dir) {
 let failed = 0
 let checked = 0
 for (const folder of TARGETS) {
-  let entries
-  try { entries = walk(join(ROOT, folder)) } catch { continue }
-  for (const file of entries) {
+  // 目录可能不存在（安装包里没有 test/、临时树里没有 client/）：walk 是生成器，
+  // 用 try/catch 包住「创建」是抓不到错误的 —— 得在遍历时才兜，否则会拿一个 ENOENT 堆栈当结论。
+  if (!existsSync(join(ROOT, folder))) continue
+  for (const file of walk(join(ROOT, folder))) {
     checked += 1
     const result = spawnSync(process.execPath, ['--check', file], { encoding: 'utf8' })
     if (result.status !== 0) {

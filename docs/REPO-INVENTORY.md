@@ -4,11 +4,11 @@
 事实（行数、依赖、被依赖、测试引用）来自 `git ls-files` + 源码解析；结论来自 `docs/repo-audit/*.json`。
 口径见 [REFACTOR-PLAN.md](REFACTOR-PLAN.md)；宿主兼容判定见 [HOST-COMPAT.md](HOST-COMPAT.md)。
 
-纳入清单的文件：**1028**（受版本控制 + 未提交的新文件）；其中自有代码（src / client 片段 / 脚本）**495**。
+纳入清单的文件：**1029**（受版本控制 + 未提交的新文件）；其中自有代码（src / client 片段 / 脚本）**495**。
 
 | 结论 | 文件数 |
 |---|---|
-| 保留 | 726 |
+| 保留 | 727 |
 | 待审 | 214 |
 | 保留·补文档 | 40 |
 | 保留·生成物 | 39 |
@@ -454,11 +454,11 @@
 | `README_EN.md` | config | root | 303 | 0 | 0 | 保留·补文档 | repo | 随发布更新（行数见清单「行」列）：版本 1.6.31（L44、L140）、DSH Desktop 0.2.2-rc.3（L137）与实测一致；L184「558 files syntax-checked」、L185「1572 tests passing」、L186「oxlint: 0 error / 165 warning」与本次实测一致，HEAD 版本仍是 1560/393（`git show HEAD:README_EN.md` 的 L12/L170/L171）；L54 同样指向未入库的 docs/HOST-COMPAT.md |
 | `README.md` | config | root | 336 | 0 | 0 | 保留·补文档 | repo | 随发布更新（行数见清单「行」列）：审计期间仍在被并发编辑）；版本 1.6.31（L46、L142）与实测 v1.6.31 一致；DSH Desktop 0.2.2-rc.3（L139）与实测宿主一致；L233「558 个文件语法检查通过」、L234「1572 个测试通过」、L235「oxlint 0 error / 165 warning」与本次实测一致，但 HEAD 版本仍是 1560 tests / 393 文件（`git show HEAD:README.md` 的 L12/L217/L218）；L56 链接的 docs/HOST-COMPAT.md 尚未入库（git status ??），提交前该链接 404 |
 | `scripts/build-client.mjs` | script | scripts | — | 0 | 2 | 保留 | tooling-build | 12 行；package.json 的 scripts.build:client 调用（`node scripts/build-client.mjs`）；被 test/client-build.test.js:8 用 execFileSync 执行并复核产物；读 client/client.template.js（L7）与 client/parts/*.js（L8 排序后拼接），写 client/client.js（L12），L11 校验残留 `@include`；职责只有拼装，无重复脚本 |
-| `scripts/check-syntax.mjs` | script | scripts | — | 0 | 0 | 保留 | tooling-check | 40 行；package.json 的 scripts.check 调用；.github/workflows/pr-check.yml 的 `npm run check` 步骤执行；遍历 src/scripts/client/test 四目录逐个 spawnSync `node --check`（L9 TARGETS、L29），本次实测输出 `✓ 558 个文件语法检查通过`（当时由 555 个受控 .js/.mjs 与 3 个未跟踪文件组成）；test/ 下 0 个测试文件引用 check-syntax；与 `npm test` 分工：只查语法不执行用例 |
+| `scripts/check-syntax.mjs` | script | scripts | — | 0 | 1 | 保留 | tooling-check | 40 行；package.json 的 scripts.check 调用；.github/workflows/pr-check.yml 的 `npm run check` 步骤执行；遍历 src/scripts/client/test 四目录逐个 spawnSync `node --check`（L9 TARGETS、L29），本次实测输出 `✓ 558 个文件语法检查通过`（当时由 555 个受控 .js/.mjs 与 3 个未跟踪文件组成）；test/ 下 0 个测试文件引用 check-syntax；与 `npm test` 分工：只查语法不执行用例。T5（2026-12-01）补 test/scripts-smoke.test.js 2 条：整仓通过并报出文件数；坏文件退出 1 并指出路径。**测试顺带发现并修掉一个真 bug**：原实现 `try { entries = walk(...) }` 抓不到生成器惰性抛出的 ENOENT，缺目录（安装包里没有 test/、临时树里没有 client/）时会拿堆栈当结论；改为先 existsSync 再遍历。 |
 | `scripts/lib/release-map.mjs` | script | scripts | — | 2 | 1 | 保留 | tooling-release | 约 25 行：把 `gh api ...releases` 的 `tag_name digest` 文本解析成 Map，并提供登记哈希与远端 digest 的比对（远端为空要明确失败而不是当通过）。抽出来是为了离线单测：真机 2026-11-29 00:21 因为逐个版本打 48 次 API 撞次级限流而整片变红，修复把调用压成 1 次批量拉取，解析逻辑由 test/release-map.test.js 的 3 条用例覆盖。 |
-| `scripts/mind-replay-report.js` | script | scripts | 54 | 1 | 0 | 保留·补文档 | tooling-replay | 54 行；全仓唯一 importer 是 scripts/replay-mind.js:4（`import { renderMindReplay }`），自身 import src/mind/personality/traits.js 的 TRAIT 表（L1）；package.json files[] 收录但无独立 script 入口；0 个测试覆盖（test/ 下 grep renderMindReplay 无命中）；纯 SVG/HTML 渲染，建议随 replay-mind 补一条快照断言；与 replay-mind.js 不重叠（只负责渲染，不做回放） |
-| `scripts/replay-mind.js` | script | scripts | 24 | 0 | 0 | 保留·补文档 | tooling-replay | 24 行；package.json 的 scripts.mind:replay + files[] 白名单；import src/mind/replay.js 的 replayMind/exampleMindReplay（L3）与 ./mind-replay-report.js 的 renderMindReplay（L4）；0 个测试覆盖（test/ 下 grep replay-mind 无命中），文档只有 --help 文本与 src/mind/README.md:58-59；建议补 `--help` 与空输入的 smoke test；与 replay-privacy.js 职责不重叠（前者回放心智曲线并出 HTML，后者只统计隐私泄漏） |
-| `scripts/replay-privacy.js` | script | scripts | 63 | 0 | 0 | 保留·补文档 | tooling-replay | 63 行；package.json 的 scripts.mind:privacy + files[]；import src/mind/index.js 的 createMind（L3），在内联 12 条合成样例（L10 起）上跑 encodeWindow/recallMore 统计泄漏；0 个测试覆盖（test/ 下 grep replay-privacy 无命中）；同类隐私契约由 test/mind-design.test.js 的 6 个分享/私密用例覆盖，脚本只做人工统计；建议补 --input 分支 smoke 断言；与 replay-mind.js 不重叠（只统计分享/泄漏，不产报告） |
+| `scripts/mind-replay-report.js` | script | scripts | 54 | 2 | 1 | 保留·补文档 | tooling-replay | 54 行；全仓唯一 importer 是 scripts/replay-mind.js:4（`import { renderMindReplay }`），自身 import src/mind/personality/traits.js 的 TRAIT 表（L1）；package.json files[] 收录但无独立 script 入口；0 个测试覆盖（test/ 下 grep renderMindReplay 无命中）；纯 SVG/HTML 渲染，建议随 replay-mind 补一条快照断言；与 replay-mind.js 不重叠（只负责渲染，不做回放）。T5 补 2 条：报告渲染与 **<> 转义**（防注入）、无单价时不画费用段且单日数据不炸。变异验证 5/5 被杀。 |
+| `scripts/replay-mind.js` | script | scripts | 24 | 0 | 1 | 保留·补文档 | tooling-replay | 24 行；package.json 的 scripts.mind:replay + files[] 白名单；import src/mind/replay.js 的 replayMind/exampleMindReplay（L3）与 ./mind-replay-report.js 的 renderMindReplay（L4）；0 个测试覆盖（test/ 下 grep replay-mind 无命中），文档只有 --help 文本与 src/mind/README.md:58-59；建议补 `--help` 与空输入的 smoke test；与 replay-privacy.js 职责不重叠（前者回放心智曲线并出 HTML，后者只统计隐私泄漏）。T5 补 3 条：--help 用法、默认样例产出可解析报告（天数/检查点/每日字段）、--input/--html/--cost-per-million 全链路与负数单价拒绝。 |
+| `scripts/replay-privacy.js` | script | scripts | 63 | 0 | 1 | 保留·补文档 | tooling-replay | 63 行；package.json 的 scripts.mind:privacy + files[]；import src/mind/index.js 的 createMind（L3），在内联 12 条合成样例（L10 起）上跑 encodeWindow/recallMore 统计泄漏；0 个测试覆盖（test/ 下 grep replay-privacy 无命中）；同类隐私契约由 test/mind-design.test.js 的 6 个分享/私密用例覆盖，脚本只做人工统计；建议补 --input 分支 smoke 断言；与 replay-mind.js 不重叠（只统计分享/泄漏，不产报告）。T5 补 3 条：默认合成样例的泄漏**恰好只有一条**（「毫无可观察线索的暗语」，已知限制，钉住防止恶化）、--owner-only 时普通话题也不再分享、输入不是数组时明确报错。 |
 | `scripts/repo-inventory.mjs` | script | scripts | — | 2 | 1 | 保留·补文档 | tooling-audit | 随发布更新（行数见清单「行」列）：工作区未提交（git status ?? scripts/repo-inventory.mjs），package.json 无对应 script 入口；只被 docs/REFACTOR-PLAN.md:67、test/repo-inventory.test.js 与本次审计引用；gitFiles() 在 L36 同时读 `git ls-files -z` 与 `--others --exclude-standard`（行数/import/被依赖由此算），模式开关在 L227（--tsv/--md/--write/summary）；建议先入库并加 `npm run inventory`；与 check-syntax/lint 不重叠（只生成清单与合并结论，不改源码） |
 | `scripts/ui-preview.mjs` | script | scripts | — | 0 | 1 | 保留 | client-panel | 面板预览服务：用 client/client.js 的真组件 + 真机快照（docs/ui-baseline/state.live.json、api-fixtures.json）渲染整块工作台，桩掉宿主 primitives 与 /aurabot/api/*，支持 page/state/mode/theme 参数。不连宿主、不连 QQ，供 Playwright 截图与断言。 |
 | `scripts/ui-shot.mjs` | script | scripts | — | 0 | 2 | 保留 | client-panel | UI 截图与断言脚本（.mjs）：拉起 scripts/ui-preview.mjs（随机端口）→ 28 页正常态、5 个代表页 × 加载/错误/空态、深色与窄屏；任一断言失败退出码非 0。产出 docs/ui-baseline/ 下 28 + 15 张截图。 |
@@ -1015,6 +1015,7 @@
 | `test/reply-tool-text.test.js` | test | test | — | 0 | 0 | 保留 | test | 测试文件：验证依据是全量运行（node --test "test/**/*.test.js"）；本行由 scripts/repo-inventory.mjs 自动生成。 |
 | `test/reply.test.js` | test | test | — | 0 | 0 | 保留 | test | 测试文件：验证依据是全量运行（node --test "test/**/*.test.js"）；本行由 scripts/repo-inventory.mjs 自动生成。 |
 | `test/repo-inventory.test.js` | test | test | — | 0 | 0 | 保留 | test | 测试文件：验证依据是全量运行（node --test "test/**/*.test.js"）；本行由 scripts/repo-inventory.mjs 自动生成。 |
+| `test/scripts-smoke.test.js` | test | test | — | 0 | 0 | 保留 | test | 测试文件：验证依据是全量运行（node --test "test/**/*.test.js"）；本行由 scripts/repo-inventory.mjs 自动生成。 |
 | `test/security-channel-conflict.test.js` | test | test | — | 0 | 0 | 保留 | test | 测试文件：验证依据是全量运行（node --test "test/**/*.test.js"）；本行由 scripts/repo-inventory.mjs 自动生成。 |
 | `test/security-panel.test.js` | test | test | — | 0 | 0 | 保留 | test | 测试文件：验证依据是全量运行（node --test "test/**/*.test.js"）；本行由 scripts/repo-inventory.mjs 自动生成。 |
 | `test/security.test.js` | test | test | — | 0 | 0 | 保留 | test | 测试文件：验证依据是全量运行（node --test "test/**/*.test.js"）；本行由 scripts/repo-inventory.mjs 自动生成。 |

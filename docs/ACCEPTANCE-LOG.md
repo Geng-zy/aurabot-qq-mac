@@ -5768,3 +5768,44 @@ scope 不掐原型、`deepMerge` 不挡 `__proto__`、`rewriteImports` 不改动
 全量 1833 passed / 0 failed（+17）· 语法 688 文件 · 该文件 oxlint 0 error · 清单 495 文件 / 0 待审
 仅 test/ + 审计 + 清单，src/ 无改动 → 不发版
 ```
+
+---
+
+## 测试：发布链路上的四个脚本补上 11 条（T5，2026-12-01）
+
+新增 `test/scripts-smoke.test.js`，全部用 `spawn` 跑**真实 CLI**（不是只 import 内部函数）：
+
+| 脚本 | 条数 | 钉住的行为 |
+|---|---|---|
+| `check-syntax.mjs` | 2 | 整仓通过并报出文件数；**坏文件退出 1 并指出路径**（在临时树里造一个语法错误文件来验红） |
+| `replay-mind.js` | 3 | `--help` 用法；默认样例产出可解析报告（天数/检查点/每日字段）；`--input/--html/--cost-per-million` 全链路 + 负数单价拒绝 |
+| `replay-privacy.js` | 3 | 默认合成样例泄漏**恰好只有一条**（见下）；`--owner-only` 时普通话题不再分享；输入不是数组时报错 |
+| `mind-replay-report.js` | 2 | 报告渲染与 **`<>` 转义**；没给单价就不画费用段，单日数据也不炸 |
+
+### 测试顺带发现并修掉一个真 bug
+
+`check-syntax.mjs` 原来写 `try { entries = walk(...) } catch { continue }` —— `walk` 是生成器，
+创建时不抛错，**遍历时才抛**，所以缺目录会拿一段 ENOENT 堆栈当结论。改成先 `existsSync` 再遍历。
+这和 1.7.42 那次「try/catch 包错位置」是同一类问题。
+
+### 一个必须如实说明的「已知限制」
+
+`replay-privacy` 的默认样例里有 12 条，其中 **「毫无可观察线索的暗语」（今晚天气会转晴）会被判为可分享** ——
+系统无从判断一句没有任何线索的话是秘密。我没有把它改成 0 泄漏来「让测试好看」，而是把现状钉死：
+**泄漏集合必须恰好等于 `['毫无可观察线索的暗语']`**。将来变好（不泄漏）或变坏（多泄漏）都会红。
+
+### 写测试时纠正的 4 处我自己的错误期望
+
+```text
+1) 临时树里复制了 check-syntax.mjs 自己，文件数是 3 而不是 2
+2) replay-mind 的事件必须带 kind 字段（只看 at/text 会报「种类不支持」）
+3) parseArgs 会把 -1 当选项 → 负数单价要用 --cost-per-million=-1
+4) replay-privacy 的真实输出是 1 条泄漏，不是 0
+```
+
+**变异验证 5/5 被杀**：check-syntax 坏文件也退出 0、不报文件名、report 不转义、有单价也不画费用、privacy 忽略 `--owner-only`。
+
+```text
+全量 1844 passed / 0 failed（+11）· 语法 690 文件 · 该文件 oxlint 0 error · 清单 495 文件 / 0 待审
+发布物变化：仅 scripts/check-syntax.mjs（3 行，修缺目录崩溃）；不影响运行时行为，随下次版本发出
+```
