@@ -557,11 +557,16 @@ export function GlobalConfirmHost() {
     if (!state) return
     if (dialog && typeof dialog.showModal === 'function' && !dialog.open) {
       try { dialog.showModal() } catch {}
+    } else if (dialog && !dialog.open) {
+      dialog.setAttribute('open', '')
     }
-    firstRef.current?.focus()
+    const targetBtn = firstRef.current?.querySelector('button') as HTMLElement | null
+    ;(targetBtn || firstRef.current)?.focus()
     return () => {
       if (dialog && typeof dialog.close === 'function' && dialog.open) {
         try { dialog.close() } catch {}
+      } else if (dialog) {
+        dialog.removeAttribute('open')
       }
     }
   }, [state])

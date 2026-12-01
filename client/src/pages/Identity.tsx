@@ -5,7 +5,8 @@ import { mindDay, type ToastFn } from '../lib/format'
 import { Btn, Card, Field, Range, Row, Seg } from '../components/Primitives'
 import { Empty, ErrorBlock, Skeleton } from '../components/StateViews'
 import { notify } from '../components/FormKit'
-import { MindVersions, Persona } from '../components/PersonaEditor'
+import { MindVersions } from '../components/MindVersions'
+import { Persona } from '../components/PersonaEditor'
 
 export function MindSelf({ toast }: { toast: ToastFn }) {
   const [d, setD] = useState<any>(null)

@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import { get, post } from '../lib/api'
 import { AB_CONFIRM } from '../lib/confirmBus'
-import { timeAgo, type ToastFn } from '../lib/format'
+import { isEnterSubmit, timeAgo, type ToastFn } from '../lib/format'
 import { navIcon } from '../lib/navData'
 import { Btn, Card, Meter } from '../components/Primitives'
 import { Empty, ErrorBlock, Skeleton } from '../components/StateViews'
@@ -111,7 +111,7 @@ export function MindNow({ toast }: { toast: ToastFn }) {
               placeholder="例如 奶茶"
               value={food}
               onChange={(e) => setFood(e.target.value)}
-              onKeyDown={(e) => { if (e.key === 'Enter' && !(e.nativeEvent as KeyboardEvent | undefined)?.isComposing) void feed() }}
+              onKeyDown={(e) => { if (isEnterSubmit(e)) void feed() }}
             />
             <Btn kind="primary" onClick={feed} disabled={!food.trim()}>投喂</Btn>
           </div>

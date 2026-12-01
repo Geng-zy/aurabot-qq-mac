@@ -21,6 +21,13 @@
     "evidence": "60 行；前端共享 UI 原语与复合组件模块，通过 npm run typecheck 并由 scripts/build-client.mjs 编入 client/client.js，受 test/client-form-kit.test.js 与 test/panel-mind.test.js 覆盖。"
   },
   {
+    "path": "client/src/components/MindVersions.tsx",
+    "area": "client",
+    "owner": "client-components",
+    "verdict": "keep",
+    "evidence": "101 行；从 Identity.tsx / PersonaEditor.tsx 拆出的心智版本对比与清理组件，通过 npm run typecheck 并编入 client/client.js。"
+  },
+  {
     "path": "client/src/components/Navigation.tsx",
     "area": "client",
     "owner": "client-components",
@@ -32,7 +39,7 @@
     "area": "client",
     "owner": "client-components",
     "verdict": "keep",
-    "evidence": "从 client/src/pages/Identity.tsx 拆分出的人格卡编辑器、头像上传与版本对比组件，通过 npm run typecheck 并编入 client/client.js。"
+    "evidence": "305 行；从 client/src/pages/Identity.tsx 拆分出的人格卡编辑器与头像上传组件，通过 npm run typecheck 并编入 client/client.js。"
   },
   {
     "path": "client/src/components/Primitives.tsx",
@@ -193,7 +200,7 @@
     "area": "client",
     "owner": "client-pages",
     "verdict": "keep",
-    "evidence": "625 行；前端功能页 TSX 模块，通过 npm run typecheck 并注册于 client/src/lib/tabContent.ts 后编入 client/client.js，受 test/client-build.test.js 与对应功能测试覆盖。"
+    "evidence": "250 行；前端功能页 TSX 模块（拆分 PersonaEditor 与 MindVersions 后精简），通过 npm run typecheck 并注册于 client/src/lib/tabContent.ts 后编入 client/client.js，受 test/client-build.test.js 与 test/panel-mind.test.js 覆盖。"
   },
   {
     "path": "client/src/pages/ImageGen.tsx",

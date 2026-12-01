@@ -4,11 +4,11 @@
 事实（行数、依赖、被依赖、测试引用）来自 `git ls-files` + 源码解析；结论来自 `docs/repo-audit/*.json`。
 口径见 [REFACTOR-PLAN.md](REFACTOR-PLAN.md)；宿主兼容判定见 [HOST-COMPAT.md](HOST-COMPAT.md)。
 
-纳入清单的文件：**980**（受版本控制 + 未提交的新文件）；其中自有代码（src / client/src / 脚本）**438**。
+纳入清单的文件：**981**（受版本控制 + 未提交的新文件）；其中自有代码（src / client/src / 脚本）**439**。
 
 | 结论 | 文件数 |
 |---|---|
-| 保留 | 680 |
+| 保留 | 681 |
 | 待审 | 214 |
 | 保留·生成物 | 40 |
 | 保留·补文档 | 37 |
@@ -28,20 +28,21 @@
 | `assets/platform-architecture.svg` | asset | assets | 43 | 0 | 0 | 保留 | asset | 43 行 SVG / 4381 字节；README.md:21 与 README_EN.md:21 用作「平台架构」示意图 |
 | `assets/platform-banner.svg` | asset | assets | 57 | 0 | 0 | 保留 | asset | 57 行 SVG / 3770 字节；README.md:3 与 README_EN.md:3 的页首 banner |
 | `CHANGELOG.md` | config | root | 3279 | 0 | 0 | 保留 | repo | 随发布更新（行数见清单「行」列）：顶部 `## 1.6.31`（L5）的修复条目对应工作区未提交的 src/voice/duration.js + src/voice/tts.js + src/chat/voice-file.js；L10「全量 1572 个测试通过（新增 10 个音频时长/空音频用例）」与本次实测 `ℹ tests 1572 / pass 1572` 一致；上一条 1.6.30 记的是 1562（L17） |
-| `client/client.js` | client-build | client | 6411 | 0 | 0 | 保留·生成物 | client-shell | 随发布更新：由 scripts/build-client.mjs 调用 esbuild 将 client/src/index.ts 与 client/src/styles/index.css 编译打包为 DSH window.__ModuleLoader__ 单文件，受 test/client-build.test.js 与 PR Check 校验。 |
+| `client/client.js` | client-build | client | 6436 | 0 | 0 | 保留·生成物 | client-shell | 随发布更新：由 scripts/build-client.mjs 调用 esbuild 将 client/src/index.ts 与 client/src/styles/index.css 编译打包为 DSH window.__ModuleLoader__ 单文件，受 test/client-build.test.js 与 PR Check 校验。 |
 | `client/README.md` | config | client | — | 0 | 0 | 保留 | client | 15 行；说明 parts 拼接构建与唯一 @include 标记，是 scripts/build-client.mjs 与 test/client-build.test.js 的说明文档。 |
-| `client/src/components/FormKit.tsx` | client-src | client | — | 23 | 1 | 保留 | client-components | 153 行；前端共享 UI 原语与复合组件模块，通过 npm run typecheck 并由 scripts/build-client.mjs 编入 client/client.js，受 test/client-form-kit.test.js 与 test/panel-mind.test.js 覆盖。 |
+| `client/src/components/FormKit.tsx` | client-src | client | — | 24 | 1 | 保留 | client-components | 153 行；前端共享 UI 原语与复合组件模块，通过 npm run typecheck 并由 scripts/build-client.mjs 编入 client/client.js，受 test/client-form-kit.test.js 与 test/panel-mind.test.js 覆盖。 |
 | `client/src/components/LogsView.tsx` | client-src | client | — | 2 | 0 | 保留 | client-components | 60 行；前端共享 UI 原语与复合组件模块，通过 npm run typecheck 并由 scripts/build-client.mjs 编入 client/client.js，受 test/client-form-kit.test.js 与 test/panel-mind.test.js 覆盖。 |
+| `client/src/components/MindVersions.tsx` | client-src | client | — | 1 | 0 | 保留 | client-components | 101 行；从 Identity.tsx / PersonaEditor.tsx 拆出的心智版本对比与清理组件，通过 npm run typecheck 并编入 client/client.js。 |
 | `client/src/components/Navigation.tsx` | client-src | client | — | 2 | 0 | 保留 | client-components | 296 行；前端共享 UI 原语与复合组件模块，通过 npm run typecheck 并由 scripts/build-client.mjs 编入 client/client.js，受 test/client-form-kit.test.js 与 test/panel-mind.test.js 覆盖。 |
-| `client/src/components/PersonaEditor.tsx` | client-src | client | — | 1 | 0 | 保留 | client-components | 从 client/src/pages/Identity.tsx 拆分出的人格卡编辑器、头像上传与版本对比组件，通过 npm run typecheck 并编入 client/client.js。 |
-| `client/src/components/Primitives.tsx` | client-src | client | — | 34 | 1 | 保留 | client-components | 618 行；前端共享 UI 原语与复合组件模块，通过 npm run typecheck 并由 scripts/build-client.mjs 编入 client/client.js，受 test/client-form-kit.test.js 与 test/panel-mind.test.js 覆盖。 |
+| `client/src/components/PersonaEditor.tsx` | client-src | client | — | 1 | 0 | 保留 | client-components | 305 行；从 client/src/pages/Identity.tsx 拆分出的人格卡编辑器与头像上传组件，通过 npm run typecheck 并编入 client/client.js。 |
+| `client/src/components/Primitives.tsx` | client-src | client | — | 35 | 1 | 保留 | client-components | 618 行；前端共享 UI 原语与复合组件模块，通过 npm run typecheck 并由 scripts/build-client.mjs 编入 client/client.js，受 test/client-form-kit.test.js 与 test/panel-mind.test.js 覆盖。 |
 | `client/src/components/StateViews.tsx` | client-src | client | — | 24 | 0 | 保留 | client-components | 143 行；前端共享 UI 原语与复合组件模块，通过 npm run typecheck 并由 scripts/build-client.mjs 编入 client/client.js，受 test/client-form-kit.test.js 与 test/panel-mind.test.js 覆盖。 |
 | `client/src/components/WhaleIcon.tsx` | client-src | client | — | 3 | 0 | 保留 | client-components | 13 行；前端共享 UI 原语与复合组件模块，通过 npm run typecheck 并由 scripts/build-client.mjs 编入 client/client.js，受 test/client-form-kit.test.js 与 test/panel-mind.test.js 覆盖。 |
 | `client/src/index.ts` | client-src | client | — | 0 | 0 | 保留 | client-shell | 前端打包总入口：导出 inject/apply/AurabotPage/WhaleIcon 与 __panelTest（供 test/panel-*.test.js 等断言），由 scripts/build-client.mjs 编译进 client/client.js。 |
-| `client/src/lib/api.ts` | client-src | client | — | 33 | 0 | 保留 | client-shell | 34 行；前端基础设施模块，通过 npm run typecheck（strict TSX）并由 scripts/build-client.mjs 编入 client/client.js，受 test/client-page-model.test.js 等测试覆盖。 |
+| `client/src/lib/api.ts` | client-src | client | — | 34 | 0 | 保留 | client-shell | 34 行；前端基础设施模块，通过 npm run typecheck（strict TSX）并由 scripts/build-client.mjs 编入 client/client.js，受 test/client-page-model.test.js 等测试覆盖。 |
 | `client/src/lib/cache.ts` | client-src | client | — | 4 | 0 | 保留 | client-shell | 62 行；前端基础设施模块，通过 npm run typecheck（strict TSX）并由 scripts/build-client.mjs 编入 client/client.js，受 test/client-page-model.test.js 等测试覆盖。 |
-| `client/src/lib/confirmBus.ts` | client-src | client | — | 15 | 0 | 保留 | client-shell | 55 行；前端基础设施模块，通过 npm run typecheck（strict TSX）并由 scripts/build-client.mjs 编入 client/client.js，受 test/client-page-model.test.js 等测试覆盖。 |
-| `client/src/lib/format.ts` | client-src | client | — | 32 | 0 | 保留 | client-shell | 179 行；前端基础设施模块，通过 npm run typecheck（strict TSX）并由 scripts/build-client.mjs 编入 client/client.js，受 test/client-page-model.test.js 等测试覆盖。 |
+| `client/src/lib/confirmBus.ts` | client-src | client | — | 16 | 0 | 保留 | client-shell | 55 行；前端基础设施模块，通过 npm run typecheck（strict TSX）并由 scripts/build-client.mjs 编入 client/client.js，受 test/client-page-model.test.js 等测试覆盖。 |
+| `client/src/lib/format.ts` | client-src | client | — | 33 | 0 | 保留 | client-shell | 179 行；前端基础设施模块，通过 npm run typecheck（strict TSX）并由 scripts/build-client.mjs 编入 client/client.js，受 test/client-page-model.test.js 等测试覆盖。 |
 | `client/src/lib/navData.tsx` | client-src | client | — | 11 | 0 | 保留 | client-shell | 167 行；前端基础设施模块，通过 npm run typecheck（strict TSX）并由 scripts/build-client.mjs 编入 client/client.js，受 test/client-page-model.test.js 等测试覆盖。 |
 | `client/src/lib/pageModel.ts` | client-src | client | — | 2 | 0 | 保留 | client-shell | 53 行；前端基础设施模块，通过 npm run typecheck（strict TSX）并由 scripts/build-client.mjs 编入 client/client.js，受 test/client-page-model.test.js 等测试覆盖。 |
 | `client/src/lib/primitives.ts` | client-src | client | — | 5 | 0 | 保留 | client-shell | 38 行；前端基础设施模块，通过 npm run typecheck（strict TSX）并由 scripts/build-client.mjs 编入 client/client.js，受 test/client-page-model.test.js 等测试覆盖。 |
@@ -56,7 +57,7 @@
 | `client/src/pages/Browser.tsx` | client-src | client | — | 2 | 1 | 保留 | client-pages | 29 行；前端功能页 TSX 模块，通过 npm run typecheck 并注册于 client/src/lib/tabContent.ts 后编入 client/client.js，受 test/client-build.test.js 与对应功能测试覆盖。 |
 | `client/src/pages/Diary.tsx` | client-src | client | — | 1 | 0 | 保留 | client-pages | 248 行；前端功能页 TSX 模块，通过 npm run typecheck 并注册于 client/src/lib/tabContent.ts 后编入 client/client.js，受 test/client-build.test.js 与对应功能测试覆盖。 |
 | `client/src/pages/Group.tsx` | client-src | client | — | 1 | 1 | 保留 | client-pages | 297 行；前端功能页 TSX 模块，通过 npm run typecheck 并注册于 client/src/lib/tabContent.ts 后编入 client/client.js，受 test/client-build.test.js 与对应功能测试覆盖。 |
-| `client/src/pages/Identity.tsx` | client-src | client | — | 2 | 0 | 保留 | client-pages | 625 行；前端功能页 TSX 模块，通过 npm run typecheck 并注册于 client/src/lib/tabContent.ts 后编入 client/client.js，受 test/client-build.test.js 与对应功能测试覆盖。 |
+| `client/src/pages/Identity.tsx` | client-src | client | — | 2 | 0 | 保留 | client-pages | 250 行；前端功能页 TSX 模块（拆分 PersonaEditor 与 MindVersions 后精简），通过 npm run typecheck 并注册于 client/src/lib/tabContent.ts 后编入 client/client.js，受 test/client-build.test.js 与 test/panel-mind.test.js 覆盖。 |
 | `client/src/pages/ImageGen.tsx` | client-src | client | — | 2 | 0 | 保留 | client-pages | 466 行；前端功能页 TSX 模块，通过 npm run typecheck 并注册于 client/src/lib/tabContent.ts 后编入 client/client.js，受 test/client-build.test.js 与对应功能测试覆盖。 |
 | `client/src/pages/Knowledge.tsx` | client-src | client | — | 1 | 0 | 保留 | client-pages | 242 行；前端功能页 TSX 模块，通过 npm run typecheck 并注册于 client/src/lib/tabContent.ts 后编入 client/client.js，受 test/client-build.test.js 与对应功能测试覆盖。 |
 | `client/src/pages/LocalApi.tsx` | client-src | client | — | 1 | 0 | 保留 | client-pages | 66 行；前端功能页 TSX 模块，通过 npm run typecheck 并注册于 client/src/lib/tabContent.ts 后编入 client/client.js，受 test/client-build.test.js 与对应功能测试覆盖。 |

@@ -291,11 +291,11 @@ export function Overview({ st, toast, go, connection, displayName = '大肥鱼',
             {navIcon('next')}
           </button>
         </div>
-        {emptyHint}
         <button type="button" className="ab-cover-portrait" aria-label="查看人格卡和头像" onClick={() => go('selfmind')}>
           <img src={avatarSrc(st)} alt="" />
         </button>
       </section>
+      {emptyHint}
       {cfg.enabled && !conn ? <div className="ab-note err">{st.onebot.problem || 'QQ 网关未就绪。请检查 OneBot 连接。'}</div> : null}
       {st.outbox?.count ? <div className="ab-note warn">{`${st.outbox.count} 条消息待补发，QQ 网关恢复后会继续发送。`}</div> : null}
       {cfg.enabled && cfg.debug ? (

@@ -41,7 +41,7 @@ function FaceMapCard() {
           options={[{ value: 'all', label: '全部' }, { value: 'face', label: 'QQ 表情 ' + faces.length }, { value: 'emoji', label: 'emoji ' + emojis.length }]}
           onChange={setKind}
         />
-        <input className="ab-input sm ab-input-sm" placeholder="搜名字或编号" value={q} onChange={(e) => setQ(e.target.value)} />
+        <input className="ab-input ab-input-sm" placeholder="搜名字或编号" value={q} onChange={(e) => setQ(e.target.value)} />
         {copied ? <span className="ab-small ab-ok-text">{'已复制 ' + copied}</span> : null}
       </div>
       {data === null ? <div className="ab-muted ab-small">正在读表情目录…</div>
@@ -259,7 +259,7 @@ export function Stickers({ draft, setDraft, toast }: { draft: any; setDraft: (v:
     <Btn key="end" small={true} kind="ghost" onClick={() => { setPicking(false); setPicked([]) }}>取消多选</Btn>,
   ] : [
     <input key="file" ref={fileRef} type="file" accept="image/*" multiple={true} className="ab-hidden-input" onChange={(e) => { void upload(e.target.files); e.target.value = '' }} />,
-    <input key="name" className="ab-input sm ab-input-sm" placeholder="名字（可不填）" value={newName} onChange={(e) => setNewName(e.target.value)} />,
+    <input key="name" className="ab-input ab-input-sm" placeholder="名字（可不填）" value={newName} onChange={(e) => setNewName(e.target.value)} />,
     <Btn key="up" small={true} onClick={() => fileRef.current && fileRef.current.click()}>＋ 上传</Btn>,
     <Btn key="imp" small={true} title="把机器人号 QQ「我喜欢的」里已有的表情导进来" onClick={async () => { toast('正在从 QQ 收藏导入…'); const r = await post('/sticker/import-qq'); toast(r.message, r.ok === false ? 'err' : 'ok'); void load() }}>从 QQ 收藏导入</Btn>,
     <Btn key="ai" small={true} kind="primary" disabled={jobRunning} title="用「起名用的模型」看图（默认跟随聊天模型），给还没有名字或标签的表情起名字、打标签（后台跑，可以关掉面板）" onClick={startCaption}>AI 补全标签</Btn>,

@@ -131,13 +131,13 @@
   .ab-rail{position:static;height:auto;max-height:none;padding:calc(8px + var(--dsh-frame-top-clearance,0px)) 14px 8px;gap:7px;overflow:visible;border-inline-end:0;border-bottom:1px solid var(--ab-rail-border)}
   .ab-wordmark{padding:0;min-height:32px}
   .ab-brand-mark{width:27px;height:27px;border-radius:8px}
-  .ab-work-nav{display:flex;overflow-x:auto;gap:4px;padding:2px}
+  .ab-work-nav{display:flex;overflow-x:auto;gap:4px;padding:2px;scrollbar-width:none;-ms-overflow-style:none}
+  .ab-work-nav::-webkit-scrollbar,.ab-page-nav::-webkit-scrollbar,.ab-section-nav::-webkit-scrollbar{display:none}
   .ab-work-nav>div{flex:1 0 auto}
   .ab-rail-collapse{display:none}
   .ab-stage-collapse{display:grid}
   .ab-page-nav{display:flex;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-ms-overflow-style:none;padding-bottom:6px}
-  .ab-page-nav::-webkit-scrollbar{display:none}
-  .ab-section-nav{position:static;flex-wrap:nowrap;overflow-x:auto;padding:2px 0 8px;margin-bottom:6px}
+  .ab-section-nav{position:static;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-ms-overflow-style:none;padding:2px 0 8px;margin-bottom:6px}
   .ab-section-nav-label{display:none}
   .ab-rail-item{justify-content:center;gap:4px;padding:4px 7px;min-height:34px;font-size:11.5px}
   .ab-rail-label{flex:none;gap:3px}
