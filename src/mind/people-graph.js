@@ -115,9 +115,22 @@ function runGraphWorker(workerData, onCancel) {
     }, GRAPH_WORKER_TIMEOUT_MS)
     timer.unref?.()
     onCancel(cancel)
-    running.once('message', (result) => finish(null, result))
+    running.once('message', (payload) => {
+      if (payload && typeof payload === 'object' && 'ok' in payload) {
+        if (payload.ok) finish(null, payload.result)
+        else {
+          const err = new Error(payload.error?.message || '关系星图计算失败')
+          err.name = payload.error?.name || 'Error'
+          if (payload.error?.code) err.code = payload.error.code
+          finish(err)
+        }
+        return
+      }
+      finish(null, payload)
+    })
+    running.once('messageerror', (error) => finish(error))
     running.once('error', (error) => finish(error))
-    running.once('exit', () => finish(new Error('关系星图工作线程已退出')))
+    running.once('exit', (code) => finish(new Error(code === 0 ? '关系星图工作线程提前结束' : `关系星图工作线程异常退出（code=${code}）`)))
   })
 }
 

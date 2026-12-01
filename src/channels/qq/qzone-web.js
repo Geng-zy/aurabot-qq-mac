@@ -12,6 +12,8 @@ const USER_AGENT = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/
 const DEFAULT_TIMEOUT_MS = 20_000
 const CREDENTIAL_TTL_MS = 5 * 60_000
 const DEFAULT_MIN_INTERVAL_MS = 1_500
+const MAX_LITERAL_DEPTH = 64
+const AUTH_ERROR_CODES = new Set([-3000, -10001, -4001])
 
 export const QZONE_ACTIONS = new Set([
   'send_qzone_msg',
@@ -57,24 +59,49 @@ function normalizeUin(value) {
   return String(value || '').replace(/^o/i, '').replace(/\D/g, '')
 }
 
-function jsonFromBody(text) {
+function extractBalancedJsonObject(source, fromIndex = 0) {
+  let cursor = source.indexOf('{', fromIndex)
+  while (cursor !== -1) {
+    let depth = 0
+    let inString = false
+    let escaped = false
+    for (let idx = cursor; idx < source.length; idx++) {
+      const ch = source[idx]
+      if (inString) {
+        if (escaped) escaped = false
+        else if (ch === '\\') escaped = true
+        else if (ch === '"') inString = false
+        continue
+      }
+      if (ch === '"') { inString = true; continue }
+      if (ch === '{') depth++
+      else if (ch === '}') {
+        depth--
+        if (depth === 0) {
+          try { return JSON.parse(source.slice(cursor, idx + 1)) } catch { break }
+        }
+      }
+    }
+    cursor = source.indexOf('{', cursor + 1)
+  }
+  return null
+}
+
+export function jsonFromBody(text) {
   const source = String(text || '').trim()
   try {
     const start = source.indexOf('{')
     const end = source.lastIndexOf('}')
     if (start !== -1 && end > start) return JSON.parse(source.slice(start, end + 1))
   } catch {}
-  // 有些 QZone CGI 会包一层 frameElement.callback(...)；再尝试一次从最后一个 callback 参数里取对象。
+  // 有些 QZone CGI 会包一层 frameElement.callback(...)；基于 JSON 字符串/括号边界提取对象，不被字符串内的 ); 截断。
   const backStart = source.lastIndexOf('back(')
   if (backStart !== -1) {
-    const callEnd = source.indexOf(');', backStart)
-    if (callEnd !== -1) {
-      const inner = source.slice(backStart + 5, callEnd).trim()
-      const start = inner.indexOf('{')
-      const end = inner.lastIndexOf('}')
-      if (start !== -1 && end > start) return JSON.parse(inner.slice(start, end + 1))
-    }
+    const parsed = extractBalancedJsonObject(source, backStart + 5)
+    if (parsed) return parsed
   }
+  const fallback = extractBalancedJsonObject(source, 0)
+  if (fallback) return fallback
   throw new Error(`QZone 响应不是 JSON：${source.slice(0, 120)}`)
 }
 
@@ -82,7 +109,7 @@ function jsonFromBody(text) {
  * feeds3_html_more 返回的是浏览器 eval 用的 JS 对象字面量（无引号 key、单引号、
  * \xNN 转义、undefined），不是 JSON。这里按数据处理，不执行远程代码。
  */
-function parseJsLiteral(source) {
+export function parseJsLiteral(source, maxDepth = MAX_LITERAL_DEPTH) {
   let i = 0
   const n = source.length
   const isSpace = (char) => char === ' ' || char === '\t' || char === '\n' || char === '\r' || char === '\f' || char === '\v'
@@ -132,7 +159,8 @@ function parseJsLiteral(source) {
     return key
   }
 
-  function readObject() {
+  function readObject(depth) {
+    if (depth > maxDepth) throw new Error('QZone feeds 嵌套过深')
     i++
     const out = {}
     skip()
@@ -145,7 +173,7 @@ function parseJsLiteral(source) {
       skip()
       if (source[i] !== ':') throw new Error('QZone feeds 缺少冒号')
       i++
-      const value = readValue()
+      const value = readValue(depth + 1)
       if (key !== '__proto__') out[key] = value
       skip()
       if (source[i] === ',') {
@@ -165,7 +193,8 @@ function parseJsLiteral(source) {
     }
   }
 
-  function readArray() {
+  function readArray(depth) {
+    if (depth > maxDepth) throw new Error('QZone feeds 嵌套过深')
     i++
     const out = []
     skip()
@@ -174,7 +203,7 @@ function parseJsLiteral(source) {
       return out
     }
     for (;;) {
-      out.push(readValue())
+      out.push(readValue(depth + 1))
       skip()
       if (source[i] === ',') {
         i++
@@ -193,12 +222,13 @@ function parseJsLiteral(source) {
     }
   }
 
-  function readValue() {
+  function readValue(depth) {
+    if (depth > maxDepth) throw new Error('QZone feeds 嵌套过深')
     skip()
     const char = source[i]
     if (char === undefined) throw new Error('QZone feeds 意外结束')
-    if (char === '{') return readObject()
-    if (char === '[') return readArray()
+    if (char === '{') return readObject(depth)
+    if (char === '[') return readArray(depth)
     if (char === '"' || char === "'") return readString(char)
     let token = ''
     while (i < n && !/[,}\]:\s]/.test(source[i])) token += source[i++]
@@ -213,13 +243,19 @@ function parseJsLiteral(source) {
   const start = source.indexOf('{')
   if (start === -1) throw new Error('QZone feeds 响应不是对象')
   i = start
-  return readValue()
+  return readValue(0)
 }
 
 function positiveInt(value, fallback, max = 100) {
   const n = Math.floor(Number(value))
   if (!Number.isFinite(n) || n < 1) return fallback
   return Math.min(n, max)
+}
+
+function isAuthFailure(data, status = 200) {
+  if (status === 401 || status === 403) return true
+  if (AUTH_ERROR_CODES.has(Number(data?.code)) || AUTH_ERROR_CODES.has(Number(data?.subcode))) return true
+  return /(?:未登录|请先登录|登录失效|登录态|cookie|skey|鉴权|unauth)/i.test(String(data?.message || data?.msg || ''))
 }
 
 function checkResponse(data, what) {
@@ -309,6 +345,10 @@ export function createQzoneClient({
 } = {}) {
   if (!onebot?.call) throw new Error('createQzoneClient 需要 onebot')
   let cache = null
+  const assertResponse = (data, what) => {
+    if (isAuthFailure(data)) cache = null
+    checkResponse(data, what)
+  }
 
   async function credential() {
     if (cache && Date.now() - cache.at < CREDENTIAL_TTL_MS) return cache
@@ -359,6 +399,7 @@ export function createQzoneClient({
           signal: controller.signal,
         })
         const text = await response.text()
+        if (response.status === 401 || response.status === 403) cache = null
         if (!response.ok) throw new Error(`QZone HTTP ${response.status}: ${text.slice(0, 200)}`)
         return text
       } catch (error) {
@@ -400,7 +441,7 @@ export function createQzoneClient({
       text = await requestText(`https://user.qzone.qq.com/proxy/domain/taotao.qzone.qq.com/cgi-bin/emotion_cgi_msglist_v6?${new URLSearchParams(fallback)}`, { referer: `https://user.qzone.qq.com/${uin}` })
       data = jsonFromBody(text)
     }
-    checkResponse(data, 'msglist')
+    assertResponse(data, 'msglist')
     return mapMsgList(data)
   }
 
@@ -422,7 +463,7 @@ export function createQzoneClient({
     }
     const text = await requestText(`https://h5.qzone.qq.com/proxy/domain/taotao.qzone.qq.com/cgi-bin/emotion_cgi_msgdetail_v6?${new URLSearchParams(query)}`, { referer: `https://user.qzone.qq.com/${uin}` })
     const data = jsonFromBody(text)
-    checkResponse(data, 'msgdetail')
+    assertResponse(data, 'msgdetail')
     if (String(data.tid || '') !== tid) throw new Error('QZone 返回的 tid 与请求不一致')
     return mapDetail(data)
   }
@@ -455,7 +496,7 @@ export function createQzoneClient({
     }
     const text = await requestText(`https://h5.qzone.qq.com/proxy/domain/ic2.qzone.qq.com/cgi-bin/feeds/feeds3_html_more?${new URLSearchParams(query)}`)
     const data = parseJsLiteral(text)
-    checkResponse(data, 'feeds')
+    assertResponse(data, 'feeds')
     return mapFeeds(data)
   }
 
@@ -509,7 +550,7 @@ export function createQzoneClient({
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     })
     const data = jsonFromBody(text)
-    checkResponse(data, 'upload')
+    assertResponse(data, 'upload')
     const info = data.data
     if (!info?.albumid || !info?.lloc || !info?.url) throw new Error('QZone 图片上传响应缺少必要字段')
     const { albumid, lloc, url, type = 0, height = 0, width = 0 } = info
@@ -555,7 +596,7 @@ export function createQzoneClient({
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     })
     const data = jsonFromBody(text)
-    checkResponse(data, 'publish')
+    assertResponse(data, 'publish')
     const tid = data.t1_tid ?? data.tid
     if (!tid) throw new Error('发表说说失败：响应缺少 tid')
     return { tid: String(tid), time: Number(data.t1_time ?? data.now ?? 0) }
@@ -579,7 +620,7 @@ export function createQzoneClient({
       referer: `https://user.qzone.qq.com/${cred.uin}`,
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     })
-    checkResponse(jsonFromBody(text), 'delete')
+    assertResponse(jsonFromBody(text), 'delete')
     return {}
   }
 
@@ -610,7 +651,7 @@ export function createQzoneClient({
       referer: `https://user.qzone.qq.com/${cred.uin}`,
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     })
-    checkResponse(jsonFromBody(text), like ? 'like' : 'unlike')
+    assertResponse(jsonFromBody(text), like ? 'like' : 'unlike')
     return {}
   }
 
@@ -647,7 +688,7 @@ export function createQzoneClient({
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     })
     const data = jsonFromBody(text)
-    checkResponse(data, 'comment')
+    assertResponse(data, 'comment')
     return { comment_id: data.commentid ?? data.commentId ? String(data.commentid ?? data.commentId) : '' }
   }
 
