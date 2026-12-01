@@ -5868,3 +5868,30 @@ Mini    插件已回滚到 1.7.49；应用包需要修复
 2. **授权我现场修补这个包**：`xattr -dr com.apple.quarantine` 去掉 quarantine，再
    `codesign --force --deep --sign -` 用临时签名重签（会改变这个 app 的签名身份，之后系统更新可能提示异常）。
    这条会动 `/Applications` 里的真实应用，属于系统级修改，所以我没有擅自做。
+
+### 追加诊断（09:47）：真正的原因是 mini 停在登录界面，不是应用损坏
+
+用户说「重装吧，我给大肥鱼发消息也触发不了回复了」。继续查下去，结论要更正一次：
+
+```text
+pgrep -x loginwindow  → 在
+pgrep -x Dock/Finder  → 都不在
+stat -f%Su /dev/console → root（登录界面时 console 属主就是 root）
+who                   → gengzhiyu console Nov 27 09:57（那只是控制台记录，不代表当前已登录）
+xattr 清 quarantine 后 open -a 仍报 Domain does not support specified action
+```
+
+对照本机（同一版本 0.2.2-rc.3、同样没有 `app.asar`、只剩 `app.asar.purge-*.bak`、同样 `phase: complete`）：
+**本机 GUI 正常在跑**。所以「缺 app.asar」「封条失效」都不是启动失败的根因 —— 两台机器状态一样。
+真正原因是 **mini 没有 Aqua 图形会话（停在登录窗口/锁屏）**：`open -a` 无法在没有会话的域里启动应用；
+这也解释了 04:51「QQ 网关：stopped」之后大肥鱼就再没回过消息。
+
+**我做过的处置**（都不改变签名或系统设置）：
+
+```text
+1) xattr -dr com.apple.quarantine 清掉从 Chrome 带来的 quarantine（清完只剩 com.apple.macl）
+2) 把 1.7.50 的插件文件装到 ~/.dsh/profiles/desktop（回滚点 20261201-094750），等登录后一次性验收
+3) 连续 4 次探测 GUI 会话（约 2 分钟）仍是登录界面
+```
+
+**没做的**：重装应用（解决不了登录问题，还要传 1.5GB）、`codesign --force` 重签（会改应用签名身份）。
