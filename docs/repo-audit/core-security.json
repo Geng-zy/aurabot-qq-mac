@@ -4,7 +4,28 @@
     "area": "core",
     "owner": "core-data",
     "verdict": "keep",
-    "evidence": "688 行（1059 → 688，三刀已执行：1.6.41 ZIP 编解码 → backup-zip.js 198 行、1.6.54 路径安全层 → backup-fs.js 135 行、1.6.55 发布事务 → backup-publish.js 97 行）。**剩余部分不再拆**，理由可核对：createBackup（打包）与 applyPendingRestore（应用暂存）各自是一个原子事务，applyPendingRestore 里「配置改写 → 留底旧文件 → 换入 → 会话迁移 → 清理」必须同进同退；把它切成多个文件只会让读者在两个文件之间追一个事务的中间状态。状态查询/清理/inspect 这一簇要调 resumePendingSessions（在应用事务里），拆出去会形成循环依赖。公开 API 由 test/backup-api.test.js 钉住 17 个导出；行为由 backup / backup-stage / backup-restart / backup-webdav / backup-push 覆盖，Mini 上还实跑过「打包 → 暂存 → 应用」全链路。"
+    "evidence": "30 行公开门面（原 688 行 -> 30 行；启用 // @ts-check）；零循环依赖再导出 backup-policy.js / backup-pack.js / backup-restore.js 的全部 17 个导出，由 test/backup-api.test.js 钉住并在 test/backup*.test.js 覆盖。"
+  },
+  {
+    "path": "src/core/backup-policy.js",
+    "area": "core",
+    "owner": "core-data",
+    "verdict": "keep",
+    "evidence": "250 行（// @ts-check）；从 backup.js 拆出的深模块：备份路径策略、文件名规则、归档头校验 readBackupEnvelope、本地保留清理 pruneLocalBackups/prunePreRestore、状态查询与 listBackups，受 test/backup.test.js 与 test/backup-api.test.js 覆盖。"
+  },
+  {
+    "path": "src/core/backup-pack.js",
+    "area": "core",
+    "owner": "core-data",
+    "verdict": "keep",
+    "evidence": "254 行（// @ts-check）；从 backup.js 拆出的深模块：数据目录与 DSH 会话遍历打包（createBackup）及只读校验（inspectBackup/inspectBackupFile），受 test/backup.test.js 覆盖。"
+  },
+  {
+    "path": "src/core/backup-restore.js",
+    "area": "core",
+    "owner": "core-data",
+    "verdict": "keep",
+    "evidence": "362 行（// @ts-check）；从 backup.js 拆出的深模块：受保护落盘暂存（stageRestore/stageReceivedBackup）、启动期原子替换与回滚留底（applyPendingRestore）及延期会话迁移，受 test/backup-stage.test.js 与 test/backup-restart.test.js 覆盖。"
   },
   {
     "path": "src/core/bridge.js",
