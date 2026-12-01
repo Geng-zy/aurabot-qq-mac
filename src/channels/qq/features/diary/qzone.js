@@ -5,6 +5,7 @@ import { fetchImage } from '../../../../core/net.js'
 import { resolveAudience } from './qzone-audience.js'
 import { cleanOutboundText } from '../../../../chat/reply.js'
 import { dayKey, inRange, minuteOfDay, parseRange } from '../../../../mind/clock.js'
+import { createQzoneOneBot } from '../../qzone-web.js'
 
 /** 写和发是同一件事；浏览、评论及发送翻唱各有自己的能力。 */
 export function wantsQzonePost(text) {
@@ -18,7 +19,8 @@ export function wantsQzonePost(text) {
   })
 }
 
-export function createQzone({ getConfig, onebot, hub, log, onDiary, publicExperiences, pickImage, composeDiary, timezone = () => undefined, actionBudget }) {
+export function createQzone({ getConfig, onebot: rawOnebot, hub, log, onDiary, publicExperiences, pickImage, composeDiary, timezone = () => undefined, actionBudget }) {
+  const onebot = createQzoneOneBot({ onebot: rawOnebot, getConfig, log })
   const file = () => dataDir('diary.json')
   const state = () => readJson(file(), () => ({ history: [] }))
   const save = (s) => writeJson(file(), s)
@@ -40,9 +42,10 @@ export function createQzone({ getConfig, onebot, hub, log, onDiary, publicExperi
     }
     const imgs = []
     const imageIndexes = []
+    const maxBytes = cfg.diary?.qzoneWebCompat === true ? 12 * 1024 * 1024 : 20 * 1024 * 1024
     for (const [index, src] of images.entries()) {
       try {
-        imgs.push('base64://' + (await fetchImage(src, { maxBytes: 20 * 1024 * 1024 })).toString('base64'))
+        imgs.push('base64://' + (await fetchImage(src, { maxBytes })).toString('base64'))
         imageIndexes.push(index)
       } catch (error) {
         log.warn('说说配图读不到，跳过：', error.message)
@@ -90,10 +93,13 @@ export function createQzone({ getConfig, onebot, hub, log, onDiary, publicExperi
   function syncHistory() {
     if (syncingHistory) return syncingHistory
     syncingHistory = (async () => {
-      if (!state().history.some((d) => d.tid && d.ok && !d.dryRun && !d.deletedAt)) return { ok: true }
       try {
         const startedAt = Date.now()
         const ids = new Set()
+        // 只关心开始核对时已有的 tid；找齐就停，不能把「找齐」当成完整扫描。
+        const tracked = new Set(state().history.filter((d) => d.tid && d.ok && !d.dryRun && !d.deletedAt).map((d) => String(d.tid)))
+        if (!tracked.size) return { ok: true }
+        const remaining = new Set(tracked)
         let total = null
         let complete = false
         let pos = 0
@@ -111,8 +117,10 @@ export function createQzone({ getConfig, onebot, hub, log, onDiary, publicExperi
             if (!item?.tid) throw new Error('空间列表缺少说说 ID')
             const tid = String(item.tid)
             if (!ids.has(tid)) { ids.add(tid); added++ }
+            remaining.delete(tid)
           }
           if (ids.size >= total) { complete = true; break }
+          if (!remaining.size) break
           // 空页 / 网关反复返回同一页：没有新内容就停，读不完整也不判删除
           if (!page.msglist.length || added === 0) break
           pos += page.msglist.length
@@ -121,11 +129,12 @@ export function createQzone({ getConfig, onebot, hub, log, onDiary, publicExperi
         const checkedAt = Date.now()
         for (const entry of s.history) {
           if (!entry.tid || !entry.ok || entry.dryRun || entry.deletedAt || entry.at > startedAt) continue
-          if (ids.has(String(entry.tid))) entry.remoteCheckedAt = checkedAt
-          else if (complete) { entry.deletedAt = checkedAt; entry.deletedSource = 'space-list' }
+          const tid = String(entry.tid)
+          if (ids.has(tid)) entry.remoteCheckedAt = checkedAt
+          else if (complete && tracked.has(tid)) { entry.deletedAt = checkedAt; entry.deletedSource = 'space-list' }
         }
         save(s)
-        return { ok: true, ...(complete ? {} : { warning: '空间列表未完整读取，未将缺失记录判定为已删除。' }) }
+        return { ok: true, ...(complete || !remaining.size ? {} : { warning: '空间列表未完整读取，未将缺失记录判定为已删除。' }) }
       } catch (error) {
         return { ok: false, warning: '未能核对空间状态：' + error.message + '；保留原有记录。' }
       }

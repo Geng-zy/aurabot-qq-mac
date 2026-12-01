@@ -49,13 +49,18 @@ export function createRelations(deps) {
     const p = deps.person(key)
     const rel = relOf(p, key)
     const tom = { ...freshMind(), ...(p?.tom || {}) }
-    return { id: key, name: p?.name || '', aliases: p?.aliases || [], owner: deps.isOwner(key), rel, tom, type: typeOf(key, rel, p) }
+    const ownerFields = Array.isArray(p?.ownerFields) ? [...p.ownerFields] : []
+    return { id: key, name: p?.name || '', aliases: p?.aliases || [], owner: deps.isOwner(key), rel, tom, ownerFields, type: typeOf(key, rel, p) }
   }
-  function put(id, rel, tom) {
+  function put(id, rel, tom, ownerFields) {
     const key = String(id)
     const p = deps.person(key) || { id: key, name: '', aliases: [], firstSeen: now(), lastSeen: 0 }
     if (rel) p.rel = rel
     if (tom) p.tom = tom
+    if (ownerFields !== undefined) {
+      if (ownerFields.length) p.ownerFields = [...new Set(ownerFields)]
+      else delete p.ownerFields
+    }
     deps.savePerson(p)
     return p
   }
@@ -122,6 +127,7 @@ export function createRelations(deps) {
       const g = get(who)
       const r = g.rel
       const tom = g.tom
+      const manual = new Set(g.ownerFields || [])
       const owner = g.owner
       const d = e.d && typeof e.d === 'object' ? e.d : {}
       const rawWeight = Number(e.weight)
@@ -132,14 +138,16 @@ export function createRelations(deps) {
       if (r.first === null && like) r.first = Math.sign(like)
       let likeD = like
       if (r.n >= 3 && r.first && like && Math.sign(like) !== r.first && r.against < 5) { likeD *= 0.5; r.against++ }
-      r.liking = clamp(r.liking + likeD)
-      r.closeness = clamp(r.closeness + step(d.close) + 0.01) // 一起经历一段本身就近一点
-      r.respect = clamp(r.respect + step(d.respect))
+      if (!manual.has('liking')) r.liking = clamp(r.liking + likeD)
+      if (!manual.has('closeness')) r.closeness = clamp(r.closeness + step(d.close) + 0.01) // 一起经历一段本身就近一点
+      if (!manual.has('respect')) r.respect = clamp(r.respect + step(d.respect))
       const tr = step(d.trust)
-      r.trust = clamp(r.trust + (tr < 0 ? tr * ratio : tr))
+      if (!manual.has('trust')) r.trust = clamp(r.trust + (tr < 0 ? tr * ratio : tr))
       r.seen = clamp(r.seen + step(d.seen), -1, 1)
-      if (e.kept === true) r.trust = clamp(r.trust + 0.03)
-      if (e.kept === false) r.trust = clamp(r.trust - 0.03 * ratio)
+      if (!manual.has('trust')) {
+        if (e.kept === true) r.trust = clamp(r.trust + 0.03)
+        if (e.kept === false) r.trust = clamp(r.trust - 0.03 * ratio)
+      }
       if (e.helped === 'me') r.debt = Math.min(5, r.debt + 1)
       if (e.helped === 'them') r.debt = Math.max(-5, r.debt - 1)
       r.investment = clamp(r.investment + 0.01)
@@ -163,25 +171,25 @@ export function createRelations(deps) {
         r.intimacy = 0; r.passion = 0; r.commitment = 0
       }
       if (e.rival === true) r.rivalry = clamp(r.rivalry + 0.1)
-      if (e.call) r.call = clip(e.call, 12)
-      if (e.callMe) r.callMe = clip(e.callMe, 12)
+      if (!manual.has('call') && e.call) r.call = clip(e.call, 12)
+      if (!manual.has('callMe') && e.callMe) r.callMe = clip(e.callMe, 12)
       const addTo = (arr, text, n, extra = {}) => {
         const t = clip(text, 40)
         if (!t || arr.some((x) => (x.text || x) === t)) return arr
         return [...arr, { text: t, at, ...extra }].slice(-n)
       }
-      if (e.joke) r.topics = addTo(r.topics, e.joke, 12)
-      if (e.limit) r.limits = addTo(r.limits, e.limit, 12)
-      if (e.moment) r.moments = addTo(r.moments, e.moment, 16, { window })
-      if (e.knot) r.knots = addTo(r.knots, e.knot, 5)
-      if (e.untie === true && r.knots.length) {
+      if (!manual.has('topics') && e.joke) r.topics = addTo(r.topics, e.joke, 12)
+      if (!manual.has('limits') && e.limit) r.limits = addTo(r.limits, e.limit, 12)
+      if (!manual.has('moments') && e.moment) r.moments = addTo(r.moments, e.moment, 16, { window })
+      if (!manual.has('knots') && e.knot) r.knots = addTo(r.knots, e.knot, 5)
+      if (!manual.has('knots') && e.untie === true && r.knots.length) {
         const k = r.knots.shift()
-        r.moments = addTo(r.moments, '和好：' + (k.text || k), 16, { window })
+        if (!manual.has('moments')) r.moments = addTo(r.moments, '和好：' + (k.text || k), 16, { window })
       }
       // 有人撩她：专一开着时，别人反复纠缠，好感会降
       if (e.flirt === true && !owner && id0.exclusive) {
         r.flirts = [...(r.flirts || []).filter((t) => at - t < 14 * DAY), at]
-        if (r.flirts.length >= 3) { r.liking = clamp(r.liking - 0.05); pester.push(who) }
+        if (r.flirts.length >= 3 && !manual.has('liking')) { r.liking = clamp(r.liking - 0.05); pester.push(who) }
       }
       r.n++
       if (isPrivate) r.private++
@@ -190,10 +198,10 @@ export function createRelations(deps) {
       if (e.habit) tom.habits = addTo(tom.habits, e.habit, 6)
       if (e.mood) tom.mood = { text: clip(e.mood, 40), at }
       const changed = []
-      if (likeD) changed.push('喜欢')
-      if (step(d.close)) changed.push('亲近')
-      if (step(d.respect)) changed.push('尊重')
-      if (tr) changed.push('信任')
+      if (!manual.has('liking') && likeD) changed.push('喜欢')
+      if (!manual.has('closeness') && step(d.close)) changed.push('亲近')
+      if (!manual.has('respect') && step(d.respect)) changed.push('尊重')
+      if (!manual.has('trust') && tr) changed.push('信任')
       if (changed.length) r.log = [...(r.log || []), { at, what: changed.join('、'), why: clip(e.why || e.moment || e.knot || (e.kept === false ? '失约' : e.kept === true ? '守约' : ''), 80) }].slice(-20)
       put(who, r, tom)
       updated++
@@ -257,6 +265,7 @@ export function createRelations(deps) {
     let n = 0
     for (const p of deps.listPeople()) {
       if (!p.rel || deps.isOwner(p.id)) continue
+      if (Array.isArray(p.ownerFields) && p.ownerFields.includes('closeness')) continue
       const idle = at - (p.rel.lastContact || p.lastSeen || at)
       if (idle < fade) continue
       // 投入越多越舍不得：变淡得慢；有共同回忆的不会淡到底
@@ -275,23 +284,46 @@ export function createRelations(deps) {
   function list() {
     return deps.listPeople().map((p) => {
       const g = get(p.id)
-      return { id: p.id, name: p.name, aliases: p.aliases || [], firstSeen: p.firstSeen, lastSeen: p.lastSeen, fedCount: p.fedCount || 0, noMemory: p.noMemory === true, type: g.type, typeLabel: REL_TYPES[g.type], owner: g.owner, rel: g.rel, tom: g.tom }
+      return { id: p.id, name: p.name, aliases: p.aliases || [], firstSeen: p.firstSeen, lastSeen: p.lastSeen, fedCount: p.fedCount || 0, noMemory: p.noMemory === true, type: g.type, typeLabel: REL_TYPES[g.type], owner: g.owner, rel: g.rel, tom: g.tom, ownerFields: g.ownerFields }
     }).sort((a, b) => Number(b.owner) - Number(a.owner) || b.rel.closeness - a.rel.closeness || (b.lastSeen || 0) - (a.lastSeen || 0))
   }
   function groups() {
     return store.prep("SELECT key, json FROM kv WHERE key LIKE 'rel.group.%'").all().map((r) => ({ id: r.key.slice(10), ...JSON.parse(r.json) }))
   }
 
-  /** 管理员在面板里改关系里的一项（比如纠正称呼、删掉一条心结）。 */
+  /** 管理员在面板里改关系里的一项（比如纠正称呼、删掉一条心结）；填过的值记入 ownerFields，清空交还自动整理。 */
   function edit(id, patch = {}) {
     const g = get(id)
     const r = g.rel
-    for (const k of ['closeness', 'liking', 'respect', 'trust']) if (patch[k] !== undefined) r[k] = r3(clamp(patch[k]))
-    for (const k of ['call', 'callMe', 'conflict']) if (patch[k] !== undefined) r[k] = clip(patch[k], 40)
-    for (const k of ['topics', 'limits', 'moments', 'knots']) if (Array.isArray(patch[k])) r[k] = patch[k].map((x) => (typeof x === 'string' ? { text: clip(x, 40), at: now() } : x)).slice(0, 12)
     const tom = g.tom
-    if (patch.note !== undefined) tom.note = clip(patch.note, 300)
-    put(id, r, tom)
+    const ownerFields = new Set(g.ownerFields || [])
+    for (const k of ['closeness', 'liking', 'respect', 'trust']) {
+      if (!Object.hasOwn(patch, k)) continue
+      if (patch[k] === null || patch[k] === '') ownerFields.delete(k)
+      else if (patch[k] !== undefined) {
+        r[k] = r3(clamp(patch[k]))
+        ownerFields.add(k)
+      }
+    }
+    for (const k of ['call', 'callMe', 'conflict']) {
+      if (!Object.hasOwn(patch, k)) continue
+      const v = clip(patch[k], 40)
+      r[k] = v
+      if (v) ownerFields.add(k)
+      else ownerFields.delete(k)
+    }
+    for (const k of ['topics', 'limits', 'moments', 'knots']) {
+      if (!Array.isArray(patch[k])) continue
+      r[k] = patch[k].map((x) => (typeof x === 'string' ? { text: clip(x, 40), at: now() } : x)).slice(0, 12)
+      if (r[k].length) ownerFields.add(k)
+      else ownerFields.delete(k)
+    }
+    if (Object.hasOwn(patch, 'note') && patch.note !== undefined) {
+      tom.note = clip(patch.note, 300)
+      if (tom.note) ownerFields.add('note')
+      else ownerFields.delete('note')
+    }
+    put(id, r, tom, [...ownerFields])
     return get(id)
   }
 

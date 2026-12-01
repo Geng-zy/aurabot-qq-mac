@@ -51,7 +51,7 @@ export function createGroupContext({ IMAGE_SOURCE_PREFIX, MAX_MESSAGE_IMAGES, an
   /** 群聊这一段的提示词：之前的几句当背景，上次交给她之后群里新说的话全部列出来，让她看完整段再回。 */
   async function groupPrompt(chat, mode, pendingImages, refOffset = 0) {
     const name = await groupName(chat.groupId)
-    const buf = (groupBuf.get(groupKey(chat.chatId)) || []).slice()
+    const buf = (groupBuf.get(groupKey(chat.chatId)) || []).filter((x) => !x.inputRejected && !x.systemCard)
     // 时间戳可能同一毫秒：直接取上一轮之后的消息，避免紧接着到达的消息丢失。
     const allFresh = buf.filter((x) => !x.fed)
     const fresh = allFresh.slice(-20)
@@ -69,8 +69,11 @@ export function createGroupContext({ IMAGE_SOURCE_PREFIX, MAX_MESSAGE_IMAGES, an
       need.forEach((x, i) => { x.quote = infos[i] })
     }
     const line = (x) => {
-      const body = x.text || (x.images?.length || x.stickers?.length ? '（图片/表情）' : '（没有另外写正文）')
-      return `${inlineLabel(x.nick)}(${x.uid})${x.at ? '@了你' : ''}：${indentBody(body)}${x.quote ? ' ' + quoteInline(x.quote) : ''}`
+      const atText = x.backgroundOnly ? '' : (x.at ? '@了你' : '')
+      const body = x.backgroundOnly
+        ? '【背景消息，不是本轮请求】' + (x.text || (x.images?.length || x.stickers?.length ? '（图片/表情）' : x.records?.length ? '（语音，尚未转写）' : ''))
+        : (x.text || (x.images?.length || x.stickers?.length ? '（图片/表情）' : '（没有另外写正文）'))
+      return `${inlineLabel(x.nick)}(${x.uid})${atText}：${indentBody(body)}${x.quote ? ' ' + quoteInline(x.quote) : ''}`
     }
     // 新消息带编号，她想专门回某一条时可以引用；编号 → QQ 消息 ID 记下来，发的时候换成引用
     const refs = {}
@@ -81,10 +84,10 @@ export function createGroupContext({ IMAGE_SOURCE_PREFIX, MAX_MESSAGE_IMAGES, an
       return `[${i + 1 + refOffset}] ${line(x)}\n【本条来源】${x.mid && x.mid !== '0' ? '平台收到的' + senderLabel(chat.chatId, x.uid) + '的消息' : '会话事件'}`
     })
     groupRefs.set(groupKey(chat.chatId), refs)
-    const observations = fresh.filter((x) => x.uid && x.observedText).map((x) => ({ speaker: x.uid, text: x.observedText, replyId: x.replyId }))
-    const query = fresh.map((x) => x.observedText ?? x.text).filter(Boolean).join('\n')
-    // 按每个人最后一次发言的先后排列，供记忆挑选最近的说话人。
-    const speakers = [...new Set(fresh.map((x) => String(x.uid || '')).filter(Boolean).reverse())].reverse()
+    const observations = fresh.filter((x) => !x.backgroundOnly && x.uid && x.observedText).map((x) => ({ speaker: x.uid, text: x.observedText, replyId: x.replyId }))
+    const query = fresh.filter((x) => !x.backgroundOnly).map((x) => x.observedText ?? x.text).filter(Boolean).join('\n')
+    // 按每个人最后一次发言的先后排列，供记忆挑选最近的说话人（本号代发消息跳过）。
+    const speakers = [...new Set(fresh.filter((x) => !x.self).map((x) => String(x.uid || '')).filter(Boolean).reverse())].reverse()
     const hint = mode === 'interject' ? '（没人叫你。只有你对这个话题真有话说、能自然接上时才插一句：接着话题说，别突然开新话题；接不上就只回 [沉默]）'
       : mode === 'engaged' ? engagedHint(groupEngagedRun.get(groupKey(chat.chatId)) || 0)
       : '（有人在叫你，看完这一段再回；如果你确实想暂时安静，可以回 [沉默]）'
@@ -111,13 +114,18 @@ export function createGroupContext({ IMAGE_SOURCE_PREFIX, MAX_MESSAGE_IMAGES, an
       focus + '\n' + latestRule + '\n' + speakerRule + '\n' +
       '大多数时候直接说就行。只有想专门接其中某一条、而直接说别人会看不出你在回谁时（比如那条已经被后面的话刷上去了、或者你在回某个人随口一提的事），才在那句话开头写 <reply:编号>，会以「引用回复」发出；一次最多引用一条。\n' +
       '要 @ 某个人（对方会收到提醒），写 <at:QQ号>，QQ 号就是上面名字后面括号里的数字。'
-    // 引用里的图 / 表情包：有空位就带上（最多 2 张）
+    // 引用里的图 / 表情包：有空位就带上（最多 2 张），优先本轮直接呼叫/@ 机器人的引用，避免背景消息抢走名额。
     const quotedImages = []
     if (imageRoom > 0) {
-      for (const x of fresh) {
+      const recent = fresh.slice().reverse()
+      const quotes = [...recent.filter((x) => x.direct || x.at), ...recent.filter((x) => !x.direct && !x.at)]
+      const seenQuotes = new Set()
+      for (const x of quotes) {
         if (!x.quote?.ok || (!x.quote.images.length && !x.quote.stickers.length)) continue
+        if (seenQuotes.has(x.replyId)) continue
         const take = Math.min(2, imageRoom - quotedImages.length)
         if (take <= 0) break
+        seenQuotes.add(x.replyId)
         quotedImages.push(...(await quoteImages(x.quote, take)).map((img) => ({ ...img, imageSource: `群消息 [${imageRefs.get(x)}] 引用的原图，原图发送者 ${quoteWho(x.quote)}` })))
       }
     }
@@ -154,7 +162,15 @@ export function createGroupContext({ IMAGE_SOURCE_PREFIX, MAX_MESSAGE_IMAGES, an
     const verify = correction || images.some((part) => part.type === 'image')
       ? '\n图片按紧贴附件的来源标签对应到具体消息。截图的数字要核对同一张图的同一行，不能用别人的图或自己上一轮说过的数字来补。如果对方指出看错了，重新核对；缺原图或看不清就先承认不确定，别猜是谁的。'
       : ''
-    return { text: text + mediaNote + verify, query, observations, speakers, autoReply: pickAutoReply(fresh), images: groupImageBlocks(images, imageRefs) }
+    return {
+      text: text + mediaNote + verify,
+      query,
+      observations,
+      speakers,
+      contextEntryIds: fresh.map((x) => x.contextEntryId).filter(Boolean),
+      autoReply: pickAutoReply(fresh),
+      images: groupImageBlocks(images, imageRefs),
+    }
   }
 
   // ---------- 连发合并：人常常一口气发好几句，等对方说完再一起交给她，别一句一回 ----------

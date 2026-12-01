@@ -4,7 +4,7 @@ export function createDispatcher({ emit, inbox, getChannel, isDisposed, log }) {
     if (ev.post_type === 'message' && !inbox.accept(ev)) return
     emit({ type: 'raw', event: ev })
     const channel = getChannel()
-    if (ev.post_type === 'message') emit({ type: 'message', msg: channel.parse(ev) })
+    if (ev.post_type === 'message' || ev.post_type === 'message_sent') emit({ type: 'message', msg: channel.parse(ev) })
     else if (ev.post_type !== 'notice') return
     else if (ev.notice_type === 'bot_offline') {
       log.warn(`QQ 账号离线${ev.tag ? '（' + String(ev.tag).slice(0, 100) + '）' : ''}${ev.message ? '：' + String(ev.message).slice(0, 300) : ''}`)

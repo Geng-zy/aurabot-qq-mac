@@ -8,9 +8,12 @@
       }).catch((e) => setLoadErr('连不上插件：' + e.message)) : null)
       useEffect(() => { load() }, [on])
       const confirm = useConfirm()
-      const social = modOn(st, 'qzone-social') ? h(QzoneSocial, { draft, setDraft, toast }) : h(ModOff, { name: '空间互动', go })
-      if (!on) return h(Fragment, null, h('div', { className: 'ab-grid' }, h(ModOff, { name: '空间日记', go }), social), confirm.node)
+      const socialOn = modOn(st, 'qzone-social')
+      const social = socialOn ? h(QzoneSocial, { draft, setDraft, toast }) : h(ModOff, { name: '空间互动', go })
+      const compat = h(Card, { title: 'QZone Web 兼容模式', right: f.sw('diary.qzoneWebCompat'), desc: '默认关闭，日记和空间互动沿用网关原有的空间接口。只有网关不支持空间接口时才需要开启；开启后通过 OneBot 取登录凭据，直接请求 QQ 空间 Web 接口。' })
+      if (!on) return h(Fragment, null, h('div', { className: 'ab-grid' }, socialOn ? compat : null, h(ModOff, { name: '空间日记', go }), social), confirm.node)
       return h('div', { className: 'ab-grid' },
+        compat,
         h(Card, { title: '空间日记', right: f.sw('diary.enabled'), desc: '她用可公开的经历和当前心情写说说。普通日记只在「仅自己可见」时自动从当天的画作或表情包里配图。' },
           h(Row, { label: '每天自动发布上限', hint: '设为 0 可暂停自动发布' }, f.num('diary.timesPerDay', { min: 0, max: 6 })),
           h(Row, { label: '自动发布时段', hint: '按心智时区，空闲且有动力时才写' }, f.text('diary.windowStart', { size: 'sm' }), h('span', { className: 'ab-muted' }, '到'), f.text('diary.windowEnd', { size: 'sm' })),

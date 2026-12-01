@@ -3,6 +3,7 @@
 
 import { dataDir, readJson, writeJson } from '../../../../core/store.js'
 import { isSilence, stripMarkdown, cleanOutboundText } from '../../../../chat/reply.js'
+import { createQzoneOneBot } from '../../qzone-web.js'
 
 const dayKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 
@@ -50,7 +51,8 @@ export function pickFeeds(feeds, selfId, now = Date.now()) {
   return (feeds || []).filter((f) => f && f.appid === 311 && Number(f.uin) > 0 && String(f.uin) !== String(selfId) && f.key && now / 1000 - Number(f.time || 0) < 86400)
 }
 
-export function createQzoneSocial({ getConfig, onebot, hub, log, mind }) {
+export function createQzoneSocial({ getConfig, onebot: rawOnebot, hub, log, mind }) {
+  const onebot = createQzoneOneBot({ onebot: rawOnebot, getConfig, log })
   // 空间里看到的东西记进流水（chatId = qzone），每次整理记忆时从里面提炼关于好友的事
   const remember = (who, uin, text) => { try { hub.logChat?.('qzone', who, text, uin) } catch {} }
   const file = () => dataDir('qzone-social.json')

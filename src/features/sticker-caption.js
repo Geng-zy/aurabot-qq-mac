@@ -8,6 +8,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { mimeOf } from '../core/image-info.js'
+import { canUnderstandImages } from '../core/llm.js'
 
 export function createStickerCaption({ dsh, getConfig, log, canSeeImages, askModel, loadLibrary, saveLibrary, stickerDir, modifyCustomFace, DEFAULT_TAGS }) {
   let captionJob = null
@@ -23,8 +24,9 @@ export function createStickerCaption({ dsh, getConfig, log, canSeeImages, askMod
     try {
       const cfg = getConfig()
       const target = captionModelOf(cfg)
+      const canSee = target ? await canSeeImages(dsh, cfg, target) : await canUnderstandImages(dsh, cfg)
       // 模型看不了图就别硬发：会报错，名字也起不出来
-      if ((await canSeeImages(dsh, cfg, target)) === false) {
+      if (canSee === false) {
         log.debug('模型不支持看图，跳过表情起名')
         return { name: '', tags: [], noVision: true }
       }
@@ -97,7 +99,8 @@ export function createStickerCaption({ dsh, getConfig, log, canSeeImages, askMod
     if (disposed) return { ok: false, message: '模块重载了，重新打开面板再试' }
     if (captionJob && captionJob.running) return { ok: false, message: '上一轮还在跑，等它跑完（或者点「停」）', status: captionStatus() }
     const target = captionModelOf(getConfig())
-    if ((await canSeeImages(dsh, getConfig(), target)) === false) {
+    const canSee = target ? await canSeeImages(dsh, getConfig(), target) : await canUnderstandImages(dsh, getConfig())
+    if (canSee === false) {
       return {
         ok: false,
         message: target

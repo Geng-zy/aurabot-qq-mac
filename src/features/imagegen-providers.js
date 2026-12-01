@@ -9,6 +9,7 @@ import { randomUUID } from 'node:crypto'
 import { fetchImage } from '../core/net.js'
 import { mimeOf } from '../core/image-info.js'
 import { dimsOf, dotted, fill, findImage, multiReference } from './imagegen-template.js'
+import { GIF_FIELDS } from './image-format.js'
 
 /**
  * @param {object} o
@@ -44,23 +45,31 @@ export function createProviders({ request, valueToBuffer, serviceError, customRe
     const base = String(c.baseUrl || '').replace(/\/+$/, '')
     if (!base || !c.model) throw serviceError(404, '还没填生图服务地址或模型', false)
     if (image && c.provider === 'xai') return viaXaiEdit(c, prompt, image, signal)
-    const headers = image ? {} : { 'content-type': 'application/json' }
+    // 火山方舟（豆包 Seedream）没有 /images/edits：图生图走 /images/generations + JSON image 字段，并关闭默认水印。
+    const isArk = c.provider === 'seedream' || /(^|\.)volces\.com|volcengine/i.test(base)
+    const headers = image && !isArk ? {} : { 'content-type': 'application/json' }
     if (c.apiKey) headers.authorization = `Bearer ${c.apiKey}`
     // response_format、image_size 不是每家都认（官方 OpenAI 就不认）：被拒了去掉再发。被拒的请求没出图，重发不会多画
-    const body = { model: c.model, prompt, size: c.size, n: 1, response_format: 'b64_json', image_size: c.size }
+    const body = { model: c.model, prompt, size: c.size, n: 1, ...(c.gif ? GIF_FIELDS : { response_format: 'b64_json', image_size: c.size }) }
+    const endpoint = image && !isArk ? 'edits' : 'generations'
+    const more = (isArk || multiReference(c.model)) ? (extra || []).filter((b) => Buffer.isBuffer(b)).slice(0, 7) : []
     let requestBody
-    if (image) {
+    if (image && isArk) {
+      const refsData = [image, ...more].map((b) => `data:${mimeOf(b)};base64,${b.toString('base64')}`)
+      body.image = refsData.length > 1 ? refsData : refsData[0]
+      body.watermark = false
+      log?.info?.('生图：火山方舟参考图走 generations + image 字段')
+    } else if (image) {
       requestBody = new FormData()
-      const more = multiReference(c.model) ? (extra || []).filter((b) => Buffer.isBuffer(b)).slice(0, 7) : []
       // 一次收好几张的（gpt-image 系列）用 image[]，别家只认一个 image
       const field = more.length ? 'image[]' : 'image'
       for (const [i, b] of [image, ...more].entries()) requestBody.append(field, new Blob([b], { type: mimeOf(b) }), `reference-${i + 1}.` + mimeOf(b).split('/')[1])
-      for (const [key, value] of Object.entries({ prompt, model: c.model, size: c.size })) requestBody.append(key, value)
+      for (const [key, value] of Object.entries({ prompt, model: c.model, size: c.size, ...(c.gif ? GIF_FIELDS : {}) })) requestBody.append(key, value)
     }
     let r, j
     for (;;) {
       signal?.throwIfAborted()
-      r = await request(`${base}/images/${image ? 'edits' : 'generations'}`, { method: 'POST', headers, body: requestBody || JSON.stringify(body), signal: withTimeoutSignal(180000, signal), ...(c.isFallback ? { redirect: 'error' } : {}) })
+      r = await request(`${base}/images/${endpoint}`, { method: 'POST', headers, body: requestBody || JSON.stringify(body), signal: withTimeoutSignal(180000, signal), ...(c.isFallback ? { redirect: 'error' } : {}) })
       j = await r.json().catch(() => ({}))
       if (r.ok) break
       const message = j?.error?.message || j?.message || `HTTP ${r.status}`

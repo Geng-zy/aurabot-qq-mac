@@ -54,8 +54,13 @@ const RUNTIME_CONTEXT_LINE = /^(?:Current |Approval policy:|Browser time zone|[\
 // 模型会顺着它往下续写。这里只认前缀不认整句 —— 续写时模型会改写后半句
 // （otherwise-unqualified dates and times → amongst questions），整句指纹拦不住。
 // 注意：matchAll 会沿用共享 /g 正则的 lastIndex，这里用源头字符串每次新建。
-const TIME_CONTEXT_HEAD_SOURCE = '^[ \\t]*Time sampled while preparing turn \\d+, step \\d+:'
-const TIME_CONTEXT_LINE = /^(?:Time sampled while preparing turn \d+, step \d+:|Browser time zone for this request:|Elapsed since the preceding (?:model-visible message|step context):)/
+const TIME_CONTEXT_HEAD_SOURCE = '^[ \\t]*(?:Time sampled while preparing turn \\d+, step \\d+:|【当前本机时间】)'
+const TIME_CONTEXT_LINE = /^(?:Time sampled while preparing turn \d+, step \d+:|Browser time zone for this request:|Elapsed since the preceding (?:model-visible message|step context):|【当前本机时间】)/
+const MEMSEARCH_LINE = /^\[memsearch\]\s*Recall available\b/i
+const isInjectionLine = (line) => TIME_CONTEXT_LINE.test(line) || MEMSEARCH_LINE.test(line)
+// 模型抄系统提醒块时有时会把前面的 user 引导词一起带出来，用 lookbehind 防止误伤 superuser 与跨行正常句。
+const OUTBOUND_SCAFFOLD_HEAD = /(?:(?<=\S)[ \t]*(?:(?<![A-Za-z0-9_])user[ \t]*)?|(?:^|(?<=\n))[ \t]*(?<![A-Za-z0-9_])user[ \t]*)【系统提醒[^】\n]*】/g
+const OUTBOUND_ROOM_HEAD = /【你在自己家里[^】\n]*】/g
 
 function runtimeContextEnd(text, start) {
   let end = start
@@ -70,7 +75,7 @@ function runtimeContextEnd(text, start) {
 function timeContextEnd(text, start) {
   let end = start
   for (const line of text.slice(start).split('\n')) {
-    if (line.trim() && !TIME_CONTEXT_LINE.test(line.trim())) break
+    if (line.trim() && !isInjectionLine(line.trim())) break
     end += line.length + 1
   }
   return Math.min(end, text.length)
@@ -84,6 +89,8 @@ function timeContextEnd(text, start) {
 export function contextInjectionRanges(text, { toEndOfText = false } = {}) {
   const raw = String(text ?? '')
   const ranges = []
+  for (const m of raw.matchAll(OUTBOUND_SCAFFOLD_HEAD)) ranges.push({ start: m.index, end: raw.length })
+  for (const m of raw.matchAll(OUTBOUND_ROOM_HEAD)) ranges.push({ start: m.index, end: raw.length })
   for (const m of raw.matchAll(new RegExp(TIME_CONTEXT_HEAD_SOURCE, 'gm'))) {
     ranges.push({ start: m.index, end: toEndOfText ? raw.length : timeContextEnd(raw, m.index) })
   }
@@ -91,7 +98,7 @@ export function contextInjectionRanges(text, { toEndOfText = false } = {}) {
   let offset = 0
   for (const line of raw.split('\n')) {
     const end = Math.min(offset + line.length + 1, raw.length)
-    if (TIME_CONTEXT_LINE.test(line.trim()) && !ranges.some((r) => r.start <= offset && end <= r.end)) {
+    if (isInjectionLine(line.trim()) && !ranges.some((r) => r.start <= offset && end <= r.end)) {
       ranges.push({ start: offset, end })
     }
     offset += line.length + 1

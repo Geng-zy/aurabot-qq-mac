@@ -9,7 +9,7 @@ export default {
   version: '1.0.0',
   description: '逛好友的 QQ 空间点赞评论，回复自己说说下的评论',
   tab: 'diary',
-  files: ['channels/qq/features/qzone-social/social.js'],
+  files: ['channels/qq/features/qzone-social/social.js', 'channels/qq/qzone-web.js'],
   setup(api) {
     const { hub, onebot } = api.core
     const social = createQzoneSocial({ getConfig: api.config, onebot, hub, mind: api.mind, log: api.log })

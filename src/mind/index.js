@@ -150,7 +150,9 @@ export function createMind(opts) {
 
   // 关系星图在 people-graph.js（惰性：relations 后面才装配）
   let peopleGraphApi = null
-  const peopleGraph = (...a) => (peopleGraphApi ||= createPeopleGraph({ store, relations })).peopleGraph(...a)
+  const peopleGraphOf = () => (peopleGraphApi ||= createPeopleGraph({ store, relations }))
+  const peopleGraph = (...a) => peopleGraphOf().peopleGraph(...a)
+  const peopleGraphAsync = (...a) => peopleGraphOf().peopleGraphAsync(...a)
 
   // 删除记录在 deletion-log.js（惰性：要用到记忆与「忘掉一个人」）
   let deletionApi = null
@@ -316,7 +318,7 @@ export function createMind(opts) {
     personaCard, publicPersona, setPersonaCard, restorePersona, addVersion, listVersions, getVersion, deleteVersion, deleteVersions, pinVersion,
     // 人
     person, notePerson, listPeople,
-    forgetPerson, setNoMemory, forgottenList, restorePerson, peopleGraph,
+    forgetPerson, setNoMemory, forgottenList, restorePerson, peopleGraph, peopleGraphAsync,
     // 感知
     perceive, noteAddressed, lastOwnerMessageAt, said, history, conversation,
     // 导入
@@ -333,7 +335,7 @@ export function createMind(opts) {
     personality, self, relations, selfPrompt, savePerson,
     // 其他
     nowText, today, status,
-    close: () => { clearInterval(pruneTimer); conversation.close(); store.close() },
+    close: () => { clearInterval(pruneTimer); peopleGraphApi?.dispose?.(); conversation.close(); store.close() },
     _store: store,
   }
 }

@@ -308,7 +308,12 @@ export function registerMindPeopleRoutes({
     if (!mind) return MIND_OFF
     return mind.mind.memory.closeFollowup(String((await readBody(req)).id || ''), 'owner') ? { ok: true, message: '好，不问了' } : { ok: false, message: '没有这件事' }
   })
-  route('/mind/people/graph', async () => (getMind() ? { ok: true, ...getMind().mind.peopleGraph(), self: getMind().mind.identity().name || '她' } : MIND_OFF))
+  route('/mind/people/graph', async () => {
+    const mind = getMind()
+    if (!mind) return MIND_OFF
+    const graph = await (mind.mind.peopleGraphAsync ? mind.mind.peopleGraphAsync() : mind.mind.peopleGraph())
+    return { ok: true, ...graph, self: mind.mind.identity().name || '她' }
+  })
   route('/mind/people/forgotten', async () => (getMind() ? { ok: true, list: getMind().mind.forgottenList() } : MIND_OFF))
   route('/mind/people/restore', async (req) => {
     const mind = getMind()

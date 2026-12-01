@@ -56,6 +56,8 @@ export function createPeople({ store, canon, sameMap, isOwner, setOwnerId, memor
         pb.lastSeen = Math.max(pb.lastSeen || 0, pa.lastSeen || 0)
         if (!pb.rel && pa.rel) pb.rel = pa.rel
         if (!pb.tom && pa.tom) pb.tom = pa.tom
+        const mergedFields = [...new Set([...(pb.ownerFields || []), ...(pa.ownerFields || [])])]
+        if (mergedFields.length) pb.ownerFields = mergedFields
         store.prep('DELETE FROM people WHERE id = ?').run(from)
       }
       pb.ids = [...new Set([...(pb.ids || []), ...(pa?.ids || []), from, other])].filter((x) => x !== main)

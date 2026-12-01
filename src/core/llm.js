@@ -60,6 +60,21 @@ export async function canSeeImages (dsh, cfg, target) {
   return modelVision(dsh, t.provider, t.model)
 }
 
+/** 独立指定的识图模型：{ provider, model } 两个都填了才算；null = 跟着聊天模型。 */
+export function visionModelOf (cfg) {
+  const v = cfg && cfg.model && cfg.model.visionModel
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return null
+  const provider = typeof v.provider === 'string' ? v.provider.trim() : ''
+  const model = typeof v.model === 'string' ? v.model.trim() : ''
+  return provider && model ? { provider, model } : null
+}
+
+/** 这次「看图」到底有没有模型可用：配了识图模型就一定算能看，否则看聊天模型自己行不行。 */
+export async function canUnderstandImages (dsh, cfg) {
+  if (visionModelOf(cfg)) return true
+  return canSeeImages(dsh, cfg)
+}
+
 // ---------- 思考强度 ----------
 //
 // 不是所有模型都支持「思考强度」：DSH 里没有推理元数据的模型（本地 Ollama 的那几个、一些手写的
@@ -186,8 +201,11 @@ async function runStream (llm, params, onUsage) {
 export async function askModel (dsh, o) {
   const llm = dsh.llm || dsh.get('llm')
   if (!llm || typeof llm.stream !== 'function') throw new Error('宿主没有 llm 服务')
-  // o.model 指定了就用它（后台小任务可以单独挑便宜 / 能看图的模型），否则跟随设置
-  const t = o.model && o.model.provider && o.model.model ? { provider: o.model.provider, model: o.model.model } : defaultModel(dsh, o.cfg)
+  // o.model 指定了就用它（后台小任务可以单独挑便宜 / 能看图的模型）；
+  // 没指定且带图时，优先交给面板选好的独立识图模型，并用独立的识图思考强度。
+  const explicit = o.model && o.model.provider && o.model.model
+  const proxyVision = !explicit && Boolean(o.images && o.images.length) && visionModelOf(o.cfg)
+  const t = explicit ? { provider: o.model.provider, model: o.model.model } : (proxyVision || defaultModel(dsh, o.cfg))
   if (!t) throw new Error('拿不到默认模型')
   let content = [{ type: 'text', text: cleanText(o.text) }]
   for (const img of o.images || []) content.push({ type: 'image', data: img.data, mediaType: img.mediaType, name: 'aurabot-image' })
@@ -207,7 +225,10 @@ export async function askModel (dsh, o) {
     temperature: o.temperature ?? 0.3,
     ...(o.signal ? { signal: o.signal } : {}),
   }
-  let effort = await pickReasoningEffort(dsh, t.provider, t.model, o.reasoningEffort === undefined ? 'low' : o.reasoningEffort)
+  const wantEffort = o.reasoningEffort !== undefined
+    ? o.reasoningEffort
+    : (proxyVision ? (o.cfg?.model?.visionReasoningEffort || 'low') : 'low')
+  let effort = await pickReasoningEffort(dsh, t.provider, t.model, wantEffort)
   let widened = false
   // 记用量：模块名由调用方给（模块 API 会自动带上自己的 id），没给就算后台任务
   // 调用方想知道这次实际花了多少（心智核心的每日后台预算按真实用量记）也传给它

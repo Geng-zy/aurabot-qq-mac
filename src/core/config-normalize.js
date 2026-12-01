@@ -6,6 +6,7 @@
 
 import { DEFAULTS } from './config-defaults.js'
 import { DEFAULT_GROUP_POLICY } from './group-policy.js'
+import { normalizeMemberFilter } from './member-filter.js'
 import { LEVELS, PROFILE_PERM_KEYS, PROFILE_PERM_LEVELS, profilePermDefault } from './access.js'
 import { normalizeChatModels } from './chat-model.js'
 import { DIARY_AUDIENCES } from './qzone-audience.js'
@@ -95,6 +96,11 @@ export function normalize(raw) {
   if (c.workspaceDir && !c.workspaceDir.startsWith('/')) c.workspaceDir = ''
   // 视觉能力：auto = 问 DSH 的模型元数据；on / off = 管理员手动声明（覆盖元数据）
   c.model.vision = c.model.vision === 'on' || c.model.vision === 'off' ? c.model.vision : 'auto'
+  const vm = isObj(c.model.visionModel) ? c.model.visionModel : {}
+  const vp = typeof vm.provider === 'string' ? vm.provider.trim() : ''
+  const vmod = typeof vm.model === 'string' ? vm.model.trim() : ''
+  c.model.visionModel = vp && vmod ? { provider: vp, model: vmod } : { provider: '', model: '' }
+  c.model.visionReasoningEffort = ['low', 'high', 'max'].includes(c.model.visionReasoningEffort) ? c.model.visionReasoningEffort : 'low'
   c.setupDone = bool(c.setupDone, false)
   c.ownerName = String(c.ownerName || '').trim() || '管理员'
   // 旧默认称呼迁移：老配置里的旧默认值统一改成“管理员”；自定义称呼保持原样。
@@ -226,6 +232,7 @@ export function normalize(raw) {
     const model = String(m.model || '').trim()
     return provider && model ? { provider, model } : { provider: '', model: '' }
   })()
+  c.diary.qzoneWebCompat = c.diary.qzoneWebCompat === true
   c.diary.timesPerDay = num(c.diary.timesPerDay, 2, 0, 48)
   c.diary.windowStart = hhmm(c.diary.windowStart, '10:00')
   c.diary.windowEnd = hhmm(c.diary.windowEnd, '23:30')
@@ -310,6 +317,7 @@ export function normalize(raw) {
   c.titleFilter.enabled = bool(c.titleFilter.enabled, true)
   c.titleFilter.groups = qqList(c.titleFilter.groups) // 和群白名单同一套规则
   c.titleFilter.title = String(c.titleFilter.title ?? '').replace(/[​-‍﻿]/g, '').trim().slice(0, 30) || '大肥鱼'
+  c.memberFilter = normalizeMemberFilter(c.memberFilter)
   g.burstMax = num(g.burstMax, 8, 1, BIG)
   g.engagedMax = num(g.engagedMax, 6, 0, BIG)
   g.burstWindowSec = num(g.burstWindowSec, 120, 1, BIG)
@@ -344,6 +352,7 @@ export function normalize(raw) {
   delete c.imageGen.localDraw
   c.imageGen.seeOwn = bool(c.imageGen.seeOwn, true)
   c.imageGen.img2img = bool(c.imageGen.img2img, true)
+  c.imageGen.allowGif = bool(c.imageGen.allowGif, false)
   if (!/^\d{3,4}x\d{3,4}$/.test(String(c.imageGen.size))) c.imageGen.size = '1024x1024'
   c.imageGen.galleryShown = Math.min(50, Math.max(1, Math.round(Number(c.imageGen.galleryShown) || 20)))
   c.imageGen.shape = ['her', 'square', 'portrait', 'landscape', 'wide'].includes(c.imageGen.shape) ? c.imageGen.shape : 'her'

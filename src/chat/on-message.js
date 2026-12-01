@@ -1,18 +1,60 @@
+import { randomUUID } from 'node:crypto'
 import { collectStickers } from './sticker-collect.js'
+import { groupMemberRestriction, ignoredGroupMember } from '../core/member-filter.js'
 
-export function createOnMessageHandler({ LEGACY_PLATFORM, addGroupImages, animatedNote, bump, canSeeFor, channelOf, checkAllowed, decideGroupReply, dislikes, enqueue, forwardBody, getConfig, groupBuf, groupEngaged, groupEngagedRun, groupInterjects, groupKey, groupMusts, groupSaid, hooks, imagesOf, indentBody, inlineLabel, isMuted, isOwner, log, logChat, maybeReact, memoryScore, mood, normChat, onActivity, onCommand, ownerAuthorizationRevision, parseChat, pending, policyFor, privateSources, quoteImages, quoteInline, quotedInfo, random, recentFiles, recentMedia, repliedToBot, sendSegments, senderLabel, sleep, stickerStash, stickers, titleFilter, lastPrivateAt, topicRelevance, transcribe, wantsVoice, getMind, getSelfId, setSelfId, setLastChat, setLastOwner, isDisposed }) {
+/**
+ * 本号自己发出的群消息，要不要补进群聊上下文。
+ * 只收纯文字：图片 / 表情没有正文，补进去只是噪音；她自己刚发出去的那条（sentIds 里有）也不重复记。
+ * @returns 群聊上下文的条目，或 null（不补）
+ */
+export function selfEchoEntry(msg, { sentIds, platform = 'qq', now = Date.now() } = {}) {
+  if (!msg || msg.kind !== 'group') return null
+  const text = String(msg.text || '').trim()
+  if (!text) return null
+  const mid = String(msg.messageId || '')
+  const p = msg.platform || platform
+  if (mid && mid !== '0' && sentIds && (sentIds.has(`${p}:${mid}`) || sentIds.has(mid))) return null
+  return {
+    t: now, uid: msg.userId, nick: '你（本号）', text, observedText: text, at: false, mid, direct: false,
+    replyId: msg.replyId, images: [], stickers: [], voicePromise: null, voiceText: '', self: true,
+  }
+}
+
+export function looksLikeSystemCard(text) {
+  const s = String(text || '')
+  if (s.length < 40) return false
+  if (/You are running in|Safe Mode|Follow these rules|System Prompt|系统提示词/i.test(s)) return true
+  const dashLines = s.split(/\r?\n/).filter((x) => /^\s*[-*]\s+\S/.test(x) && /[a-zA-Z]/.test(x)).length
+  return dashLines >= 3
+}
+
+export function createOnMessageHandler({ LEGACY_PLATFORM, addGroupImages, animatedNote, bump, canSeeFor, channelOf, checkAllowed, decideGroupReply, dislikes, enqueue, forwardBody, getConfig, groupBuf, groupEngaged, groupEngagedRun, groupInterjects, groupKey, groupMusts, groupSaid, hooks, imagesOf, indentBody, inlineLabel, isMuted, isOwner, log, logChat, maybeReact, memoryScore, mood, normChat, onActivity, onCommand, ownerAuthorizationRevision, parseChat, pending, policyFor, privateSources, quoteImages, quoteInline, quotedInfo, random, recentFiles, recentMedia, repliedToBot, sendSegments, senderLabel, sentIds, sleep, stickerStash, stickers, titleFilter, lastPrivateAt, topicRelevance, transcribe, wantsVoice, getMind, getSelfId, setSelfId, setLastChat, setLastOwner, isDisposed }) {
   return async function onMessage(msg) {
     const mind = getMind()
     let selfId = getSelfId()
     if (isDisposed() || !msg) return
     selfId = String(msg.selfId || selfId || getConfig().botQQ); setSelfId(selfId)
     const cfg = getConfig()
-    if (msg.userId === selfId) return
+    if (msg.userId === selfId) {
+      // 网关上报本号自己发的消息（reportSelfMessage）时：只补进白名单群聊上下文，不触发回复。
+      if (checkAllowed(cfg, msg).allowed) {
+        const entry = selfEchoEntry(msg, { sentIds, platform: parseChat(msg.chatId)?.platform || LEGACY_PLATFORM })
+        if (entry) {
+          const buf = groupBuf.get(groupKey(msg.chatId)) || []
+          buf.push(entry)
+          while (buf.length > 40) buf.shift()
+          groupBuf.set(groupKey(msg.chatId), buf)
+        }
+      }
+      return
+    }
+    if (ignoredGroupMember(cfg, msg)) return
     const fromOwner = !msg.recovered && onCommand && isOwner(cfg, msg.userId, msg.chatId)
     const ownerRevision = fromOwner ? ownerAuthorizationRevision(cfg) : ''
     // 按群头衔过滤：这条当没看见（不进群聊上下文、不触发回复，@ 她、管理员命令也一样）
     if (msg.kind === 'group' && parseChat(msg.chatId)?.platform === LEGACY_PLATFORM && await titleFilter.shouldIgnore(msg.raw || { group_id: msg.groupId, user_id: msg.userId })) return
     if (isDisposed()) return
+    const backgroundOnly = groupMemberRestriction(cfg, msg) === 'observe'
     bump('received')
     const now = Date.now()
 
@@ -23,23 +65,38 @@ export function createOnMessageHandler({ LEGACY_PLATFORM, addGroupImages, animat
       if (allowed.allowed && msg.sourceGroupId) privateSources.set(ref, msg.sourceGroupId)
       if (privateSources.size > 500) privateSources.delete(privateSources.keys().next().value)
     }
-    // 偷表情：规则在 chat/sticker-collect.js（auto 全收 / ask 她挑 / owner 只听管理员）
-    const stickerPick = allowed.allowed
+    const rememberIncomingMedia = () => {
+      if (msg.files.length) {
+        const list = (recentFiles.get(msg.chatId) || []).concat(msg.files.map((f) => ({ ...f, userId: msg.userId, at: now })))
+        recentFiles.set(msg.chatId, list.slice(-8))
+      }
+      if (msg.stickers.length || msg.images.length) {
+        recentMedia.remember(msg.chatId, (msg.segments || []).filter((seg) => msg.images.includes(seg) || msg.stickers.includes(seg)).map((seg) => ({ seg, userId: msg.userId, sticker: msg.stickers.includes(seg) })))
+      }
+    }
+    // 偷表情：规则在 chat/sticker-collect.js（受限成员不偷、不触发）
+    const stickerPick = allowed.allowed && !backgroundOnly
       ? collectStickers({ msg, cfg, allowed, isOwner, stickers, stickerStash, log })
       : 0
     if (!allowed.allowed) {
       log.debug(`忽略 ${msg.chatId}（${allowed.reason}）`)
       return
     }
+    if (backgroundOnly && (!cfg.enabled || isMuted?.(msg.chatId))) return
     // 群里的每条消息都记进缓冲（给上下文和「群里在不在聊」用）
     let groupEntry = null
     if (msg.kind === 'group') {
       const buf = groupBuf.get(groupKey(msg.chatId)) || []
       const entryText = msg.text || (!cfg.voice.asr && msg.records.length ? '[发来一条语音]' : '')
-      groupEntry = { t: now, uid: msg.userId, nick: msg.nickname, text: entryText, observedText: entryText, at: msg.mentioned, mid: msg.messageId, direct: false, replyId: msg.replyId, images: msg.images, stickers: msg.stickers, voicePromise: null, voiceText: '' }
+      groupEntry = { contextEntryId: randomUUID(), t: now, uid: msg.userId, nick: msg.nickname, text: entryText, observedText: entryText, at: !backgroundOnly && msg.mentioned, backgroundOnly, systemCard: looksLikeSystemCard(entryText), records: msg.records, mid: msg.messageId, direct: false, replyId: msg.replyId, images: msg.images, stickers: msg.stickers, voicePromise: null, voiceText: '' }
       buf.push(groupEntry)
       while (buf.length > 40) buf.shift()
       groupBuf.set(groupKey(msg.chatId), buf)
+    }
+    if (backgroundOnly) {
+      rememberIncomingMedia()
+      logChat(msg.chatId, msg.nickname, msg.text, msg.userId)
+      return
     }
 
     // 语音先异步转写（私聊、群聊都一样），不挡后面的判断；转出来的字补进群聊缓冲。
@@ -67,16 +124,7 @@ export function createOnMessageHandler({ LEGACY_PLATFORM, addGroupImages, animat
     if (!msg.records.length) perceive()
     else if (!voicePromise) perceive([msg.text, '[发来一条语音]'].filter(Boolean).join(' '))
     else voicePromise.then((t) => { if (!isDisposed()) perceive([msg.text, t || '[发来一条语音，没听清]'].filter(Boolean).join(' ')) })
-    // 文件先记着，她要读的时候用 qq_read_file 取
-    if (msg.files.length) {
-      const list = (recentFiles.get(msg.chatId) || []).concat(msg.files.map((f) => ({ ...f, userId: msg.userId, at: now })))
-      recentFiles.set(msg.chatId, list.slice(-8))
-    }
-    // 最近发来的图片 / 表情记几张（「把刚才那张存下来」时用）
-    if (msg.stickers.length || msg.images.length) {
-      // 保留同一条消息里图片 / 表情的实际顺序，last 才真的是最后一张。
-      recentMedia.remember(msg.chatId, (msg.segments || []).filter((seg) => msg.images.includes(seg) || msg.stickers.includes(seg)).map((seg) => ({ seg, userId: msg.userId, sticker: msg.stickers.includes(seg) })))
-    }
+    rememberIncomingMedia()
     // 管理员命令（/silent /active …）：总开关关着也处理，回复直接发
     if (fromOwner && /^\s*[/／]/.test(msg.text)) {
       let sensitiveCommand = ''
@@ -255,9 +303,10 @@ export function createOnMessageHandler({ LEGACY_PLATFORM, addGroupImages, animat
     if (msg.forwards?.length) {
       text = await expandForwards(msg, text)
       if (isDisposed()) return
-      if (msg.kind === 'group') {
-        const last = (groupBuf.get(groupKey(msg.chatId)) || []).findLast?.((x) => x.uid === msg.userId)
-        if (last) last.text = text
+      if (groupEntry) {
+        groupEntry.text = text
+        groupEntry.observedText = text
+        groupEntry.forwardExpanded = true
       }
     }
     const voiceText = voicePromise ? await voicePromise : msg.records.length ? '[发来一条语音]' : ''

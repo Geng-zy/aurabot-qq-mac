@@ -6,7 +6,52 @@
     const MODULE_REPOS = { mac: 'Geng-zy/aurabot-qq-mac-mods', upstream: 'aureth-labs/dsh-aurabot-qq-mods' }
 
     // ---------------- 小工具 ----------------
-    const get = (p) => fetch(API + p, { cache: 'no-store' }).then((r) => r.json()).catch((e) => ({ ok: false, message: '连不上插件：' + e.message }))
+    const get = (p, o = {}) => fetch(API + p, o?.signal ? { cache: 'no-store', signal: o.signal } : { cache: 'no-store' })
+      .then((r) => r.json())
+      .catch((e) => ({ ok: false, aborted: e?.name === 'AbortError', message: '连不上插件：' + e.message }))
+    const PANEL_CACHE = (() => {
+      const STATE_KEY = 'aurabot.recent-state.v1'
+      const STATE_TTL_MS = 15_000
+      const SECONDARY_TTL_MS = 30_000
+      const mem = { state: null, secondary: new Map() }
+      const validState = (data) => Boolean(data && data.ok !== false && data.config && Array.isArray(data.personas))
+      const storage = () => (typeof sessionStorage !== 'undefined' ? sessionStorage : null)
+      const readState = (ttl = STATE_TTL_MS) => {
+        const now = Date.now()
+        if (mem.state && now - mem.state.savedAt <= Math.min(ttl, mem.state.ttl || ttl) && validState(mem.state.data)) {
+          return mem.state.data
+        }
+        try {
+          const raw = storage()?.getItem(STATE_KEY)
+          if (!raw) return null
+          const parsed = JSON.parse(raw)
+          const limit = Math.min(ttl, Number(parsed?.ttl) || ttl)
+          if (!parsed || !Number.isFinite(parsed.savedAt) || now - parsed.savedAt > limit || !validState(parsed.data)) {
+            storage()?.removeItem(STATE_KEY)
+            return null
+          }
+          mem.state = { savedAt: parsed.savedAt, ttl: limit, data: parsed.data }
+          return parsed.data
+        } catch {
+          return null
+        }
+      }
+      const writeState = (data, ttl = STATE_TTL_MS) => {
+        if (!validState(data)) return
+        const entry = { savedAt: Date.now(), ttl, data }
+        mem.state = entry
+        try { storage()?.setItem(STATE_KEY, JSON.stringify(entry)) } catch {}
+      }
+      const readSecondary = (key, ttl = SECONDARY_TTL_MS) => {
+        const hit = mem.secondary.get(key)
+        if (!hit || Date.now() - hit.savedAt > ttl) return null
+        return hit.data
+      }
+      const writeSecondary = (key, data) => {
+        mem.secondary.set(key, { savedAt: Date.now(), data })
+      }
+      return { readState, writeState, readSecondary, writeSecondary, STATE_TTL_MS, SECONDARY_TTL_MS }
+    })()
     const clipboard = async (text) => {
       const p = primitives()
       return p.writeClipboard(text)

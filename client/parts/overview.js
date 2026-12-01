@@ -1,14 +1,35 @@
-    function Overview({ st, toast, go, connection, displayName = '大肥鱼' }) {
-      const [usage, setUsage] = useState(null)
-      const [models, setModels] = useState([])
+    function Overview({ st, toast, go, connection, displayName = '大肥鱼', coreReady = true }) {
+      const [usage, setUsage] = useState(() => PANEL_CACHE.readSecondary('usage:7'))
+      const [models, setModels] = useState(() => PANEL_CACHE.readSecondary('models') || [])
       const [usageOpen, setUsageOpen] = useState(false)
       // 下面三张明细表看哪个区间：today / yesterday / 7 / 30（点指标卡切换）
       const [usageRange, setUsageRange] = useState('7')
       const [usageErr, setUsageErr] = useState('')
-      const loadUsage = (range) => get('/usage?range=' + (range || usageRange)).then((r) => {
-        if (r && r.ok !== false) { setUsage(r); setUsageErr('') } else setUsageErr(r?.message || '读不到用量')
-      }).catch((e) => setUsageErr('连不上插件：' + e.message))
-      useEffect(() => { loadUsage(); get('/models').then((r) => setModels(r.list || [])) }, [])
+      const loadUsage = (range, signal) => {
+        const key = range || usageRange
+        return get('/usage?range=' + key, { signal }).then((r) => {
+          if (r?.aborted) return
+          if (r && r.ok !== false) { PANEL_CACHE.writeSecondary('usage:' + key, r); setUsage(r); setUsageErr('') }
+          else setUsageErr(r?.message || '读不到用量')
+        }).catch((e) => setUsageErr('连不上插件：' + e.message))
+      }
+      useEffect(() => {
+        if (!coreReady) return
+        const controller = typeof AbortController === 'function' ? new AbortController() : null
+        const timer = setTimeout(() => {
+          loadUsage(usageRange, controller?.signal)
+          get('/models', { signal: controller?.signal }).then((r) => {
+            if (r?.aborted) return
+            const list = r.list || []
+            PANEL_CACHE.writeSecondary('models', list)
+            setModels(list)
+          })
+        }, 60)
+        return () => {
+          clearTimeout(timer)
+          controller?.abort()
+        }
+      }, [coreReady])
       const cfg = st.config
       const s = st.stats || {}
       const conn = st.onebot.state === 'connected' && !st.onebot.problem

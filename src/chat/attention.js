@@ -161,6 +161,7 @@ export function createAttentionQueue({ MAX_MESSAGE_IMAGES, RANK, askModel, atten
       p.query = [p.retryQuery, gp.query].filter(Boolean).join('\n')
       p.observations = [...(p.retryObservations || []), ...gp.observations]
       p.speakers = [...new Set([...(p.retrySpeakers || []), ...gp.speakers])]
+      p.contextEntryIds = [...new Set([...(p.retryContextEntryIds || []), ...(gp.contextEntryIds || [])])]
       p.autoReply = gp.autoReply
     } else {
       content = [{ type: 'text', text: p.texts.join('\n') + hint }, ...p.images]
@@ -170,7 +171,7 @@ export function createAttentionQueue({ MAX_MESSAGE_IMAGES, RANK, askModel, atten
     try {
       const [first, ...rest] = [...p.senders]
       const query = p.query ?? (p.observations.length ? p.observations.map((x) => x.text).join('\n') : p.texts.map((t) => t.replace(/^【私聊】[^：]*：/, '')).join('\n'))
-      await pushToSession(p.chat, content, first, { wantVoice: p.wantVoice, extraSenders: rest, queryText: query, observations: p.observations, speakers: p.speakers, autoReply: p.autoReply, mindDirect: p.chat.kind === 'private' || p.mode === 'must', mustReply: p.mustReply })
+      await pushToSession(p.chat, content, first, { wantVoice: p.wantVoice, extraSenders: rest, queryText: query, observations: p.observations, speakers: p.speakers, contextEntryIds: p.contextEntryIds, autoReply: p.autoReply, mindDirect: p.chat.kind === 'private' || p.mode === 'must', mustReply: p.mustReply })
     } catch (error) {
       if (isSessionBackoff(error)) {
         // 会话建不起来、在冷却：这段原文和图片都留着，下一条消息来时一起重试（不设定时器）
@@ -194,6 +195,7 @@ export function createAttentionQueue({ MAX_MESSAGE_IMAGES, RANK, askModel, atten
       p.retryQuery = p.query
       p.retryObservations = p.observations
       p.retrySpeakers = p.speakers
+      p.retryContextEntryIds = p.contextEntryIds
       p.retryRefs = groupRefs.get(groupKey(p.chat.chatId)) || {}
       p.images = []
     }

@@ -1,8 +1,10 @@
     function AurabotPage() {
       useStyle()
-      const [st, setSt] = useState(null)
+      const initialCached = useMemo(() => PANEL_CACHE.readState(), [])
+      const [st, setSt] = useState(initialCached)
       const [err, setErr] = useState('')
-      const [draft, setDraft] = useState(null)
+      const [draft, setDraft] = useState(() => (initialCached ? clone(initialCached.config) : null))
+      const [coreReady, setCoreReady] = useState(false)
       const [tab, setTab] = useState(() => {
         try {
           if (!localStorage.getItem('aurabot.persona-tab-v2')) {
@@ -45,18 +47,59 @@
           onDone: () => setToastMsg(null),
         })
       }
-      const reload = useCallback(async () => {
+      const reload = useCallback(async (signal) => {
         if (writeLock.current) return
         const revision = ++stateRevision.current
-        const r = await get('/state')
-        if (revision !== stateRevision.current) return
+        const r = await get('/state', { signal })
+        if (r?.aborted || revision !== stateRevision.current) return
         if (!r || r.ok === false) { setErr(r?.message || '读不到插件状态'); return }
         setErr('')
         if (r.home) HOST.home = r.home
+        PANEL_CACHE.writeState(r)
         setSt(r)
         if (!dirtyRef.current) setDraft(clone(r.config))
       }, [])
-      useEffect(() => { reload(); const t = setInterval(reload, 5000); return () => { clearInterval(t); stateRevision.current++ } }, [reload])
+      useEffect(() => {
+        let alive = true
+        let timer = null
+        let controller = null
+        const runOnce = () => {
+          controller?.abort()
+          controller = typeof AbortController === 'function' ? new AbortController() : null
+          return reload(controller?.signal)
+        }
+        const schedule = () => {
+          if (!alive || (typeof document !== 'undefined' && document.hidden)) return
+          timer = setTimeout(async () => {
+            await runOnce()
+            schedule()
+          }, 5000)
+        }
+        const onVis = () => {
+          if (!alive) return
+          if (document.hidden) {
+            clearTimeout(timer)
+            timer = null
+            return
+          }
+          clearTimeout(timer)
+          runOnce().finally(() => { if (alive) schedule() })
+        }
+        // 首屏先拉核心概览 /state，完成后再启动 5s 周期心跳，避免首屏并发与弱环境卡死。
+        runOnce().finally(() => {
+          if (!alive) return
+          setCoreReady(true)
+          schedule()
+        })
+        if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('visibilitychange', onVis)
+        return () => {
+          alive = false
+          clearTimeout(timer)
+          controller?.abort()
+          stateRevision.current++
+          if (typeof document !== 'undefined' && document.removeEventListener) document.removeEventListener('visibilitychange', onVis)
+        }
+      }, [reload])
       const go = (id, target) => {
         if (id === 'character') id = 'selfmind'
         setTab(id)
@@ -96,6 +139,7 @@
         try {
           const r = await post('/save', body)
           if (r.ok === false) { toast(r.message || '保存失败', 'err'); return false }
+          PANEL_CACHE.writeState(r)
           setSt(r)
           setErr('')
           if (immediate && dirtyRef.current) {
@@ -148,7 +192,7 @@
         : { cls: cfg.enabled && st.onebot.state === 'connecting' ? 'warn' : cfg.enabled ? 'err' : '', text: cfg.enabled ? 'QQ 未就绪' : 'QQ 未连接' }
       const persona = st.personas.find((p) => p.id === cfg.persona.current)
       const displayName = st.onebot.login?.nickname || persona?.name || '大肥鱼'
-      const props = { st, draft, setDraft, toast, reload, go, jump, connection, displayName, openWizard: () => setWizardOpen(true), pageState: { loading: !st, error: err, retry: reload } }
+      const props = { st, draft, setDraft, toast, reload, go, jump, connection, displayName, coreReady, openWizard: () => setWizardOpen(true), pageState: { loading: !st, error: err, retry: reload } }
       const showWizard = !cfg.setupDone || wizardOpen
 
       const mods = st.modules || []

@@ -1,4 +1,5 @@
 // QQ 通知和戳一戳：记流水、过滤白名单、把戳一戳转成一条消息。
+import { blockedGroupTrigger } from '../core/member-filter.js'
 
 export function createNotifyEvents({
   getConfig, channels, logChat, noticesFor, sentIds,
@@ -40,6 +41,7 @@ export function createNotifyEvents({
     if (isDisposed()) return
     const group = poke.groupId
     const poker = poke.userId
+    if (group && blockedGroupTrigger(getConfig(), { kind: 'group', groupId: group, userId: poker })) return
     if (group && await titleFilter.shouldIgnore({ group_id: group, user_id: poker })) return
     if (isDisposed()) return
     const chatId = poke.chatId

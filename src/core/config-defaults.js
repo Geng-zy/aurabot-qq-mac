@@ -67,7 +67,7 @@ export const DEFAULTS = {
   },
   // 多平台配置的起点。QQ 的旧字段仍保留在 snowluma，normalize 时两边会同步。
   platforms: { qq: { label: 'QQ', enabled: true, httpUrl: '', wsUrl: '', httpToken: '', wsToken: '', drawAllow: { private: [], groups: [] } }, telegram: { label: 'Telegram', enabled: false, token: '', apiBase: 'https://api.telegram.org', ownerQQ: '', allow: { private: [], groups: [] } } },
-  model: { provider: '', model: '', reasoningEffort: 'low', vision: 'auto' }, // 留空 = 跟随 DSH 默认；vision: auto/on/off
+  model: { provider: '', model: '', reasoningEffort: 'low', vision: 'auto', visionModel: { provider: '', model: '' }, visionReasoningEffort: 'low' }, // 留空 = 跟随 DSH 默认；vision: auto/on/off；visionModel 单独指定看图模型
   // 按聊天选模型（管理员在面板「模型」页设）：私聊 QQ 号 > 群号 > 所有私聊 / 所有群默认 > 上面的全局模型；没写的一级退到下一级
   chatModels: { privateDefault: { provider: '', model: '', reasoningEffort: '' }, groupDefault: { provider: '', model: '', reasoningEffort: '' }, privates: {}, groups: {} },
   merge: { enabled: true, waitSec: 2.5, maxSec: 8, groupWaitSec: 5, groupMaxSec: 15 }, // 连发合并：对方停顿 waitSec 秒再一起回，最多等 maxSec 秒；群里等得久一点，把一段话攒齐
@@ -85,6 +85,7 @@ export const DEFAULTS = {
     stylePrompt: '', // 每次生图自动加在前面的风格描述
     seeOwn: true, // 「让她画完自己看一眼」：开着才把画好的图交给她看
     img2img: true, // 允许参考聊天图片 / 自己的画作来改画
+    allowGif: false, // 按需生成 GIF 动图（默认关闭，普通画图保持静态）
     galleryShown: 20, // 面板「她的画作」显示最近几张（1~50；只影响显示，不删文件）
     // 自定义接法：url 里可以用 {prompt} {model} {size} {width} {height} {image}（参考图 base64）；params 是参数名/值（值里也能用这些占位符）
     custom: { method: 'GET', url: '', bodyType: 'json', responsePath: '', params: [] },
@@ -98,6 +99,8 @@ export const DEFAULTS = {
   group: { ...DEFAULT_GROUP_POLICY, overrides: {}, ownerTools: 'off', ownerToolsGroups: [] },
   // 按群头衔不回：勾选的群里，专属头衔正好是 title 的成员（一般是别的机器人）说话、戳她都不理。没勾群就不起作用
   titleFilter: { enabled: true, groups: [], title: '大肥鱼' },
+  // 群成员触发限制：observe = 仅禁止触发（保留上下文与图片背景）；ignore = 完全忽略
+  memberFilter: { enabled: true, rules: [] },
   voice: {
     enabled: true,
     // auto = 先 edge-tts，不行用 macOS 自带语音；edge / system / cosyvoice / gptsovits / http / breeze = 指定引擎（失败都会退回 macOS 自带语音）
@@ -161,6 +164,7 @@ export const DEFAULTS = {
   },
   diary: {
     enabled: true,
+    qzoneWebCompat: false, // 日记与空间互动共用；只在明确开启后走 QZone Web CGI
     timesPerDay: 2,
     windowStart: '10:00',
     windowEnd: '23:30',

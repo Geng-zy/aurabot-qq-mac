@@ -4,6 +4,7 @@
 
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { validMemberFilter } from '../core/member-filter.js'
 
 // 面板核心：概览、用量、保存设置、调试会话和首次向导完成。
 
@@ -11,12 +12,26 @@ export function registerPanelCoreRoutes({
   route, readBody, query, getConfig, setConfig, overview, usageReport, applyPanelSave, mergeFromPanel,
   clearReasoningCache, clearVisionCache, startWatchdog, qq, log, mods, hub,
 }) {
-  route('/state', async () => overview())
+  let pendingOverview = null
+  const sharedOverview = () => {
+    if (pendingOverview) return pendingOverview
+    const job = (async () => overview())().finally(() => {
+      if (pendingOverview === job) pendingOverview = null
+    })
+    pendingOverview = job
+    return job
+  }
+  route('/state', async () => sharedOverview())
   route('/usage', async (req) => ({ ok: true, ...usageReport({ range: query(req).range || '7' }) }))
 
   route('/save', async (req) => {
+    const body = await readBody(req)
+    if (body && Object.hasOwn(body, 'memberFilter') && !validMemberFilter(body.memberFilter)) {
+      pendingOverview = null
+      return { ...(await overview()), ok: false, code: 'invalid_member_filter', message: '成员触发限制格式不正确，未保存任何改动' }
+    }
     const saved = await applyPanelSave({
-      body: await readBody(req),
+      body,
       getConfig,
       setConfig,
       mergeFromPanel,
@@ -28,6 +43,7 @@ export function registerPanelCoreRoutes({
       mods,
       hub,
     })
+    pendingOverview = null
     return { ...(await overview()), message: saved.message }
   })
 
@@ -42,6 +58,7 @@ export function registerPanelCoreRoutes({
     if (body.existingConnection && !(cfg.enabled && qq.ready())) return { ok: false, message: 'QQ 网关还没通过机器人号核对，请先连接并核对后再进入面板' }
     setConfig({ ...cfg, setupDone: true })
     log.info('首次使用向导完成')
+    pendingOverview = null
     return { ...(await overview()), message: '设置完成，大肥鱼可以上线啦' }
   })
 }

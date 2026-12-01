@@ -9,9 +9,10 @@ import { fetchImage, withTimeoutSignal } from '../core/net.js'
 import { resolvePainting } from './paintings.js'
 import { createCodexAuth } from './codex-auth.js'
 import { createCodexImage } from './codex-image.js'
-import { mimeOf } from '../core/image-info.js'
+import { mimeOf, gifFrames } from '../core/image-info.js'
 import { imageToolBlock } from '../core/img.js'
 import { fitSizeForProvider, imageSizeFor, normalizeRequestedSize } from './image-shape.js'
+import { drawFormat, gifError, gifSizeFor } from './image-format.js'
 import { dataDir, readJson, writeJson } from '../core/store.js'
 import { dimsOf, dotted, fill, findImage, multiReference } from './imagegen-template.js'
 import { createProviders } from './imagegen-providers.js'
@@ -37,6 +38,17 @@ export async function resolveDrawImage(image, { hub, chat, allowGlobalPaintings 
   }
   if (!Buffer.isBuffer(buf) || !String(mimeOf(buf)).startsWith('image/')) throw new Error('参考图不是可用的图片')
   return buf
+}
+
+/** 按调用方顺序解析全部显式指定的参考图；任何一项无效都直接报错，不跳过导致后续图号错位。 */
+export async function resolveDrawImages({ image, images }, context) {
+  if (images != null && !Array.isArray(images)) throw new Error('images 必须是参考图编号或文件名的数组')
+  const refs = image == null || image === '' ? [...(images || [])] : [image, ...(images || [])]
+  if (refs.length > 16) throw new Error('一次最多指定 16 张参考图')
+  if (refs.some((ref) => typeof ref !== 'string' || !ref.trim())) throw new Error('每张参考图都需要有效的编号或文件名，不能留空')
+  const result = []
+  for (const ref of refs) result.push(await resolveDrawImage(ref, context))
+  return result
 }
 
 const UNSUPPORTED_REFERENCE = '这个生图服务不支持参考图'
@@ -126,15 +138,24 @@ export function createImageGen({ getConfig, log, local, localImage, fetchImpl, c
   /**
    * extra：除了 image 以外的参考图（比如她的形象图的其余几张）。能一次收好几张的服务（gpt-image 系列）都给，别的只用 image 那一张
    */
-  async function generateInner(prompt, { shape, image, size, extra = [], signal, redraw } = {}) {
+  async function generateInner(prompt, { shape, image, size, extra = [], signal, redraw, format, strictRefs = false } = {}) {
     signal?.throwIfAborted()
     const config = getConfig().imageGen
+    const gif = drawFormat(format) === 'gif'
     const requestedSize = size == null || size === '' ? '' : normalizeRequestedSize(size)
     if (size != null && size !== '' && !requestedSize) throw new Error('图片尺寸格式不对，应为 1024x1024 或 2048x2048 这类格式')
-    const wantedSize = requestedSize || imageSizeFor(shape, config)
-    const c = withPreset({ ...config, size: fitSizeForProvider(config.provider, wantedSize, config) })
+    const wantedSize = requestedSize || (gif ? gifSizeFor(shape, config) : imageSizeFor(shape, config))
+    const c = withPreset({ ...config, gif, size: fitSizeForProvider(config.provider, wantedSize, config) })
     if (image != null && (!Buffer.isBuffer(image) || !String(mimeOf(image)).startsWith('image/'))) throw new Error('参考图不是可用的图片')
     if (image && c.img2img === false) throw new Error('参考图功能已关闭')
+    if (gif && (c.provider === 'local' || local?.active('image') || ['codex', 'custom', 'comfyui', 'gemini'].includes(c.provider))) {
+      throw gifError('当前生图接法暂不支持按需 GIF，请使用支持 GIF 的 OpenAI 格式接口')
+    }
+    const isArk = c.provider === 'seedream' || /(^|\.)volces\.com|volcengine/i.test(c.baseUrl || '')
+    const supportsMultiRef = !local?.active('image') && (isArk || (['openai'].includes(c.provider) && multiReference(c.model)))
+    if (strictRefs && extra.length && !supportsMultiRef) {
+      throw new Error('当前生图服务/模型只支持 1 张参考图，不支持多张参考图')
+    }
     const full = [c.stylePrompt, prompt].filter(Boolean).join('，')
     if (c.provider === 'local') {
       if (!c.enabled) throw new Error('生图还没开启')
@@ -166,7 +187,7 @@ export function createImageGen({ getConfig, log, local, localImage, fetchImpl, c
     }
     let failure
     let buf
-    for (const [index, endpoint] of [c, ...fallbacks(c)].entries()) {
+    for (const [index, endpoint] of [c, ...(gif ? [] : fallbacks(c))].entries()) {
       signal?.throwIfAborted()
       try {
         buf = await run(endpoint)
@@ -175,10 +196,14 @@ export function createImageGen({ getConfig, log, local, localImage, fetchImpl, c
       } catch (error) {
         signal?.throwIfAborted()
         failure = error
-        if (!error.fallbackable) throw error
+        if (gif || !error.fallbackable) throw error
       }
     }
     if (!buf) throw failure
+    if (gif && gifFrames(buf) < 2) {
+      const kind = ({ 'image/png': 'PNG 静态图', 'image/jpeg': 'JPEG 静态图', 'image/webp': 'WebP 图片', 'image/gif': '单帧或损坏的 GIF' })[mimeOf(buf)] || '无法识别的内容'
+      throw gifError(`接口没有返回有效的多帧 GIF 动图，实际返回${kind}；已停止发送，请检查接口或模型的 GIF 支持`)
+    }
     log.info(`画好了一张图（${Math.round(buf.length / 1024)}KB，${Math.round((Date.now() - t) / 1000)}s）：${prompt.slice(0, 40)}`)
     return buf
   }

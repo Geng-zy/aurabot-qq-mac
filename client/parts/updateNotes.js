@@ -1,10 +1,15 @@
     function UpdateNotes({ st }) {
       const [notes, setNotes] = useState(null)
       useEffect(() => {
+        const controller = typeof AbortController === 'function' ? new AbortController() : null
         let seen = null
         try { seen = localStorage.getItem('aurabot.seenVersion') } catch (e) {}
-        if (seen && seen !== st.version) get('/changelog').then((r) => r.notes && setNotes(r.notes))
-        else if (!seen) { try { localStorage.setItem('aurabot.seenVersion', st.version) } catch (e) {} }
+        if (seen && seen !== st.version) {
+          get('/changelog', { signal: controller?.signal }).then((r) => {
+            if (!r?.aborted && r?.notes) setNotes(r.notes)
+          })
+        } else if (!seen) { try { localStorage.setItem('aurabot.seenVersion', st.version) } catch (e) {} }
+        return () => controller?.abort()
       }, [st.version])
       const dismiss = () => { try { localStorage.setItem('aurabot.seenVersion', st.version) } catch (e) {} setNotes(null) }
       return notes ? h('div', { className: 'ab-note' },

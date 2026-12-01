@@ -1,6 +1,7 @@
 // 实验性订阅接法：使用非公开端点，账号 / 工作区是否可用由服务端决定。
 import { randomUUID } from 'node:crypto'
 import { fetchImage, withTimeoutSignal } from '../core/net.js'
+import { mimeOf } from '../core/image-info.js'
 import { pickShape } from './image-shape.js'
 
 function diagnosticError(message, { fallbackable = false } = {}) {
@@ -31,24 +32,31 @@ function responseError(status, body) {
 
 export function createCodexImage({ auth, fetchImpl, log }) {
   return async function generate(config, prompt, { shape, image, signal } = {}) {
-    // 现有订阅端点只有 JSON 文生图约定，没有已知的参考图字段；不能带图时偷跑文生图。
-    if (image) throw unavailable('这个生图服务不支持参考图')
     const revision = auth.revision?.()
     const check = () => { signal?.throwIfAborted(); auth.assertCurrent?.(revision) }
     check()
     const c = config.codex || {}
     const hint = { square: '方图构图（1:1）', portrait: '竖版构图（2:3）', landscape: '横版构图（3:2）', wide: '宽幅横版构图（16:9）' }[pickShape(shape, config)]
+    const editing = Buffer.isBuffer(image) && image.length > 0
     const body = { prompt: [prompt, hint].filter(Boolean).join('，'), model: c.model || 'gpt-image-2', quality: c.quality || 'auto', size: 'auto', background: c.background || 'auto' }
+    if (editing) {
+      const detected = String(mimeOf(image) || '')
+      const mime = detected.startsWith('image/') ? detected : 'image/png'
+      body.images = [{ image_url: `data:${mime};base64,${image.toString('base64')}` }]
+    }
+    const endpoint = editing
+      ? 'https://chatgpt.com/backend-api/codex/images/edits'
+      : 'https://chatgpt.com/backend-api/codex/images/generations'
     const once = async ({ access, accountId }) => {
       check()
       if (!accountId) throw diagnosticError('登录信息里没有账号 ID，去生图页重新登录 ChatGPT')
-      return fetchImpl('https://chatgpt.com/backend-api/codex/images/generations', {
+      return fetchImpl(endpoint, {
         method: 'POST',
         headers: { authorization: `Bearer ${access}`, 'chatgpt-account-id': accountId, accept: 'application/json', 'content-type': 'application/json', originator: 'pi', 'x-codex-image-turn-id': randomUUID(), 'user-agent': 'aurabot-qq' },
         body: JSON.stringify(body), signal: withTimeoutSignal(180000, signal),
       }).catch(() => { throw unavailable('订阅生图连接失败或超时') })
     }
-    log.info(`订阅生图请求：${body.model} / ${body.quality}`)
+    log.info(`订阅${editing ? '图片编辑' : '生图'}请求：${body.model} / ${body.quality}`)
     if (auth.status && !auth.status().loggedIn) throw unavailable('还没登录订阅生图账号')
     let r = await once(await auth.ensureAccess())
     check()

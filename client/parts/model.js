@@ -11,6 +11,15 @@
       const curModel = cur && list ? list.find((m) => key(m) === cur) : null
       // reasoning === null 表示 DSH 明确说这个模型不支持思考强度（本地 Ollama 之类）
       const noReasoning = Boolean(curModel && curModel.reasoning === null)
+      const vmVal = draft.model.visionModel && draft.model.visionModel.provider && draft.model.visionModel.model
+        ? key(draft.model.visionModel) : ''
+      const vmModel = vmVal && list ? list.find((m) => key(m) === vmVal) : null
+      const vmNoReasoning = Boolean(vmModel && vmModel.reasoning === null)
+      const vmOptions = [{ value: '', label: '跟随聊天模型', desc: '聊天模型自己看图（默认）' }]
+        .concat((list || []).filter((m) => m.vision !== false).map((m) => ({ value: key(m), label: m.name, desc: m.provider, group: m.provider })))
+      const vmHint = vmVal
+        ? '已单独指定：图片先交给它看，再把文字描述交回聊天模型'
+        : '留空 = 由聊天模型自己看图；聊天模型不支持看图时可在这里挑一个多模态模型'
       // 视觉能力：自动时把 DSH 的声明显示出来，管理员一眼能看出会不会降级
       const autoVision = curModel ? curModel.vision : undefined
       const visionHint = draft.model.vision === 'on'
@@ -36,6 +45,7 @@
         }) : null,
         h(Card, { title: '聊天用的模型', desc: '新建的 QQ 会话按这里的设置来；已有会话也可以在 DSH 里点开单独切换。聊天对速度很敏感，可以先点「测速」挑个快的。' },
           h(Row, { label: '思考强度', hint: noReasoning ? '这个模型不支持思考强度，会自动忽略' : '聊天建议「低」，回得快' }, h(Seg, { value: draft.model.reasoningEffort || 'low', disabled: noReasoning, onChange: (v) => setDraft(setPath(draft, 'model.reasoningEffort', v)), options: [{ value: 'low', label: '低' }, { value: 'high', label: '高' }, { value: 'max', label: '最高' }] })),
+          vmVal ? h(Row, { label: '识图思考强度', hint: vmNoReasoning ? '这个模型不支持思考强度，会自动忽略' : '只影响识图，和上面聊天的「思考强度」互不影响；模型不支持会自动省略' }, h(Seg, { value: draft.model.visionReasoningEffort || 'low', disabled: vmNoReasoning, onChange: (v) => setDraft(setPath(draft, 'model.visionReasoningEffort', v)), options: [{ value: 'low', label: '低' }, { value: 'high', label: '高' }, { value: 'max', label: '最高' }] })) : null,
           h(Row, { label: '视觉能力', hint: visionHint }, h(Seg, {
             value: draft.model.vision || 'auto',
             onChange: (v) => setDraft(setPath(draft, 'model.vision', v)),
@@ -49,6 +59,15 @@
             }),
             cur ? h(Btn, { small: true, onClick: () => test({ provider: draft.model.provider, model: draft.model.model }) }, '测速') : null,
             cur && ping[cur] ? h('span', { className: 'ab-muted ab-small' }, ping[cur]) : null),
+          h(Row, { label: '识图模型', hint: vmHint }, h(Select, {
+            value: vmVal,
+            width: 280,
+            options: vmOptions,
+            onChange: (v) => {
+              const [p, ...m] = v.split('::')
+              setDraft(setPath(setPath(draft, 'model.visionModel.provider', v ? p : ''), 'model.visionModel.model', v ? m.join('::') : ''))
+            },
+          })),
         ),
         h(ChatModels, { draft, setDraft, list }),
         h(CostCard, { draft, setDraft, st }),

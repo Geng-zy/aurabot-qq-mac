@@ -173,5 +173,6 @@ export function mergeFromPanel(current, incoming) {
   if (incoming?.chatModels?.privates) next.chatModels.privates = incoming.chatModels.privates
   if (incoming?.chatModels?.groups) next.chatModels.groups = incoming.chatModels.groups
   if (incoming?.allow) next.allow = { ...current.allow, ...incoming.allow }
+  if (incoming && Object.hasOwn(incoming, 'memberFilter')) next.memberFilter = incoming.memberFilter
   return normalize(reconcilePlatformAliases(next, current))
 }

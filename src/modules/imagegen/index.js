@@ -6,14 +6,15 @@ import { join } from 'node:path'
 import { createAppearance } from '../../features/appearance.js'
 import { findSharp, shrinkWithSharp } from '../../core/img.js'
 import { canSeeImages } from '../../core/llm.js'
-import { createImageGen, drawResultBlocks, drawToolMessage, imageToolBlock, resolveDrawImage } from '../../features/imagegen.js'
+import { createImageGen, drawResultBlocks, drawToolMessage, imageToolBlock, resolveDrawImages } from '../../features/imagegen.js'
+import { drawFormat } from '../../features/image-format.js'
 import { registerAppearanceRoutes, registerGalleryRoutes } from '../../features/appearance-routes.js'
 import { listPaintings, openPaintFolder, paintingPath, rememberPainting, removePainting, savePainting } from '../../features/paintings.js'
 import { defineTool, str } from '../../tools/tools.js'
 import { SIZE_OPTIONS } from '../../features/image-shape.js'
 import { dataDir } from '../../core/store.js'
 import { hasActionPhrase } from '../../mind/motivation/index.js'
-import { mimeOf } from '../../core/image-info.js'
+import { gifFrames, mimeOf } from '../../core/image-info.js'
 import { drawChatAllowed, isOwner } from '../../chat/access.js'
 import { ownerAuthorizationRevision } from '../../core/config.js'
 import { createLocalImage } from '../../features/local-image.js'
@@ -121,7 +122,9 @@ export default {
       description: '画一张图并发到当前 QQ 聊天里。prompt 详细描述画面；可以用 image 参考当前聊天最近收到的图（last）、引用消息里的图（quote）或自己画作的文件名来改画；shape 可按用途选择方图、竖图、横图或宽幅；size 可显式指定常用尺寸（含 2K/4K），不填就沿用 shape / 面板默认。画好会直接发出去，并给你一个画作编号（换头像、收成表情时用这个编号）。回复里用自己的话简单说一句。对方先发图然后让你画这个，用 last。引用带图的消息，用 quote。想重画同一角色时具体描述新的构图，并设置 redraw；局部改图不用 redraw。任务排队时只能说正在画，以成品实际发出为准。',
       properties: {
         prompt: str('画面描述，保留对方说的角色原名'),
+        format: { type: 'string', enum: ['static', 'gif'], description: '默认 static 静态图。只有对方明确要求 GIF、动图或让画面动起来时才用 gif（需面板开启），并在 prompt 描述动作和循环。普通画画、动态姿势仍用静态' },
         image: str('可选参考图：last = 当前聊天最近收到的一张图；quote = 当前聊天引用消息里的图；也可用画作文件名。禁止本地路径、网址'),
+        images: { type: 'array', items: { type: 'string' }, maxItems: 16, description: '仅填写用户要求使用的多张参考图，按顺序填 last / quote 或画作文件名；不支持多图时会明确报错' },
         self: { type: 'boolean', description: '画的是你自己（自拍、你的样子、你穿什么、合照里有你）时填 true：会照着管理员给你导入的形象图和形象描述画，画出来才像你' },
         shape: { type: 'string', enum: ['square', 'portrait', 'landscape', 'wide'], description: 'square 方图 1:1；portrait 竖图 2:3；landscape 横图 3:2；wide 宽幅 16:9。可不填' },
         size: { type: 'string', enum: SIZE_OPTIONS, description: '可选尺寸，例如 2048x2048（2K）、4096x4096（4K）；优先于 shape / 面板默认，不填沿用原逻辑' },
@@ -131,8 +134,10 @@ export default {
       required: ['prompt'],
       // 能看图时把原图放进工具结果（image 块），她当轮就能看见自己画了什么
       render: drawResultBlocks,
-      execute: async ({ prompt, shape, image, size, self, redraw, background }) => {
+      execute: async ({ prompt, format, shape, image, images, size, self, redraw, background }) => {
         const cfg = api.config()
+        try { drawFormat(format) } catch (error) { return { ok: false, message: error.message } }
+        if (format === 'gif' && !cfg.imageGen?.allowGif) return { ok: false, message: 'GIF 动图还没开启，请管理员在生图设置中打开「允许按需生成 GIF」' }
         const ownerTurn = hub.turnSendersAllOwner(sessionId)
         const ownerPrivate = ownerTurn && chat.kind === 'private' && isOwner(cfg, chat.userId, chat.chatId)
         const ownerRevision = ownerAuthorizationRevision(cfg)
@@ -142,26 +147,29 @@ export default {
           return String(active.platforms?.qq?.botQQ || active.botQQ) === String(cfg.platforms?.qq?.botQQ || cfg.botQQ) && (verifiedOwner || drawChatAllowed(active, chat.chatId))
         }
         if (!allowed()) return { ok: false, message: '这个会话未开放生图，请在生图白名单勾选。' }
-        if (image && cfg.imageGen.img2img === false) return { ok: false, message: '参考图功能已关闭' }
+        const hasRefs = Boolean(image) || (Array.isArray(images) && images.length > 0)
+        if (hasRefs && cfg.imageGen.img2img === false) return { ok: false, message: '参考图功能已关闭' }
         if (hub.containsProtectedText?.(chat.chatId, prompt)) return { ok: false, message: '画面描述含私密内容' }
         const startedAt = Date.now()
-        let reference
+        let references
         try {
-          reference = await resolveDrawImage(image, { hub, chat, allowGlobalPaintings: ownerPrivate, quoteId: hub.quoteIdOf?.(sessionId) })
+          references = await resolveDrawImages({ image, images }, { hub, chat, allowGlobalPaintings: ownerPrivate, quoteId: hub.quoteIdOf?.(sessionId) })
         } catch (error) {
           return { ok: false, message: error.message }
         }
+        let reference = references[0] || null
+        let extra = references.slice(1)
+        const strictRefs = references.length > 1
         // 画她自己：有形象图就照着画（没指定别的参考图时用主图，其余几张能收的服务也一起给）；
         // 形象描述总是加进提示词，生图服务不收参考图、或者这次参考的是别的图时也画得像她
         let drawPrompt = String(prompt || '')
-        let extra = []
         let usedLooks = false
         if (self) {
           const desc = looks.description()
           if (desc) drawPrompt = `画面里的「她」就是你自己，长这样：${desc}。${drawPrompt}`
           const mine = api.config().imageGen.img2img === false ? [] : looks.buffers()
           if (mine.length) {
-            if (!reference) { reference = mine[0]; extra = mine.slice(1) } else extra = mine
+            if (!reference) { reference = mine[0]; extra = [...extra, ...mine.slice(1)] } else extra = [...extra, ...mine]
             usedLooks = true
           }
         }
@@ -186,7 +194,7 @@ export default {
           if (!isCurrent()) return { ok: false, message: '生图目前不可用' }
           const signal = task?.signal ? AbortSignal.any([task.signal, lifetime.signal]) : lifetime.signal
           const renderImage = () => gen.generate(drawPrompt, {
-            shape, image: reference, size, extra, redraw: Boolean(redraw && reference), signal,
+            format, shape, image: reference, size, extra, strictRefs, redraw: Boolean(redraw && reference), signal,
           })
           task?.checkpoint('生成图片')
           let buf
@@ -255,6 +263,12 @@ export default {
             ...(saved ? { path: saved } : {}),
           }
           if (img) out.image = img
+          const animated = mimeOf(buf) === 'image/gif' && gifFrames(buf) > 1
+          if (animated) {
+            out.format = 'gif'
+            out.frames = gifFrames(buf)
+            out.message += `\n这是 GIF 动图（${out.frames} 帧）；若给了你预览，它只含第一帧，不代表完整动作。`
+          }
           if (index && saved) out.message += `\n画作编号 #${index}（想换头像、收成表情时用这个编号）`
           // 只有**图真的交给模型了**才把本地路径告诉她（#59）：收录表情包 / 存素材 / qq_add_sticker 用；
           // 看不了图或开关关着时不给路径，免得她知道路径就去读图，绕开「不给看」的判断。

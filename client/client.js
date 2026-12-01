@@ -46,7 +46,52 @@ window.__ModuleLoader__.load({
     const MODULE_REPOS = { mac: 'Geng-zy/aurabot-qq-mac-mods', upstream: 'aureth-labs/dsh-aurabot-qq-mods' }
 
     // ---------------- 小工具 ----------------
-    const get = (p) => fetch(API + p, { cache: 'no-store' }).then((r) => r.json()).catch((e) => ({ ok: false, message: '连不上插件：' + e.message }))
+    const get = (p, o = {}) => fetch(API + p, o?.signal ? { cache: 'no-store', signal: o.signal } : { cache: 'no-store' })
+    .then((r) => r.json())
+    .catch((e) => ({ ok: false, aborted: e?.name === 'AbortError', message: '连不上插件：' + e.message }))
+    const PANEL_CACHE = (() => {
+    const STATE_KEY = 'aurabot.recent-state.v1'
+    const STATE_TTL_MS = 15_000
+    const SECONDARY_TTL_MS = 30_000
+    const mem = { state: null, secondary: new Map() }
+    const validState = (data) => Boolean(data && data.ok !== false && data.config && Array.isArray(data.personas))
+    const storage = () => (typeof sessionStorage !== 'undefined' ? sessionStorage : null)
+    const readState = (ttl = STATE_TTL_MS) => {
+    const now = Date.now()
+    if (mem.state && now - mem.state.savedAt <= Math.min(ttl, mem.state.ttl || ttl) && validState(mem.state.data)) {
+    return mem.state.data
+    }
+    try {
+    const raw = storage()?.getItem(STATE_KEY)
+    if (!raw) return null
+    const parsed = JSON.parse(raw)
+    const limit = Math.min(ttl, Number(parsed?.ttl) || ttl)
+    if (!parsed || !Number.isFinite(parsed.savedAt) || now - parsed.savedAt > limit || !validState(parsed.data)) {
+    storage()?.removeItem(STATE_KEY)
+    return null
+    }
+    mem.state = { savedAt: parsed.savedAt, ttl: limit, data: parsed.data }
+    return parsed.data
+    } catch {
+    return null
+    }
+    }
+    const writeState = (data, ttl = STATE_TTL_MS) => {
+    if (!validState(data)) return
+    const entry = { savedAt: Date.now(), ttl, data }
+    mem.state = entry
+    try { storage()?.setItem(STATE_KEY, JSON.stringify(entry)) } catch {}
+    }
+    const readSecondary = (key, ttl = SECONDARY_TTL_MS) => {
+    const hit = mem.secondary.get(key)
+    if (!hit || Date.now() - hit.savedAt > ttl) return null
+    return hit.data
+    }
+    const writeSecondary = (key, data) => {
+    mem.secondary.set(key, { savedAt: Date.now(), data })
+    }
+    return { readState, writeState, readSecondary, writeSecondary, STATE_TTL_MS, SECONDARY_TTL_MS }
+    })()
     const clipboard = async (text) => {
     const p = primitives()
     return p.writeClipboard(text)
@@ -429,9 +474,11 @@ window.__ModuleLoader__.load({
 
     function AurabotPage() {
     useStyle()
-    const [st, setSt] = useState(null)
+    const initialCached = useMemo(() => PANEL_CACHE.readState(), [])
+    const [st, setSt] = useState(initialCached)
     const [err, setErr] = useState('')
-    const [draft, setDraft] = useState(null)
+    const [draft, setDraft] = useState(() => (initialCached ? clone(initialCached.config) : null))
+    const [coreReady, setCoreReady] = useState(false)
     const [tab, setTab] = useState(() => {
     try {
     if (!localStorage.getItem('aurabot.persona-tab-v2')) {
@@ -474,18 +521,59 @@ window.__ModuleLoader__.load({
     onDone: () => setToastMsg(null),
     })
     }
-    const reload = useCallback(async () => {
+    const reload = useCallback(async (signal) => {
     if (writeLock.current) return
     const revision = ++stateRevision.current
-    const r = await get('/state')
-    if (revision !== stateRevision.current) return
+    const r = await get('/state', { signal })
+    if (r?.aborted || revision !== stateRevision.current) return
     if (!r || r.ok === false) { setErr(r?.message || '读不到插件状态'); return }
     setErr('')
     if (r.home) HOST.home = r.home
+    PANEL_CACHE.writeState(r)
     setSt(r)
     if (!dirtyRef.current) setDraft(clone(r.config))
     }, [])
-    useEffect(() => { reload(); const t = setInterval(reload, 5000); return () => { clearInterval(t); stateRevision.current++ } }, [reload])
+    useEffect(() => {
+    let alive = true
+    let timer = null
+    let controller = null
+    const runOnce = () => {
+    controller?.abort()
+    controller = typeof AbortController === 'function' ? new AbortController() : null
+    return reload(controller?.signal)
+    }
+    const schedule = () => {
+    if (!alive || (typeof document !== 'undefined' && document.hidden)) return
+    timer = setTimeout(async () => {
+    await runOnce()
+    schedule()
+    }, 5000)
+    }
+    const onVis = () => {
+    if (!alive) return
+    if (document.hidden) {
+    clearTimeout(timer)
+    timer = null
+    return
+    }
+    clearTimeout(timer)
+    runOnce().finally(() => { if (alive) schedule() })
+    }
+    // 首屏先拉核心概览 /state，完成后再启动 5s 周期心跳，避免首屏并发与弱环境卡死。
+    runOnce().finally(() => {
+    if (!alive) return
+    setCoreReady(true)
+    schedule()
+    })
+    if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('visibilitychange', onVis)
+    return () => {
+    alive = false
+    clearTimeout(timer)
+    controller?.abort()
+    stateRevision.current++
+    if (typeof document !== 'undefined' && document.removeEventListener) document.removeEventListener('visibilitychange', onVis)
+    }
+    }, [reload])
     const go = (id, target) => {
     if (id === 'character') id = 'selfmind'
     setTab(id)
@@ -525,6 +613,7 @@ window.__ModuleLoader__.load({
     try {
     const r = await post('/save', body)
     if (r.ok === false) { toast(r.message || '保存失败', 'err'); return false }
+    PANEL_CACHE.writeState(r)
     setSt(r)
     setErr('')
     if (immediate && dirtyRef.current) {
@@ -577,7 +666,7 @@ window.__ModuleLoader__.load({
     : { cls: cfg.enabled && st.onebot.state === 'connecting' ? 'warn' : cfg.enabled ? 'err' : '', text: cfg.enabled ? 'QQ 未就绪' : 'QQ 未连接' }
     const persona = st.personas.find((p) => p.id === cfg.persona.current)
     const displayName = st.onebot.login?.nickname || persona?.name || '大肥鱼'
-    const props = { st, draft, setDraft, toast, reload, go, jump, connection, displayName, openWizard: () => setWizardOpen(true), pageState: { loading: !st, error: err, retry: reload } }
+    const props = { st, draft, setDraft, toast, reload, go, jump, connection, displayName, coreReady, openWizard: () => setWizardOpen(true), pageState: { loading: !st, error: err, retry: reload } }
     const showWizard = !cfg.setupDone || wizardOpen
 
     const mods = st.modules || []
@@ -1211,9 +1300,12 @@ window.__ModuleLoader__.load({
     }).catch((e) => setLoadErr('连不上插件：' + e.message)) : null)
     useEffect(() => { load() }, [on])
     const confirm = useConfirm()
-    const social = modOn(st, 'qzone-social') ? h(QzoneSocial, { draft, setDraft, toast }) : h(ModOff, { name: '空间互动', go })
-    if (!on) return h(Fragment, null, h('div', { className: 'ab-grid' }, h(ModOff, { name: '空间日记', go }), social), confirm.node)
+    const socialOn = modOn(st, 'qzone-social')
+    const social = socialOn ? h(QzoneSocial, { draft, setDraft, toast }) : h(ModOff, { name: '空间互动', go })
+    const compat = h(Card, { title: 'QZone Web 兼容模式', right: f.sw('diary.qzoneWebCompat'), desc: '默认关闭，日记和空间互动沿用网关原有的空间接口。只有网关不支持空间接口时才需要开启；开启后通过 OneBot 取登录凭据，直接请求 QQ 空间 Web 接口。' })
+    if (!on) return h(Fragment, null, h('div', { className: 'ab-grid' }, socialOn ? compat : null, h(ModOff, { name: '空间日记', go }), social), confirm.node)
     return h('div', { className: 'ab-grid' },
+    compat,
     h(Card, { title: '空间日记', right: f.sw('diary.enabled'), desc: '她用可公开的经历和当前心情写说说。普通日记只在「仅自己可见」时自动从当天的画作或表情包里配图。' },
     h(Row, { label: '每天自动发布上限', hint: '设为 0 可暂停自动发布' }, f.num('diary.timesPerDay', { min: 0, max: 6 })),
     h(Row, { label: '自动发布时段', hint: '按心智时区，空闲且有动力时才写' }, f.text('diary.windowStart', { size: 'sm' }), h('span', { className: 'ab-muted' }, '到'), f.text('diary.windowEnd', { size: 'sm' })),
@@ -1834,6 +1926,7 @@ window.__ModuleLoader__.load({
     h(Row, { label: '不要说的台词', hint: '一行一条。她整条回复都是这些台词时会改成「嗯」或「啊？」；正常句子里出现不会乱删。' }, f.list('chat.clicheFilters', { placeholder: '一行一条，例如：这句话稳' })),
     h(Row, { label: '一轮最多等多久（分钟）', hint: '模型或工具卡住时，超过这么多分钟就强制放开，后面的消息正常开新一轮；不然会一直哑着。填 0 不兜底。默认 30' }, f.num('chat.turnTimeoutMinutes', { min: 0, max: 180 })),
     ),
+    h(MemberFilter, { draft, setDraft }),
     h(TitleFilter, { draft, setDraft }),
     h(Card, { fold: 'qq-brakes', title: '安全刹车', desc: '只防失控（比如和别的机器人聊停不下来）：ta在一个群里短时间说太多就歇一会儿；别人 @ ta、引用 ta、喊 ta 名字或追问 ta 不算主动接话，不会被刹车拦。平时碰不到。' },
     h(Row, { label: '连着接话几次', hint: '她会自己判断该不该停，这里只是兜底：没人叫她时最多连着接几次。0 = 不接话' }, f.range('group.engagedMax', 0, 10, 1, (v) => v + ' 次')),
@@ -2063,7 +2156,8 @@ window.__ModuleLoader__.load({
     !isCodex && (!c.shape || c.shape === 'her') ? h(Row, { label: '图片尺寸', hint: isCustom ? '接口地址 / 参数里可以用 {size} 或 {width}/{height}' : '未指定构图时沿用这个尺寸' },
     f.select('imageGen.size', [{ value: '1024x1024', label: '1024 × 1024', desc: '方图' }, { value: '768x1024', label: '768 × 1024', desc: '竖图' }, { value: '1024x768', label: '1024 × 768', desc: '横图' }, { value: '512x512', label: '512 × 512', desc: '小图，更快' }, { value: '2048x2048', label: '2K · 2048 × 2048', desc: '2K 方图' }, { value: '4096x4096', label: '4K · 4096 × 4096', desc: '4K 方图' }].filter((size) => !isLocal || Number(size.value.split('x')[0]) <= 1024), { width: 230 })) : null,
     h(Row, { label: '固定风格', hint: '每次画都会加在描述前面' }, f.text('imageGen.stylePrompt', { size: 'wide', placeholder: '例如：日系二次元，柔和光线，蓝白配色' })),
-    h(Row, { label: '允许参考图改画', hint: '默认开启，只接受当前聊天收到的图、引用图或图库文件名；Codex 订阅暂不支持' }, f.sw('imageGen.img2img')),
+    h(Row, { label: '允许参考图改画', hint: '默认开启，只接受当前聊天收到的图、引用图或图库文件名；Codex 订阅会走图片编辑端点' }, f.sw('imageGen.img2img')),
+    !isCustom && !isCodex && !isLocal ? h(Row, { label: '允许按需生成 GIF', hint: '接口需支持 GIF。明确说“动图”或“动起来”时才用，普通画图保持静态；默认生成约 1.6 秒短循环，可能更慢、更费额度。' }, f.sw('imageGen.allowGif', { title: '允许按需生成 GIF' })) : null,
     h(Row, { label: '让ta画完自己看一眼', hint: '开着才把画好的图传给ta看（模型不支持看图时自动不传）；关掉就只回一句「画好了」，不传图' }, f.sw('imageGen.seeOwn')),
     h(Row, { label: '连通性测试', hint: '会真的调用当前生图服务画一张 512×512 测试图，可能消耗额度' },
     h(Btn, { small: true, disabled: testingImage || !readyNow, onClick: testImage }, testingImage ? '试画中…' : '试画一张'),
@@ -2504,6 +2598,64 @@ window.__ModuleLoader__.load({
     const CAP_LABEL = { network: '联网', filesystem: '读写本机文件', process: '启动其他程序', 'dynamic-code': '动态执行代码', 'plugin-config': '读写插件配置（含账号 Cookie）', 'plugin-internals': '使用插件内部接口' }
     const CATEGORY_LABEL = { platform: '逛平台', social: '聊天互动', creative: '创作', desktop: '桌面', manage: '管理', tool: '工具' }
     const capText = (m) => (m.capabilities || []).map((c) => CAP_LABEL[c] || c)
+
+    function MemberFilter({ draft, setDraft }) {
+    const value = draft.memberFilter || { enabled: true, rules: [] }
+    const rules = Array.isArray(value.rules) ? value.rules : []
+    const [input, setInput] = useState('')
+    const [selected, setSelected] = useState('')
+    const current = rules.find((r) => r.userId === selected) || rules[0] || null
+    const qq = input.trim()
+    const saveRules = (next) => setDraft(setPath(draft, 'memberFilter', { ...value, rules: next }))
+    const change = (patch) => saveRules(rules.map((r) => (r.userId === current.userId ? { ...r, ...patch } : r)))
+    const valid = /^[1-9]\d{4,11}$/.test(qq) && qq !== String(draft.ownerQQ)
+    return h(Card, {
+    fold: 'qq-member-filter',
+    title: '成员触发限制',
+    right: h(Switch, { title: '启用成员限制', on: value.enabled, onChange: (enabled) => setDraft(setPath(draft, 'memberFilter', { ...value, enabled })) }),
+    desc: '限制哪些群成员能触发回复（包括 @、引用、戳一戳和模块指令）。私聊和管理员不受影响。',
+    },
+    !value.enabled ? h('p', { className: 'ab-note warn' }, '名单已暂停，下面的规则暂不生效。') : null,
+    h('div', { className: 'ab-flex', style: { marginBottom: 12 } },
+    h('input', { className: 'ab-input', 'aria-label': '添加受限的 QQ 号', inputMode: 'numeric', placeholder: '输入一个 QQ 号', value: input, onChange: (e) => setInput(e.target.value) }),
+    h(Btn, {
+    small: true,
+    disabled: !valid || (rules.length >= 100 && !rules.some((r) => r.userId === qq)),
+    onClick: () => {
+    if (!rules.some((r) => r.userId === qq)) saveRules([...rules, { userId: qq, scope: 'groups', groups: [], mode: 'observe' }])
+    setSelected(qq); setInput('')
+    },
+    }, rules.some((r) => r.userId === qq) ? '查看' : '添加')),
+    qq && !valid ? h('p', { className: 'ab-note warn' }, qq === String(draft.ownerQQ) ? '管理员不会被屏蔽，无需添加。' : '请填一个 5～12 位数字 QQ 号。') : null,
+    rules.length ? h('div', { className: 'ab-psec-add' }, rules.map((r) => h('button', {
+    key: r.userId,
+    type: 'button',
+    className: cx('ab-chip', current && current.userId === r.userId && 'on'),
+    onClick: () => setSelected(r.userId),
+    }, r.userId, h('span', { className: 'n' }, r.scope === 'all' ? '所有群' : r.groups.length ? r.groups.length + ' 个群' : '待选群')))) : null,
+    !current ? h('p', { className: 'ab-muted' }, '名单为空，没有按 QQ 号限制任何人。') : h('div', { key: current.userId, style: { marginTop: 16 } },
+    h('div', { className: 'ab-flex' }, h('b', null, 'QQ ' + current.userId), h('div', { className: 'ab-spacer' }),
+    h(Btn, { small: true, kind: 'ghost', onClick: () => saveRules(rules.filter((r) => r.userId !== current.userId)) }, '移出名单')),
+    current.userId === String(draft.ownerQQ) ? h('p', { className: 'ab-note' }, '这是当前管理员，规则不会拦截此人。') : null,
+    h(Row, { label: '限制方式', hint: current.mode === 'observe' ? '不能主动触发；别人提问时，仍可看到他的文字和图片。' : '不触发，也不把新消息加入聊天背景。' },
+    h(Select, {
+    ariaLabel: 'QQ ' + current.userId + ' 限制方式',
+    value: current.mode || 'ignore',
+    options: [{ value: 'observe', label: '仅禁止触发' }, { value: 'ignore', label: '完全忽略' }],
+    onChange: (mode) => change({ mode }),
+    })),
+    h(Row, { label: '生效群聊' },
+    h(Select, {
+    ariaLabel: 'QQ ' + current.userId + ' 限制范围',
+    value: current.scope,
+    options: [{ value: 'groups', label: '仅指定群' }, { value: 'all', label: '所有群（含以后加入的群）' }],
+    onChange: (scope) => change({ scope }),
+    })),
+    current.scope === 'groups' ? h(Row, { label: '指定群号', hint: '一行一个，也可用逗号分隔。留空不生效，不会自动变成所有群。' },
+    h(ListArea, { value: current.groups, numbers: true, placeholder: '填写要生效的群号', onChange: (groups) => change({ groups }) })) : null,
+    ),
+    )
+    }
 
     function Meter({ label, value, hint, warn, compact, icon }) {
     const pctv = Math.round(Math.max(0, Math.min(1, Number(value) || 0)) * 100)
@@ -3364,6 +3516,15 @@ window.__ModuleLoader__.load({
     const curModel = cur && list ? list.find((m) => key(m) === cur) : null
     // reasoning === null 表示 DSH 明确说这个模型不支持思考强度（本地 Ollama 之类）
     const noReasoning = Boolean(curModel && curModel.reasoning === null)
+    const vmVal = draft.model.visionModel && draft.model.visionModel.provider && draft.model.visionModel.model
+    ? key(draft.model.visionModel) : ''
+    const vmModel = vmVal && list ? list.find((m) => key(m) === vmVal) : null
+    const vmNoReasoning = Boolean(vmModel && vmModel.reasoning === null)
+    const vmOptions = [{ value: '', label: '跟随聊天模型', desc: '聊天模型自己看图（默认）' }]
+    .concat((list || []).filter((m) => m.vision !== false).map((m) => ({ value: key(m), label: m.name, desc: m.provider, group: m.provider })))
+    const vmHint = vmVal
+    ? '已单独指定：图片先交给它看，再把文字描述交回聊天模型'
+    : '留空 = 由聊天模型自己看图；聊天模型不支持看图时可在这里挑一个多模态模型'
     // 视觉能力：自动时把 DSH 的声明显示出来，管理员一眼能看出会不会降级
     const autoVision = curModel ? curModel.vision : undefined
     const visionHint = draft.model.vision === 'on'
@@ -3389,6 +3550,7 @@ window.__ModuleLoader__.load({
     }) : null,
     h(Card, { title: '聊天用的模型', desc: '新建的 QQ 会话按这里的设置来；已有会话也可以在 DSH 里点开单独切换。聊天对速度很敏感，可以先点「测速」挑个快的。' },
     h(Row, { label: '思考强度', hint: noReasoning ? '这个模型不支持思考强度，会自动忽略' : '聊天建议「低」，回得快' }, h(Seg, { value: draft.model.reasoningEffort || 'low', disabled: noReasoning, onChange: (v) => setDraft(setPath(draft, 'model.reasoningEffort', v)), options: [{ value: 'low', label: '低' }, { value: 'high', label: '高' }, { value: 'max', label: '最高' }] })),
+    vmVal ? h(Row, { label: '识图思考强度', hint: vmNoReasoning ? '这个模型不支持思考强度，会自动忽略' : '只影响识图，和上面聊天的「思考强度」互不影响；模型不支持会自动省略' }, h(Seg, { value: draft.model.visionReasoningEffort || 'low', disabled: vmNoReasoning, onChange: (v) => setDraft(setPath(draft, 'model.visionReasoningEffort', v)), options: [{ value: 'low', label: '低' }, { value: 'high', label: '高' }, { value: 'max', label: '最高' }] })) : null,
     h(Row, { label: '视觉能力', hint: visionHint }, h(Seg, {
     value: draft.model.vision || 'auto',
     onChange: (v) => setDraft(setPath(draft, 'model.vision', v)),
@@ -3402,6 +3564,15 @@ window.__ModuleLoader__.load({
     }),
     cur ? h(Btn, { small: true, onClick: () => test({ provider: draft.model.provider, model: draft.model.model }) }, '测速') : null,
     cur && ping[cur] ? h('span', { className: 'ab-muted ab-small' }, ping[cur]) : null),
+    h(Row, { label: '识图模型', hint: vmHint }, h(Select, {
+    value: vmVal,
+    width: 280,
+    options: vmOptions,
+    onChange: (v) => {
+    const [p, ...m] = v.split('::')
+    setDraft(setPath(setPath(draft, 'model.visionModel.provider', v ? p : ''), 'model.visionModel.model', v ? m.join('::') : ''))
+    },
+    })),
     ),
     h(ChatModels, { draft, setDraft, list }),
     h(CostCard, { draft, setDraft, st }),
@@ -3803,17 +3974,38 @@ window.__ModuleLoader__.load({
 
     /** 平台入口：QQ / Telegram 共用状态卡；后续适配器会在这里出现。 */
 
-    function Overview({ st, toast, go, connection, displayName = '大肥鱼' }) {
-    const [usage, setUsage] = useState(null)
-    const [models, setModels] = useState([])
+    function Overview({ st, toast, go, connection, displayName = '大肥鱼', coreReady = true }) {
+    const [usage, setUsage] = useState(() => PANEL_CACHE.readSecondary('usage:7'))
+    const [models, setModels] = useState(() => PANEL_CACHE.readSecondary('models') || [])
     const [usageOpen, setUsageOpen] = useState(false)
     // 下面三张明细表看哪个区间：today / yesterday / 7 / 30（点指标卡切换）
     const [usageRange, setUsageRange] = useState('7')
     const [usageErr, setUsageErr] = useState('')
-    const loadUsage = (range) => get('/usage?range=' + (range || usageRange)).then((r) => {
-    if (r && r.ok !== false) { setUsage(r); setUsageErr('') } else setUsageErr(r?.message || '读不到用量')
+    const loadUsage = (range, signal) => {
+    const key = range || usageRange
+    return get('/usage?range=' + key, { signal }).then((r) => {
+    if (r?.aborted) return
+    if (r && r.ok !== false) { PANEL_CACHE.writeSecondary('usage:' + key, r); setUsage(r); setUsageErr('') }
+    else setUsageErr(r?.message || '读不到用量')
     }).catch((e) => setUsageErr('连不上插件：' + e.message))
-    useEffect(() => { loadUsage(); get('/models').then((r) => setModels(r.list || [])) }, [])
+    }
+    useEffect(() => {
+    if (!coreReady) return
+    const controller = typeof AbortController === 'function' ? new AbortController() : null
+    const timer = setTimeout(() => {
+    loadUsage(usageRange, controller?.signal)
+    get('/models', { signal: controller?.signal }).then((r) => {
+    if (r?.aborted) return
+    const list = r.list || []
+    PANEL_CACHE.writeSecondary('models', list)
+    setModels(list)
+    })
+    }, 60)
+    return () => {
+    clearTimeout(timer)
+    controller?.abort()
+    }
+    }, [coreReady])
     const cfg = st.config
     const s = st.stats || {}
     const conn = st.onebot.state === 'connected' && !st.onebot.problem
@@ -4367,10 +4559,17 @@ window.__ModuleLoader__.load({
     useEffect(() => {
     if (!open) return
     let alive = true
-    const load = () => get('/logs?limit=8&level=info').then((r) => alive && setItems(r.entries || []))
+    let controller = null
+    const load = () => {
+    controller?.abort()
+    controller = typeof AbortController === 'function' ? new AbortController() : null
+    return get('/logs?limit=8&level=info', { signal: controller?.signal }).then((r) => {
+    if (alive && !r?.aborted) setItems(r.entries || [])
+    })
+    }
     load()
     const t = setInterval(load, 5000)
-    return () => { alive = false; clearInterval(t) }
+    return () => { alive = false; clearInterval(t); controller?.abort() }
     }, [open])
     return h(Card, { fold: 'overview-logs', title: '最近日志', className: 'ab-recent', onToggle: (e) => setOpen(e.currentTarget.open), right: h(Btn, { kind: 'ghost', small: true, onClick: () => go('logs') }, '全部日志 →') },
     items === null ? h(Empty, { icon: '⏳', text: '加载中…' }) : items.length === 0 ? h('p', { className: 'ab-muted ab-small' }, '暂无日志') :
@@ -4828,18 +5027,38 @@ window.__ModuleLoader__.load({
     const fmtDur = (ms) => { const sec = Math.max(0, Math.round(ms / 1000)); return sec >= 60 ? Math.floor(sec / 60) + ' 分 ' + (sec % 60) + ' 秒' : sec + ' 秒' }
 
     function StarMap({ onPick, q }) {
-    const [g, setG] = useState(null)
+    const [g, setG] = useState(() => PANEL_CACHE.readSecondary('peopleGraph', 15_000))
     const [hover, setHover] = useState('')
-    useEffect(() => { get('/mind/people/graph').then(setG).catch(() => setG({ ok: false })) }, [])
-    if (!g) return h('p', { className: 'ab-muted' }, '读取中…')
-    if (!g.ok || !(g.people || []).length) return h(Empty, { text: '还没认识谁' })
+    useEffect(() => {
+    const controller = typeof AbortController === 'function' ? new AbortController() : null
+    get('/mind/people/graph', { signal: controller?.signal }).then((r) => {
+    if (r?.aborted) return
+    if (r && r.ok !== false) PANEL_CACHE.writeSecondary('peopleGraph', r)
+    setG(r)
+    }).catch(() => setG({ ok: false }))
+    return () => controller?.abort()
+    }, [])
+    const computed = useMemo(() => {
+    if (!g || !g.ok || !(g.people || []).length) return null
     const people = g.people.slice(0, 120)
+    const byId = new Map(people.map((p) => [p.id, p]))
     const w = new Map()
     for (const e of g.edges || []) { w.set(e.a + '|' + e.b, e.n); w.set(e.b + '|' + e.a, e.n) }
-    // 排顺序：从最亲近的开始，每次接上和上一个联系最多的人；上一个没联系，就接和已经排好的人联系最多的，
-    // 再没有就接下一个最亲近的。这样一伙常一起出现的人挨在一起
+    const S = g.layout?.size || 600
+    const C = S / 2
+    const R = S / 2 - 40
+    let order
+    let pos
+    if (Array.isArray(g.layout?.order) && g.layout?.positions) {
+    order = g.layout.order.map((id) => byId.get(id)).filter(Boolean)
+    pos = new Map(order.map((p) => {
+    const pt = g.layout.positions[p.id] || { x: C, y: C }
+    return [p.id, { x: pt.x, y: pt.y, p }]
+    }))
+    } else {
+    // 兼容无预计算布局的响应：在 useMemo 内算一次，悬停高亮时不重复计算。
     const left = [...people].sort((a, b) => Number(b.owner) - Number(a.owner) || b.closeness - a.closeness)
-    const order = [left.shift()]
+    order = [left.shift()]
     while (left.length) {
     const last = order[order.length - 1].id
     let bi = 0
@@ -4848,25 +5067,30 @@ window.__ModuleLoader__.load({
     if (!best) left.forEach((p, i) => { const n = order.reduce((t, o) => t + (w.get(o.id + '|' + p.id) || 0), 0); if (n > best) { best = n; bi = i } })
     order.push(left.splice(bi, 1)[0])
     }
-    const S = 600, C = S / 2, R = S / 2 - 40
     const near = (p) => Math.max(0, Math.min(1, p.owner ? 0.95 : p.closeness))
-    // 每个人占的角度按点的大小分：越亲近点越大，占得越宽，名字不挤在一起
     const span = order.map((p) => 1 + 4 * near(p))
     const total = span.reduce((a, b) => a + b, 0)
     let acc = 0
-    const pos = new Map(order.map((p, i) => {
+    pos = new Map(order.map((p, i) => {
     const a = ((acc + span[i] / 2) / total) * Math.PI * 2 - Math.PI / 2
     acc += span[i]
     const r = 60 + (1 - near(p)) * (R - 60)
     return [p.id, { x: C + r * Math.cos(a), y: C + r * Math.sin(a), p }]
     }))
+    }
     const maxN = Math.max(1, ...(g.edges || []).map((e) => e.n))
+    const visibleEdges = (g.edges || []).filter((e) => pos.has(e.a) && pos.has(e.b))
+    return { S, C, R, order, pos, w, maxN, visibleEdges }
+    }, [g])
+    if (!g) return h('p', { className: 'ab-muted' }, '读取中…')
+    if (!computed) return h(Empty, { text: '还没认识谁' })
+    const { S, C, R, order, pos, w, maxN, visibleEdges } = computed
     const match = (p) => q && [p.name, p.id, p.typeLabel].join(' ').toLowerCase().includes(q.toLowerCase())
     const focus = hover || ''
     return h('figure', { className: 'ab-starmap' },
     h('svg', { viewBox: `0 0 ${S} ${S}`, role: 'group', 'aria-label': '关系星图' },
     [0.33, 0.66, 1].map((k) => h('circle', { key: k, className: 'orbit', cx: C, cy: C, r: 60 + k * (R - 60) })),
-    (g.edges || []).filter((e) => pos.has(e.a) && pos.has(e.b)).map((e) => {
+    visibleEdges.map((e) => {
     const a = pos.get(e.a), b = pos.get(e.b)
     const on = focus && (e.a === focus || e.b === focus)
     return h('line', { key: e.a + e.b, x1: a.x, y1: a.y, x2: b.x, y2: b.y, stroke: on ? 'var(--ab-sea)' : 'var(--ab-sub)', strokeOpacity: on ? 0.9 : focus ? 0.08 : 0.25, strokeWidth: 0.8 + 2.5 * (e.n / maxN) })
@@ -5966,10 +6190,15 @@ window.__ModuleLoader__.load({
     function UpdateNotes({ st }) {
     const [notes, setNotes] = useState(null)
     useEffect(() => {
+    const controller = typeof AbortController === 'function' ? new AbortController() : null
     let seen = null
     try { seen = localStorage.getItem('aurabot.seenVersion') } catch (e) {}
-    if (seen && seen !== st.version) get('/changelog').then((r) => r.notes && setNotes(r.notes))
-    else if (!seen) { try { localStorage.setItem('aurabot.seenVersion', st.version) } catch (e) {} }
+    if (seen && seen !== st.version) {
+    get('/changelog', { signal: controller?.signal }).then((r) => {
+    if (!r?.aborted && r?.notes) setNotes(r.notes)
+    })
+    } else if (!seen) { try { localStorage.setItem('aurabot.seenVersion', st.version) } catch (e) {} }
+    return () => controller?.abort()
     }, [st.version])
     const dismiss = () => { try { localStorage.setItem('aurabot.seenVersion', st.version) } catch (e) {} setNotes(null) }
     return notes ? h('div', { className: 'ab-note' },
@@ -6419,14 +6648,14 @@ window.__ModuleLoader__.load({
     const moduleSearchText = (m) => [m.description, ...(m.settings || []).flatMap((s) => [s.label, s.key, s.hint])].filter(Boolean).join(' ')
     const TAB_KEYS = {
     connect: ['platforms', 'snowluma', 'botQQ', 'workspaceDir'], platforms: ['platforms'], access: ['platforms', 'ownerQQ', 'ownerName', 'ownerLevel', 'freedom', 'approvalNotify', 'notice', 'approvalViaQQ', 'qqApi', 'longTasks', 'profilePerms', 'allow', 'drawAllow', 'subagentBackground', 'files', 'group.ownerTools', 'group.ownerToolsGroups'],
-    group: ['group.wakeWords', 'group.mustMaxPerHour', 'group.ignoreAtOthers', 'group.crossRead', 'group.engagedMax', 'group.burstMax', 'group.burstWindowSec', 'group.cooldownSec', 'group.minRecentMessages', 'group.activeWindowSec', 'group.overrides', 'merge', 'titleFilter', 'chat'],
+    group: ['group.wakeWords', 'group.mustMaxPerHour', 'group.ignoreAtOthers', 'group.crossRead', 'group.engagedMax', 'group.burstMax', 'group.burstWindowSec', 'group.cooldownSec', 'group.minRecentMessages', 'group.activeWindowSec', 'group.overrides', 'merge', 'memberFilter', 'titleFilter', 'chat'],
     model: ['model', 'chatModels'], voice: ['voice'], asr: ['voice.asr', 'voice.asrApi'], stickers: ['stickers'],
     imagegen: ['imageGen', 'local'], diary: ['diary', 'qzoneSocial'], mood: ['mind', 'memory'], song: ['song'],
     local: ['local'], video: ['local'], browser: ['browser'], security: ['security'], modules: ['modules', 'safeMode'],
     }
 
     // 稳定的面板测试钩子：面板测试直接取组件，不再靠源码字符串注入。
-    exports.__panelTest = { visibleTabs, TABS, TAB_CONTENT, Overview, WorkspaceNav, PageNav, MindSettings, MindMemory, MindPeople, MindSelf, MindNow, MindInner, MindLocalModel, DrawChatPermissions, Meter, MindInput, Row, Switch, Select, Card, Range, Btn, Empty, Skeleton, ErrorBlock, SaveBar, Field, SectionNav, Toaster, AB_TOAST, FIND_SECTIONS, ListArea, ConfirmInline, useConfirm, AB_CONFIRM, GlobalConfirmHost }
+    exports.__panelTest = { visibleTabs, TABS, TAB_CONTENT, Overview, WorkspaceNav, PageNav, MindSettings, MindMemory, MindPeople, MindSelf, MindNow, MindInner, MindLocalModel, DrawChatPermissions, Meter, MindInput, Row, Switch, Select, Card, Range, Btn, Empty, Skeleton, ErrorBlock, SaveBar, Field, SectionNav, Toaster, AB_TOAST, FIND_SECTIONS, ListArea, ConfirmInline, useConfirm, AB_CONFIRM, GlobalConfirmHost, StarMap, AurabotPage, PANEL_CACHE }
     exports.apply = apply
     exports.inject = inject
     exports.AurabotPage = AurabotPage

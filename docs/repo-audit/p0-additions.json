@@ -1,0 +1,58 @@
+[
+  {
+    "path": "client/parts/memberFilter.js",
+    "area": "client",
+    "owner": "client-parts",
+    "verdict": "keep",
+    "evidence": "57 行；群聊页成员触发限制设置卡片 MemberFilter（config.memberFilter.enabled / rules），由 client/parts/group.js 引用并编进 client/client.js。"
+  },
+  {
+    "path": "src/channels/qq/qzone-web.js",
+    "area": "channels/qq",
+    "owner": "qq-qzone",
+    "verdict": "keep",
+    "evidence": "682 行；导出 QZONE_ACTIONS、createQzoneClient、createQzoneOneBot，仅在 config.diary.qzoneWebCompat 开启时经 OneBot 凭据走 QZone Web CGI，被 diary/qzone.js 和 qzone-social/social.js 引用，test/qzone-web.test.js 覆盖。"
+  },
+  {
+    "path": "src/core/member-filter.js",
+    "area": "core",
+    "owner": "core-config",
+    "verdict": "keep",
+    "evidence": "51 行；导出 validMemberFilter、normalizeMemberFilter、groupMemberRestriction、ignoredGroupMember、blockedGroupTrigger，只依赖 node:*，被 core/config-normalize.js、features/panel-routes.js 与 chat 层引用，test/group-context-safety.test.js 覆盖。"
+  },
+  {
+    "path": "src/features/image-format.js",
+    "area": "features",
+    "owner": "features-imagegen",
+    "verdict": "keep",
+    "evidence": "16 行；导出 drawFormat、gifError、gifSizeFor、GIF_FIELDS，供 features/imagegen.js、features/imagegen-providers.js 与 modules/imagegen/index.js 统一校验 GIF 开关，test/item5-media-imagegen.test.js 覆盖。"
+  },
+  {
+    "path": "src/mind/people-graph-worker.js",
+    "area": "mind",
+    "owner": "mind-graph",
+    "verdict": "keep",
+    "evidence": "7 行；node:worker_threads 关系星图后台计算入口，仅在 parentPort 存在时调用 mind/people-graph.js 的 computePeopleGraph，避免大图与布局阻塞主线程，test/panel-star-perf.test.js 覆盖。"
+  },
+  {
+    "path": "src/modules/image-recovery/index.js",
+    "area": "modules",
+    "owner": "modules-recovery",
+    "verdict": "keep",
+    "evidence": "217 行；内置会话图片防死锁模块（image/offload、agent/request-error、surfaceOp=replace），由 modules/index.js 装配，test/session-deadlock-recovery.test.js 覆盖。"
+  },
+  {
+    "path": "src/modules/image-recovery/README.md",
+    "area": "modules",
+    "owner": "modules-recovery",
+    "verdict": "keepDoc",
+    "evidence": "3 行；说明内置模块 image-recovery 的功能与边界，对应 src/modules/image-recovery/index.js。"
+  },
+  {
+    "path": "src/modules/input-rejection-notice/index.js",
+    "area": "modules",
+    "owner": "modules-recovery",
+    "verdict": "keep",
+    "evidence": "53 行；内置连续输入拒收管理员提醒模块，记录 input_rejected 状态而不清空历史，由 modules/index.js 装配，test/session-deadlock-recovery.test.js 覆盖。"
+  }
+]

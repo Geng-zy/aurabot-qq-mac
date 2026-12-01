@@ -24,7 +24,7 @@ export function savePainting (buf, prompt, { now = new Date() } = {}) {
     const p = (n) => String(n).padStart(2, '0')
     const stamp = `${now.getFullYear()}${p(now.getMonth() + 1)}${p(now.getDate())}-${p(now.getHours())}${p(now.getMinutes())}${p(now.getSeconds())}`
     const slug = paintingSlug(prompt)
-    const ext = mimeOf(buf) === 'image/jpeg' ? 'jpg' : 'png'
+    const ext = ({ 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp' })[mimeOf(buf)] || 'png'
     let file = join(d, `${stamp}-${slug}.${ext}`)
     for (let n = 1; existsSync(file); n++) file = join(d, `${stamp}-${String(now.getMilliseconds()).padStart(3, '0')}-${n}-${slug}.${ext}`)
     writeFileSync(file, buf)

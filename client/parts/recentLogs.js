@@ -4,10 +4,17 @@
       useEffect(() => {
         if (!open) return
         let alive = true
-        const load = () => get('/logs?limit=8&level=info').then((r) => alive && setItems(r.entries || []))
+        let controller = null
+        const load = () => {
+          controller?.abort()
+          controller = typeof AbortController === 'function' ? new AbortController() : null
+          return get('/logs?limit=8&level=info', { signal: controller?.signal }).then((r) => {
+            if (alive && !r?.aborted) setItems(r.entries || [])
+          })
+        }
         load()
         const t = setInterval(load, 5000)
-        return () => { alive = false; clearInterval(t) }
+        return () => { alive = false; clearInterval(t); controller?.abort() }
       }, [open])
       return h(Card, { fold: 'overview-logs', title: '最近日志', className: 'ab-recent', onToggle: (e) => setOpen(e.currentTarget.open), right: h(Btn, { kind: 'ghost', small: true, onClick: () => go('logs') }, '全部日志 →') },
         items === null ? h(Empty, { icon: '⏳', text: '加载中…' }) : items.length === 0 ? h('p', { className: 'ab-muted ab-small' }, '暂无日志') :

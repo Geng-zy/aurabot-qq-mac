@@ -5,6 +5,7 @@
 // 依赖全部由调用方传入（api / looks / 看图判断 / 图片探测），所以这一组可以单独看、单独改。
 
 import { DESCRIBE_SYSTEM, MAX_APPEARANCE } from './appearance.js'
+import { canUnderstandImages } from '../core/llm.js'
 
 /**
  * @param {object} api 内置模块 API（route / core.http / config / ask / dsh）
@@ -33,7 +34,8 @@ export function registerAppearanceRoutes(api, { looks, mimeOf, canSeeImages }) {
     if (!imgs.length) return { ok: false, message: '先导入几张她的图' }
     const pick = api.config().stickers?.captionModel
     const target = pick && pick.provider && pick.model ? { provider: pick.provider, model: pick.model } : null
-    if ((await canSeeImages(api.dsh, api.config(), target).catch(() => null)) === false) return { ok: false, message: '现在用的模型看不了图：在「模型」页换一个能看图的，或者自己写描述' }
+    const canSee = target ? await canSeeImages(api.dsh, api.config(), target).catch(() => null) : await canUnderstandImages(api.dsh, api.config()).catch(() => null)
+    if (canSee === false) return { ok: false, message: '现在用的模型看不了图：在「模型」页换一个能看图的，或者自己写描述' }
     try {
       const text = String(await api.ask({ system: DESCRIBE_SYSTEM, text: '这几张都是她。', images: imgs.map((b) => ({ data: b.toString('base64'), mediaType: String(mimeOf(b)) })), maxTokens: 600, ...(target ? { model: target } : {}) }) || '').trim()
       if (!text) return { ok: false, message: '模型没写出描述' }
