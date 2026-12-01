@@ -56,7 +56,7 @@ else {
     try {
       const text = run('gh', [
         'api', '--paginate', 'repos/Geng-zy/aurabot-qq-mac/releases?per_page=100',
-        '--jq', '.[] | "\\(.tag_name) \\(.assets[0].digest // \"\")"',
+        '--jq', '.[] | "\\(.tag_name) \\(.assets[0].digest // "")"',
       ])
       remote = parseReleaseMap(text)
       fetchError = null

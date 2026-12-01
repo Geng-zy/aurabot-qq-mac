@@ -1,0 +1,247 @@
+import React, { Fragment, useEffect, useRef, useState } from 'react'
+import { get, post } from '../lib/api'
+import { useConfirm } from '../lib/confirmBus'
+import { AUDIENCE_LABEL, AUDIENCE_OPTIONS, SOCIAL_KIND, setPath, timeAgo, type ToastFn } from '../lib/format'
+import { modOn } from '../lib/navData'
+import { Btn, Card, Row, Select } from '../components/Primitives'
+import { Empty, ErrorBlock, ModOff, Skeleton } from '../components/StateViews'
+import { notify, useField } from '../components/FormKit'
+
+function QzoneSocial({ draft, setDraft, toast }: { draft: any; setDraft: (v: any) => void; toast: ToastFn }) {
+  const f = useField(draft, setDraft)
+  const [s, setS] = useState<any>(null)
+  const load = () => get('/qzone/social/state').then(setS)
+  useEffect(() => { void load() }, [])
+  return (
+    <Card fold="diary-social" title="空间互动" right={f.sw('qzoneSocial.enabled')} desc="她醒着、空闲时会定期检查自己说说下的新评论，并决定是否回复。她想逛好友空间时，也会按设置点赞或评论。">
+      <Row label="回复自己说说下的评论">{f.sw('qzoneSocial.replyOwn')}</Row>
+      <Row label="评论好友的说说">{f.sw('qzoneSocial.commentFriends')}</Row>
+      <Row label="顺手点赞">{f.sw('qzoneSocial.like')}</Row>
+      <Row label="好友说说互动概率" hint="每条说说只判断一次">{f.percent('qzoneSocial.friendChance')}</Row>
+      <Row label="你的说说互动概率">{f.percent('qzoneSocial.ownerChance')}</Row>
+      <Row label="每天最多评论" hint="点赞不算">{f.range('qzoneSocial.maxPerDay', 0, 30, 1, (v) => v + ' 条')}</Row>
+      <div className="ab-flex" style={{ marginTop: 10 }}>
+        <span className="ab-muted ab-small">
+          {s ? '今天评论了 ' + s.count + ' 条' + (s.lastReplyCheck ? '，上次检查新评论 ' + timeAgo(s.lastReplyCheck) : '') + (s.lastRun ? '，上次逛空间 ' + timeAgo(s.lastRun) : '') : ''}
+        </span>
+        <div className="ab-spacer" />
+        <Btn small={true} onClick={async () => { toast('ta去逛空间了…'); const r = await post('/qzone/social/run'); notify(toast, r); void load() }}>现在逛一次</Btn>
+      </div>
+      {s && s.history && s.history.length ? (
+        <div className="ab-list" style={{ marginTop: 10 }}>
+          {s.history.map((x: any, i: number) => (
+            <div key={i} className="ab-li">
+              <div className="meta">{timeAgo(x.at)}<br />{SOCIAL_KIND[x.kind] || x.kind}</div>
+              <div className="body"><b>{x.who}</b>{x.post ? <span className="ab-muted">{' 的「' + x.post + '」'}</span> : null}{x.text ? <div>{x.text}</div> : null}</div>
+            </div>
+          ))}
+        </div>
+      ) : null}
+    </Card>
+  )
+}
+
+function DiaryAudience({ draft, setDraft, toast }: { draft: any; setDraft: (v: any) => void; toast: ToastFn }) {
+  const mode = draft.diary.visibility
+  const partial = mode === 'selected' || mode === 'excluded'
+  const [friends, setFriends] = useState<any[] | null>(null)
+  const [query, setQuery] = useState('')
+  const qqText = draft.diary.audienceQQs || ''
+  const selected = Array.from(new Set(String(qqText).split(/[\s,，;；]+/).filter(Boolean)))
+  const setList = (list: string[]) => setDraft(setPath(draft, 'diary.audienceQQs', Array.from(new Set(list)).join('\n')))
+  const toggle = (qq: string) => setList(selected.includes(qq) ? selected.filter((q) => q !== qq) : [...selected, qq])
+  return (
+    <div>
+      <Row label="谁能看" hint="和 QQ 空间的可见范围一致">
+        <Select value={mode} options={AUDIENCE_OPTIONS} width={170} onChange={(v) => setDraft(setPath(draft, 'diary.visibility', v))} />
+      </Row>
+      {partial ? (
+        <div style={{ marginTop: 10 }}>
+          <div className="ab-flex" style={{ gap: 8, marginBottom: 8 }}>
+            <Btn small={true} kind="ghost" onClick={async () => {
+              try { const r = await get('/diary/friends'); if (!r.ok) { toast(r.message || '读取好友失败'); return } setFriends(r.friends) } catch (e: any) { toast(e.message) }
+            }}>从好友列表选择</Btn>
+            <span className="ab-muted ab-small">{'已选 ' + selected.length + ' 人，只对之后发的说说生效'}</span>
+          </div>
+          {friends ? (
+            <div style={{ marginBottom: 8 }}>
+              <input className="ab-input" placeholder="搜索昵称或 QQ 号" value={query} onChange={(e) => setQuery(e.target.value)} />
+              <div style={{ maxHeight: 220, overflow: 'auto', marginTop: 6 }}>
+                {friends.filter((f) => (f.name + f.qq).toLowerCase().includes(query.toLowerCase())).map((f) => (
+                  <label key={f.qq} style={{ display: 'block', padding: '4px 2px' }}>
+                    <input type="checkbox" checked={selected.includes(f.qq)} onChange={() => toggle(f.qq)} />
+                    {' ' + (f.name || '（无备注）') + '（' + f.qq + '）'}
+                  </label>
+                ))}
+              </div>
+            </div>
+          ) : null}
+          <textarea className="ab-textarea" style={{ minHeight: 64 }} placeholder="也可以直接填 QQ 号，一行一个" value={qqText} onChange={(e) => setDraft(setPath(draft, 'diary.audienceQQs', e.target.value))} />
+          <div className="ab-small ab-muted" style={{ marginTop: 6 }}>{mode === 'selected' ? '名单为空时不会发布，也不会退回公开。' : '这些好友看不到之后的说说。'}</div>
+        </div>
+      ) : null}
+    </div>
+  )
+}
+
+function DiaryMedia({ st, draft, setDraft, toast }: { st: any; draft: any; setDraft: (v: any) => void; toast: ToastFn }) {
+  const f = useField(draft, setDraft)
+  const [preview, setPreview] = useState<any>(null)
+  const [busy, setBusy] = useState(false)
+  const request = useRef(0)
+  const unsaved = JSON.stringify(draft.diary) !== JSON.stringify(st.config.diary)
+  useEffect(() => { request.current++; setPreview(null); setBusy(false) }, [JSON.stringify(draft.diary)])
+  useEffect(() => () => { request.current++ }, [])
+  const generate = async () => {
+    const id = ++request.current
+    setBusy(true)
+    setPreview(null)
+    try {
+      const result = await post('/diary/preview', {})
+      if (id !== request.current) return
+      if (!result.ok) { toast(result.message || '预览没有生成'); return }
+      setPreview(result)
+    } finally { if (id === request.current) setBusy(false) }
+  }
+  return (
+    <Card fold="diary-rich" title="图文日记与预览" right={f.sw('diary.rich.enabled')} desc="默认关闭。开启后围绕公开浏览经历或心情写日记，按备注挑选配图；关闭后沿用原来的日记流程。">
+      {draft.diary.rich?.enabled ? (
+        <div>
+          <Row label="表情包" hint="默认关闭，需管理员单独开启；开启后可能将从群聊收藏的表情图发布到空间">{f.sw('diary.rich.stickers')}</Row>
+          <Row label="公开浏览配图" hint="仅取已浏览作品的公开封面；发布会附原作者和作品链接">{f.sw('diary.rich.browsing')}</Row>
+          <Row label="使用指定目录的图片" hint="只放你允许自动发布到空间的图片；文件内容不会自动识别隐私">{f.sw('diary.rich.local')}</Row>
+          <Row label="本地图片目录" hint="由管理员主动填写完整路径。留空不扫描；不读取桌面或聊天截图">{f.text('diary.rich.folder', { placeholder: '留空不读取本地图库' })}</Row>
+          <Row label="每篇最多配图">{f.num('diary.rich.maxImages', { min: 1, max: 4 })}</Row>
+        </div>
+      ) : null}
+      <div className="ab-small ab-muted" style={{ margin: '12px 0' }}>先保存设置再预览。预览不会发布、记入发布历史或消耗当天次数；「现在写一篇」会重新写作，遵守保存的可见范围。</div>
+      {unsaved ? <div className="ab-small" style={{ color: 'var(--ab-warn)', marginBottom: 8 }}>日记设置尚未保存，保存后可生成预览。</div> : null}
+      <Btn kind="ghost" disabled={busy || unsaved} onClick={generate}>{busy ? '正在生成预览…' : '生成预览（不发布）'}</Btn>
+      {preview ? (
+        <div className="ab-note" style={{ marginTop: 14 }}>
+          <div className="ab-small ab-muted">{'预览 · ' + preview.label + ' · 尚未发布'}</div>
+          <div style={{ whiteSpace: 'pre-wrap', margin: '10px 0' }}>{preview.text}</div>
+          <div className="ab-flex" style={{ flexWrap: 'wrap', alignItems: 'flex-start' }}>
+            {(preview.media || []).map((image: any) => (
+              <figure key={image.id} style={{ margin: 0, width: 160 }}>
+                <img src={image.src} alt={image.caption || '日记配图'} style={{ width: '100%', maxHeight: 180, objectFit: 'contain', borderRadius: 10 }} />
+                <figcaption className="ab-small ab-muted">
+                  {image.kind === 'browsing' || image.sourceKind === 'browsing' ? image.platform + ' · ' + image.title : image.kind === 'local' ? '管理员指定图库 · ' + image.caption : '表情包 · ' + image.caption}
+                </figcaption>
+              </figure>
+            ))}
+          </div>
+          {(preview.warnings || []).map((warning: string, i: number) => <div key={i} className="ab-small" style={{ color: 'var(--ab-warn)' }}>{warning}</div>)}
+        </div>
+      ) : null}
+    </Card>
+  )
+}
+
+function DiaryArchive({ st, draft, setDraft, toast }: { st: any; draft: any; setDraft: (v: any) => void; toast: ToastFn }) {
+  const f = useField(draft, setDraft)
+  const [status, setStatus] = useState<any>(null)
+  const [busy, setBusy] = useState(false)
+  const unsaved = JSON.stringify(draft.diary.archive) !== JSON.stringify(st.config.diary.archive)
+  const load = () => get('/diary/archive').then(setStatus)
+  useEffect(() => {
+    void load()
+    const timer = setInterval(load, 15_000)
+    return () => clearInterval(timer)
+  }, [])
+  return (
+    <Card fold="diary-archive" title="按日期归档浏览图" right={f.sw('diary.archive.enabled')} desc="默认关闭。每五分钟把已有的公开浏览配图保存一份，按浏览日期放入 20261031 这样的文件夹。不截取桌面或聊天。">
+      <Row label="归档文件夹" hint="管理员主动指定的输出目录，留空不保存；每张图附来源说明文件">{f.text('diary.archive.folder', { placeholder: '请填写完整路径' })}</Row>
+      <div className="ab-small ab-muted" style={{ margin: '10px 0' }}>{status ? '已归档 ' + status.count + ' 张' + (status.lastAt ? ' · 最近收集 ' + new Date(status.lastAt).toLocaleString() : '') : '正在读取归档状态…'}</div>
+      {status?.error ? <div className="ab-small" style={{ color: 'var(--ab-warn)' }}>{status.error}</div> : null}
+      <Btn kind="ghost" disabled={busy || unsaved || !draft.diary.archive?.enabled || !draft.diary.archive?.folder} onClick={async () => {
+        setBusy(true)
+        try { const result = await post('/diary/archive/collect', {}); toast(result.message || '归档完成'); await load() }
+        finally { setBusy(false) }
+      }}>{busy ? '正在收集…' : '现在收集浏览图'}</Btn>
+      <div className="ab-small ab-muted" style={{ marginTop: 8 }}>先保存设置。总开关关闭或试运行开启时不保存图片；归档本身不会发布到空间。要用作日记配图，另在上方启用指定图库。</div>
+    </Card>
+  )
+}
+
+export function Diary({ st, draft, setDraft, toast, go }: { st: any; draft: any; setDraft: (v: any) => void; toast: ToastFn; go?: (tab: string) => void }) {
+  const f = useField(draft, setDraft)
+  const [data, setData] = useState<any>(null)
+  const [loadErr, setLoadErr] = useState('')
+  const on = modOn(st, 'diary')
+  const load = () => (on ? get('/diary/history').then((r) => {
+    if (r && r.ok !== false) { setData(r); setLoadErr(''); if (r.warning) toast(r.warning) } else { setData(null); setLoadErr(r?.message || '读不到日记状态') }
+  }).catch((e) => setLoadErr('连不上插件：' + e.message)) : Promise.resolve())
+  useEffect(() => { void load() }, [on])
+  const confirm = useConfirm()
+  const socialOn = modOn(st, 'qzone-social')
+  const social = socialOn ? <QzoneSocial draft={draft} setDraft={setDraft} toast={toast} /> : <ModOff name="空间互动" go={go} />
+  const compat = <Card title="QZone Web 兼容模式" right={f.sw('diary.qzoneWebCompat')} desc="默认关闭，日记和空间互动沿用网关原有的空间接口。只有网关不支持空间接口时才需要开启；开启后通过 OneBot 取登录凭据，直接请求 QQ 空间 Web 接口。" />
+  if (!on) return <Fragment><div className="ab-grid">{socialOn ? compat : null}<ModOff name="空间日记" go={go} />{social}</div>{confirm.node}</Fragment>
+  return (
+    <div className="ab-grid">
+      {compat}
+      <Card title="空间日记" right={f.sw('diary.enabled')} desc="她用可公开的经历和当前心情写说说。普通日记只在「仅自己可见」时自动从当天的画作或表情包里配图。">
+        <Row label="每天自动发布上限" hint="设为 0 可暂停自动发布">{f.num('diary.timesPerDay', { min: 0, max: 6 })}</Row>
+        <Row label="自动发布时段" hint="按心智时区，空闲且有动力时才写">{f.text('diary.windowStart', { size: 'sm' })}<span className="ab-muted">到</span>{f.text('diary.windowEnd', { size: 'sm' })}</Row>
+        <Row label="自动发布最短间隔">{f.num('diary.minGapMinutes', { min: 0 })}<span className="ab-muted">分钟</span></Row>
+        <Row label="字数">{f.num('diary.minChars', { min: 10 })}<span className="ab-muted">到</span>{f.num('diary.maxChars', { min: 20 })}<span className="ab-muted">字</span></Row>
+        <DiaryAudience draft={draft} setDraft={setDraft} toast={toast} />
+      </Card>
+      <Card
+        section="diary-write"
+        title="现在写日记"
+        right={(
+          <div className="ab-flex">
+            {data?.automatic ? <span className="ab-muted ab-small">{'今天 ' + data.automatic.count + '/' + data.automatic.limit + ' · ' + (data.automatic.reason || '等她空闲时决定')}</span> : null}
+            <Btn small={true} kind="ghost" title="刷新空间状态" onClick={load}>
+              <svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden={true}>
+                <path d="M20 7v5h-5M4 17v-5h5M6.1 7a7 7 0 0 1 11.6-1L20 9M4 15l2.3 3A7 7 0 0 0 17.9 17" />
+              </svg>
+            </Btn>
+            <Btn small={true} kind="primary" onClick={async () => {
+              toast('ta在写了…')
+              try {
+                const r = await post('/diary/run', {})
+                const message = r.dryRun ? '写好了（试运行，没真发）' : '发出去了'
+                toast(r.ok ? [message, ...(r.warnings || [])].join('；') : r.message)
+              } catch (e: any) { toast(e.message) }
+              finally { await load() }
+            }}>现在写一篇</Btn>
+            <Btn small={true} onClick={async () => { const r = await post('/diary/run', { visibility: 'self' }); toast(r.message || (r.ok ? '已写入日记' : '日记生成失败')); await load() }}>写一篇仅自己可见的日记</Btn>
+          </div>
+        )}
+      />
+      <DiaryMedia st={st} draft={draft} setDraft={setDraft} toast={toast} />
+      <DiaryArchive st={st} draft={draft} setDraft={setDraft} toast={toast} />
+      <Card fold="diary-history" title="发布历史">
+        {loadErr ? <ErrorBlock title="读不到日记状态" message={loadErr} hint="空间日记由 diary 模块提供。" onRetry={load} />
+          : !data ? <Skeleton kind="row" rows={3} label="正在读日记状态" />
+          : !data.items || data.items.length === 0 ? <Empty icon="📔" title="还没写过日记" text="到了设定的时段、她又正好有空有动力时会自己写一条；也可以现在让她写一篇试试。" />
+          : (
+            <div className="ab-list">
+              {data.items.map((d: any, i: number) => (
+                <div key={i} className="ab-li">
+                  <div className="meta">{new Date(d.at).toLocaleString()}<br />{d.deletedAt ? '已从空间删除' : d.dryRun ? '试运行' : d.ok ? (AUDIENCE_LABEL[d.visibility] || '已发布') : '失败'}</div>
+                  <div className="body">
+                    {d.text}
+                    {(d.warnings || []).map((warning: string, index: number) => <div key={index} className="ab-small" style={{ color: 'var(--ab-warn)' }}>{warning}</div>)}
+                    {d.error ? <div className="ab-small" style={{ color: 'var(--ab-err)' }}>{d.error}</div> : null}
+                  </div>
+                  {d.tid && !d.deletedAt ? (
+                    <Btn small={true} kind="ghost" onClick={async () => {
+                      if (!(await confirm.ask('从 QQ 空间删除这条说说？', { confirmLabel: '删除' }))) return
+                      try { const r = await post('/qzone/delete', { tid: d.tid }); toast(r.message) } catch (e: any) { toast(e.message) }
+                      finally { await load() }
+                    }}>从空间删除</Btn>
+                  ) : null}
+                </div>
+              ))}
+            </div>
+          )}
+      </Card>
+      {social}
+      {confirm.node}
+    </div>
+  )
+}

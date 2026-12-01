@@ -9,7 +9,7 @@
 // 依赖：React 18 UMD（npm i --no-save react@18 react-dom@18，或用 --react 指到已有目录）。
 //
 // 查询参数：
-//   page=overview              页面 id（见 client/parts/navigation.js 的 TABS）
+//   page=overview              页面 id（见 client/src/lib/navData.tsx 的 TABS）
 //   state=live|empty           数据：真机快照 / 空数据
 //   mode=normal|loading|error  正常 / 强制骨架屏 / 强制错误块
 //   theme=light|dark           主题（深色用 body[data-ds-dark-theme]）
@@ -52,8 +52,8 @@ function emptyState() {
     clone.channels = []
     clone.stats = {}
     clone.sessions = {}
-    clone.onebot = { ...(clone.onebot || {}), state: 'idle', login: null, problem: '' }
-    clone.voice = { ...(clone.voice || {}), edgeInstalled: false, custom: {} }
+    clone.onebot = { ...clone.onebot, state: 'idle', login: null, problem: '' }
+    clone.voice = { ...clone.voice, edgeInstalled: false, custom: {} }
     if (clone.mind) clone.mind = { ...clone.mind, groups: [], diary: [], thoughts: [] }
     if (clone.voice) clone.voice = { ...clone.voice, edgeInstalled: false, custom: {} }
     if (clone.config) clone.config = { ...clone.config, enabled: false }

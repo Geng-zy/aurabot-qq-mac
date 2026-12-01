@@ -1,0 +1,356 @@
+import React, { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { FeatureFinder, PageNav, RunControls, SectionNav, WorkspaceNav } from '../components/Navigation'
+import { Card, GlobalConfirmHost, SaveBar, Toaster } from '../components/Primitives'
+import { ErrorBlock, MissingPrimitivesPage, Skeleton, TabBoundary } from '../components/StateViews'
+import { WhaleIcon } from '../components/WhaleIcon'
+import { HOST, PANEL_ID, get, post } from '../lib/api'
+import { PANEL_CACHE } from '../lib/cache'
+import { clone } from '../lib/format'
+import { FIND_SECTIONS, navIcon, visibleTabs } from '../lib/navData'
+import { buildPageModel } from '../lib/pageModel'
+import { isMacLike, primitives } from '../lib/primitives'
+import { TAB_CONTENT } from '../lib/tabContent'
+import { AB_TOAST } from '../lib/toastBus'
+import { useStyle } from '../lib/useStyle'
+import { ExtPage } from './Modules'
+import { Wizard } from './Wizard'
+
+export { TAB_CONTENT }
+
+export function AurabotPage() {
+  useStyle()
+  const initialCached = useMemo(() => PANEL_CACHE.readState(), [])
+  const [st, setSt] = useState<any>(initialCached)
+  const [err, setErr] = useState('')
+  const [draft, setDraft] = useState<any>(() => (initialCached ? clone(initialCached.config) : null))
+  const [coreReady, setCoreReady] = useState(false)
+  const [tab, setTab] = useState(() => {
+    try {
+      if (!localStorage.getItem('aurabot.persona-tab-v2')) {
+        if (localStorage.getItem('aurabot.tab') === 'persona') localStorage.setItem('aurabot.tab', 'selfmind')
+        if (localStorage.getItem('aurabot.tab') === 'character') localStorage.setItem('aurabot.tab', 'selfmind')
+        localStorage.setItem('aurabot.persona-tab-v2', '1')
+      }
+      return localStorage.getItem('aurabot.tab') || 'overview'
+    } catch { return 'overview' }
+  })
+  const [toastMsg, setToastMsg] = useState<{ text: string; kind: string } | null>(null)
+  const [jump, setJump] = useState<{ section?: string; setting?: string } | null>(null)
+  const [collapsedGroup, setCollapsedGroup] = useState<string | null>(null)
+  const [wizardOpen, setWizardOpen] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [savedFlash, setSavedFlash] = useState(false)
+  const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const dirtyRef = useRef(false)
+  const saveRef = useRef<((body?: any, immediate?: boolean) => Promise<boolean>) | null>(null)
+  const writeLock = useRef(false)
+  const stateRevision = useRef(0)
+  const scrollRef = useRef<HTMLDivElement | null>(null)
+  const toast = (m: unknown, kind?: 'ok' | 'err' | '') => {
+    const text = String(m || '')
+    const k = kind || (/失败|出错|没成功|不能|读不到|连不上/.test(text) ? 'err' : '')
+    // 先交给总线（宿主有 shell.overlay 时由它渲染），再走面板自己的兜底
+    AB_TOAST.publish(text, k)
+    setToastMsg({ text, kind: k })
+    if (toastTimer.current) clearTimeout(toastTimer.current)
+    toastTimer.current = setTimeout(() => setToastMsg(null), 3200)
+  }
+  useEffect(() => () => { if (toastTimer.current) clearTimeout(toastTimer.current) }, [])
+  const toastView = (msg: { text: string; kind: string }) => {
+    const p = primitives()
+    return (
+      <p.Toast
+        key={msg.kind + ':' + msg.text}
+        text={msg.text}
+        tone={msg.kind === 'ok' ? 'success' : undefined}
+        holdMs={2200}
+        onDone={() => setToastMsg(null)}
+      />
+    )
+  }
+  const reload = useCallback(async (signal?: AbortSignal) => {
+    if (writeLock.current) return
+    const revision = ++stateRevision.current
+    const r = await get('/state', { signal })
+    if (r?.aborted || revision !== stateRevision.current) return
+    if (!r || r.ok === false) { setErr(r?.message || '读不到插件状态'); return }
+    setErr('')
+    if (r.home) HOST.home = r.home
+    PANEL_CACHE.writeState(r)
+    setSt(r)
+    if (!dirtyRef.current) setDraft(clone(r.config))
+  }, [])
+  useEffect(() => {
+    let alive = true
+    let timer: ReturnType<typeof setTimeout> | null = null
+    let controller: AbortController | null = null
+    const runOnce = () => {
+      controller?.abort()
+      controller = typeof AbortController === 'function' ? new AbortController() : null
+      return reload(controller?.signal)
+    }
+    const schedule = () => {
+      if (!alive || (typeof document !== 'undefined' && document.hidden)) return
+      timer = setTimeout(async () => {
+        await runOnce()
+        schedule()
+      }, 5000)
+    }
+    const onVis = () => {
+      if (!alive) return
+      if (document.hidden) {
+        if (timer) clearTimeout(timer)
+        timer = null
+        return
+      }
+      if (timer) clearTimeout(timer)
+      runOnce().finally(() => { if (alive) schedule() })
+    }
+    // 首屏先拉核心概览 /state，完成后再启动 5s 周期心跳，避免首屏并发与弱环境卡死。
+    runOnce().finally(() => {
+      if (!alive) return
+      setCoreReady(true)
+      schedule()
+    })
+    if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('visibilitychange', onVis)
+    return () => {
+      alive = false
+      if (timer) clearTimeout(timer)
+      controller?.abort()
+      stateRevision.current++
+      if (typeof document !== 'undefined' && document.removeEventListener) document.removeEventListener('visibilitychange', onVis)
+    }
+  }, [reload])
+  const go = (id: string, target?: { section?: string; setting?: string }) => {
+    if (id === 'character') id = 'selfmind'
+    setTab(id)
+    setCollapsedGroup(null)
+    setJump(target?.section || target?.setting ? { ...target } : null)
+    if (!target?.section) scrollRef.current?.scrollTo(0, 0)
+    try { localStorage.setItem('aurabot.tab', id) } catch {}
+  }
+  useEffect(() => {
+    if (!jump?.section) return
+    const root = scrollRef.current
+    if (!root) return
+    function reveal() {
+      const section = document.getElementById('ab-section-' + jump!.section)
+      if (!root!.contains(section)) return false
+      for (let parent = section; parent && parent !== root; parent = parent.parentElement) {
+        if (parent.tagName === 'DETAILS') (parent as HTMLDetailsElement).open = true
+      }
+      const focus = section!.tagName === 'DETAILS' ? section!.querySelector('summary') : section
+      focus?.focus({ preventScroll: true })
+      section!.scrollIntoView({ block: 'start' })
+      return true
+    }
+    if (reveal()) return
+    const observer = new MutationObserver(() => { if (reveal()) observer.disconnect() })
+    observer.observe(root, { childList: true, subtree: true })
+    const timer = setTimeout(() => observer.disconnect(), 8000)
+    return () => { observer.disconnect(); clearTimeout(timer) }
+  }, [jump])
+  const dirty = useMemo(() => !!(st && draft) && JSON.stringify(draft) !== JSON.stringify(st.config), [st, draft])
+  dirtyRef.current = dirty
+  const save = async (body = draft, immediate = false) => {
+    if (writeLock.current) return false
+    writeLock.current = true
+    stateRevision.current++
+    setSaving(true)
+    try {
+      const r = await post('/save', body)
+      if (r.ok === false) { toast(r.message || '保存失败', 'err'); return false }
+      PANEL_CACHE.writeState(r)
+      setSt(r)
+      setErr('')
+      if (immediate && dirtyRef.current) {
+        // 运行模式单独保存。用户正在编辑的表单继续保留。
+        const applied = Object.fromEntries(Object.keys(body).map((key) => [key, r.config[key]]))
+        setDraft((current: any) => ({ ...current, ...applied }))
+      } else {
+        dirtyRef.current = false
+        setDraft(clone(r.config))
+      }
+      toast(r.message || '保存好了', 'ok')
+      setSavedFlash(true)
+      setTimeout(() => setSavedFlash(false), 2400)
+      return true
+    } finally {
+      writeLock.current = false
+      setSaving(false)
+    }
+  }
+  saveRef.current = save
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's' && dirtyRef.current) {
+        e.preventDefault()
+        saveRef.current?.()
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+
+  if (!st || !draft) {
+    if (err) {
+      return (
+        <div className="ab-root">
+          <div className="ab-standalone">
+            <ErrorBlock
+              title="暂时无法读取 AuraBot"
+              message={err}
+              hint="插件可能正在重载；也可以去日志页看细节。"
+              onRetry={() => reload()}
+            />
+          </div>
+        </div>
+      )
+    }
+    return (
+      <div className="ab-root">
+        <div className="ab-workspace">
+          <aside className="ab-rail">
+            <div className="ab-rail-skel">
+              {Array.from({ length: 8 }, (_, i) => <div key={i} className="ab-skel ab-skel-line" />)}
+            </div>
+          </aside>
+          <div className="ab-stage">
+            <div className="ab-content">
+              <Skeleton kind="card" label="正在读取插件状态" />
+              <Skeleton kind="row" rows={4} label="正在读取插件状态" />
+            </div>
+          </div>
+        </div>
+      </div>
+    )
+  }
+  const cfg = st.config
+  const conn = st.onebot.state === 'connected' && !st.onebot.problem
+  const connection = conn
+    ? { cls: 'ok', text: 'QQ 已连接' }
+    : { cls: cfg.enabled && st.onebot.state === 'connecting' ? 'warn' : cfg.enabled ? 'err' : '', text: cfg.enabled ? 'QQ 未就绪' : 'QQ 未连接' }
+  const persona = st.personas.find((p: any) => p.id === cfg.persona.current)
+  const displayName = st.onebot.login?.nickname || persona?.name || '大肥鱼'
+  const props = {
+    st,
+    draft,
+    setDraft,
+    toast,
+    reload,
+    go,
+    jump,
+    connection,
+    displayName,
+    coreReady,
+    openWizard: () => setWizardOpen(true),
+    pageState: { loading: !st, error: err, retry: reload },
+  }
+  const showWizard = !cfg.setupDone || wizardOpen
+
+  const mods = st.modules || []
+  const tabs = visibleTabs(st)
+  const { embeddedModules, groups, current, group, body: Body, tabDirty } = buildPageModel({
+    mods,
+    tabs,
+    tab,
+    draft,
+    cfg,
+    dirty,
+    tabContent: TAB_CONTENT,
+    extPage: ExtPage,
+  })
+  if (showWizard) {
+    return (
+      <div className="ab-root" ref={scrollRef}>
+        <div className="ab-standalone">
+          <Wizard st={st} draft={draft} setDraft={setDraft} save={save} toast={toast} reload={reload} onClose={() => setWizardOpen(false)} />
+          {toastMsg && !AB_TOAST.hosted() ? toastView(toastMsg) : null}
+        </div>
+      </div>
+    )
+  }
+  return (
+    <div className="ab-root" ref={scrollRef}>
+      <div className="ab-workspace">
+        <WorkspaceNav
+          groups={groups}
+          current={current}
+          go={go}
+          dirtyOf={tabDirty}
+          version={st.version}
+          collapsedGroup={collapsedGroup}
+          toggleGroup={(id) => setCollapsedGroup((old) => (old === id ? null : id))}
+        />
+        <div className="ab-stage">
+          <header className="ab-topbar">
+            <div className="ab-breadcrumb">
+              {navIcon(group.icon)}
+              {group.label}
+              {current.id === 'overview' ? null : <Fragment><span aria-hidden={true}>/</span><b>{current.label}</b></Fragment>}
+            </div>
+            <div className="ab-top-actions">
+              <FeatureFinder groups={groups} go={go} st={st} embeddedModules={embeddedModules} />
+              <RunControls
+                cfg={cfg}
+                busy={saving}
+                onToggle={(enabled) => save({ enabled }, true)}
+                onMode={(mode) => save({ debug: mode === '调试模式', dryRun: mode !== '正式模式' }, true)}
+              />
+            </div>
+          </header>
+          {group.pages.length > 1 ? (
+            <PageNav key={group.id} group={group} current={current} go={go} dirtyOf={tabDirty} expanded={collapsedGroup !== group.id} />
+          ) : null}
+          <SectionNav pageId={current.id} go={go} sections={FIND_SECTIONS[current.id]} activeId={jump?.section} />
+          <div key={current.id} className="ab-content" role="region" aria-label={current.label}>
+            {current.id === 'overview' || current.id === 'now' ? null : <h1 className="ab-page-title">{current.label}</h1>}
+            {err ? <ErrorBlock title="读不到插件状态" message={err} hint="插件可能正在重载；也可以看一下日志页。" onRetry={() => reload()} /> : null}
+            <TabBoundary key={current.id} onHome={() => go('overview')}>
+              {Body ? <Body {...props} mod={current.ext} slot={current.id === 'video' ? 'video' : undefined} /> : null}
+            </TabBoundary>
+            {(embeddedModules[current.id] || []).map((m: any) => (
+              <Card key={m.id} fold={'module-' + m.id} title={m.name}>
+                <ExtPage {...props} mod={m.id} embedded={true} />
+              </Card>
+            ))}
+            {dirty ? (
+              <SaveBar
+                state="dirty"
+                saving={saving}
+                isMac={isMacLike()}
+                onSave={() => save()}
+                onReset={() => setDraft(clone(cfg))}
+              />
+            ) : savedFlash ? (
+              <SaveBar state="saved" />
+            ) : null}
+          </div>
+        </div>
+      </div>
+      {toastMsg && !AB_TOAST.hosted() ? toastView(toastMsg) : null}
+      <GlobalConfirmHost />
+    </div>
+  )
+}
+
+export function apply(ctx: { get: (name: string) => any }) {
+  const slots = ctx.get('slots')
+  if (slots === undefined) return
+  try {
+    primitives()
+  } catch (error) {
+    slots.inject('main', () => slots.register({ name: 'main', key: PANEL_ID }, () => <MissingPrimitivesPage error={error} />))
+    slots.inject('sidebar.panellist', () => slots.register({ name: 'sidebar.panellist', id: PANEL_ID, order: 20, label: () => 'Aurabot' }, WhaleIcon))
+    return
+  }
+  // 写法同 DSH 自带的「自动化任务」（order 10）和「插件」（order 0）：排在它们后面
+  slots.inject('main', () => slots.register({ name: 'main', key: PANEL_ID }, AurabotPage))
+  slots.inject('sidebar.panellist', () => slots.register({ name: 'sidebar.panellist', id: PANEL_ID, order: 20, label: () => 'Aurabot' }, WhaleIcon))
+  // 动作结果挂到窗口层：切页、关面板都不会把提示留在半路上。
+  try {
+    slots.inject('shell.overlay', () => slots.register({ name: 'shell.overlay', id: PANEL_ID + '-toasts' }, Toaster))
+  } catch {
+    // 宿主没有这个座位时用面板自己的 Toast（toastBus 里 hosted() 仍为 false）
+  }
+}

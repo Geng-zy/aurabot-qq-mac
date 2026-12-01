@@ -1,0 +1,378 @@
+import React, { useEffect, useState } from 'react'
+import { avatarSrc, get, post } from '../lib/api'
+import { PANEL_CACHE } from '../lib/cache'
+import { cx, fmtCost, fmtTokens, chatLabel, runMode, type ToastFn } from '../lib/format'
+import { modOn, navIcon } from '../lib/navData'
+import { Btn, Card } from '../components/Primitives'
+import { Empty, ErrorBlock, Skeleton } from '../components/StateViews'
+import { notify } from '../components/FormKit'
+import { RecentLogs } from '../components/LogsView'
+
+function UpdateNotes({ st }: { st: any }) {
+  const [notes, setNotes] = useState<string | null>(null)
+  useEffect(() => {
+    const controller = typeof AbortController === 'function' ? new AbortController() : null
+    let seen: string | null = null
+    try { seen = localStorage.getItem('aurabot.seenVersion') } catch {}
+    if (seen && seen !== st.version) {
+      get('/changelog', { signal: controller?.signal }).then((r) => {
+        if (!r?.aborted && r?.notes) setNotes(r.notes)
+      })
+    } else if (!seen) {
+      try { localStorage.setItem('aurabot.seenVersion', st.version) } catch {}
+    }
+    return () => controller?.abort()
+  }, [st.version])
+  const dismiss = () => {
+    try { localStorage.setItem('aurabot.seenVersion', st.version) } catch {}
+    setNotes(null)
+  }
+  return notes ? (
+    <div className="ab-note">
+      <div className="ab-flex">
+        <b>{'已更新到 v' + st.version}</b>
+        <div className="ab-spacer" />
+        <Btn small={true} kind="ghost" onClick={dismiss}>知道了</Btn>
+      </div>
+      <div style={{ whiteSpace: 'pre-wrap', marginTop: 6 }}>{notes}</div>
+    </div>
+  ) : null
+}
+
+function DebugChat({ toast: _toast }: { toast?: ToastFn }) {
+  const [msgs, setMsgs] = useState<Array<{ who: string; text: string }>>([])
+  const [text, setText] = useState('')
+  const [busy, setBusy] = useState(false)
+  const say = async () => {
+    const t = text.trim()
+    if (!t || busy) return
+    setMsgs((m) => [...m, { who: 'me', text: t }])
+    setText('')
+    setBusy(true)
+    try {
+      const r = await post('/debug/say', { text: t })
+      setMsgs((m) => [...m, { who: 'her', text: r.ok ? (r.text || '（她这次没说话）') : '✗ ' + (r.message || '出错了') }])
+    } catch (error: any) {
+      setMsgs((m) => [...m, { who: 'her', text: '✗ ' + error.message }])
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <div>
+      {msgs.length ? (
+        <div className="ab-list" style={{ maxHeight: 340, overflow: 'auto', marginBottom: 8 }}>
+          {msgs.map((m, i) => (
+            <div key={i} className="ab-li">
+              <div className="meta">{m.who === 'me' ? '你' : '她'}</div>
+              <div className="body" style={{ whiteSpace: 'pre-wrap' }}>{m.text}</div>
+            </div>
+          ))}
+        </div>
+      ) : <Empty icon="💬" text="说点什么试试，比如「在吗」「今天心情怎么样」" />}
+      <div className="ab-flex" style={{ marginTop: 6 }}>
+        <input
+          className="ab-input"
+          style={{ flex: 1 }}
+          value={text}
+          placeholder="对她说…（回车发送）"
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => { if (e.key === 'Enter') void say() }}
+        />
+        <Btn small={true} kind="primary" disabled={busy || !text.trim()} onClick={say}>{busy ? '她在想…' : '发送'}</Btn>
+      </div>
+    </div>
+  )
+}
+
+export function Overview({ st, toast, go, connection, displayName = '大肥鱼', coreReady = true }: {
+  st: any
+  toast: ToastFn
+  go: (id: string, target?: any) => void
+  connection: { cls: string; text: string }
+  displayName?: string
+  coreReady?: boolean
+}) {
+  const [usage, setUsage] = useState<any>(() => PANEL_CACHE.readSecondary('usage:7'))
+  const [models, setModels] = useState<any[]>(() => PANEL_CACHE.readSecondary('models') || [])
+  const [usageOpen, setUsageOpen] = useState(false)
+  const [usageRange, setUsageRange] = useState('7')
+  const [usageErr, setUsageErr] = useState('')
+
+  const loadUsage = (range?: string, signal?: AbortSignal) => {
+    const key = range || usageRange
+    return get('/usage?range=' + key, { signal }).then((r) => {
+      if (r?.aborted) return
+      if (r && r.ok !== false) { PANEL_CACHE.writeSecondary('usage:' + key, r); setUsage(r); setUsageErr('') }
+      else setUsageErr(r?.message || '读不到用量')
+    }).catch((e) => setUsageErr('连不上插件：' + e.message))
+  }
+
+  useEffect(() => {
+    if (!coreReady) return
+    const controller = typeof AbortController === 'function' ? new AbortController() : null
+    const timer = setTimeout(() => {
+      void loadUsage(usageRange, controller?.signal)
+      void get('/models', { signal: controller?.signal }).then((r) => {
+        if (r?.aborted) return
+        const list = r.list || []
+        PANEL_CACHE.writeSecondary('models', list)
+        setModels(list)
+      })
+    }, 60)
+    return () => {
+      clearTimeout(timer)
+      controller?.abort()
+    }
+  }, [coreReady])
+
+  const cfg = st.config
+  const s = st.stats || {}
+  const conn = st.onebot.state === 'connected' && !st.onebot.problem
+  const quick = (p: string, body?: unknown) => async () => { notify(toast, await post(p, body)) }
+  const model = models.find((m) => m.provider === cfg.model.provider && m.model === cfg.model.model)
+  const vision = cfg.model.vision === 'off' ? '仅文字提示'
+    : cfg.model.vision === 'on' ? '按视觉模式发送'
+    : model?.vision === true ? '默认模型支持看图'
+    : model?.vision === false ? '默认模型仅接收提示' : '随会话模型'
+  const voice = modOn(st, 'voice')
+  const image = cfg.imageGen
+  const imageModel = image.provider === 'local' ? '本地部署 · Qwen Image 2.1'
+    : image.provider === 'codex' ? image.codex?.model
+    : image.provider === 'custom' ? '自定义接口' : image.model
+  const imageLabel = !modOn(st, 'imagegen') ? '模块已停用'
+    : cfg.local?.image && image.provider !== 'local' ? '优先使用本地接口'
+    : !image.enabled ? '未启用'
+    : imageModel ? (image.provider === 'codex' ? 'Codex · ' : '') + imageModel : '尚未选择模型'
+  const chatModel = cfg.model.model || '跟随 DSH 默认'
+  const sessionCount = Object.keys(st.sessions || {}).filter((k) => !k.startsWith('system:')).length
+  const capabilities: Array<[string, string, string | null, string]> = [
+    ['图片', vision, 'model', 'image'],
+    ['语音', voice && cfg.voice.asr ? '转写成文字' : '未开启转写', voice ? 'asr' : 'modules', 'mic'],
+    ['合并转发', '展开文字和图片', null, 'forward'],
+    ['视频', '显示消息提示', null, 'video'],
+  ]
+  const usageToday = usage && usage.ranges ? usage.ranges.today : null
+
+  const dimTable = (list: any[], nameOf: (k: string) => string) => (list && list.length ? (
+    <div className="ab-scroll-table">
+      <table className="ab-table num">
+        <thead>
+          <tr>{['名称', '调用', '合计 tokens', '缓存命中率', '花费'].map((t) => <th key={t}>{t}</th>)}</tr>
+        </thead>
+        <tbody>
+          {list.map((x) => (
+            <tr key={x.key}>
+              <td>{nameOf(x.key)}</td>
+              <td>{x.runs}</td>
+              <td>{fmtTokens(x.totalTokens)}</td>
+              <td>{x.promptTokens ? Math.round(x.cacheHitRate * 100) + '%' : '–'}</td>
+              <td className="money">{fmtCost(x.cost, usage.currency)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  ) : <div className="ab-muted ab-small">这段时间没有记录。</div>)
+
+  const openUsage = () => {
+    const next = !usageOpen
+    setUsageOpen(next)
+    if (next) void loadUsage()
+  }
+  const cur = usage && usage.current
+  const RANGE_LABEL: Record<string, string> = { today: '今日', yesterday: '昨日', 7: '近 7 天', 30: '近 30 天' }
+  const pickRange = (param: string) => (e?: React.SyntheticEvent) => {
+    if (e && e.stopPropagation) e.stopPropagation()
+    if (usageRange === param) return
+    setUsageRange(param)
+    void loadUsage(param)
+  }
+  const usageTile = ([label, key, param]: [string, string, string]) => {
+    const r = usage.ranges[key]
+    const active = usageRange === param
+    return (
+      <div
+        key={key}
+        role="button"
+        tabIndex={0}
+        className={cx('ab-utile', 'pick', active && 'hi')}
+        title={active ? '下面三张表就是在看' + label : '点一下，下面三张表换成' + label}
+        onClick={pickRange(param)}
+        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pickRange(param)(e) } }}
+      >
+        <div className="k">{label}{active ? <span className="ab-utile-cur"> · 明细中</span> : null}</div>
+        <div className="v">{fmtTokens(r.totalTokens)}</div>
+        <div className="s">{fmtCost(r.cost, usage.currency) + ' · ' + r.runs + ' 次' + (r.promptTokens ? ' · 命中 ' + Math.round(r.cacheHitRate * 100) + '%' : '')}</div>
+      </div>
+    )
+  }
+
+  const usagePanel = !usageOpen ? null : usage && usage.ranges ? (
+    <Card
+      title="token 用量与花费"
+      right={<Btn small={true} kind="ghost" onClick={() => setUsageOpen(false)}>收起</Btn>}
+      desc="按模块、会话和模型查看用量。费用按价目表估算，未定价的调用单独显示。"
+    >
+      <div className="ab-utiles">
+        {usageTile(['今日', 'today', 'today'])}
+        {usageTile(['昨日', 'yesterday', 'yesterday'])}
+        {usageTile(['近 7 天', 'last7', '7'])}
+        {usageTile(['近 30 天', 'last30', '30'])}
+      </div>
+      {cur ? (
+        <div className="ab-upills">
+          <span className="ab-upill">新输入 <b>{fmtCost(cur.freshCost, usage.currency)}</b></span>
+          <span className="ab-upill">缓存命中 <b>{fmtCost(cur.cachedCost, usage.currency)}</b></span>
+          <span className="ab-upill">输出 <b>{fmtCost(cur.outputCost, usage.currency)}</b></span>
+          <span className={cx('ab-upill', usage.peak && 'warn')}>
+            {'峰时占比 '}<b>{Math.round((cur.peakRatio || 0) * 100) + '%'}</b>{usage.peak ? '（现在高峰价）' : '（现在空闲价）'}
+          </span>
+          {cur.unpricedCalls ? <span className="ab-upill warn">未定价 <b>{cur.unpricedCalls + ' 次'}</b> 不算花费</span> : null}
+          {cur.assumedCalls ? <span className="ab-upill">含 <b>{cur.assumedCalls + ' 次'}</b> 旧数据按 DeepSeek flash 价估</span> : null}
+        </div>
+      ) : null}
+      {cur ? (
+        <div>
+          <div className="ab-section-title">{'按模块（' + RANGE_LABEL[usageRange] + '）'}</div>
+          {dimTable(cur.byModule, (k) => k)}
+          <div className="ab-section-title">{'按聊天（' + RANGE_LABEL[usageRange] + ' · 哪个群 / 哪个私聊花得多）'}</div>
+          {dimTable(cur.byChat, chatLabel)}
+          <div className="ab-section-title">{'按模型（' + RANGE_LABEL[usageRange] + '）'}</div>
+          {dimTable(cur.byModel, (k) => k || '（跟随默认）')}
+        </div>
+      ) : null}
+      {cur && cur.unpricedCalls ? (
+        <div className="ab-note warn" style={{ marginTop: 12 }}>
+          {'有 ' + cur.unpricedCalls + ' 次调用没算进花费（' + fmtTokens(cur.unpricedTokens) + ' tokens）：'
+            + (cur.unpricedModels || []).map((m: any) => m.model).join('、')
+            + '。这些模型价格表里没有，在 config.usage.pricing 里加一条就会算进去。'}
+        </div>
+      ) : null}
+      <div className="ab-muted ab-small" style={{ marginTop: 12 }}>
+        {'数据保留 ' + (usage.days || 90) + ' 天；聊天回合的 token 由 DSH 会话上报，后台任务由插件自己记。'}
+      </div>
+    </Card>
+  ) : (
+    <Card title="token 用量与花费" right={<Btn small={true} kind="ghost" onClick={() => setUsageOpen(false)}>收起</Btn>}>
+      {usageErr
+        ? <ErrorBlock title="读不到用量" message={usageErr} hint="统计来自 DSH 会话上报，稍后会自动更新。" onRetry={() => loadUsage()} />
+        : <Skeleton kind="card" label="正在取用量" />}
+    </Card>
+  )
+
+  const noChannel = !(st.channels || []).some((c: any) => c && (c.state === 'connected' || c.ready === true))
+  const emptyHint = noChannel ? (
+    <Empty
+      icon="🔌"
+      title="还没有接上任何一个平台"
+      text="先把 QQ 网关接上，她才能收到消息；接好以后这一页会显示连接状态、用量和最近日志。"
+      action="去接网关"
+      onAction={() => go('connect')}
+      secondary="看接入说明"
+      onSecondary={() => go('about')}
+    />
+  ) : null
+
+  return (
+    <div className="ab-overview">
+      <UpdateNotes st={st} />
+      <section className="ab-cover" aria-label="运行概览">
+        <div className="ab-cover-copy">
+          <div className="ab-cover-meta">
+            <i className={cx('ab-dot', connection.cls)} aria-hidden={true} />
+            {connection.text}
+            <span aria-hidden={true}>·</span>
+            {cfg.enabled ? runMode(cfg) : '已停用'}
+          </div>
+          <h1>{displayName}</h1>
+          <p>聊天模型<strong>{chatModel}</strong></p>
+          <button type="button" className="ab-cover-link" onClick={() => go(conn ? 'now' : 'connect')}>
+            {conn ? '查看她现在' : '检查 QQ 连接'}
+            {navIcon('next')}
+          </button>
+        </div>
+        {emptyHint}
+        <button type="button" className="ab-cover-portrait" aria-label="查看人格卡和头像" onClick={() => go('selfmind')}>
+          <img src={avatarSrc(st)} alt="" />
+        </button>
+      </section>
+      {cfg.enabled && !conn ? <div className="ab-note err">{st.onebot.problem || 'QQ 网关未就绪。请检查 OneBot 连接。'}</div> : null}
+      {st.outbox?.count ? <div className="ab-note warn">{`${st.outbox.count} 条消息待补发，QQ 网关恢复后会继续发送。`}</div> : null}
+      {cfg.enabled && cfg.debug ? (
+        <Card
+          title="调试对话"
+          desc="对话仅在面板和 DSH 中可见，不会发到 QQ 或写入长期记忆。"
+          right={<Btn small={true} onClick={quick('/debug/session')}>打开 DSH 调试会话</Btn>}
+        >
+          <DebugChat toast={toast} />
+        </Card>
+      ) : null}
+      {cfg.enabled && !cfg.debug && cfg.dryRun ? <div className="ab-note">试运行会照常记录记忆，回复只写日志。</div> : null}
+      <section className="ab-card ab-activity" aria-label="今日活动">
+        <div className="ab-section-heading">
+          <h2>今日活动</h2>
+          <button type="button" className="ab-inline-link" aria-expanded={usageOpen} onClick={openUsage}>
+            {usageOpen ? '收起用量' : '查看用量'}
+            {navIcon('chevron')}
+          </button>
+        </div>
+        <dl className="ab-metrics">
+          {[
+            ['收到消息', s.received ?? '—'],
+            ['发出消息', s.sent ?? '—'],
+            ['发出语音', s.voice ?? '—'],
+            ['表情使用', s.stickers ?? '—'],
+            ['今日 token', usageToday ? fmtTokens(usageToday.totalTokens ?? usageToday.total ?? 0) : '—'],
+          ].map(([label, value]) => (
+            <div key={String(label)} className="ab-metric">
+              <dt>{label}</dt>
+              <dd>{value}</dd>
+            </div>
+          ))}
+        </dl>
+      </section>
+      {usagePanel}
+      <div className="ab-overview-pair">
+        <section className="ab-card ab-reception">
+          <div className="ab-section-heading">
+            <h2>QQ 接收能力</h2>
+            <span>{sessionCount + ' 个会话'}</span>
+          </div>
+          <ul className="ab-data-list">
+            {capabilities.map(([label, state, target, icon]) => (
+              <li key={label}>
+                {target ? (
+                  <button type="button" onClick={() => go(target)}>
+                    {navIcon(icon)}<b>{label}</b><small>{state}</small>{navIcon('next')}
+                  </button>
+                ) : (
+                  <div>{navIcon(icon)}<b>{label}</b><small>{state}</small></div>
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
+        <section className="ab-card ab-overview-paths">
+          <div className="ab-section-heading"><h2>常用入口</h2></div>
+          <ul className="ab-data-list">
+            {[
+              ['记忆', '跨会话使用与私聊隐私', 'mood', 'memory'],
+              ['生图配置', imageLabel, modOn(st, 'imagegen') ? 'imagegen' : 'modules', 'sparkles'],
+              ['回复规则', '群聊插话、连发合并', 'group', 'chat'],
+              ['白名单与权限', '谁可以和她聊天', 'access', 'lock'],
+              ['聊天模型', '默认模型与每个会话的模型', 'model', 'settings'],
+            ].map(([label, description, id, icon]) => (
+              <li key={id}>
+                <button type="button" onClick={() => go(id)}>
+                  {navIcon(icon)}<b>{label}</b><small>{description}</small>{navIcon('next')}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      </div>
+      <RecentLogs go={go} />
+    </div>
+  )
+}

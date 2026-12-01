@@ -41,6 +41,15 @@ declare module '@deepseek-ai/dsh-client-ui-primitives' {
   export function isDarwinDesktop(): boolean
 }
 
+export interface DshUiPrimitives {
+  Button: import('react').ComponentType<import('@deepseek-ai/dsh-client-ui-primitives').ButtonProps>
+  Switch: import('react').ComponentType<import('@deepseek-ai/dsh-client-ui-primitives').SwitchProps>
+  Toast: import('react').ComponentType<import('@deepseek-ai/dsh-client-ui-primitives').ToastProps>
+  writeClipboard?: (text: string) => Promise<boolean | void>
+  isDarwinDesktop?: () => boolean
+  [key: string]: any
+}
+
 export interface DshSlotEntry {
   id: string
   render?: unknown
@@ -65,12 +74,23 @@ export interface DshModulePayload {
 }
 
 declare global {
+  const __AB_STYLE_CSS__: string
+
   interface Window {
     __ModuleLoader__?: {
       load(payload: DshModulePayload): void
     }
     __aurabotStyleVersion?: string
     [key: string]: unknown
+  }
+}
+
+declare module 'react' {
+  interface HTMLAttributes<T> {
+    inert?: boolean | string
+  }
+  interface InputHTMLAttributes<T> {
+    webkitdirectory?: string
   }
 }
 

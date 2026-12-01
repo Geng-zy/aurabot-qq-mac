@@ -20,7 +20,7 @@
     "mind:privacy": "node scripts/replay-privacy.js",
     "check": "node scripts/check-syntax.mjs",
     "typecheck": "tsc --noEmit",
-    "lint": "oxlint src client",
+    "lint": "oxlint src client/src scripts",
     "build:client": "node scripts/build-client.mjs",
     "inventory": "node scripts/repo-inventory.mjs --write",
     "verify": "node scripts/verify-release.mjs"
@@ -59,7 +59,7 @@
     "scripts/mind-replay-report.js",
     "models",
     "THIRD-PARTY-NOTICES.md",
-    "client",
+    "client/client.js",
     "personas",
     "assets",
     "cordis.patch.yml",

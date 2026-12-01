@@ -1,0 +1,295 @@
+import React, { useEffect, useRef, useState } from 'react'
+import { get } from '../lib/api'
+import { cx, runMode } from '../lib/format'
+import { isMacLike } from '../lib/primitives'
+import { FIND_SECTIONS, modOn, moduleSearchText, navIcon, pageNavId, unsavedDot, type NavGroup, type NavPage } from '../lib/navData'
+import { Switch } from './Primitives'
+import { WhaleIcon } from './WhaleIcon'
+
+export function PageNav({ group, current, go, dirtyOf, expanded, rail }: {
+  group: NavGroup
+  current: NavPage
+  go: (id: string, target?: any) => void
+  dirtyOf: (id: string) => boolean
+  expanded: boolean
+  rail?: boolean
+}) {
+  const Tag = rail ? 'div' : 'nav'
+  return (
+    <div id={pageNavId(group, rail)} className={cx('ab-nav-collapse', rail ? 'ab-rail-collapse' : 'ab-stage-collapse')} data-expanded={expanded}>
+      <div className="ab-nav-clip" inert={expanded ? undefined : 'inert'}>
+        <Tag className={rail ? 'ab-rail-pages' : 'ab-page-nav'} aria-label={rail ? undefined : group.label + '页面'}>
+          {group.pages.map((t) => (
+            <button key={t.id} type="button" aria-current={current.id === t.id ? 'page' : undefined} onClick={() => go(t.id)}>
+              {t.label}
+              {dirtyOf(t.id) ? unsavedDot() : null}
+            </button>
+          ))}
+        </Tag>
+      </div>
+    </div>
+  )
+}
+
+export function WorkspaceNav({ groups, current, go, dirtyOf, version, collapsedGroup, toggleGroup }: {
+  groups: NavGroup[]
+  current: NavPage
+  go: (id: string, target?: any) => void
+  dirtyOf: (id: string) => boolean
+  version: string
+  collapsedGroup: string | null
+  toggleGroup: (id: string) => void
+}) {
+  return (
+    <aside className="ab-rail">
+      <button type="button" className="ab-wordmark" onClick={() => go('overview')} aria-label="AuraBot 概览">
+        <span className="ab-brand-mark"><WhaleIcon size={21} /></span>
+        <b>AuraBot</b>
+      </button>
+      <nav className="ab-work-nav" aria-label="AuraBot 功能">
+        {groups.map((g) => {
+          const active = current.group === g.id
+          const hasPages = g.pages.length > 1
+          const expanded = hasPages && active && collapsedGroup !== g.id
+          return (
+            <div key={g.id}>
+              <button
+                type="button"
+                aria-current={active ? 'true' : undefined}
+                aria-expanded={hasPages ? expanded : undefined}
+                aria-controls={hasPages ? pageNavId(g, true) + (active ? ' ' + pageNavId(g, false) : '') : undefined}
+                className={cx('ab-rail-item', active && 'on')}
+                onClick={() => {
+                  if (!active) go(g.pages[0].id)
+                  else if (hasPages) toggleGroup(g.id)
+                }}
+              >
+                {navIcon(g.icon)}
+                <span className="ab-rail-label">
+                  {g.label}
+                  {hasPages ? navIcon('chevron') : null}
+                </span>
+                {(!active || (hasPages && !expanded)) && g.pages.some((t) => dirtyOf(t.id)) ? unsavedDot() : null}
+              </button>
+              {hasPages ? <PageNav group={g} current={current} go={go} dirtyOf={dirtyOf} expanded={expanded} rail={true} /> : null}
+            </div>
+          )
+        })}
+      </nav>
+      <button type="button" className="ab-build" onClick={() => go('about')}>
+        {'v' + version}
+        {navIcon('next')}
+      </button>
+    </aside>
+  )
+}
+
+export function SectionNav({ pageId, go, sections, activeId }: {
+  pageId: string
+  go: (id: string, target?: any) => void
+  sections?: Array<[string, string, string]>
+  activeId?: string
+}) {
+  const list = (sections || []).filter((s) => s && s[0])
+  if (list.length < 2) return null
+  return (
+    <nav className="ab-section-nav" aria-label="本页分区">
+      <span className="ab-section-nav-label">分区</span>
+      {list.map(([id, label]) => (
+        <button key={id} type="button" aria-current={activeId === id ? 'location' : undefined} onClick={() => go(pageId, { section: id })}>
+          {label}
+        </button>
+      ))}
+    </nav>
+  )
+}
+
+interface CatalogEntry {
+  id: string
+  tab: string
+  label: string
+  path: string
+  search?: string
+  section?: string
+  aliases?: string[]
+  setting?: any
+}
+
+export function FeatureFinder({ groups, go, st, embeddedModules }: {
+  groups: NavGroup[]
+  go: (id: string, target?: any) => void
+  st: any
+  embeddedModules: Record<string, any[]>
+}) {
+  const [find, setFind] = useState<string | null>(null)
+  const [hi, setHi] = useState(0)
+  const [params, setParams] = useState<any[] | null>(null)
+  const box = useRef<HTMLDivElement | null>(null)
+  const trigger = useRef<HTMLButtonElement | null>(null)
+  const open = find !== null
+  const hasMindSettings = groups.some((g) => g.pages.some((t) => t.id === 'mindsettings'))
+  const close = () => { setFind(null); trigger.current?.focus() }
+  const toggle = () => { setFind((f) => (f === null ? '' : null)); setHi(0) }
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.altKey && !e.ctrlKey && !e.metaKey && (e.code === 'KeyK' || e.key.toLowerCase() === 'k')) {
+        e.preventDefault()
+        if (open) close()
+        else toggle()
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [open])
+  useEffect(() => {
+    if (!open) return
+    const onDown = (e: MouseEvent) => { if (!box.current?.contains(e.target as Node)) setFind(null) }
+    document.addEventListener('mousedown', onDown)
+    return () => document.removeEventListener('mousedown', onDown)
+  }, [open])
+  useEffect(() => {
+    if (!open || !hasMindSettings || params) return
+    let active = true
+    get('/mind/settings').then((r) => { if (active && r.ok) setParams(r.params || []) })
+    return () => { active = false }
+  }, [open, hasMindSettings, params])
+
+  const query = (find || '').trim().toLowerCase()
+  const words = query.split(/\s+/).filter(Boolean)
+  const catalog: CatalogEntry[] = open ? groups.flatMap((g) => g.pages.flatMap((t) => {
+    const path = g.label + ' / ' + t.label
+    const sections: CatalogEntry[] = (FIND_SECTIONS[t.id] || []).flatMap(([section, label, search]) => {
+      if (section === 'qq-group-admin' && !modOn(st, 'group-admin')) return []
+      if (section.startsWith('diary-') && !modOn(st, section === 'diary-social' ? 'qzone-social' : 'diary')) return []
+      return [{ id: section, tab: t.id, label, path, search, section }]
+    })
+    const settings: CatalogEntry[] = t.id === 'mindsettings' ? (params || []).map((p) => ({
+      id: p.key,
+      tab: t.id,
+      label: p.label,
+      path,
+      search: [p.key, p.hint].join(' '),
+      aliases: p.key === 'models.backgroundTokensDaily' ? ['后台预算', '后台额度', '每日额度'] : [],
+      setting: p,
+    })) : []
+    const embedded: CatalogEntry[] = (embeddedModules[t.id] || []).map((m) => {
+      const section = 'module-' + m.id
+      return { id: section, tab: t.id, label: m.name, path, search: moduleSearchText(m), section }
+    })
+    return [{ id: t.id, tab: t.id, label: t.label, path: g.label, search: t.search }, ...sections, ...settings, ...embedded]
+  })) : []
+  const hits = words.length ? catalog.flatMap((entry) => {
+    const title = entry.label.toLowerCase()
+    const haystack = [title, entry.path, entry.search, entry.id, ...(entry.aliases || [])].join(' ').toLowerCase()
+    if (!words.every((word) => haystack.includes(word))) return []
+    const rank = title === query ? 10 : entry.aliases?.includes(query) ? 9 : title.startsWith(query) ? 8 : title.includes(query) ? 6 : entry.search?.toLowerCase().includes(query) ? 4 : 2
+    return [{ entry, rank: rank + (entry.section || entry.setting ? 0.5 : 0) }]
+  }).sort((a, b) => b.rank - a.rank).slice(0, 32).map(({ entry }) => entry)
+    : ['connect', 'qq-allowlist', 'group', 'model', 'memory-vectors', 'mindsettings'].flatMap((id) => catalog.filter((entry) => entry.id === id))
+  const pick = (entry: CatalogEntry) => { close(); go(entry.tab, entry) }
+  return (
+    <div className="ab-find" ref={box}>
+      <button type="button" className="ab-find-btn" ref={trigger} aria-label="查找功能" aria-expanded={open} onClick={toggle}>
+        {navIcon('find')}
+        <span>搜索功能或设置</span>
+        <kbd className="ab-kbd">{isMacLike() ? '⌥ K' : 'Alt K'}</kbd>
+      </button>
+      {open ? (
+        <div className="ab-finder" onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); close() } }}>
+          <input
+            className="ab-input"
+            autoFocus={true}
+            role="combobox"
+            aria-label="搜索功能"
+            aria-expanded={true}
+            aria-controls="ab-finder-list"
+            aria-activedescendant={hits[hi] ? 'ab-hit-' + hi : undefined}
+            placeholder="例如：精排、生图、群聊必回"
+            value={find || ''}
+            onChange={(e) => { setFind(e.target.value); setHi(0) }}
+            onKeyDown={(e) => {
+              if ((e.nativeEvent as KeyboardEvent | undefined)?.isComposing) return
+              if (e.key === 'ArrowDown' && hits.length) { e.preventDefault(); setHi((i) => Math.min(i + 1, hits.length - 1)) }
+              else if (e.key === 'ArrowUp') { e.preventDefault(); setHi((i) => Math.max(i - 1, 0)) }
+              else if (e.key === 'Enter' && hits[hi]) { e.preventDefault(); pick(hits[hi]) }
+            }}
+          />
+          <div className="ab-finder-list" id="ab-finder-list" role="listbox" aria-label="功能搜索结果">
+            {hits.length
+              ? hits.map((entry, i) => (
+                <button
+                  key={entry.id}
+                  id={'ab-hit-' + i}
+                  type="button"
+                  role="option"
+                  aria-selected={i === hi}
+                  className={cx('ab-finder-item', i === hi && 'on')}
+                  onMouseEnter={() => setHi(i)}
+                  onClick={() => pick(entry)}
+                >
+                  <span className="ab-finder-title">{entry.label}</span>
+                  <small>{entry.path}</small>
+                </button>
+              ))
+              : <div className="ab-finder-empty">没有匹配的功能</div>}
+          </div>
+        </div>
+      ) : null}
+    </div>
+  )
+}
+
+export function RunControls({ cfg, busy, onToggle, onMode }: {
+  cfg: any
+  busy?: boolean
+  onToggle: (enabled: boolean) => void
+  onMode: (mode: string) => void
+}) {
+  const [open, setOpen] = useState(false)
+  const box = useRef<HTMLDivElement | null>(null)
+  const trigger = useRef<HTMLButtonElement | null>(null)
+  useEffect(() => {
+    if (!open) return
+    const outside = (e: MouseEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false) }
+    document.addEventListener('mousedown', outside)
+    return () => document.removeEventListener('mousedown', outside)
+  }, [open])
+  const selected = runMode(cfg)
+  const modes: Array<[string, string]> = [
+    ['正式模式', '正常发送 QQ 回复。'],
+    ['试运行', '照常记录记忆，回复只写日志。'],
+    ['调试模式', '仅在面板和 DSH 对话，不写长期记忆。'],
+  ]
+  return (
+    <div className="ab-run" ref={box} onKeyDown={(e) => { if (open && e.key === 'Escape') { setOpen(false); trigger.current?.focus() } }}>
+      <button
+        type="button"
+        className="ab-run-btn"
+        ref={trigger}
+        aria-label={'运行模式：' + (cfg.enabled ? selected : '已停用')}
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+      >
+        <i className={cx('ab-dot', cfg.enabled && (cfg.dryRun || cfg.debug ? 'warn' : 'ok'))} aria-hidden={true} />
+        {cfg.enabled ? selected : '已停用'}
+        {navIcon('chevron')}
+      </button>
+      {open ? (
+        <div className="ab-run-pop">
+          <div className="ab-run-power">
+            <b>启用 AuraBot</b>
+            <Switch label="总开关" on={cfg.enabled} disabled={busy} onChange={onToggle} />
+          </div>
+          <div role="group" aria-label="运行模式">
+            {modes.map(([mode, description]) => (
+              <button key={mode} type="button" className="ab-run-option" aria-pressed={mode === selected} disabled={busy} onClick={() => onMode(mode)}>
+                <span><b>{mode}</b><small>{description}</small></span>
+                <span className="ab-mode-indicator" aria-hidden={true} />
+              </button>
+            ))}
+          </div>
+        </div>
+      ) : null}
+    </div>
+  )
+}

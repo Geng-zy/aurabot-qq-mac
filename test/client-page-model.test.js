@@ -5,29 +5,29 @@ import test from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { runInNewContext } from 'node:vm'
 
-// 回归：2026-11-29 R1 第四刀 —— 面板「页面模型」从 araubotPage 抽成纯函数。
-// 它是纯派生（只看模块列表 / 可见页签 / 草稿与配置），抽出来就能直接断言，
-// 不用起 React、不用渲染。等价性靠 ui-shot 与面板测试兜，这里锁语义。
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
-// 只拼真正需要的两份：navData（NAV_GROUPS/TABS 真身）+ pageModel（被测算的纯函数）。
-// zzTabMeta 里的 TAB_CONTENT/TAB_KEYS 引用所有页面组件，在沙箱里没有真身，改为下面桩掉。
-const parts = ['navData.js', 'pageModel.js']
-const read = (f) => readFileSync(join(ROOT, 'client', 'parts', f), 'utf8')
+const bundle = readFileSync(join(ROOT, 'client/client.js'), 'utf8')
 
-// 这些片段共享同一个 factory 作用域；用 vm 把它们按构建顺序拼起来，补上运行期依赖即可。
-const stub = `
-  const h = (type, props, ...kids) => ({ type, props, kids })
-  const cx = (...a) => a.filter(Boolean).join(' ')
-  const getPath = (o, p) => String(p).split('.').reduce((x, k) => (x == null ? undefined : x[k]), o)
-  const ExtPage = 'ExtPage'
-  const TAB_KEYS = { overview: ['enabled'], mindsettings: ['mind'] }
-  const moduleSearchText = (m) => [m.description, ...(m.settings || []).map((s) => s.label)].filter(Boolean).join(' ')
-  const TAB_CONTENT = { overview: 'Overview', now: 'MindNow', mindsettings: 'MindSettings', market: 'Market', knowledge: 'Knowledge', connect: 'Connect', modules: 'Modules' }
-`
-const source = stub + parts.map(read).join('\n') + '\nthis.buildPageModel = buildPageModel'
-const sandbox = {}
-runInNewContext(source, sandbox)
-const buildPageModel = sandbox.buildPageModel
+let loader
+runInNewContext(bundle, {
+  window: { innerWidth: 1200, __ModuleLoader__: { load: (v) => { loader = v } } },
+})
+const React = {
+  Component: class {},
+  Fragment: 'fragment',
+  createElement: (type, props, ...children) => ({ type, props: props || {}, children }),
+  useState: (init) => [typeof init === 'function' ? init() : init, () => {}],
+  useRef: (init) => ({ current: init }),
+  useEffect() {},
+  useCallback: (fn) => fn,
+  useMemo: (fn) => fn(),
+}
+const primitives = { Button: 'dsh-button', Switch: 'dsh-switch', Toast: 'dsh-toast', writeClipboard: async () => {}, isDarwinDesktop: () => false }
+const panel = loader.factory((name) => (name === 'react' ? React : primitives)).__panelTest
+
+const TAB_KEYS = { overview: ['enabled'], mindsettings: ['mind'] }
+const TAB_CONTENT = { overview: 'Overview', now: 'MindNow', mindsettings: 'MindSettings', market: 'Market', knowledge: 'Knowledge', connect: 'Connect', modules: 'Modules' }
+const buildPageModel = (input) => panel.buildPageModel({ ...input, tabContent: TAB_CONTENT, tabKeys: TAB_KEYS, extPage: 'ExtPage' })
 
 const tabs = [
   { id: 'overview', group: 'home' },

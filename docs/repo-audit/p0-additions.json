@@ -1,12 +1,5 @@
 [
   {
-    "path": "client/parts/memberFilter.js",
-    "area": "client",
-    "owner": "client-parts",
-    "verdict": "keep",
-    "evidence": "57 行；群聊页成员触发限制设置卡片 MemberFilter（config.memberFilter.enabled / rules），由 client/parts/group.js 引用并编进 client/client.js。"
-  },
-  {
     "path": "src/channels/qq/qzone-web.js",
     "area": "channels/qq",
     "owner": "qq-qzone",

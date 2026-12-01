@@ -9,8 +9,7 @@
 //   docs/ui-baseline/theme-dark.png / narrow.png
 // 断言失败时退出码非 0，并打印哪一条没通过。
 import { spawn } from 'node:child_process'
-import { existsSync, mkdirSync } from 'node:fs'
-import { mkdtempSync } from 'node:fs'
+import { mkdirSync, mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -161,7 +160,7 @@ try {
     await page.goto(base + '?' + query, { waitUntil: 'domcontentloaded' })
     try {
       await page.waitForSelector('.ab-root', { state: 'visible', timeout: 15000 })
-    } catch (error) {
+    } catch {
       const body = (await page.textContent('body')) || ''
       throw new Error(`打开 ${query} 后没有可见的 .ab-root。页面文字：${body.slice(0, 160)}；JS 错误：${jsErrors.slice(0, 2).join(' | ')}`)
     }

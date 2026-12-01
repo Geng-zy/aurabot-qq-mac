@@ -1,0 +1,87 @@
+import type React from 'react'
+import { About } from '../pages/About'
+import { Access } from '../pages/Access'
+import { Asr } from '../pages/Asr'
+import { Backup } from '../pages/Backup'
+import { Browser } from '../pages/Browser'
+import { Diary } from '../pages/Diary'
+import { Group } from '../pages/Group'
+import { Identity } from '../pages/Identity'
+import { ImageGen } from '../pages/ImageGen'
+import { Knowledge } from '../pages/Knowledge'
+import { LocalApi } from '../pages/LocalApi'
+import { Logs } from '../pages/Logs'
+import { Market } from '../pages/Market'
+import { MindInner } from '../pages/MindInner'
+import { MindNow } from '../pages/MindNow'
+import { MindPeople } from '../pages/MindPeople'
+import { MindSettings } from '../pages/MindSettings'
+import { Model } from '../pages/Model'
+import { Modules } from '../pages/Modules'
+import { Mood } from '../pages/Mood'
+import { Overview } from '../pages/Overview'
+import { Connect, Platforms } from '../pages/Platforms'
+import { Security } from '../pages/Security'
+import { Song } from '../pages/Song'
+import { Stickers } from '../pages/Stickers'
+import { Voice } from '../pages/Voice'
+
+export const TAB_CONTENT: Record<string, React.ComponentType<any>> = {
+  overview: Overview,
+  now: MindNow,
+  mood: Mood,
+  knowledge: Knowledge,
+  persona: MindPeople,
+  inner: MindInner,
+  selfmind: Identity,
+  mindsettings: MindSettings,
+  platforms: Platforms,
+  connect: Connect,
+  group: Group,
+  model: Model,
+  asr: Asr,
+  access: Access,
+  diary: Diary,
+  voice: Voice,
+  stickers: Stickers,
+  imagegen: ImageGen,
+  song: Song,
+  video: LocalApi,
+  logs: Logs,
+  backup: Backup,
+  security: Security,
+  browser: Browser,
+  local: LocalApi,
+  about: About,
+  modules: Modules,
+  market: Market,
+}
+
+export const TAB_KEYS: Record<string, string[]> = {
+  connect: ['platforms', 'snowluma', 'botQQ', 'workspaceDir'],
+  platforms: ['platforms'],
+  access: [
+    'platforms', 'ownerQQ', 'ownerName', 'ownerLevel', 'freedom', 'approvalNotify',
+    'notice', 'approvalViaQQ', 'qqApi', 'longTasks', 'profilePerms', 'allow',
+    'drawAllow', 'subagentBackground', 'files', 'group.ownerTools', 'group.ownerToolsGroups',
+  ],
+  group: [
+    'group.wakeWords', 'group.mustMaxPerHour', 'group.ignoreAtOthers', 'group.crossRead',
+    'group.engagedMax', 'group.burstMax', 'group.burstWindowSec', 'group.cooldownSec',
+    'group.minRecentMessages', 'group.activeWindowSec', 'group.overrides', 'merge',
+    'memberFilter', 'titleFilter', 'chat',
+  ],
+  model: ['model', 'chatModels'],
+  voice: ['voice'],
+  asr: ['voice.asr', 'voice.asrApi'],
+  stickers: ['stickers'],
+  imagegen: ['imageGen', 'local'],
+  diary: ['diary', 'qzoneSocial'],
+  mood: ['mind', 'memory'],
+  song: ['song'],
+  local: ['local'],
+  video: ['local'],
+  browser: ['browser'],
+  security: ['security'],
+  modules: ['modules', 'safeMode'],
+}

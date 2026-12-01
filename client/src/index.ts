@@ -1,0 +1,94 @@
+import { useField } from './components/FormKit'
+import { PageNav, SectionNav, WorkspaceNav } from './components/Navigation'
+import {
+  Btn,
+  Card,
+  ConfirmInline,
+  Field,
+  GlobalConfirmHost,
+  ListArea,
+  Meter,
+  Range,
+  Row,
+  SaveBar,
+  Select,
+  Switch,
+  Toaster,
+} from './components/Primitives'
+import { Empty, ErrorBlock, Skeleton } from './components/StateViews'
+import { WhaleIcon } from './components/WhaleIcon'
+import { inject } from './lib/api'
+import { PANEL_CACHE } from './lib/cache'
+import { AB_CONFIRM, useConfirm } from './lib/confirmBus'
+import { FIND_SECTIONS, TABS, visibleTabs } from './lib/navData'
+import { buildPageModel } from './lib/pageModel'
+import { AB_TOAST } from './lib/toastBus'
+import { About } from './pages/About'
+import { DrawChatPermissions } from './pages/Access'
+import { AurabotPage, TAB_CONTENT, apply } from './pages/AurabotPage'
+import { Backup } from './pages/Backup'
+import { Browser } from './pages/Browser'
+import { Identity, MindSelf } from './pages/Identity'
+import { PaintGallery } from './pages/ImageGen'
+import { MindInner, MindLocalModel } from './pages/MindInner'
+import { MindNow } from './pages/MindNow'
+import { MindPeople, StarMap } from './pages/MindPeople'
+import { MindInput, MindSettings } from './pages/MindSettings'
+import { MindMemory, Mood } from './pages/Mood'
+import { Overview } from './pages/Overview'
+import { Platforms } from './pages/Platforms'
+import { Security } from './pages/Security'
+
+export { inject, apply, AurabotPage, WhaleIcon }
+
+export const __panelTest = {
+  visibleTabs,
+  TABS,
+  TAB_CONTENT,
+  Overview,
+  WorkspaceNav,
+  PageNav,
+  MindSettings,
+  MindMemory,
+  Mood,
+  MindPeople,
+  MindSelf,
+  Identity,
+  MindNow,
+  MindInner,
+  MindLocalModel,
+  DrawChatPermissions,
+  Meter,
+  MindInput,
+  Row,
+  Switch,
+  Select,
+  Card,
+  Range,
+  Btn,
+  Empty,
+  Skeleton,
+  ErrorBlock,
+  SaveBar,
+  Field,
+  SectionNav,
+  Toaster,
+  AB_TOAST,
+  FIND_SECTIONS,
+  ListArea,
+  ConfirmInline,
+  useConfirm,
+  AB_CONFIRM,
+  GlobalConfirmHost,
+  StarMap,
+  AurabotPage,
+  PANEL_CACHE,
+  About,
+  Backup,
+  Browser,
+  Security,
+  Platforms,
+  PaintGallery,
+  useField,
+  buildPageModel,
+}

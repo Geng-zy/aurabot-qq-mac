@@ -1,31 +1,39 @@
-// 颜色只允许出现在 0tokens.js 里，且正文对比度要够。
+// 颜色只允许出现在 client/src/styles/tokens.css 里，且正文对比度要够。
 //
-// 抓过的现状：84 个十六进制颜色散在 634 行 styles.js 里，改一处主题要通读全文；
-// 深色靠一个 data 属性整体覆盖，没有语义层。现在拆成「语义 token + 组件规则」两层。
+// 深色靠 data-ds-dark-theme 覆盖语义 token，组件与页面不出现十六进制颜色。
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
-import { join, dirname } from 'node:path'
+import { join, dirname, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
-const PARTS = join(ROOT, 'client/parts')
-const TOKENS = readFileSync(join(PARTS, '0tokens.js'), 'utf8')
+const SRC = join(ROOT, 'client/src')
+const TOKENS = readFileSync(join(SRC, 'styles/tokens.css'), 'utf8')
 
 const HEX = /#[0-9a-fA-F]{3,8}\b/g
-// 白名单：panelSandboxHtml.js 是模块模拟测试用的 iframe 独立文档，自带一份样式表，
+// 白名单：Modules.tsx 内的 panelSandboxHtml 是模块模拟测试用的 iframe 独立文档，自带一份样式表，
 // 拿不到面板的 :root token（iframe 里没有 .ab-root 祖先），所以它的颜色留在自己的 CSS 常量里。
-const ALLOW = new Set(['panelSandboxHtml.js'])
+const ALLOW = new Set(['pages/Modules.tsx'])
 
-test('十六进制颜色只出现在 0tokens.js', () => {
-  const offenders = []
-  for (const name of readdirSync(PARTS).filter((n) => n.endsWith('.js') && n !== '0tokens.js' && !ALLOW.has(n))) {
-    const text = readFileSync(join(PARTS, name), 'utf8')
-    const hits = text.match(HEX)
-    if (hits) offenders.push(name + ': ' + [...new Set(hits)].join(' '))
+function walkClientSrc(dir, out = []) {
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const full = join(dir, entry.name)
+    if (entry.isDirectory()) walkClientSrc(full, out)
+    else if (/\.(?:css|ts|tsx)$/.test(entry.name)) out.push(full)
   }
-  const template = readFileSync(join(ROOT, 'client/client.template.js'), 'utf8')
-  if (template.match(HEX)) offenders.push('client.template.js: ' + [...new Set(template.match(HEX))].join(' '))
+  return out
+}
+
+test('十六进制颜色只出现在 styles/tokens.css', () => {
+  const offenders = []
+  for (const full of walkClientSrc(SRC)) {
+    const rel = relative(SRC, full).replace(/\\/g, '/')
+    if (rel === 'styles/tokens.css' || ALLOW.has(rel)) continue
+    const text = readFileSync(full, 'utf8')
+    const hits = text.match(HEX)
+    if (hits) offenders.push(rel + ': ' + [...new Set(hits)].join(' '))
+  }
   assert.deepEqual(offenders, [], '这些文件里还有颜色字面量：\n' + offenders.join('\n'))
 })
 
