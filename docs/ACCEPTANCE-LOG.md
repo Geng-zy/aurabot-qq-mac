@@ -5895,3 +5895,22 @@ xattr 清 quarantine 后 open -a 仍报 Domain does not support specified action
 ```
 
 **没做的**：重装应用（解决不了登录问题，还要传 1.5GB）、`codesign --force` 重签（会改应用签名身份）。
+
+### 更正：`check-syntax.mjs` 根本不随包发布
+
+我在上一段写过「在安装包里跑 check-syntax」，实际执行时是 `MODULE_NOT_FOUND`：
+`package.json` 的 `files` 白名单只带三个 replay 脚本，`scripts/check-syntax.mjs` **不进包**。
+所以：
+
+- 这次修的是**仓库/CI 用的脚本**，安装包内容与 1.7.49 只差版本号与 CHANGELOG（功能完全一致）；
+- 1.7.50 仍然发版（版本字符串在包里，tag ↔ 包必须同一份），但发布说明里如实写明这一点。
+
+### mini 验收（登录后补完，2026-12-01 09:56:07）
+
+```text
+Aurabot v1.7.50 已加载（总开关 开｜试运行 关）
+端口 58009 · /state version=1.7.50 · 12 个模块
+/usage 200 · /notice 200 · /stickers 200 · /debug/session 200
+配置与装前逐字段一致 · 近期 error 0
+GUI 会话恢复后 open -a 一次成功（此前失败纯因停在登录界面）
+```
