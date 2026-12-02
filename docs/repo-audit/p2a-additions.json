@@ -54,5 +54,47 @@
     "owner": "test-video",
     "verdict": "keep",
     "evidence": "Phase 2-A 任务 1 新增：MiniMax/自定义 HTTP 异步轮询、SSRF 拦截、确认门控、提示词扩写、4 帧自检及密钥脱敏行为测试。"
+  },
+  {
+    "path": "src/voice/key-pool.js",
+    "area": "voice",
+    "owner": "voice-tts",
+    "verdict": "keep",
+    "evidence": "Phase 2-A 任务 2 新增：通用多 Key 轮询与连续失败指数冷却退避池（纯 Node 24 JS），含脱敏健康状态查询与自动故障切换，受 test/voice-engines.test.js 覆盖。"
+  },
+  {
+    "path": "src/voice/doubao.js",
+    "area": "voice",
+    "owner": "voice-tts",
+    "verdict": "keep",
+    "evidence": "Phase 2-A 任务 2 新增：火山引擎/豆包 TTS v3 单向流式 HTTP 引擎，含预置核验音色清单、1.0/2.0 ResourceId 自动匹配与 NDJSON 拼装，受 test/voice-engines.test.js 覆盖。"
+  },
+  {
+    "path": "src/voice/fish.js",
+    "area": "voice",
+    "owner": "voice-tts",
+    "verdict": "keep",
+    "evidence": "Phase 2-A 任务 2 新增：Fish Audio HTTP TTS 合成与钱包余额查询（接入多 Key 池与 model/reference_id 参数），受 test/voice-engines.test.js 覆盖。"
+  },
+  {
+    "path": "src/mind-adapter/reminder-tools.js",
+    "area": "mind-adapter",
+    "owner": "mind-adapter",
+    "verdict": "keep",
+    "evidence": "Phase 2-A 任务 2 新增：显式定时提醒工具 set_reminder / close_reminder，复用 mind.memory 与 reminders.js 投递体系，严格校时间边界、数量上限与私聊投递隔离，受 test/reminders-tools.test.js 覆盖。"
+  },
+  {
+    "path": "test/voice-engines.test.js",
+    "area": "test",
+    "owner": "test-voice",
+    "verdict": "keep",
+    "evidence": "Phase 2-A 任务 2 新增：key-pool 冷却切换、豆包 TTS 1.0/2.0 与 Fish Audio 合成/余额/密钥脱敏测试。"
+  },
+  {
+    "path": "test/reminders-tools.test.js",
+    "area": "test",
+    "owner": "test-mind",
+    "verdict": "keep",
+    "evidence": "Phase 2-A 任务 2 新增：set_reminder / close_reminder 时间校验、到点投递、查询取消与跨人/跨群越权隔离测试。"
   }
 ]

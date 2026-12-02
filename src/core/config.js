@@ -10,7 +10,7 @@ import { deepMerge, isObj, normalize } from './config-normalize.js'
 export { DEFAULTS } from './config-defaults.js'
 export { normalize } from './config-normalize.js'
 
-const SECRETS = [['snowluma', 'httpToken'], ['snowluma', 'wsToken'], ['platforms', 'qq', 'httpToken'], ['platforms', 'qq', 'wsToken'], ['platforms', 'telegram', 'token'], ['imageGen', 'apiKey'], ['video', 'minimax', 'apiKey'], ['video', 'custom', 'apiKey'], ['mind', 'embedKey'], ['song', 'neteaseCookie'], ['bridge', 'token'], ['voice', 'asrApi', 'apiKey'], ['voice', 'breeze', 'key'], ['voice', 'breeze', 'password'], ['backup', 'remote', 'token'], ['backup', 'remote', 'webdav', 'password']]
+const SECRETS = [['snowluma', 'httpToken'], ['snowluma', 'wsToken'], ['platforms', 'qq', 'httpToken'], ['platforms', 'qq', 'wsToken'], ['platforms', 'telegram', 'token'], ['imageGen', 'apiKey'], ['video', 'minimax', 'apiKey'], ['video', 'custom', 'apiKey'], ['mind', 'embedKey'], ['song', 'neteaseCookie'], ['bridge', 'token'], ['voice', 'asrApi', 'apiKey'], ['voice', 'breeze', 'key'], ['voice', 'breeze', 'password'], ['voice', 'doubao', 'apiKey'], ['voice', 'doubao', 'accessToken'], ['voice', 'fish', 'apiKey'], ['voice', 'fish', 'keys'], ['backup', 'remote', 'token'], ['backup', 'remote', 'webdav', 'password']]
 /** @typedef {Record<string, unknown>} DynRec */
 /** @type {Map<string, string[]>} */
 const extraSecrets = new Map()

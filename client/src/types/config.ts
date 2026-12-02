@@ -227,6 +227,36 @@ export interface VoiceConfig {
     keySet?: boolean
     passwordSet?: boolean
   }
+  doubao?: {
+    url: string
+    apiKey: string
+    apiKeySet?: boolean
+    appId: string
+    accessToken: string
+    accessTokenSet?: boolean
+    voiceType: string
+    modelVersion: string
+    resourceId: string
+    encoding: string
+    speedRatio: number
+    volumeRatio: number
+    pitchRatio: number
+    sampleRate: number
+    timeoutMs: number
+  }
+  fish?: {
+    url: string
+    apiKey: string
+    apiKeySet?: boolean
+    keys: string
+    keysSet?: boolean
+    userId: string
+    referenceId: string
+    model: string
+    format: string
+    sampleRate: number
+    timeoutMs: number
+  }
   voice: string
   rate: string
   pitch: string

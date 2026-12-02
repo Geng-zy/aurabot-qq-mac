@@ -3,11 +3,12 @@ import { errMsg, get, post } from '../lib/api'
 import { pitchLabel, pitchNum, pitchText, setPath, type ToastFn } from '../lib/format'
 import type {
   ApiResponse, AurabotConfig, BreezeStatusResponse, BreezeVoiceItem, BreezeVoicesResponse,
-  DraftSetter, PanelState, VoiceConfig, VoiceSongVoicesResponse, VoiceTestResponse,
+  DoubaoVoicePreset, DoubaoVoicesResponse, DraftSetter, FishBalanceResponse, PanelState,
+  VoiceConfig, VoiceSongVoicesResponse, VoiceTestResponse,
 } from '../types'
-import { Btn, Card, Range, Row, Select } from '../components/Primitives'
+import { Btn, Card, Range, Row, Seg, Select } from '../components/Primitives'
 import { Empty } from '../components/StateViews'
-import { notify, useField } from '../components/FormKit'
+import { notify, secretPlaceholder, useField } from '../components/FormKit'
 
 function BreezeVoices({ b, draft, setDraft }: { b: VoiceConfig['breeze']; draft: AurabotConfig; setDraft: DraftSetter }) {
   const [list, setList] = useState<BreezeVoiceItem[] | null>(null)
@@ -67,6 +68,163 @@ function BreezeQuota({ b, toast }: { b: VoiceConfig['breeze']; toast: ToastFn })
   )
 }
 
+function DoubaoSection({ draft, setDraft, toast, onPreview }: { draft: AurabotConfig; setDraft: DraftSetter; toast: ToastFn; onPreview: (v?: string) => Promise<void> }) {
+  const f = useField(draft, setDraft)
+  const [presets, setPresets] = useState<DoubaoVoicePreset[]>([])
+  const [query, setQuery] = useState('')
+  const [ver, setVer] = useState<'all' | '2.0' | '1.0'>('all')
+  useEffect(() => {
+    void get<DoubaoVoicesResponse>('/voice/doubao-voices').then((r) => {
+      if (r && Array.isArray(r.voices)) setPresets(r.voices)
+    }).catch(() => {})
+  }, [])
+  const q = query.trim().toLowerCase()
+  const filtered = presets.filter((v) => (ver === 'all' || v.version === ver)
+    && (!q || v.name.toLowerCase().includes(q) || v.id.toLowerCase().includes(q) || v.desc.toLowerCase().includes(q)))
+  const currentVoice = String(draft.voice.doubao?.voiceType || '')
+  return (
+    <div className="ab-grid">
+      <Row label="服务地址" hint="默认火山豆包 v3 单向流式接口">{f.text('voice.doubao.url', { size: 'wide', placeholder: 'https://openspeech.bytedance.com/api/v3/tts/unidirectional' })}</Row>
+      <Row label="API Key" hint="新版控制台单串密钥（X-Api-Key），已保存不回显">{f.secret('voice.doubao.apiKey', { size: 'wide' })}</Row>
+      <Row label="或 AppID / Token" hint="若使用旧版 AppID + Access Token 鉴权，两项填全即可">
+        <div className="ab-flex">
+          {f.text('voice.doubao.appId', { placeholder: 'App ID' })}
+          {f.secret('voice.doubao.accessToken', { fallback: 'Access Token' })}
+        </div>
+      </Row>
+      <Row label="模型代次" hint="auto 按音色名后缀自动匹配 seed-tts-2.0 / seed-tts-1.0，避免 55000000 资源不匹配">
+        <Seg
+          value={draft.voice.doubao?.modelVersion || 'auto'}
+          options={[{ value: 'auto', label: '自动匹配' }, { value: '2.0', label: 'Seed 2.0' }, { value: '1.0', label: 'Seed 1.0' }]}
+          onChange={(v) => setDraft(setPath(draft, 'voice.doubao.modelVersion', String(v)))}
+        />
+      </Row>
+      <Row label="音色 ID" hint="可直接选下方预置音色，或填写自定义 S_ 声音复刻 ID">
+        {f.text('voice.doubao.voiceType', { size: 'wide', placeholder: 'zh_female_vv_uranus_bigtts' })}
+      </Row>
+      <Row label="预置音色检索" hint={`匹配 ${filtered.length} / ${presets.length} 个核验音色`}>
+        <div className="ab-grid">
+          <div className="ab-flex">
+            <search>
+              <input
+                className="ab-input"
+                type="search"
+                value={query}
+                placeholder="搜音色名、描述或 voice_type…"
+                onChange={(e) => setQuery(e.target.value)}
+              />
+            </search>
+            <Seg
+              value={ver}
+              options={[{ value: 'all', label: '全部' }, { value: '2.0', label: '2.0' }, { value: '1.0', label: '1.0' }]}
+              onChange={(v) => setVer(String(v) as 'all' | '2.0' | '1.0')}
+            />
+          </div>
+          {filtered.length ? (
+            <div className="ab-flex">
+              <Select
+                width={320}
+                value={filtered.some((p) => p.id === currentVoice) ? currentVoice : ''}
+                options={filtered.map((p) => ({ value: p.id, label: `${p.name}（${p.version}）`, desc: p.desc }))}
+                onChange={(val) => setDraft(setPath(draft, 'voice.doubao.voiceType', val))}
+              />
+              <Btn
+                small={true}
+                onClick={() => {
+                  const chosen = filtered.find((p) => p.id === currentVoice) || filtered[0]
+                  if (!chosen) return
+                  const next = setPath(draft, 'voice.doubao.voiceType', chosen.id)
+                  setDraft(next)
+                  void onPreview(chosen.id).catch((e: unknown) => toast(errMsg(e), 'err'))
+                }}
+              >
+                试听所选
+              </Btn>
+            </div>
+          ) : <div className="ab-small ab-muted">没有匹配的预置音色，可在上方输入框手填自定义 ID。</div>}
+        </div>
+      </Row>
+      <Row label="语速倍率">{f.range('voice.doubao.speedRatio', 0.5, 2.0, 0.1, (v) => v.toFixed(1) + 'x')}</Row>
+    </div>
+  )
+}
+
+function FishSection({ draft, setDraft, toast }: { draft: AurabotConfig; setDraft: DraftSetter; toast: ToastFn }) {
+  const f = useField(draft, setDraft)
+  const [bal, setBal] = useState<ApiResponse<FishBalanceResponse> | null>(null)
+  const [busy, setBusy] = useState(false)
+  const refresh = async () => {
+    setBusy(true)
+    try {
+      const r = await get<FishBalanceResponse>('/voice/fish-balance')
+      setBal(r)
+      if (!r.ok && r.note) toast(r.note, 'err')
+    } catch (e: unknown) {
+      toast(errMsg(e), 'err')
+    } finally {
+      setBusy(false)
+    }
+  }
+  useEffect(() => {
+    void get<FishBalanceResponse>('/voice/fish-balance').then(setBal).catch(() => {})
+  }, [draft.voice.fish?.apiKeySet, draft.voice.fish?.keysSet])
+  const pool = bal?.poolStatus
+  return (
+    <div className="ab-grid">
+      <Row label="服务地址">{f.text('voice.fish.url', { size: 'wide', placeholder: 'https://api.fish.audio' })}</Row>
+      <Row label="模型版本" hint="通过 Fish API 的 model 请求头指定">
+        {f.select('voice.fish.model', [
+          { value: 's2.1-pro', label: 's2.1-pro（推荐）' },
+          { value: 's2.1-pro-free', label: 's2.1-pro-free' },
+          { value: 's2-pro', label: 's2-pro' },
+          { value: 'drama-3', label: 'drama-3' },
+          { value: 'speech-1.6', label: 'speech-1.6' },
+          { value: 'speech-1.5', label: 'speech-1.5' },
+        ], { width: 240 })}
+      </Row>
+      <Row label="音色 reference_id" hint="在 Fish Audio 音色库复制 32 位参考 ID；留空用默认">{f.text('voice.fish.referenceId', { size: 'wide', placeholder: '例如 933563129e564b19a115bedd57b7406a' })}</Row>
+      <Row label="多 Key 轮询池" hint="每行或逗号分隔多个 API Key；遇到限流/402 自动冷却并切换下一把。已保存不回显，留空保留原池">
+        <textarea
+          className="ab-input ab-textarea-mono"
+          rows={3}
+          spellCheck={false}
+          value={draft.voice.fish?.keys || ''}
+          placeholder={secretPlaceholder(draft.voice.fish?.keysSet, { savedText: '已保存多 Key 池（留空保持不变，填入则整体替换）', fallback: '每行一把 API Key…' })}
+          onChange={(e) => setDraft(setPath(draft, 'voice.fish.keys', e.target.value))}
+        />
+      </Row>
+      <Row label="账户额度与 Key 池">
+        <div className="ab-note">
+          <div className="ab-flex">
+            <span className="ab-small">
+              {bal?.ok
+                ? `可用额度：${bal.credit ?? '未知'}`
+                : bal?.hasKey
+                  ? (bal.note || '暂时连不上余额接口')
+                  : '尚未配置 Fish Audio API Key'}
+            </span>
+            {pool ? (
+              <span className="ab-upill">
+                {`Key 池 ${pool.available}/${pool.total} 可用${pool.cooling ? `（${pool.cooling} 冷却中）` : ''}`}
+              </span>
+            ) : null}
+            <Btn small={true} disabled={busy} onClick={refresh}>{busy ? '查询中…' : '刷新余额'}</Btn>
+          </div>
+          {pool?.items?.length ? (
+            <div className="ab-flex ab-mt-2">
+              {pool.items.map((item) => (
+                <span key={item.mask} className="ab-upill">
+                  {`${item.mask}${item.cooling ? ' · 冷却' : item.failures ? ` · 失败${item.failures}` : ' · 健康'}`}
+                </span>
+              ))}
+            </div>
+          ) : null}
+        </div>
+      </Row>
+    </div>
+  )
+}
+
 function VoiceSongModel({ draft, setDraft }: { draft: AurabotConfig; setDraft: DraftSetter }) {
   const [s, setS] = useState<ApiResponse<VoiceSongVoicesResponse> | null>(null)
   const f = useField(draft, setDraft)
@@ -117,6 +275,8 @@ export function Voice({ st, draft, setDraft, toast, reload }: { st: PanelState; 
           {f.choices('voice.engine', [
             { value: 'auto', label: '自动', desc: 'edge-tts 优先，不行用 macOS 自带语音' },
             { value: 'edge', label: '微软 edge-tts', desc: st.voice?.edgeInstalled ? '在线，音色自然（已装好）' : '在线，音色自然（还没装）' },
+            { value: 'doubao', label: '火山豆包 TTS', desc: 'Seed-TTS 1.0/2.0，海量自然音色 + 复刻' },
+            { value: 'fish', label: 'Fish Audio', desc: '多 Key 轮询冷却池与余额查询' },
             { value: 'cosyvoice', label: '本地 CosyVoice', desc: '自己部署的 CosyVoice 服务，可克隆音色' },
             { value: 'gptsovits', label: '本地 GPT-SoVITS', desc: 'GPT-SoVITS api_v2，用参考音频定音色' },
             { value: 'breeze', label: 'Breeze 语音', desc: 'BreezeBlue 云端或自建，填 Key + 音色 id' },
@@ -124,6 +284,21 @@ export function Voice({ st, draft, setDraft, toast, reload }: { st: PanelState; 
             { value: 'system', label: 'macOS 自带', desc: '离线可用，机械感重一些' },
           ])}
         </div>
+        {draft.voice.engine === 'doubao' ? (
+          <DoubaoSection
+            draft={draft}
+            setDraft={setDraft}
+            toast={toast}
+            onPreview={async (voiceType) => {
+              setSrc('')
+              const previewDraft = voiceType ? setPath(draft, 'voice.doubao.voiceType', voiceType) : draft
+              const r = await post<VoiceTestResponse>('/voice/test', { text: txt, voice: previewDraft.voice })
+              if (r.ok) setSrc('data:' + (r.mime || 'audio/mpeg') + ';base64,' + (r.data || ''))
+              else toast(r.message)
+            }}
+          />
+        ) : null}
+        {draft.voice.engine === 'fish' ? <FishSection draft={draft} setDraft={setDraft} toast={toast} /> : null}
         {['auto', 'edge'].includes(draft.voice.engine) ? [
           !st.voice?.edgeInstalled ? <Row key="i" label="edge-tts" hint="装在插件自己的 Python 环境里，不影响系统"><Btn small={true} onClick={async () => { toast('正在安装，可能要一两分钟…'); const r = await post('/voice/install'); toast(r.message); reload?.() }}>安装 edge-tts</Btn></Row> : null,
           <Row key="v" label="音色">

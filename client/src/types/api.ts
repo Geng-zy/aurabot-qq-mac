@@ -365,6 +365,39 @@ export interface VoiceTestResponse {
   data?: string
 }
 
+export interface DoubaoVoicePreset {
+  id: string
+  name: string
+  version: '2.0' | '1.0' | string
+  resourceId: string
+  gender: 'female' | 'male' | string
+  desc: string
+}
+
+export interface DoubaoVoicesResponse {
+  voices?: DoubaoVoicePreset[]
+}
+
+export interface FishKeyPoolItem {
+  mask: string
+  failures: number
+  cooling: boolean
+  cooldownRemainingMs: number
+  lastError?: string
+}
+
+export interface FishBalanceResponse {
+  hasKey?: boolean
+  credit?: string | number | null
+  note?: string
+  poolStatus?: {
+    total: number
+    available: number
+    cooling: number
+    items: FishKeyPoolItem[]
+  }
+}
+
 export interface ImageLocalStatusResponse {
   supported?: boolean
   ready?: boolean

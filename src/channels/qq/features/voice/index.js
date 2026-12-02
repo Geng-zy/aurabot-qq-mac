@@ -4,6 +4,8 @@
 
 import { readFileSync } from 'node:fs'
 import { textToSpeech, edgeInstalled, installEdge, voiceConverters } from '../../../../voice/tts.js'
+import { DOUBAO_PRESET_VOICES } from '../../../../voice/doubao.js'
+import { fishBalance } from '../../../../voice/fish.js'
 import { breezeBalance, breezeClaim, breezeSession, autoClaimOnce, breezeVoices } from '../../../../voice/breeze.js'
 import { createSongVoice } from '../../../../voice/rvc.js'
 import { toMono16k } from '../../../../voice/wav.js'
@@ -40,7 +42,7 @@ export default {
   version: '1.0.0',
   description: '发语音条：把她的话念出来（关掉后想发语音时改发文字）',
   tab: 'voice',
-  files: ['voice/tts.js', 'voice/breeze.js', 'voice/asr.js', 'voice/rvc.js'],
+  files: ['voice/tts.js', 'voice/key-pool.js', 'voice/doubao.js', 'voice/fish.js', 'voice/breeze.js', 'voice/asr.js', 'voice/rvc.js'],
   setup(api) {
     const { hub, onebot, local, http } = api.core
 
@@ -204,6 +206,10 @@ export default {
     const bal = await breezeBalance(b)
     return { ok: true, message: r.message, reward: r.reward, tier: r.tier, balance: bal.balance }
   }, { access: 'panel' })
+  // 列出豆包预置音色（支持面板搜索与一键试听）
+  api.route('/voice/doubao-voices', async () => ({ ok: true, voices: DOUBAO_PRESET_VOICES }))
+  // 查询 Fish Audio 余额与多 Key 池健康状态（密钥已脱敏）
+  api.route('/voice/fish-balance', async () => fishBalance(/** @type {import('../../../../voice/fish.js').FishConfig | undefined} */ (api.config().voice?.fish)), { access: 'panel' })
   // 每小时醒一次：只有「选了 Breeze + 云端 + 开了自动领取 + 填了账号」才真的去领，一天最多一次
   api.every(3600_000, () => autoClaimOnce(api.config(), { log: api.log }), '领 Breeze 额度')
 

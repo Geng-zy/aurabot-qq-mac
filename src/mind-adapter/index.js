@@ -39,6 +39,7 @@ import { createMindTools } from './tools.js'
 import { createInner } from './inner.js'
 import { createEncoding } from './encoding.js'
 import { createReminders } from './reminders.js'
+import { createReminderTools } from './reminder-tools.js'
 import { createBody } from './body.js'
 import { createLifecycle } from './lifecycle.js'
 import { createFeel } from './feel.js'
@@ -280,6 +281,12 @@ export function createMindAdapter(opts) {
     parseChat, handleBodyEvent: (ev) => handleBodyEvent(ev),
   })
   const { checkPromises } = reminders
+  const reminderToolsKit = createReminderTools({
+    mind, mem, opts, now, isClosed: () => closed, debug, ownerOf, isOwnerChat,
+    notRemembered, refOfChat, checkAllowed, windowOf, parseChat, shortTime,
+  })
+  /** @param {Parameters<ReturnType<typeof createReminderTools>['tools']>[0]} [args] */
+  const reminderTools = (args) => reminderToolsKit.tools(args)
 
   /**
    * 这条消息她回不回（按人，不按地方）：
@@ -337,5 +344,5 @@ export function createMindAdapter(opts) {
     /** @param {string} chatId */
     restrictedShareText: (chatId) => mem.restrictedShareText(windowOf(chatId)),
     /** 她现在怎么叫管理员（她自己改过就用她的，没改过用管理员设定的）。 */
-    ownerCall: () => mind.self.ownerCall(), ownerChat, checkPromises, changeSelf, inferTraits, dislikes, ignoreChance, groupInterest, reactWish, forgetPerson, restorePerson, interjectCap, wakeWords, missOwner, importLegacySocial }
+    ownerCall: () => mind.self.ownerCall(), ownerChat, checkPromises, reminderTools, changeSelf, inferTraits, dislikes, ignoreChance, groupInterest, reactWish, forgetPerson, restorePerson, interjectCap, wakeWords, missOwner, importLegacySocial }
 }

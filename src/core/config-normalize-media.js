@@ -12,7 +12,7 @@ import { DIARY_AUDIENCES } from './qzone-audience.js'
  *   qqList: (v: unknown) => string[],
  *   hhmm: (v: unknown, d: string) => string,
  *   defaults: {
- *     voice: { http: Record<string, unknown>, breeze: Record<string, unknown>, asrApi: Record<string, unknown> },
+ *     voice: { http: Record<string, unknown>, breeze: Record<string, unknown>, doubao: Record<string, unknown>, fish: Record<string, unknown>, asrApi: Record<string, unknown> },
  *     diary: { rich: Record<string, unknown>, archive: Record<string, unknown> },
  *     imageGen: { codex: Record<string, string>, custom: Record<string, unknown> },
  *     video: { minimax: Record<string, unknown>, custom: Record<string, unknown> },
@@ -79,6 +79,36 @@ function normalizeVoiceConfig(v, { BIG, isObj, num, defaults }) {
   bz.guidanceScale = num(bz.guidanceScale, 0, 0, 20)
   bz.timeoutMs = num(bz.timeoutMs, 60000, 5000, 600000)
 
+  if (!isObj(v.doubao)) v.doubao = structuredClone(defaults.voice.doubao)
+  const db = /** @type {Record<string, unknown>} */ (v.doubao)
+  const defDb = defaults.voice.doubao
+  db.url = String(db.url ?? '').trim().replace(/\/+$/, '').slice(0, 400) || defDb.url
+  db.apiKey = String(db.apiKey ?? '').trim().slice(0, 400)
+  db.appId = String(db.appId ?? '').trim().slice(0, 200)
+  db.accessToken = String(db.accessToken ?? '').trim().slice(0, 400)
+  db.voiceType = String(db.voiceType ?? '').trim().slice(0, 200) || defDb.voiceType
+  db.modelVersion = ['auto', '1.0', '2.0'].includes(String(db.modelVersion)) ? String(db.modelVersion) : 'auto'
+  db.resourceId = String(db.resourceId ?? '').trim().slice(0, 120)
+  db.encoding = ['mp3', 'ogg_opus', 'pcm'].includes(String(db.encoding)) ? String(db.encoding) : 'mp3'
+  db.speedRatio = num(db.speedRatio, 1, 0.5, 2)
+  db.volumeRatio = num(db.volumeRatio, 1, 0.1, 3)
+  db.pitchRatio = num(db.pitchRatio, 1, 0.5, 2)
+  db.sampleRate = num(db.sampleRate, 24000, 8000, 48000)
+  db.timeoutMs = num(db.timeoutMs, 30000, 3000, 180000)
+
+  if (!isObj(v.fish)) v.fish = structuredClone(defaults.voice.fish)
+  const fsCfg = /** @type {Record<string, unknown>} */ (v.fish)
+  const defFish = defaults.voice.fish
+  fsCfg.url = String(fsCfg.url ?? '').trim().replace(/\/+$/, '').slice(0, 400) || defFish.url
+  fsCfg.apiKey = String(fsCfg.apiKey ?? '').trim().slice(0, 400)
+  fsCfg.keys = Array.isArray(fsCfg.keys) ? fsCfg.keys.map((k) => String(k ?? '').trim()).filter(Boolean).join('\n').slice(0, 4000) : String(fsCfg.keys ?? '').trim().slice(0, 4000)
+  fsCfg.userId = String(fsCfg.userId ?? '').trim().slice(0, 120) || 'self'
+  fsCfg.referenceId = String(fsCfg.referenceId ?? '').trim().slice(0, 200)
+  fsCfg.model = String(fsCfg.model ?? '').trim().slice(0, 80) || defFish.model
+  fsCfg.format = ['mp3', 'wav', 'opus'].includes(String(fsCfg.format)) ? String(fsCfg.format) : 'mp3'
+  fsCfg.sampleRate = num(fsCfg.sampleRate, 24000, 8000, 48000)
+  fsCfg.timeoutMs = num(fsCfg.timeoutMs, 45000, 3000, 180000)
+
   // 云端语音识别：provider 只认内置两项和 custom；地址/模型留空时由 asr.js 用预置默认值
   if (!isObj(v.asrApi)) v.asrApi = structuredClone(defaults.voice.asrApi)
   const asrApi = /** @type {Record<string, unknown>} */ (v.asrApi)
@@ -88,7 +118,7 @@ function normalizeVoiceConfig(v, { BIG, isObj, num, defaults }) {
   asrApi.prefer = ['qq', 'cloud'].includes(String(asrApi.prefer)) ? asrApi.prefer : 'qq'
 
   if (v.engine === 'windows') v.engine = 'system' // 老配置里系统自带语音叫 windows
-  if (!['auto', 'edge', 'system', 'cosyvoice', 'gptsovits', 'http', 'breeze'].includes(String(v.engine))) v.engine = 'auto'
+  if (!['auto', 'edge', 'system', 'cosyvoice', 'gptsovits', 'http', 'breeze', 'doubao', 'fish'].includes(String(v.engine))) v.engine = 'auto'
   v.songVoice = String(v.songVoice || '').slice(0, 120)
   v.songPitch = Math.max(-24, Math.min(24, Math.round(Number(v.songPitch) || 0)))
   const cosy = /** @type {Record<string, unknown>} */ (v.cosyvoice)

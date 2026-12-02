@@ -10,6 +10,8 @@ import { randomUUID } from 'node:crypto'
 import { buildWav } from './wav.js'
 import { isZeroSampleWav } from './duration.js'
 import { httpSynth as httpSynthImpl, parseHeaderText, pickAudioFromJson } from './http-synth.js'
+import { doubaoSynth } from './doubao.js'
+import { fishSynth } from './fish.js'
 import { edgeInstalled, edgeSynth, installEdge as installEdgeImpl } from './edge.js'
 
 // edge 后端的环境与安装入口在 voice/edge.js；对外导出面保持不变。
@@ -47,6 +49,8 @@ export { PYENV_DIR, edgeInstalled } from './edge.js'
  *   gptsovits?: TtsBackendConfig,
  *   http?: Record<string, unknown>,
  *   breeze?: TtsBackendConfig,
+ *   doubao?: import('./doubao.js').DoubaoConfig,
+ *   fish?: import('./fish.js').FishConfig,
  * }} TtsOptions
  */
 
@@ -335,6 +339,8 @@ export async function textToSpeech(text, opt = {}, log) {
     gptsovits: (txt, cfg) => gptsovitsSynth(txt, /** @type {TtsBackendConfig} */ (cfg)),
     http: httpSynth,
     breeze: (txt, cfg) => breezeSynth(txt, /** @type {TtsBackendConfig} */ (cfg)),
+    doubao: (txt, cfg) => doubaoSynth(txt, /** @type {import('./doubao.js').DoubaoConfig} */ (cfg), { saveAudio }),
+    fish: (txt, cfg) => fishSynth(txt, /** @type {import('./fish.js').FishConfig} */ (cfg), { saveAudio }),
   }
   const local = localMap[engineName]
   if (local) {

@@ -45,7 +45,7 @@ export const NAV_GROUPS: NavGroup[] = [
     { id: 'diary', label: 'QQ 空间', modules: ['diary', 'qzone-social'], search: '空间日记 说说 空间互动' },
   ] },
   { id: 'media', label: '表达与创作', icon: 'sparkles', pages: [
-    { id: 'voice', label: '语音合成', modules: ['voice'], search: 'TTS 说话 音色 Edge Breeze' },
+    { id: 'voice', label: '语音合成', modules: ['voice'], search: 'TTS 说话 音色 Edge Breeze 豆包 火山 Fish Audio 多Key' },
     { id: 'stickers', label: '表情包', modules: ['stickers'], search: '小黄脸 GIF 商城表情 贴表情' },
     { id: 'imagegen', label: '生图', modules: ['imagegen'], search: '画图 图片 Codex 图库 自拍' },
     { id: 'song', label: '翻唱', modules: ['song'], search: '唱歌 RVC 点歌' },

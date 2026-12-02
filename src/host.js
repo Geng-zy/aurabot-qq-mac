@@ -158,6 +158,7 @@ export function apply(ctx) {
       ...(/** @type {import('./chat/mount.js').MountTool[]} */ (mods?.buildTools(where) || [])),
       ...(/** @type {import('./chat/mount.js').MountTool[]} */ (tasks.tools(where, () => taskRequesters(where)))),
       ...(mind ? /** @type {import('./chat/mount.js').MountTool[]} */ (mind.tools({ ...where, ownerTurn: () => Boolean(hub?.turnSendersAllOwner(where.sessionId)) })) : []),
+      ...(mind && typeof mind.reminderTools === 'function' ? /** @type {import('./chat/mount.js').MountTool[]} */ (mind.reminderTools({ ...where, ownerTurn: () => Boolean(hub?.turnSendersAllOwner(where.sessionId)) })) : []),
     ],
     capabilitiesOf: (/** @type {string} */ id) => (typeof mods?.capabilitiesOf === 'function' ? mods.capabilitiesOf(id) : []),
     contextProviders: [
