@@ -9,6 +9,10 @@ import { join } from 'node:path'
 import { dataDir } from './store.js'
 import { BACKUP_ZIP_RE, pushHooks, redact, validateCandidate } from './backup-shared.js'
 
+/** @typedef {{ url?: string, username?: string, password?: string, configOnly?: boolean }} WebdavConfig */
+/** @typedef {{ webdav?: WebdavConfig, keep?: number }} WebdavRemoteConfig */
+
+/** @param {WebdavRemoteConfig} r */
 function webdavSettings(r) {
   const w = r.webdav || {}
   const raw = String(w.url || '').trim()
@@ -29,6 +33,7 @@ function webdavSettings(r) {
   return { base, folder, username, password, auth: 'Basic ' + Buffer.from(username + ':' + password).toString('base64') }
 }
 
+/** @param {WebdavRemoteConfig} r */
 async function ensureWebdavFolder(r) {
   const s = webdavSettings(r)
   const res = await webdavFetch(s.folder, { method: 'MKCOL', headers: { authorization: s.auth }, timeout: 15000, password: s.password })
@@ -42,11 +47,15 @@ async function ensureWebdavFolder(r) {
 
 /** 取消用的错误：调用方据此区分「用户取消」和「网络失败」。 */
 export function cancelledError() {
-  const error = new Error('已取消')
+  const error = /** @type {Error & { cancelled?: boolean }} */ (new Error('已取消'))
   error.cancelled = true
   return error
 }
 
+/**
+ * @param {string} url
+ * @param {{ method?: string, headers?: Record<string, string>, body?: BodyInit, timeout?: number, password?: string, signal?: AbortSignal }} [opts]
+ */
 async function webdavFetch(url, { method = 'GET', headers = {}, body, timeout = 15000, password = '', signal } = {}) {
   if (signal?.aborted) throw cancelledError()
   const doFetch = pushHooks.fetch || fetch
@@ -57,10 +66,12 @@ async function webdavFetch(url, { method = 'GET', headers = {}, body, timeout = 
   } catch (error) {
     // 用户取消：原样抛「已取消」，不要包装成「连不上」，否则面板会显示成网络故障
     if (signal?.aborted) throw cancelledError()
-    throw new Error(redact('WebDAV 连不上：' + (error?.message || error), password))
+    const msg = error instanceof Error ? error.message : String(error)
+    throw new Error(redact('WebDAV 连不上：' + msg, password))
   }
 }
 
+/** @param {string} folder @param {string} auth @param {string} password */
 async function webdavList(folder, auth, password) {
   const res = await webdavFetch(folder, {
     method: 'PROPFIND',
@@ -86,14 +97,14 @@ async function webdavList(folder, auth, password) {
   return [...names]
 }
 
-/** 面板「从 WebDAV 恢复」：列出远端备份文件名。 */
+/** 面板「从 WebDAV 恢复」：列出远端备份文件名。 @param {WebdavRemoteConfig} r */
 export async function listWebdavBackups(r) {
   const s = await ensureWebdavFolder(r)
   const names = await webdavList(s.folder, s.auth, s.password)
   return { ok: true, files: names.sort().reverse() }
 }
 
-/** 面板「从 WebDAV 恢复」：下载指定 zip 到内存。 */
+/** 面板「从 WebDAV 恢复」：下载指定 zip 到内存。 @param {WebdavRemoteConfig} r @param {string} name */
 export async function downloadWebdavBackup(r, name) {
   const file = String(name || '')
   if (!BACKUP_ZIP_RE.test(file)) throw new Error('备份文件名不对')
@@ -105,11 +116,12 @@ export async function downloadWebdavBackup(r, name) {
   })
   if (!res.ok) throw new Error('WebDAV 下载失败（HTTP ' + res.status + '）：检查文件是否还在、账号有没有读权限')
   let buf
-  try { buf = Buffer.from(await res.arrayBuffer()) } catch (error) { throw new Error('WebDAV 下载内容读不出来：' + redact(error.message, s.password)) }
+  try { buf = Buffer.from(await res.arrayBuffer()) } catch (error) { throw new Error('WebDAV 下载内容读不出来：' + redact(error instanceof Error ? error.message : String(error), s.password)) }
   if (!buf.length) throw new Error('WebDAV 下载到的文件是空的')
   return { name: file, buffer: buf }
 }
 
+/** @param {WebdavRemoteConfig} r @param {{ onLog?: (ev: { out: string }) => void, sourceName?: string, signal?: AbortSignal }} [opts] */
 export async function pushBackupWebdav(r, { onLog = () => {}, sourceName = '', signal } = {}) {
   const { folder, password, auth } = await ensureWebdavFolder(r)
   const dir = join(dataDir('backups'))
@@ -126,7 +138,7 @@ export async function pushBackupWebdav(r, { onLog = () => {}, sourceName = '', s
   await validateCandidate(name)
   const full = join(dir, name)
   let buf
-  try { buf = await readFile(full) } catch (error) { throw new Error('读不了最新备份文件：' + redact(error.message, password)) }
+  try { buf = await readFile(full) } catch (error) { throw new Error('读不了最新备份文件：' + redact(error instanceof Error ? error.message : String(error), password)) }
   onLog({ out: `上传 ${name}（${Math.round(buf.length / 1024)} KB）到 WebDAV…` })
   const put = await webdavFetch(folder + encodeURIComponent(name), {
     method: 'PUT',
@@ -159,9 +171,10 @@ export async function pushBackupWebdav(r, { onLog = () => {}, sourceName = '', s
       else warning = '上传成功，但旧备份 ' + oldName + ' 没删掉（HTTP ' + del.status + '）'
     }
   } catch (error) {
-    warning = error?.cancelled
+    const cancelled = Boolean(error && typeof error === 'object' && 'cancelled' in error && error.cancelled)
+    warning = cancelled
       ? '已取消后续清理，远端可能还留着旧备份'
-      : '上传成功，但清理旧备份失败：' + redact(error.message, password)
+      : '上传成功，但清理旧备份失败：' + redact(error instanceof Error ? error.message : String(error), password)
   }
   const keep = Math.max(1, Math.round(Number(r.keep) || 10))
   return {

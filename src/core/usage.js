@@ -29,12 +29,19 @@ import { DEFAULT_PRICING, costOf, moduleOf, setPricing } from './usage-pricing.j
 export { DEFAULT_PRICING, OTHER_BACKGROUND, costOf, moduleLabel, moduleOf, moduleOfTool, priceOf } from './usage-pricing.js'
 
 // 存储位置与按天分键（只服务本文件的落盘与聚合）
+/** @typedef {{ at: number, module: string, chat: string, model: string, provider: string, in: number, out: number, cached: number }} UsageRow */
+
 const file = () => dataDir('usage.json')
+/** @param {number} [at] */
 const dayKey = (at) => beijingDayKey(Number(at || Date.now()))
 
-let state = null // { days: { 'YYYY-MM-DD': [row, ...] } }
+/** @type {{ days: Record<string, UsageRow[]> } | null} */
+let state = null
+/** @type {ReturnType<typeof setTimeout> | null} */
 let saveTimer = null
+/** @type {string[]} */
 let lastHolidays = [] // 报告里的「现在是否高峰价」要用同一份节假日表
+/** @type {{ currency?: string } & Record<string, unknown>} */
 let lastPricing = DEFAULT_PRICING // 报告里的币种符号（价目表由 initUsage 注入）
 
 function emptyTotals() {
@@ -43,12 +50,16 @@ function emptyTotals() {
     cost: 0, peakCost: 0, offPeakCost: 0, peakTokens: 0,
     freshCost: 0, cachedCost: 0, outputCost: 0,
     unpricedCalls: 0, unpricedTokens: 0, assumedCalls: 0,
+    cacheHitRate: 0, peakRatio: 0,
+    /** @type {Array<{ model: string, calls: number, tokens: number }>} */
+    unpricedModels: [],
   }
 }
 
-/** 把一批调用行汇总成面板要的数字。 */
+/** 把一批调用行汇总成面板要的数字。 @param {UsageRow[]} rows */
 function totalsOf(rows) {
   const t = emptyTotals()
+  /** @type {Map<string, { model: string, calls: number, tokens: number }>} */
   const unpricedModels = new Map()
   for (const r of rows) {
     // inputTokens 是未命中缓存的输入，命中那部分在 cached 里 —— 总输入要把两段加起来
@@ -85,8 +96,9 @@ function totalsOf(rows) {
   return t
 }
 
-/** 按某个字段分组后各自汇总（按花费从大到小）。 */
+/** 按某个字段分组后各自汇总（按花费从大到小）。 @param {UsageRow[]} rows @param {'module' | 'chat' | 'model'} field @param {number} [limit] */
 function groupBy(rows, field, limit = 0) {
+  /** @type {Map<string, UsageRow[]>} */
   const map = new Map()
   for (const r of rows) {
     const key = String(r[field] || '（未知）')
@@ -101,6 +113,7 @@ function groupBy(rows, field, limit = 0) {
 }
 
 function prune() {
+  if (!state) return
   const cut = dayKey(Date.now() - (KEEP_DAYS - 1) * DAY_MS)
   for (const k of Object.keys(state.days)) if (k < cut) delete state.days[k]
 }
@@ -116,17 +129,21 @@ function saveSoon() {
 
 /**
  * 启动时调一次：把已经存下来的用量读进内存。
- * @param {object} [override] 价格表覆盖（config.usage.pricing）
+ * @param {Record<string, unknown>} [override] 价格表覆盖（config.usage.pricing）
  * @param {string[]} [holidayList] 中国法定节假日（config.cost.offPeakHolidays）——整天算空闲价
  */
 export function initUsage(override, holidayList) {
   const raw = readJson(file(), {})
-  const days = raw && typeof raw.days === 'object' && raw.days ? raw.days : {}
+  /** @type {Record<string, UsageRow[]>} */
+  const days = {}
+  const rawDays = raw && typeof raw.days === 'object' && raw.days ? /** @type {Record<string, unknown>} */ (raw.days) : {}
   // 老版本存的是「天 → 模块 → 累计 tokens」，读到就按调用次数摊成行，别丢数据
-  for (const [day, v] of Object.entries(days)) {
-    if (Array.isArray(v)) continue
+  for (const [day, v] of Object.entries(rawDays)) {
+    if (Array.isArray(v)) { days[day] = v; continue }
+    /** @type {UsageRow[]} */
     const rows = []
-    for (const [module, b] of Object.entries(v || {})) {
+    const legacy = v && typeof v === 'object' ? /** @type {Record<string, { calls?: unknown, in?: unknown, out?: unknown, hit?: unknown }>} */ (v) : {}
+    for (const [module, b] of Object.entries(legacy)) {
       const calls = Math.max(1, Number(b?.calls) || 1)
       rows.push({
         at: Date.parse(day + 'T00:00:01+08:00') || Date.now(),
@@ -144,17 +161,17 @@ export function initUsage(override, holidayList) {
   state = { days }
   const holidays = Array.isArray(holidayList) ? holidayList : []
   lastHolidays = holidays
-  setPricing(override && typeof override === 'object'
-    ? { ...DEFAULT_PRICING, ...override, models: { ...DEFAULT_PRICING.models, ...(typeof override.models === 'object' && override.models ? override.models : null) } }
-    : DEFAULT_PRICING, holidays)
+  const pricingPatch = override && typeof override === 'object'
+    ? { ...DEFAULT_PRICING, ...override, models: { ...DEFAULT_PRICING.models, ...(typeof override.models === 'object' && override.models ? /** @type {Record<string, import('./usage-pricing.js').PricingModelEntry>} */ (override.models) : null) } }
+    : DEFAULT_PRICING
+  setPricing(/** @type {import('./usage-pricing.js').PricingTable} */ (pricingPatch), holidays)
   lastPricing = override && typeof override === 'object' ? { ...DEFAULT_PRICING, ...override } : DEFAULT_PRICING
   return state
 }
 
 /**
  * 记一次模型调用。
- * @param {{module?:string, chat?:string, provider?:string, model?:string, usage?:object, at?:number}} o
- *        usage 就是模型流 / session 事件里那块 { inputTokens, outputTokens, cacheReadTokens }
+ * @param {{module?:string, chat?:string, provider?:string, model?:string, usage?:{ inputTokens?: unknown, outputTokens?: unknown, cacheReadTokens?: unknown } | null, at?:number}} o
  */
 export function recordUsage({ module = '其它', chat = '', provider = '', model = '', usage, at = Date.now() } = {}) {
   if (!state || !usage) return null
@@ -178,7 +195,9 @@ export function recordUsage({ module = '其它', chat = '', provider = '', model
   return row
 }
 
+/** @param {number} startMs @param {number} endMs */
 function rowsBetween(startMs, endMs) {
+  /** @type {UsageRow[]} */
   const out = []
   for (const [day, rows] of Object.entries(state?.days || {})) {
     const dayStart = Date.parse(day + 'T00:00:00+08:00')
@@ -191,10 +210,11 @@ function rowsBetween(startMs, endMs) {
 /**
  * 面板要的汇总：ranges 只给总量（今日 / 昨日 / 近 7 天 / 近 30 天），
  * current 给所选区间 + 模块 / 聊天 / 模型三个维度的明细。
- * @param {{now?:number, range?:'today'|'yesterday'|'7'|'30'|'all'}} o
+ * @param {{now?:number, range?:'today'|'yesterday'|'7'|'30'|'all'}} [o]
  */
 export function usageReport({ now = Date.now(), range = '7' } = {}) {
   const todayStart = Date.parse(dayKey(now) + 'T00:00:00+08:00')
+  /** @param {ReturnType<typeof totalsOf>} t */
   const slim = (t) => ({
     runs: t.runs,
     promptTokens: t.promptTokens,

@@ -1,5 +1,6 @@
 // 出站文本和日志脱敏：token、密码、Cookie 一律不能原样出现。
 
+/** @type {Array<[RegExp, string]>} */
 const PATTERNS = [
   // Authorization: Bearer xxx（先于下面的 key=value，免得只抹掉 "Bearer"）
   [/(Authorization["']?\s*[:=]\s*["']?)(?:Bearer\s+)?[A-Za-z0-9._~+/=-]{8,}/gi, '$1***'],
@@ -13,14 +14,16 @@ const PATTERNS = [
   [/([?&](?:token|access_token|key)=)[^&\s]+/gi, '$1***'],
 ]
 
-/** 已知的敏感值（比如当前 OneBot token），出现就整段替换。 */
+/** @type {Set<string>} */
 const known = new Set()
 
+/** @param {unknown} value */
 export function registerSecret(value) {
   const v = String(value || '')
   if (v.length >= 6) known.add(v)
 }
 
+/** @param {unknown} text */
 export function redact(text) {
   let s = String(text ?? '')
   for (const v of known) if (v && s.includes(v)) s = s.split(v).join('***')

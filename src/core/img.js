@@ -24,8 +24,9 @@ export function findFfmpeg(configured = '', { pathEnv = process.env.PATH || '', 
 /**
  * 找宿主自带的 sharp：先在插件自己能解析的地方找，再找 DSH（Electron）的 app.asar。
  * 找到了就用它缩图，用户不必另外装 ffmpeg。找不到返回 null。
+ * @param {{ resourcesPath?: string, importer?: (u: string) => Promise<Record<string, unknown> & { default?: unknown }> }} [opts]
  */
-export async function findSharp({ resourcesPath = process.resourcesPath, importer = (u) => import(u) } = {}) {
+export async function findSharp({ resourcesPath = (/** @type {NodeJS.Process & { resourcesPath?: string }} */ (process)).resourcesPath, importer = (u) => import(u) } = {}) {
   try {
     const m = await importer('sharp')
     if (m) return m.default || m
@@ -45,11 +46,12 @@ export async function findSharp({ resourcesPath = process.resourcesPath, importe
   return null
 }
 
-/** 用 sharp 缩图（输出 JPEG）；sharp 不可用或出错返回 null，不抛。 */
+/** 用 sharp 缩图（输出 JPEG）；sharp 不可用或出错返回 null，不抛。 @param {unknown} sharp @param {Buffer} buf @param {number} maxSide */
 export async function shrinkWithSharp(sharp, buf, maxSide) {
   if (typeof sharp !== 'function') return null
   try {
-    const out = await sharp(buf)
+    const fn = /** @type {(b: Buffer) => { rotate: () => { resize: (o: Record<string, unknown>) => { jpeg: (o: Record<string, unknown>) => { toBuffer: () => Promise<Buffer> } } } }} */ (sharp)
+    const out = await fn(buf)
       .rotate()
       .resize({ width: maxSide, height: maxSide, fit: 'inside', withoutEnlargement: true })
       .jpeg({ quality: 82 })
@@ -60,10 +62,12 @@ export async function shrinkWithSharp(sharp, buf, maxSide) {
    }
 }
 
+/** @param {Buffer} buf @param {number} maxSide @param {string} ffmpeg @param {{ timeoutMs?: number }} [opts] @returns {Promise<Buffer | null>} */
 export function shrinkImage(buf, maxSide, ffmpeg, { timeoutMs = 30000 } = {}) {
   if (!ffmpeg) return Promise.resolve(null)
   return new Promise((resolve) => {
     let settled = false
+    /** @param {Buffer | null} v */
     const finish = (v) => { if (!settled) { settled = true; resolve(v) } }
     let proc
     try {
@@ -76,6 +80,7 @@ export function shrinkImage(buf, maxSide, ffmpeg, { timeoutMs = 30000 } = {}) {
     } catch { 
       return finish(null)
      }
+    /** @type {Buffer[]} */
     const out = []
     const timer = setTimeout(() => { try { proc.kill() } catch {} ; finish(null) }, timeoutMs)
     proc.stdout.on('data', (d) => out.push(d))
@@ -90,9 +95,9 @@ export function shrinkImage(buf, maxSide, ffmpeg, { timeoutMs = 30000 } = {}) {
 
 /**
  * 工具结果里要带的那张图：太大的先缩图，再交给 DSH 的附件服务登记成附件块。
- * ⚠ 必须走附件服务：模型适配层只认附件块，把 base64 直接塞进工具结果会让下一轮请求整轮失败
- * （实测 2MB 的 PNG 直接塞进去 → "DeepSeek Messages transport failed"，重试 5 次全挂）。
- * 缩图或登记失败都返回 null —— 只给文字，宁可少给也不要崩。
+ * @param {{ attachments?: { admitPromptContent?: (blocks: unknown[]) => Promise<Array<{ type?: string, attachment?: unknown } & Record<string, unknown>>> }, get?: (k: string) => unknown } | null | undefined} dsh
+ * @param {Buffer} buf
+ * @param {{ ffmpegPath?: string, maxSide?: number, maxBytes?: number, log?: { debug?: (...a: unknown[]) => void } | null }} [opts]
  */
 export async function imageToolBlock (dsh, buf, { ffmpegPath = '', maxSide = 1024, maxBytes = 500 * 1024, log = null } = {}) {
   if (!dsh) return null
@@ -111,7 +116,7 @@ export async function imageToolBlock (dsh, buf, { ffmpegPath = '', maxSide = 102
     data = small
     mediaType = 'image/jpeg'
   }
-  const att = dsh.attachments || (typeof dsh.get === 'function' ? dsh.get('attachments') : null)
+  const att = dsh.attachments || (typeof dsh.get === 'function' ? /** @type {typeof dsh.attachments} */ (dsh.get('attachments')) : null)
   if (!att || typeof att.admitPromptContent !== 'function') return null
   try {
     const [block] = await att.admitPromptContent([{ type: 'image', data: data.toString('base64'), mediaType }])
@@ -122,7 +127,7 @@ export async function imageToolBlock (dsh, buf, { ffmpegPath = '', maxSide = 102
     }
     log?.debug?.('宿主没把图登记成附件块，工具结果里不带图')
   } catch (error) {
-    log?.debug?.('图片的图登记成附件失败：', error.message)
+    log?.debug?.('图片的图登记成附件失败：', error instanceof Error ? error.message : String(error))
   }
   return null
 }

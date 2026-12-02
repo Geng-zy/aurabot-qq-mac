@@ -27,17 +27,25 @@ export { pushHooks, redact, prunePlan, listWebdavBackups, downloadWebdavBackup }
 export { NAME_RE, MARKER }
 
 const workDir = () => dataDir('backups', '.gitee')
-/** 仓库里的归档根：每份备份一个日期命名文件夹 backups/aurabot-backup-YYYYMMDD-HHMM/。 */
+/**
+ * @typedef {{ provider?: string, owner?: string, repo?: string, branch?: string, token?: string, autoCreate?: boolean, forceOverwrite?: boolean, keep?: number } & Record<string, unknown>} GiteeRemote
+ * @typedef {{ code: number, out: string, err: string }} GitRunResult
+ * @typedef {{ out?: string, err?: string, code?: number }} PushLogEntry
+ */
+/** 仓库里的归档根：每份备份一个日期命名文件夹 backups/aurabot-backup-YYYYMMDD-HHMM/。 @param {string} wd */
 const archiveRoot = (wd) => join(wd, 'backups')
+/** @param {string} name */
 const baseOf = (name) => name.replace(/\.zip(\.part\d+)?$/, '')
-/** remote 里永远只放不带凭证的 URL，令牌走环境变量（见 gitEnv）。 */
+/** remote 里永远只放不带凭证的 URL，令牌走环境变量（见 gitEnv）。 @param {GiteeRemote} r */
 const cleanUrl = (r) => `https://gitee.com/${r.owner}/${r.repo}.git`
 
 /**
  * 给 git 子进程的环境变量：令牌以 http.extraheader（Basic base64）注入，只进环境不进
  * 命令行、不进 .git/config；顺带关掉凭据管理器与终端交互提示，防止 token 被存到别处。
+ * @param {string} token
  */
 function gitEnv(token) {
+  /** @type {Record<string, string | undefined>} */
   const env = { ...process.env, GIT_TERMINAL_PROMPT: '0', GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: devNull, GIT_CONFIG_COUNT: '2' }
   env.GIT_CONFIG_KEY_0 = 'credential.helper'
   env.GIT_CONFIG_VALUE_0 = '' // 清空凭据助手链，别让 git 把令牌写进系统凭据库
@@ -46,9 +54,14 @@ function gitEnv(token) {
   return env
 }
 
-/** 跑一条 git 命令：超时/非零退出都报人话，输出过 redact，令牌经环境变量喂给 git。 */
+/**
+ * 跑一条 git 命令：超时/非零退出都报人话，输出过 redact，令牌经环境变量喂给 git。
+ * @param {string[]} args
+ * @param {{ cwd: string, token: string, onLog?: (entry: PushLogEntry) => void }} opts
+ * @returns {Promise<GitRunResult>}
+ */
 function runGit(args, { cwd, token, onLog = () => {} }) {
-  const doSpawn = pushHooks.spawn || spawn
+  const doSpawn = /** @type {typeof spawn} */ (pushHooks.spawn || spawn)
   return new Promise((resolve) => {
     const child = doSpawn('git', args, { cwd, windowsHide: true, env: gitEnv(token) })
     let out = ''
@@ -62,6 +75,7 @@ function runGit(args, { cwd, token, onLog = () => {} }) {
   }).then((r) => { onLog(r); return r })
 }
 
+/** @param {GitRunResult} r @param {string} what */
 const human = (r, what) => {
   if (/git.*不是内部或外部命令|ENOENT|command not found/i.test(r.err + r.out)) return `这台电脑没装 git（${what} 失败）。装一个 git 再试：https://git-scm.com/downloads`
   if (/Authentication failed|403|401|could not read Username/i.test(r.err)) return 'Gitee 令牌不对或过期了：去 Gitee 设置→私人令牌重新生成一个，填进面板再试'
@@ -71,16 +85,16 @@ const human = (r, what) => {
   return `${what}失败${detail ? '：' + detail : ''}`
 }
 
-/** Gitee API（带令牌）：15 秒超时、禁重定向，令牌在 URL 查询参数里，任何异常包装并 redact 后再抛。 */
+/** Gitee API（带令牌）：15 秒超时、禁重定向，令牌在 URL 查询参数里，任何异常包装并 redact 后再抛。 @param {GiteeRemote} r @param {string} path @param {RequestInit} [init] */
 async function giteeApi(r, path, init) {
-  const doFetch = pushHooks.fetch || fetch
+  const doFetch = /** @type {typeof fetch} */ (pushHooks.fetch || fetch)
   const token = String(r.token || '')
   const url = `https://gitee.com/api/v5${path}${path.includes('?') ? '&' : '?'}access_token=${encodeURIComponent(token)}`
   let res
   try {
     res = await doFetch(url, { ...init, redirect: 'error', signal: AbortSignal.timeout(15000) })
   } catch (error) {
-    throw new Error(redact('Gitee 接口连不上：' + (error?.message || error), token))
+    throw new Error(redact('Gitee 接口连不上：' + (error instanceof Error ? error.message : String(error)), token))
   }
   return res
 }
@@ -88,23 +102,26 @@ async function giteeApi(r, path, init) {
 /**
  * 推送前校验目标仓库真的私有（P1 硬闸）。
  * 返回 { exists }；仓库不存在返回 { exists: false } 让调用方决定要不要自动建。
+ * @param {GiteeRemote} r
  */
 async function assertPrivate(r) {
   const token = String(r.token || '')
-  const res = await giteeApi(r, `/repos/${encodeURIComponent(r.owner)}/${encodeURIComponent(r.repo)}`, { method: 'GET' })
+  const res = await giteeApi(r, `/repos/${encodeURIComponent(String(r.owner || ''))}/${encodeURIComponent(String(r.repo || ''))}`, { method: 'GET' })
   if (res.status === 404) return { exists: false }
   if (!res.ok) throw new Error('Gitee 仓库校验失败（HTTP ' + res.status + '）：令牌可能不对，或没有 repo 读权限，去 Gitee 设置→私人令牌检查一下')
+  /** @type {unknown} */
   let info
   try {
     info = await res.json()
   } catch (error) {
-    throw new Error(redact('Gitee 仓库校验失败：返回内容读不出来（' + (error?.message || error) + '）', token))
+    throw new Error(redact('Gitee 仓库校验失败：返回内容读不出来（' + (error instanceof Error ? error.message : String(error)) + '）', token))
   }
-  if (info.private !== true) throw new Error(`Gitee 仓库 ${r.owner}/${r.repo} 不是私有仓库，已拒绝推送：备份里有你全部的聊天记录、记忆和账号凭证，推到公开仓库等于把它们挂到网上。去 Gitee 把它改成「私有」，或换一个私有仓库名`)
+  const priv = info && typeof info === 'object' && 'private' in info ? info.private : undefined
+  if (priv !== true) throw new Error(`Gitee 仓库 ${r.owner}/${r.repo} 不是私有仓库，已拒绝推送：备份里有你全部的聊天记录、记忆和账号凭证，推到公开仓库等于把它们挂到网上。去 Gitee 把它改成「私有」，或换一个私有仓库名`)
   return { exists: true }
 }
 
-/** Gitee 上还没有仓库时帮管理员建一个（私有的、不自动初始化，免得首推对不上历史）。异常一律包装并脱敏。 */
+/** Gitee 上还没有仓库时帮管理员建一个（私有的、不自动初始化，免得首推对不上历史）。异常一律包装并脱敏。 @param {GiteeRemote} r */
 async function createRepo(r) {
   const res = await giteeApi(r, '/user/repos', {
     method: 'POST',
@@ -114,7 +131,7 @@ async function createRepo(r) {
   if (!res.ok) throw new Error('Gitee 上自动建仓库失败（HTTP ' + res.status + '）：令牌可能没有 projects 权限，去 Gitee 手动建一个私有仓库再试')
 }
 
-/** 中转目录的 .git 已存在时：把 remote URL 对齐当前配置（换仓库/换用户名后不会推错地方），令牌从不进 URL。 */
+/** 中转目录的 .git 已存在时：把 remote URL 对齐当前配置（换仓库/换用户名后不会推错地方），令牌从不进 URL。 @param {string} wd @param {GiteeRemote} r @param {string} token @param {(e: PushLogEntry) => void} [onLog] */
 async function ensureRemote(wd, r, token, onLog) {
   let git = await runGit(['remote', 'set-url', 'origin', cleanUrl(r)], { cwd: wd, token, onLog })
   if (git.code !== 0) {
@@ -130,7 +147,7 @@ async function ensureRemote(wd, r, token, onLog) {
   }
 }
 
-/** Gitee 拒收后的兜底：删掉中转目录的 .git 重新初始化，把现存备份文件夹合成一个干净提交。 */
+/** Gitee 拒收后的兜底：删掉中转目录的 .git 重新初始化，把现存备份文件夹合成一个干净提交。 @param {string} wd @param {GiteeRemote} r @param {string} name @param {string} version @param {string} token @param {(e: PushLogEntry) => void} [onLog] */
 async function resetHistory(wd, r, name, version, token, onLog) {
   rmSync(join(wd, '.git'), { recursive: true, force: true })
   let git = await runGit(['init', '-b', r.branch || 'master'], { cwd: wd, token, onLog })
@@ -149,12 +166,15 @@ async function resetHistory(wd, r, name, version, token, onLog) {
 /**
  * 把最新备份推到 Gitee。返回 { ok, name, kept, dropped, message }。
  * 失败抛错，报错文案都过 redact，不带令牌。
+ * @param {GiteeRemote | null | undefined} remote
+ * @param {{ version?: string, sourceName?: string, onLog?: (e: PushLogEntry) => void }} [options]
  */
 export async function pushBackup(remote, options = {}) {
   const r = remote || {}
   if (String(r.provider || 'gitee') === 'webdav') return pushBackupWebdav(r, options)
   return pushBackupGitee(r, options)
 }
+/** @param {GiteeRemote} r @param {{ version?: string, sourceName?: string, onLog?: (e: PushLogEntry) => void }} [opts] */
 async function pushBackupGitee(r, { version = '', sourceName = '', onLog = () => {} } = {}) {
   const token = String(r.token || '')
   if (!r.owner || !r.repo) throw new Error('先在面板填 Gitee 用户名和仓库名')
@@ -217,7 +237,7 @@ async function pushBackupGitee(r, { version = '', sourceName = '', onLog = () =>
   if (!existsSync(join(wd, MARKER))) writeFileSync(join(wd, MARKER), `aurabot 云备份推送中转目录\n目标：gitee.com/${r.owner}/${r.repo}\n远端仓库根的同名文件用来识别「这是备份专用仓」。\n`)
   const remoteHasContent = /refs\/heads\//.test(check.out || '')
   const mayAutoForce = r.autoCreate !== false && (r.forceOverwrite === true || !remoteHasContent)
-  const refuseAutoForce = (why) => {
+  const refuseAutoForce = (/** @type {string} */ why) => {
     throw new Error(why + '。为安全起见不会自动覆盖：确认这个仓库确实是备份专用（空仓或本来就是备份仓）后，到面板云备份里勾上「允许覆盖已有内容的仓库」再推')
   }
 
@@ -234,6 +254,7 @@ async function pushBackupGitee(r, { version = '', sourceName = '', onLog = () =>
   mkdirSync(outDir, { recursive: true })
   const splitMax = pushHooks.splitMax || SPLIT_MAX_DEFAULT
   const size = statSync(join(dir, name)).size
+  /** @type {string[]} */
   const pushed = []
   if (size <= splitMax) {
     copyFileSync(join(dir, name), join(outDir, name))
@@ -256,9 +277,9 @@ async function pushBackupGitee(r, { version = '', sourceName = '', onLog = () =>
 
   let commit = await runGit(['commit', '-m', `backup ${name}${version ? ' (aurabot v' + version + ')' : ''}`], { cwd: wd, token, onLog })
   if (commit.code !== 0 && !/nothing to commit/i.test(commit.err + commit.out)) throw new Error(human(commit, 'git commit'))
-  const doPush = (extra = []) => runGit(['push', '-u', 'origin', 'HEAD:' + branch, ...extra], { cwd: wd, token, onLog })
-  const declined = (p) => /pre-receive hook declined/i.test(p.err + p.out)
-  const diverged = (p) => /fetch first|non-fast-forward/i.test(p.err + p.out)
+  const doPush = (/** @type {string[]} */ extra = []) => runGit(['push', '-u', 'origin', 'HEAD:' + branch, ...extra], { cwd: wd, token, onLog })
+  const declined = (/** @type {GitRunResult} */ p) => /pre-receive hook declined/i.test(p.err + p.out)
+  const diverged = (/** @type {GitRunResult} */ p) => /fetch first|non-fast-forward/i.test(p.err + p.out)
   let push = await doPush()
   if (declined(push)) {
     // 历史（多半是以前失败尝试留下的超限大文件）让服务端拒收：清掉本地推送历史，

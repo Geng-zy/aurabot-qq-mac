@@ -4,14 +4,20 @@ import { LEGACY_PLATFORM, normPerson, parseChat, parsePerson, refOfChat } from '
 /** 权限档位：full = DSH 完整工具；social = 只有 QQ 社交工具；chat = 纯聊天，没有工具。 */
 export const LEVELS = ['full', 'social', 'chat']
 
+/** @typedef {{ kind?: string, chatId?: string, userId?: unknown, groupId?: unknown, platform?: string }} AccessChatMsg */
+/** @typedef {{ ownerQQ?: unknown, ownerLevel?: string, longTasks?: boolean, freedom?: boolean, allow?: { private?: unknown[], groups?: unknown[] }, platforms?: Record<string, { ownerQQ?: unknown, allow?: { private?: unknown[], groups?: unknown[] }, drawAllow?: { private?: unknown[], groups?: unknown[] } }>, group?: { ownerTools?: string, ownerToolsGroups?: unknown[] }, profilePerms?: Record<string, string> }} AccessConfig */
+
+/** @param {AccessConfig | null | undefined} cfg @param {string} platform */
 function platformCfg(cfg, platform) {
   return cfg?.platforms?.[platform] || {}
 }
+/** @param {AccessConfig | null | undefined} cfg @param {string} platform */
 function platformOwner(cfg, platform) {
   const own = platformCfg(cfg, platform).ownerQQ
   // 顶层 ownerQQ/allow 只属于旧 QQ；其他平台必须显式配置，不能被 QQ 号/白名单兜底。
   return normPerson(own || (platform === LEGACY_PLATFORM ? cfg?.ownerQQ : ''), platform)
 }
+/** @param {AccessConfig | null | undefined} cfg @param {string} platform @param {'private' | 'groups'} kind */
 function platformAllow(cfg, platform, kind) {
   const own = platformCfg(cfg, platform).allow
   const allow = own || (platform === LEGACY_PLATFORM ? cfg?.allow : {}) || {}
@@ -19,8 +25,8 @@ function platformAllow(cfg, platform, kind) {
 }
 
 /**
- * @param {object} cfg 插件配置
- * @param {{kind:'private'|'group', userId:string, groupId:string}} msg
+ * @param {AccessConfig | null | undefined} cfg 插件配置
+ * @param {AccessChatMsg} msg
  * @returns {{allowed: boolean, reason: string}}
  */
 export function checkAllowed(cfg, msg) {
@@ -31,7 +37,7 @@ export function checkAllowed(cfg, msg) {
   const owner = platformOwner(cfg, platform)
   if (msg.kind === 'private') {
     const who = destination || normPerson(msg.userId, platform)
-    if (destination && msg.userId != null && normPerson(msg.userId, chat.platform) !== destination) return { allowed: false, reason: '私聊账号不符' }
+    if (chat && destination && msg.userId != null && normPerson(msg.userId, chat.platform) !== destination) return { allowed: false, reason: '私聊账号不符' }
     if (who && who === owner) return { allowed: true, reason: '管理员' }
     const list = platformAllow(cfg, platform, 'private')
     return who && list.includes(who)
@@ -45,12 +51,13 @@ export function checkAllowed(cfg, msg) {
     : { allowed: false, reason: '不在群白名单' }
 }
 
-/** 群聊里给不给本机工具：off = 不给；owner = 只有管理员说话那一轮给。
- * 没有「谁问都给」这一档——群里任何人都能驱动本机读写，权限面太大，明确不做。 */
+/** 群聊里给不给本机工具：off = 不给；owner = 只有管理员说话那一轮给。 */
 export const GROUP_OWNER_TOOLS = ['off', 'owner']
 
 /**
  * 这个群当前该给哪一档。ownerToolsGroups 非空时只在列出的群里生效（留空 = 所有群）。
+ * @param {AccessConfig | null | undefined} cfg
+ * @param {AccessChatMsg | null | undefined} chat
  * @returns {'off'|'owner'}
  */
 export function groupOwnerTools(cfg, chat) {
@@ -63,25 +70,23 @@ export function groupOwnerTools(cfg, chat) {
   return mode
 }
 
-/** 这个会话用哪一档权限。群聊默认不超过 social，除非管理员给这个群开了本机工具。 */
+/** 这个会话用哪一档权限。群聊默认不超过 social，除非管理员给这个群开了本机工具。 @param {AccessConfig | null | undefined} cfg @param {AccessChatMsg} chat */
 export function levelFor(cfg, chat) {
   if (chat.kind === 'private' && isOwner(cfg, chat.userId, chat.chatId)) {
-    return LEVELS.includes(cfg.ownerLevel) ? cfg.ownerLevel : 'full'
+    return LEVELS.includes(String(cfg?.ownerLevel || '')) ? String(cfg?.ownerLevel) : 'full'
   }
-  // group-full 不叫 full：插件自己的工具还要按 social 语义挂（模块里到处是 level === 'full' 判管理员私聊），
-  // 真正的开关由 hub 按这一轮说话的人做（tools.restrict 收走核心工具）。
   if (chat.kind === 'group' && groupOwnerTools(cfg, chat) !== 'off') return 'group-full'
   return 'social'
 }
 
-/** 档位 → agent preset id。 */
+/** 档位 → agent preset id。 @param {string} level @param {AccessConfig | null | undefined} [cfg] */
 export function presetFor(level, cfg) {
   if (level === 'group-full') return 'aurabot-group-owner'
   if (level !== 'full') return 'aurabot-social'
   return cfg && cfg.longTasks ? 'aurabot-private-long' : 'aurabot-private'
 }
 
-/** 只有管理员能做的事（群管、点歌、写文件……）。 */
+/** 只有管理员能做的事（群管、点歌、写文件……）。 @param {AccessConfig | null | undefined} cfg @param {unknown} userId @param {unknown} [chatId] */
 export function isOwner(cfg, userId, chatId) {
   const chat = parseChat(chatId)
   const platform = chat?.platform || LEGACY_PLATFORM
@@ -89,7 +94,7 @@ export function isOwner(cfg, userId, chatId) {
   return Boolean(person && (!chat || person.platform === chat.platform) && normPerson(userId, platform) === platformOwner(cfg, platform))
 }
 
-/** 管理员以外的用户仅能在单独开放生图的 QQ 会话里请求画图。 */
+/** 管理员以外的用户仅能在单独开放生图的 QQ 会话里请求画图。 @param {AccessConfig | null | undefined} cfg @param {unknown} chatId */
 export function drawChatAllowed(cfg, chatId) {
   const chat = parseChat(chatId)
   if (chat?.platform !== LEGACY_PLATFORM) return false
@@ -101,28 +106,24 @@ export function drawChatAllowed(cfg, chatId) {
   return allow.includes(id) && draw.includes(id)
 }
 
-/**
- * 给她自由（默认开）：她自己的事（改资料、发评论、画画唱歌、管表情库、加好友、在群里当管理……）由她自己决定，
- * 不用管理员开口；别人让她做只是请求，做不做她自己判断。面板里关掉的功能（off）照样不做。
- * 不受影响的是保护管理员的几道闸：别人说话的那一轮不能用本机命令和文件、不能把管理员电脑上的文件发出去、
- * 不读别人发来的文件当指令，管理员私聊原话只在来源会话可查。
- */
+/** @param {AccessConfig | null | undefined} cfg */
 export const freeWill = (cfg) => cfg?.freedom !== false
-/** 「只有管理员开口才行」的地方：自由开着就由她决定，关着才要管理员开口。 */
+/** 「只有管理员开口才行」的地方：自由开着就由她决定，关着才要管理员开口。 @param {AccessConfig | null | undefined} cfg @param {unknown} allOwner */
 export const ownerOrFree = (cfg, allOwner) => freeWill(cfg) || Boolean(allOwner)
 
 /** 改资料类操作（改昵称 / 签名 / 头像），以及处理好友申请、改白名单的三档权限。 */
 export const PROFILE_PERM_LEVELS = ['off', 'owner', 'all']
 const OWNER_PROFILE_KEYS = ['qqNickname', 'qqSignature', 'qqAvatar', 'qqFriendRequest', 'whitelist']
 export const PROFILE_PERM_KEYS = [...OWNER_PROFILE_KEYS]
-/** 没设过的档位：一律默认仅管理员；需要放开时在面板单独开。 */
+/** 没设过的档位：一律默认仅管理员；需要放开时在面板单独开。 @param {string} _key */
 export const profilePermDefault = (_key) => 'owner'
+/** @param {AccessConfig | null | undefined} cfg @param {string} key */
 export const permOf = (cfg, key) => {
   const p = cfg?.profilePerms?.[key]
-  return PROFILE_PERM_LEVELS.includes(p) ? p : profilePermDefault(key)
+  return typeof p === 'string' && PROFILE_PERM_LEVELS.includes(p) ? p : profilePermDefault(key)
 }
 
-/** 这一档在这个会话里要不要挂工具。owner = 只在管理员私聊里挂；all = 哪都挂；off = 不挂。 */
+/** 这一档在这个会话里要不要挂工具。owner = 只在管理员私聊里挂；all = 哪都挂；off = 不挂。 @param {AccessConfig | null | undefined} cfg @param {string} key @param {AccessChatMsg} chat */
 export function profileToolVisible(cfg, key, chat) {
   const p = permOf(cfg, key)
   if (OWNER_PROFILE_KEYS.includes(key)) {
@@ -135,7 +136,7 @@ export function profileToolVisible(cfg, key, chat) {
   return false
 }
 
-/** 执行时再查一遍（面板可能刚改过）。allOwner = 这一轮说话的人全是管理员。 */
+/** 执行时再查一遍（面板可能刚改过）。allOwner = 这一轮说话的人全是管理员。 @param {AccessConfig | null | undefined} cfg @param {string} key @param {AccessChatMsg} chat @param {unknown} allOwner */
 export function profilePermits(cfg, key, chat, allOwner) {
   const p = permOf(cfg, key)
   if (p === 'off') return { ok: false, message: '这个操作在面板里关掉了' }

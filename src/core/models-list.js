@@ -13,7 +13,7 @@ export const MODEL_KINDS = {
   image: { sub: 'text-to-image', re: /image|dall-?e|flux|kolors|stable|diffusion|\bsd|seedream|cogview|hunyuan-?image|qwen-?image|janus/i, label: '画图模型' },
 }
 
-/** 地址只认 http / https，不带账号密码；末尾的 / 去掉。 */
+/** 地址只认 http / https，不带账号密码；末尾的 / 去掉。 @param {unknown} url */
 export function checkBase(url) {
   const base = String(url || '').trim().replace(/\/+$/, '')
   let u
@@ -30,7 +30,8 @@ export function checkBase(url) {
  */
 export async function listModels({ baseUrl, apiKey = '', kind = '', fetch: doFetch = globalThis.fetch, timeoutMs = 10000 }) {
   const base = checkBase(baseUrl)
-  const k = MODEL_KINDS[kind] || null
+  const kinds = /** @type {Record<string, { sub: string, re: RegExp, label: string }>} */ (MODEL_KINDS)
+  const k = kinds[kind] || null
   const host = new URL(base).hostname
   const silicon = /(^|\.)siliconflow\.(cn|com)$/.test(host)
   const url = `${base}/models` + (silicon && k ? `?sub_type=${encodeURIComponent(k.sub)}` : '')
@@ -41,18 +42,24 @@ export async function listModels({ baseUrl, apiKey = '', kind = '', fetch: doFet
   try {
     r = await doFetch(url, { headers: key ? { Authorization: `Bearer ${key}` } : {}, signal: ctl.signal, redirect: 'error' })
   } catch (error) {
-    throw new Error(ctl.signal.aborted ? '服务太久没回应，地址对吗？' : '连不上这个服务：' + error.message)
+    const msg = error instanceof Error ? error.message : String(error)
+    throw new Error(ctl.signal.aborted ? '服务太久没回应，地址对吗？' : '连不上这个服务：' + msg)
   } finally {
     clearTimeout(timer)
   }
   if (r.status === 401 || r.status === 403) throw new Error('API Key 不对或没有权限（服务回了 ' + r.status + '）')
   if (r.status === 404) throw new Error('这个服务没有「列出模型」的接口（/models），只能自己填模型名')
   if (!r.ok) throw new Error('服务回了 ' + r.status)
+  /** @type {{ data?: unknown, models?: unknown } | unknown[] | null} */
   let j
   try { j = await r.json() } catch { throw new Error('服务回的不是模型列表') }
   // OpenAI 风格 { data: [{ id }] }；Ollama 原生 { models: [{ name }] } 也认
-  const raw = Array.isArray(j?.data) ? j.data : Array.isArray(j?.models) ? j.models : Array.isArray(j) ? j : []
-  const ids = [...new Set(raw.map((m) => String(m?.id ?? m?.name ?? m?.model ?? (typeof m === 'string' ? m : '')).trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b))
+  const rec = j && typeof j === 'object' && !Array.isArray(j) ? j : null
+  const raw = Array.isArray(rec?.data) ? rec.data : Array.isArray(rec?.models) ? rec.models : Array.isArray(j) ? j : []
+  const ids = [...new Set(raw.map((/** @type {unknown} */ m) => {
+    const o = m && typeof m === 'object' ? /** @type {{ id?: unknown, name?: unknown, model?: unknown }} */ (m) : null
+    return String(o?.id ?? o?.name ?? o?.model ?? (typeof m === 'string' ? m : '')).trim()
+  }).filter(Boolean))].sort((a, b) => a.localeCompare(b))
   if (!ids.length) return { ok: true, models: [], others: [], kind }
   // SiliconFlow 按子类型问过了，全都算；别家按名字认
   if (!k || (silicon && url.includes('sub_type'))) return { ok: true, models: ids, others: [], kind }

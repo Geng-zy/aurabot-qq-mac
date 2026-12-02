@@ -9,20 +9,24 @@
 
 export const CHAT_MODEL_EFFORTS = ['', 'low', 'high', 'max']
 
-const isObj = (v) => v && typeof v === 'object' && !Array.isArray(v)
+/** @param {unknown} v @returns {v is Record<string, unknown>} */
+const isObj = (v) => Boolean(v && typeof v === 'object' && !Array.isArray(v))
+/** @param {unknown} v */
 const str = (v) => (typeof v === 'string' ? v.trim() : '')
 
-/** 一条选择：provider 和 model 都有才算数，否则 null（= 没指定）。 */
+/** 一条选择：provider 和 model 都有才算数，否则 null（= 没指定）。 @param {unknown} v */
 export function normalizeSelection(v) {
   if (!isObj(v)) return null
   const provider = str(v.provider)
   const model = str(v.model)
   if (!provider || !model) return null
-  const effort = CHAT_MODEL_EFFORTS.includes(v.reasoningEffort) ? v.reasoningEffort : ''
-  return { provider, model, reasoningEffort: effort }
+  const eff = typeof v.reasoningEffort === 'string' && CHAT_MODEL_EFFORTS.includes(v.reasoningEffort) ? v.reasoningEffort : ''
+  return { provider, model, reasoningEffort: eff }
 }
 
+/** @param {unknown} v */
 function normalizeMap(v) {
+  /** @type {Record<string, { provider: string, model: string, reasoningEffort: string }>} */
   const out = {}
   if (!isObj(v)) return out
   for (const [k, sel] of Object.entries(v)) {
@@ -35,7 +39,7 @@ function normalizeMap(v) {
 
 const EMPTY = () => ({ provider: '', model: '', reasoningEffort: '' })
 
-/** 配置归一化：坏数据一律当没写。 */
+/** 配置归一化：坏数据一律当没写。 @param {unknown} raw */
 export function normalizeChatModels(raw) {
   const r = isObj(raw) ? raw : {}
   return {
@@ -48,18 +52,22 @@ export function normalizeChatModels(raw) {
 
 /**
  * 这个聊天该用哪个模型。
- * @param {object} cfg 插件配置
- * @param {{kind:string, userId?:string, groupId?:string}} chat
+ * @param {{ chatModels?: unknown } | null | undefined} cfg 插件配置
+ * @param {{kind:string, userId?:string, groupId?:string} | null | undefined} chat
  * @param {{provider:string, model:string}[]|null} [available] DSH 里现有的模型；给了（且非空）就跳过已经不存在的
  * @returns {{provider:string, model:string, reasoningEffort:string, source:'private'|'group'|'privateDefault'|'groupDefault'}|null} null = 没有专门设置，用全局模型
  */
 export function resolveChatModel(cfg, chat, available = null) {
   if (!chat) return null
   const c = normalizeChatModels(cfg?.chatModels)
-  const ok = (s) => Boolean(s) && (!Array.isArray(available) || available.length === 0 || available.some((m) => m.provider === s.provider && m.model === s.model))
+  /** @type {Array<['private'|'group'|'privateDefault'|'groupDefault', { provider: string, model: string, reasoningEffort: string } | null | undefined]>} */
   let order = []
   if (chat.kind === 'private') order = [['private', c.privates[String(chat.userId ?? '')]], ['privateDefault', normalizeSelection(c.privateDefault)]]
   else if (chat.kind === 'group') order = [['group', c.groups[String(chat.groupId ?? '')]], ['groupDefault', normalizeSelection(c.groupDefault)]]
-  for (const [source, sel] of order) if (ok(sel)) return { ...sel, source }
+  for (const [source, sel] of order) {
+    if (sel && (!Array.isArray(available) || available.length === 0 || available.some((m) => m.provider === sel.provider && m.model === sel.model))) {
+      return { ...sel, source }
+    }
+  }
   return null
 }

@@ -8,17 +8,19 @@ export function dshHome() {
   return process.env.DSH_HOME || join(homedir(), '.dsh')
 }
 
-/** 插件所有数据都放这儿：~/.dsh/plugins-data/aurabot/ */
+/** 插件所有数据都放这儿：~/.dsh/plugins-data/aurabot/ @param {...string} parts */
 export function dataDir(...parts) {
   const base = process.env.AURABOT_DATA_DIR || join(dshHome(), 'plugins-data', 'aurabot')
   return join(base, ...parts)
 }
 
+/** @param {string} p */
 export function ensureDir(p) {
   mkdirSync(p, { recursive: true })
   return p
 }
 
+/** @param {string} file @param {unknown} [fallback] */
 export function readJson(file, fallback) {
   try {
     let text = readFileSync(file, 'utf8')
@@ -29,18 +31,18 @@ export function readJson(file, fallback) {
    }
 }
 
-/** 严格读取：文件不存在才用 fallback；JSON 损坏时把原文件留底并抛出，不能静默当空配置。 */
+/** 严格读取：文件不存在才用 fallback；JSON 损坏时把原文件留底并抛出，不能静默当空配置。 @param {string} file @param {unknown} [fallback] */
 export function readJsonStrict(file, fallback) {
   let text
   try { text = readFileSync(file, 'utf8') } catch (error) {
-    if (error?.code === 'ENOENT') return typeof fallback === 'function' ? fallback() : fallback
+    if (error && typeof error === 'object' && 'code' in error && error.code === 'ENOENT') return typeof fallback === 'function' ? fallback() : fallback
     throw error
   }
   if (text.charCodeAt(0) === 0xfeff) text = text.slice(1)
   try { return JSON.parse(text) } catch (error) {
     const backup = `${file}.broken-${Date.now()}`
     try { renameSync(file, backup) } catch {}
-    throw new Error(`配置文件 JSON 损坏，已备份为 ${backup}：${error.message}`)
+    throw new Error(`配置文件 JSON 损坏，已备份为 ${backup}：${error instanceof Error ? error.message : String(error)}`)
   }
 }
 
@@ -58,6 +60,9 @@ let tmpSeq = 0
  *
  * 注意：这是**同步**写。同步 I/O 在事件循环里天然串行，所以同进程并发调用不会交错；
  * 唯一的并发风险来自跨进程，靠临时文件名里的 pid + 序号 + 时间区分。
+ * @param {string} file
+ * @param {unknown} value
+ * @param {{ durable?: boolean }} [opts]
  */
 export function writeJson(file, value, { durable = false } = {}) {
   ensureDir(dirname(file))

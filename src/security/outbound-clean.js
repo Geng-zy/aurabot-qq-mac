@@ -109,6 +109,7 @@ export function cleanOutboundText(text, { warn, promptSources, fingerprint, user
   onPromptDecision?.(Boolean(ownerPrivate && prompts.length && !removePrompts))
   let ranges = baseRanges
   if (removePrompts) {
+    /** @type {number[]} */
     const offsets = []
     let r = 0
     for (let i = 0; i < raw.length; i++) {

@@ -18,7 +18,7 @@ export const DIARY_AUDIENCES = Object.freeze(Object.keys(AUDIENCE_RIGHTS))
 const QQ_RE = /^[1-9]\d{4,11}$/
 const MAX_QQLIST = 200
 
-/** 把面板里填的 QQ 名单（换行/逗号/分号分隔）解析成数字数组，填错就抛错，绝不悄悄降级。 */
+/** 把面板里填的 QQ 名单（换行/逗号/分号分隔）解析成数字数组，填错就抛错，绝不悄悄降级。 @param {unknown} value */
 export function parseAudienceQQs(value) {
   const values = (Array.isArray(value) ? value.map(String) : String(value ?? '').split(/[\s,，;；]+/)).map((s) => s.trim()).filter(Boolean)
   const list = [...new Set(values)]
@@ -32,11 +32,13 @@ export function parseAudienceQQs(value) {
  * - 固定范围以面板配置为准；单次请求只能收窄到「仅自己」，不能扩大。
  * - selected / excluded 必须带一份合法名单，名单为空时报错而不是退回公开。
  * 返回 { ugc_right, visibility, label, target_uins? }。
+ * @param {{ diary?: { visibility?: unknown, audienceQQs?: unknown } } | null | undefined} cfg
+ * @param {string} [requested]
  */
 export function resolveAudience(cfg, requested) {
-  const fixed = cfg?.diary?.visibility || 'all'
+  const fixed = String(cfg?.diary?.visibility || 'all')
   if (!Object.hasOwn(AUDIENCE_RIGHTS, fixed)) throw new Error('说说可见范围配置无效，已停止发布。')
-  const mode = requested === 'self' ? 'self' : fixed
+  const mode = /** @type {keyof typeof AUDIENCE_RIGHTS} */ (requested === 'self' ? 'self' : fixed)
   if (!Object.hasOwn(AUDIENCE_RIGHTS, mode)) throw new Error('未知的说说可见范围，已停止发布。')
   const list = mode === 'selected' || mode === 'excluded' ? parseAudienceQQs(cfg?.diary?.audienceQQs) : []
   if ((mode === 'selected' || mode === 'excluded') && !list.length) {

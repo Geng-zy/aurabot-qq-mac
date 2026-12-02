@@ -22,23 +22,27 @@ export function safeOwnedSession (probe) {
   }
 }
 
-const clip = (text, n = 300) => (text.length > n ? text.slice(0, n) + '…' : text)
+/** @param {unknown} text @param {number} [n] */
+const clip = (text, n = 300) => { const s = String(text ?? ''); return s.length > n ? s.slice(0, n) + '…' : s }
 
 /**
  * 危险命令确认器。host 负责把 DSH 的 tools/pre-execute 和 QQ 私聊回复接进来。
- * @param {object} o
- * @param {() => object} o.getConfig 读最新配置（每次工具调用都重新判断开关）
- * @param {(chatId:string, text:string) => Promise<any>} o.deliver 发 QQ 消息（管理员私聊）
- * @param {(sessionId:string) => string} o.chatOfSession DSH session → QQ chatId
- * @param {(sessionId:string) => boolean} [o.isOwnedSession] 这个会话是不是 aurabot 自己开的（QQ 聊天映射来的）
- * @param {() => string} o.ownerQQ 管理员 QQ 号
- * @param {number} [o.timeoutMs] 等确认的超时（默认 60 秒）
- * @param {object} [o.log]
+ * @param {{
+ *   getConfig?: () => { security?: { dangerConfirm?: boolean } },
+ *   deliver?: (chatId: string, text: string) => Promise<unknown>,
+ *   chatOfSession?: (sessionId: string) => string,
+ *   isOwnedSession?: ((sessionId: string) => boolean) | null,
+ *   ownerQQ?: () => string,
+ *   timeoutMs?: number,
+ *   log?: { warn?: (...a: unknown[]) => void, info?: (...a: unknown[]) => void },
+ * }} [o]
  */
 export function createDangerGuard ({ getConfig, deliver, chatOfSession, isOwnedSession, ownerQQ, timeoutMs = 60_000, log } = {}) {
+  /** @type {Map<string, { resolve: (ok: boolean) => void, timer: ReturnType<typeof setTimeout> }>} */
   const pending = new Map() // chatId → { resolve, timer }
   let disposed = false
 
+  /** @param {string} chatId @param {boolean} value */
   function cleanup (chatId, value) {
     const p = pending.get(chatId)
     if (!p) return false
@@ -51,28 +55,26 @@ export function createDangerGuard ({ getConfig, deliver, chatOfSession, isOwnedS
   /**
    * 工具执行前：命中危险规则就发 QQ 问管理员，等回复；确认才放行。
    * next() 返回 allow；返回 deny 时 DSH 会把 reason 给模型。
+   * @param {{ name?: string, arguments?: { command?: string }, agent?: { session?: { id?: string } } }} exec
+   * @param {() => Promise<unknown> | unknown} next
    */
   async function preExecute (exec, next) {
     if (disposed) return { kind: 'deny', reason: '插件已卸载，取消旧工具调用。' }
     // DSH 的智能体团队是全局工具，打开后群聊会话也拿得到；成员有电脑权限，只有管理员私聊能用
     if (String(exec?.name || '') === 'spawn_teammate') {
-      const chatId = chatOfSession ? String(chatOfSession(exec.agent?.session?.id) || '') : ''
+      const chatId = chatOfSession ? String(chatOfSession(String(exec.agent?.session?.id || '')) || '') : ''
       if (chatId && chatId !== `private:${ownerQQ ? ownerQQ() : ''}`) {
         log?.warn?.(`已拦下 spawn_teammate（${chatId}）`)
         return { kind: 'deny', reason: '只有管理员私聊才能创建成员。' }
       }
     }
-    const cfg = getConfig() || {}
+    const cfg = getConfig?.() || {}
     const tool = String(exec && exec.name || '')
     if (tool !== 'bash' && tool !== 'pwsh') return next()
     const command = String(exec.arguments && exec.arguments.command || '')
     const danger = isDangerousCommand(command)
     if (!danger) return next()
-    const sessionId = exec.agent && exec.agent.session && exec.agent.session.id
-    // 只管 aurabot 自己开的会话。tools/pre-execute 是进程级的，同一个 DSH 进程里管理员自己开的
-    // Web GUI / CLI 会话也会走到这里；那些命令不归这个守卫管，不该被 QQ 的安全策略拦下
-    // （何况拦下时拿不到 chatId，连确认消息都发不出去，管理员没有任何办法放行）。
-    // 没传 isOwnedSession 的调用方（老用法 / 单测）保持原行为，照旧往下判断。
+    const sessionId = String(exec.agent && exec.agent.session && exec.agent.session.id || '')
     if (typeof isOwnedSession === 'function') {
       let owned = null
       // 判断不出来（抛错）就按老逻辑走，仍然 fail-closed
@@ -105,15 +107,18 @@ export function createDangerGuard ({ getConfig, deliver, chatOfSession, isOwnedS
         const timer = setTimeout(() => { cleanup(chatId, false); log?.warn?.(`危险命令确认超时，已拦下：${clip(command, 120)}`) }, timeoutMs)
         pending.set(chatId, { resolve, timer })
       })
-      ;(async () => { try { await deliver(ownerChat, question) } catch (error) { log?.warn?.('危险命令确认消息没发出去：', error.message); cleanup(chatId, false) } })()
+      ;(async () => {
+        try { await deliver?.(ownerChat, question) }
+        catch (error) { log?.warn?.('危险命令确认消息没发出去：', error instanceof Error ? error.message : String(error)); cleanup(chatId, false) }
+      })()
       ok = await asked
     } catch (error) {
-      log?.warn?.('危险命令确认出错：', error.message)
+      log?.warn?.('危险命令确认出错：', error instanceof Error ? error.message : String(error))
       ok = false
     }
     if (ok && !disposed) {
       // 等待期间可能已经关闭确认开关或换了管理员：旧确认不能继续放行
-      const nowCfg = getConfig() || {}
+      const nowCfg = getConfig?.() || {}
       const ownerNow = String(ownerQQ ? ownerQQ() : '')
       if (nowCfg.security?.dangerConfirm !== true || ownerNow !== owner) {
         log?.warn?.(`危险命令确认已失效（开关或管理员已变），拦下：${clip(command, 120)}`)
@@ -129,11 +134,14 @@ export function createDangerGuard ({ getConfig, deliver, chatOfSession, isOwnedS
   /**
    * 处理管理员 QQ 私聊回复。命中的确认/取消返回 true（这条消息被消费，不再交给她）；
    * 其它消息返回 false，照常走原来的聊天流程。
+   * @param {string} chatId
+   * @param {string} userId
+   * @param {string} text
    */
   function handleReply (chatId, userId, text) {
     if (!pending.has(String(chatId || ''))) return false
     // 等待期间关闭确认开关：取消旧 pending，不再接受旧确认
-    const cfg = getConfig() || {}
+    const cfg = getConfig?.() || {}
     if (!cfg.security || cfg.security.dangerConfirm !== true) {
       cleanup(String(chatId), false)
       return false

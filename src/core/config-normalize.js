@@ -166,7 +166,7 @@ export function normalize(rawInput) {
   c.workspaceDir = String(c.workspaceDir || '').trim()
   if (c.workspaceDir && !String(c.workspaceDir).startsWith('/')) c.workspaceDir = ''
   c.model.vision = c.model.vision === 'on' || c.model.vision === 'off' ? c.model.vision : 'auto'
-  const vm = isObj(c.model.visionModel) ? c.model.visionModel : {}
+  const vm = isObj(c.model.visionModel) ? /** @type {Record<string, unknown>} */ (c.model.visionModel) : {}
   const vp = typeof vm.provider === 'string' ? vm.provider.trim() : ''
   const vmod = typeof vm.model === 'string' ? vm.model.trim() : ''
   c.model.visionModel = vp && vmod ? { provider: vp, model: vmod } : { provider: '', model: '' }

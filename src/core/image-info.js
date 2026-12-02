@@ -1,6 +1,6 @@
 // 图片的小工具：类型、尺寸、GIF 帧数、表情包尺寸够不够。纯函数，和平台无关。
 
-/** 偷表情的尺寸兜底（拿到字节、宽高之后再判）。 */
+/** 偷表情的尺寸兜底（拿到字节、宽高之后再判）。 @param {{ width: number, height: number, bytes: number }} info @param {{ maxSide?: number }} [limits] */
 export function stickerSizeOk({ width, height, bytes }, limits = {}) {
   const maxSide = limits.maxSide ?? 520
   if (!(bytes > 0)) return false
@@ -10,7 +10,7 @@ export function stickerSizeOk({ width, height, bytes }, limits = {}) {
   return r >= 0.75 && r <= 1.33
 }
 
-/** 从图片字节里读宽高（PNG / GIF / JPEG / WEBP），读不出返回 0。 */
+/** 从图片字节里读宽高（PNG / GIF / JPEG / WEBP），读不出返回 0。 @param {Buffer | null | undefined} buf */
 export function imageSize(buf) {
   try {
     if (!buf || buf.length < 24) return { width: 0, height: 0 }
@@ -41,7 +41,7 @@ export function imageSize(buf) {
   return { width: 0, height: 0 }
 }
 
-/** GIF 有几帧：数图形控制扩展块，够判断是不是动图。 */
+/** GIF 有几帧：数图形控制扩展块，够判断是不是动图。 @param {Buffer | Uint8Array | null | undefined} buf */
 export function gifFrames(buf) {
   if (!buf || buf[0] !== 0x47 || buf[1] !== 0x49) return 0
   let n = 0
@@ -49,6 +49,7 @@ export function gifFrames(buf) {
   return n
 }
 
+/** @param {Buffer | Uint8Array | null | undefined} buf */
 export function mimeOf(buf) {
   if (!buf || buf.length < 12) return 'application/octet-stream'
   if (buf[0] === 0x89 && buf[1] === 0x50) return 'image/png'

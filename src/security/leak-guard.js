@@ -1,7 +1,9 @@
 // 出口清洗使用的提示词指纹与原文区间；这里只做识别，不负责投递。
 import { AsyncLocalStorage } from 'node:async_hooks'
 
+/** @typedef {{ system: Map<string, string>, context?: string, memory?: string[], userText?: string }} PromptCaptureStore */
 export const PROMPT_MATCH_LENGTH = 20 // 归一化后连续 20 个字符相同才算复读
+/** @type {AsyncLocalStorage<PromptCaptureStore>} */
 const promptCapture = new AsyncLocalStorage()
 
 // 显示层归一化：空白、标点/符号、零宽字符、Markdown ** / 反引号 / ||| 都去掉后再比对，
@@ -11,6 +13,7 @@ const SKIP_CHAR = /[\s\p{P}\p{S}]/u
 
 /**
  * 把文字归一化成「显示层字符序列」，并记录每个字符在原文里的起止下标（UTF-16 code unit）。
+ * @param {unknown} text
  * @returns {{chars:string[], starts:number[], ends:number[]}}
  */
 export function normalizeForMatch (text) {
@@ -31,8 +34,10 @@ export function normalizeForMatch (text) {
 }
 
 // 记录变量最终渲染值（包括模块改写），不在发送时重新生成人格或规则。
+/** @template T @param {PromptCaptureStore} sources @param {() => T} fn */
 export const withPromptCapture = (sources, fn) => promptCapture.run(sources, fn)
 export const currentPromptSources = () => promptCapture.getStore()
+/** @param {string} name @param {string} text */
 export function captureSystemPrompt(name, text) {
   promptCapture.getStore()?.system.set(name, text)
   return text
@@ -57,11 +62,13 @@ const RUNTIME_CONTEXT_LINE = /^(?:Current |Approval policy:|Browser time zone|[\
 const TIME_CONTEXT_HEAD_SOURCE = '^[ \\t]*(?:Time sampled while preparing turn \\d+, step \\d+:|【当前本机时间】)'
 const TIME_CONTEXT_LINE = /^(?:Time sampled while preparing turn \d+, step \d+:|Browser time zone for this request:|Elapsed since the preceding (?:model-visible message|step context):|【当前本机时间】)/
 const MEMSEARCH_LINE = /^\[memsearch\]\s*Recall available\b/i
+/** @param {string} line */
 const isInjectionLine = (line) => TIME_CONTEXT_LINE.test(line) || MEMSEARCH_LINE.test(line)
 // 模型抄系统提醒块时有时会把前面的 user 引导词一起带出来，用 lookbehind 防止误伤 superuser 与跨行正常句。
 const OUTBOUND_SCAFFOLD_HEAD = /(?:(?<=\S)[ \t]*(?:(?<![A-Za-z0-9_])user[ \t]*)?|(?:^|(?<=\n))[ \t]*(?<![A-Za-z0-9_])user[ \t]*)【系统提醒[^】\n]*】/g
 const OUTBOUND_ROOM_HEAD = /【你在自己家里[^】\n]*】/g
 
+/** @param {string} text @param {number} start */
 function runtimeContextEnd(text, start) {
   let end = start
   for (const line of text.slice(start).split('\n')) {
@@ -71,7 +78,7 @@ function runtimeContextEnd(text, start) {
   return Math.min(end, text.length)
 }
 
-/** 与 runtime context 同理：块头命中后一路吃到第一行不是注入内容的行。 */
+/** 与 runtime context 同理：块头命中后一路吃到第一行不是注入内容的行。 @param {string} text @param {number} start */
 function timeContextEnd(text, start) {
   let end = start
   for (const line of text.slice(start).split('\n')) {
@@ -85,6 +92,8 @@ function timeContextEnd(text, start) {
  * time-context 的块头可能出现在正文中间（模型先写一句再抄），也可能块里只剩一两行，
  * 所以除了「从块头吃到她自己的话」，任何单独命中前缀的行都要剔。
  * 这段不是提示词复读，不能走管理员私聊的复读豁免，所以调用方要单独并进出站区间。
+ * @param {unknown} text
+ * @param {{ toEndOfText?: boolean }} [opts]
  */
 export function contextInjectionRanges(text, { toEndOfText = false } = {}) {
   const raw = String(text ?? '')
@@ -106,7 +115,7 @@ export function contextInjectionRanges(text, { toEndOfText = false } = {}) {
   return ranges
 }
 
-/** 固定注入块即使很短也识别；正文里的普通「刚才聊到的」不算。 */
+/** 固定注入块即使很短也识别；正文里的普通「刚才聊到的」不算。 @param {string} text @param {{ toEndOfText?: boolean }} [opts] */
 export function memoryPromptRanges(text, { toEndOfText = false } = {}) {
   const ranges = []
   for (const m of text.matchAll(MEMORY_HEAD)) {
@@ -154,7 +163,9 @@ export function memoryPromptRanges(text, { toEndOfText = false } = {}) {
   return ranges
 }
 
+/** @param {string[]} [sources] @param {string} [userText] */
 export function promptFingerprint(sources = [], userText = '') {
+  /** @type {Set<string>} */
   const grams = new Set()
   // 用户这一轮自己说的话不算复读：同样归一化后再排除。
   const excluded = normalizeForMatch(userText).chars.join('')
@@ -178,12 +189,13 @@ export function promptFingerprint(sources = [], userText = '') {
   return grams
 }
 
-/** 合并命中的连续窗口后，调用方只删复读的部分（格式化变体也算），保留同一行里的正常话。 */
+/** 合并命中的连续窗口后，调用方只删复读的部分（格式化变体也算），保留同一行里的正常话。 @param {string} text @param {Set<string> | null | undefined} grams */
 export function promptTextRanges(text, grams) {
   const ranges = memoryPromptRanges(text)
   if (!grams?.size) return ranges
   const { chars, starts, ends } = normalizeForMatch(text)
   const raw = String(text ?? '')
+  /** @type {Array<{ start: number, end: number }>} */
   const hits = []
   for (const size of [PROMPT_MATCH_LENGTH, PROMPT_MATCH_LENGTH - 2]) {
     for (let i = 0; i + size <= chars.length; i++) {
@@ -193,12 +205,14 @@ export function promptTextRanges(text, grams) {
   // 连续窗口先合并，再把复读段落两端格式字符（空格/标点/反引号等）一起带走，避免残留「。」或反引号；
   // 但不动 ||| / ｜，气泡分隔符要保留下游拆条逻辑。
   hits.sort((a, b) => a.start - b.start || b.end - a.end)
+  /** @type {Array<{ start: number, end: number }>} */
   const merged = []
   for (const hit of hits) {
     const last = merged.at(-1)
     if (last && hit.start <= last.end) last.end = Math.max(last.end, hit.end)
     else merged.push({ ...hit })
   }
+  /** @param {string} ch */
   const isSkip = (ch) => /[\s\p{P}\p{S}]/u.test(ch) && !/[|｜<>]/.test(ch)
   for (const range of merged) {
     while (range.start > 0 && isSkip(raw[range.start - 1])) range.start--

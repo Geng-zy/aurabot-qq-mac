@@ -96,7 +96,7 @@ export function stageRestore(path) {
 
 /**
  * @param {ReturnType<typeof dataBoundary>} data
- * @param {{ rel: string, key: string }} file
+ * @param {{ rel: string, key: string | null }} file
  * @param {{ dataDir?: string }} info
  * @param {string} root
  * @param {string | null | undefined} workspaceDir
@@ -217,7 +217,7 @@ export function applyPendingRestore(now = Date.now()) {
   if (info.market?.length) targets.add(modulesRel)
 
   // 全批预检后才挪动文件，拒绝目标和留底路径中的链接及非预期文件类型。
-  /** @type {Map<string, { rel: string, key: string }>} */
+  /** @type {Map<string, { rel: string, key: string | null }>} */
   const originals = new Map()
   for (const rel of targets) {
     const current = checkPath(data, rel)

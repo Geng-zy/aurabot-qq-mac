@@ -23,8 +23,10 @@ export function seedPersonas() {
    }
 }
 
+/** @param {string} id @param {unknown} raw */
 export function parsePersona(id, raw) {
   let text = String(raw || '').replace(/^﻿/, '')
+  /** @type {{ id: string, name: string, nickname: string, tags: string[], hasName: boolean, hasNickname: boolean }} */
   const meta = { id, name: id, nickname: '', tags: [], hasName: false, hasNickname: false }
   const m = text.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n?/)
   if (m) {
@@ -40,12 +42,14 @@ export function parsePersona(id, raw) {
   return { ...meta, body: text.trim() }
 }
 
+/** @param {unknown} id */
 const safeId = (id) => String(id || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 40)
 // 常量住在 core，避免 mind ↔ persona 互依赖；这里 re-export 保持对外契约不变
 export { MAX_PERSONA_CHARS } from '../core/persona-limits.js'
 
 export function listPersonas() {
   seedPersonas()
+  /** @type {Array<{ id: string, name: string, tags: string[], chars: number }>} */
   const out = []
   let names = []
   try { names = readdirSync(dir()) } catch { return out }
@@ -60,6 +64,7 @@ export function listPersonas() {
   return out
 }
 
+/** @param {unknown} id */
 export function readPersona(id) {
   seedPersonas()
   const f = join(dir(), `${safeId(id)}.md`)
@@ -68,6 +73,7 @@ export function readPersona(id) {
   return { ...parsePersona(safeId(id), raw), raw }
 }
 
+/** @param {unknown} id @param {{ name?: unknown, tags?: string[], body?: unknown, nickname?: unknown }} data */
 export function savePersona(id, { name, tags, body, nickname }) {
   const sid = safeId(id)
   if (!sid) throw new Error('人格 id 只能用英文字母、数字、- 和 _')
@@ -82,21 +88,23 @@ export function savePersona(id, { name, tags, body, nickname }) {
   return readPersona(sid)
 }
 
+/** @param {unknown} id */
 export function deletePersona(id) {
   const f = join(dir(), `${safeId(id)}.md`)
   if (existsSync(f)) unlinkSync(f)
 }
 
-/** 当前人格正文；找不到就退回第一个，再不行给一句兜底，保证提示词变量永远有值。 */
+/** 当前人格正文；找不到就退回第一个，再不行给一句兜底，保证提示词变量永远有值。 @param {unknown} currentId */
 export function currentPersonaText(currentId) {
   const p = readPersona(currentId) || (listPersonas()[0] && readPersona(listPersonas()[0].id))
   return p ? p.body : '你是「大肥鱼」，一个住在 QQ 里、说话简短口语化的女孩子。'
 }
 
-/** Aurabot 自己的规则（输出格式、安全边界），拼在人格后面。 */
 /**
- * opts.off：没在运行的内置模块（关了或被替换了），对应的本事就不告诉她
- * opts.extra：扩展模块补充的规则（每条一行）
+ * Aurabot 自己的规则（输出格式、安全边界），拼在人格后面。
+ * @param {string} kind
+ * @param {import('../../types/aurabot-core.d.ts').ConfigObject} cfg
+ * @param {{ off?: Set<string>, extra?: string[], ownerCall?: string }} [opts]
  */
 export function rulesText(kind, cfg, { off = new Set(), extra = [], ownerCall = '' } = {}) {
   // 给她自由（默认）：她自己的事她自己决定，别人让她做只是请求
@@ -130,6 +138,7 @@ export function rulesText(kind, cfg, { off = new Set(), extra = [], ownerCall = 
     '- 有人戳你（拍一拍）时会写「[戳了戳你]」，可以撒娇、吐槽或者问对方干嘛；想戳回去就在回复里写 <poke>（别每次都戳）。',
   ]
   // 只在功能真的能用时告诉她，免得答应了做不到
+  /** @param {unknown} ownerOnly */
   const who = (ownerOnly) => (ownerOnly ? `只给${owner}` : '')
   const g = cfg.imageGen || {}
   if (!off.has('imagegen') && ((g.enabled && g.baseUrl && g.model) || cfg.local?.image)) common.push(`- 你会画画：在已开放生图的会话里用 qq_draw_image 画图，可以用 image 参考最近的图、当前引用或自己的画作。有人问画完了吗，用 aurabot_task_status 核对进度。`)

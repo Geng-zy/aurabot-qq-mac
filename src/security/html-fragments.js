@@ -48,7 +48,9 @@ const FENCE_LINE = /^[ \t]*(`{3,}|~{3,})/
  *   - 后面只剩空白：```y 是代码行不是收尾。
  * 少任何一条，后半段代码就会漏进正文清洗。
  */
+/** @param {unknown} text @returns {Array<{ start: number, end: number }>} */
 export function fenceRanges (text) {
+  /** @type {Array<{ start: number, end: number }>} */
   const ranges = []
   let open = -1
   let openMarker = ''
@@ -82,7 +84,9 @@ export function fenceRanges (text) {
  * 返回 `{ out, dropped }`，`dropped` 是相对行首的删除区间（供整条消息坐标映射用），
  * `out === ''` 且原行非空表示整行只剩标签、应当删掉。
  */
+/** @param {string} line @returns {{ out: string, dropped: Array<{ start: number, end: number }>, whole?: boolean }} */
 export function stripLineTags (line) {
+  /** @type {Array<{ name: string, close: boolean, selfClose: boolean, start: number, end: number }>} */
   const tags = []
   for (const m of line.matchAll(TAG_RE)) {
     const name = m[2].toLowerCase()
@@ -93,6 +97,7 @@ export function stripLineTags (line) {
 
   // 配对：`<br>` / `<br/>` 是合法出站标记，直接放行；`</br>` 这种落单闭标签照剥。
   const keep = new Set()
+  /** @type {typeof tags} */
   const stack = []
   for (const t of tags) {
     if (t.name === 'br') {
@@ -143,13 +148,17 @@ export function stripLineTags (line) {
  *   - `cuts`：原文坐标下的删除区间（含被整行删掉的换行），
  *     供 `cleanOutboundSegments()` 把结果映射回原消息的分段。
  */
+/** @param {unknown} text @returns {{ value: string, cuts: Array<{ start: number, end: number }> }} */
 export function stripHtmlFragments (text) {
   const raw = String(text || '')
   if (!raw) return { value: raw, cuts: [] }
   const fences = fenceRanges(raw)
+  /** @type {Array<{ start: number, end: number }>} */
   const cuts = []
+  /** @type {string[]} */
   const pieces = []
   let last = 0
+  /** @param {number} end */
   const flush = (end) => {
     if (end <= last) return
     const piece = cleanChunk(raw.slice(last, end), last, raw.length, cuts)
@@ -164,7 +173,7 @@ export function stripHtmlFragments (text) {
   return { value: pieces.join(''), cuts }
 }
 
-/** 处理围栏外的一段文本：逐行剥标签，整行删时连换行和相邻空行一起剪。 */
+/** 处理围栏外的一段文本：逐行剥标签，整行删时连换行和相邻空行一起剪。 @param {string} chunk @param {number} base @param {number} total @param {Array<{ start: number, end: number }>} cuts */
 function cleanChunk (chunk, base, total, cuts) {
   const from = cuts.length
   const lines = chunk.split('\n')

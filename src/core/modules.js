@@ -39,7 +39,9 @@ export const userDir = () => dataDir('modules')
 const libCache = new Map()
 export async function loadLib() {
   if (libCache.size) return libCache
+  /** @type {string[]} */
   const files = []
+  /** @param {string} d */
   const walk = (d) => {
     for (const e of readdirSync(d, { withFileTypes: true })) {
       const full = join(d, e.name)
@@ -54,6 +56,7 @@ export async function loadLib() {
   }
   return libCache
 }
+/** @param {string} key */
 export function lib(key) {
   const k = String(key || '').replace(/^\.?\/?(src\/)?/, '')
   const hit = libCache.get(k) || libCache.get(k + '.js')
@@ -66,7 +69,7 @@ export const libKeys = () => [...libCache.keys()].sort()
 const SKIP_DIRS = new Set(['node_modules', '.aurabot-cache', '.git'])
 const SNAP = '.aurabot-cache'
 
-/** 模块文件夹里所有文件（含子目录，不含依赖和快照）。 */
+/** 模块文件夹里所有文件（含子目录，不含依赖和快照）。 @param {string} dir @param {string} [base] @param {string[]} [out] */
 function filesOf(dir, base = dir, out = []) {
   let list = []
   try { list = readdirSync(dir, { withFileTypes: true }) } catch { return out }
@@ -78,7 +81,7 @@ function filesOf(dir, base = dir, out = []) {
   return out
 }
 
-/** 模块的「版本戳」：任何文件改了、加了、删了都会变。 */
+/** 模块的「版本戳」：任何文件改了、加了、删了都会变。 @param {string} dir */
 function stampOf(dir) {
   const h = createHash('sha256')
   for (const f of filesOf(dir).sort()) {
@@ -90,10 +93,12 @@ function stampOf(dir) {
   }
   return h.digest('hex')
 }
+/** @param {string} dir */
 const entryOf = (dir) => ENTRY.map((n) => join(dir, n)).find((p) => existsSync(p)) || ''
 
 /** 数据目录 modules/ 里有哪些模块（目录名以 _ 或 . 开头的跳过）：[{ id, dir, file }] */
 export function scanUser() {
+  /** @type {Array<{ id: string, dir: string, file: string }>} */
   const out = []
   let names = []
   try { names = readdirSync(userDir(), { withFileTypes: true }) } catch { return out }
@@ -106,53 +111,62 @@ export function scanUser() {
   return out
 }
 
-/** 检查模块定义，返回出错原因（没问题返回空串）。 */
+/** 检查模块定义，返回出错原因（没问题返回空串）。 @param {unknown} def @param {string} [id] */
 export function checkDef(def, id) {
   if (!def || typeof def !== 'object') return '入口文件要 export default 一个对象（看 API.md）'
-  if (typeof def.setup !== 'function') return '模块里没有 setup(api) 函数'
-  if (!ID_RE.test(String(def.id || ''))) return `模块 id「${def.id ?? ''}」不对：小写字母开头，只能有小写字母、数字和 -，2~40 个字`
-  if (id && def.id !== id) return `模块 id「${def.id}」要和文件夹名「${id}」一样`
-  const want = Number(def.api ?? 1)
+  const d = /** @type {Record<string, unknown>} */ (def)
+  if (typeof d.setup !== 'function') return '模块里没有 setup(api) 函数'
+  if (!ID_RE.test(String(d.id || ''))) return `模块 id「${d.id ?? ''}」不对：小写字母开头，只能有小写字母、数字和 -，2~40 个字`
+  if (id && d.id !== id) return `模块 id「${d.id}」要和文件夹名「${id}」一样`
+  const want = Number(d.api ?? 1)
   if (want > API_VERSION) return `这个模块要扩展接口 v${want}，现在的插件只有 v${API_VERSION}，先更新插件`
   if (want < MIN_API_VERSION) return `这个模块是按扩展接口 v${want} 写的，现在最低支持 v${MIN_API_VERSION}，按更新说明改一下`
   return ''
 }
 
 /**
+ * @typedef {Record<string, unknown>} ModDynRec
+ * @typedef {import('./module-state.js').ModuleDef} ModuleDef
  * @param {object} o
- * @param {object} o.ctx        DSH 给插件的 ctx
- * @param {object} o.core       核心对象（hub、onebot、local……），模块通过 api.core 拿到
- * @param {Function} o.getConfig
- * @param {Function} o.setConfig
- * @param {object} o.logger
+ * @param {ModDynRec} o.ctx        DSH 给插件的 ctx
+ * @param {ModDynRec & { channels?: { get?: (p: string) => unknown }, bridge?: { refresh?: () => void }, mindFor?: (id: string, source: string) => (ModDynRec & { offer: (a: unknown) => () => void }) | null, hub: { deliver: (chatId: string, text: string) => Promise<unknown>, sendBackground?: (chatId: string, segs: unknown[], note?: string) => Promise<unknown>, sendText: (chatId: string, text: string, replyTo?: unknown) => Promise<unknown>, sendImage: (chatId: string, src: unknown) => Promise<unknown>, sendSegments: (chatId: string, segs: unknown[], note?: string) => Promise<unknown>, sendFile: (chatId: string, file: unknown, name?: unknown) => Promise<unknown>, sendVoiceFile: (chatId: string, file: unknown, note?: string) => Promise<unknown>, runSystemTurn: (id: string, title: string, prompt: string, opts?: ModDynRec) => Promise<unknown> }, ask: (opts: ModDynRec) => Promise<unknown>, onebot: { call: (action: string, params?: unknown, opts?: unknown) => Promise<unknown> } }} o.core
+ * @param {() => ModDynRec} o.getConfig
+ * @param {(cfg: ModDynRec) => void} o.setConfig
+ * @param {import('../../types/aurabot-core.d.ts').Logger} o.logger
  * @param {string} o.version     插件版本
- * @param {object[]} o.builtins  内置模块定义（按启动顺序）
+ * @param {ModuleDef[]} o.builtins  内置模块定义（按启动顺序）
  */
 export function createModules({ ctx, core, getConfig, setConfig, logger, version, builtins }) {
   const log = logger.child('modules')
   const builtinDefs = new Map(builtins.map((d) => [d.id, d]))
   const state = createModuleState()
   const { live, routes, listeners } = state
+  /** @type {(id: string, label: string, error: Error) => void} */
   let note = () => {}
   let isLoaderDisposed = () => false
   const panel = createModulePanel({
-    state, isDisposed: (...args) => isLoaderDisposed(...args), note: (...args) => note(...args), log, getConfig,
-    builtinDefs, exportsOf: (...args) => exportsOf(...args), status: (...args) => status(...args),
+    state, isDisposed: () => isLoaderDisposed(), note: (id, label, err) => note(id, label, err), log, getConfig,
+    builtinDefs, exportsOf: (id) => exportsOf(id), status: () => status(),
     ID_RE, BUILTIN_DIR,
   })
   const { emit, claim, filter, filterSync, buildTools, contextFor, rules, commands, dshTools, builtinOff, handle, panelSource, publicHandle } = panel
 
-  const modCfg = (id) => getConfig().modules?.[id] || {}
+  /** @param {string} id */
+  const modCfg = (id) => {
+    const mods = getConfig().modules
+    const m = mods && typeof mods === 'object' ? /** @type {ModDynRec} */ (mods)[id] : null
+    return m && typeof m === 'object' ? /** @type {ModDynRec} */ (m) : {}
+  }
+  /** @param {string} id */
   const isEnabled = (id) => modCfg(id).enabled !== false
   const isUserOn = () => !getConfig().safeMode
-  // 接口挂在哪：内置模块沿用原来的根路径，社区/自己写的模块挂在自己的 /ext/<id>/ 下。
-  // 面板里的 call('/x') 要用同一份判断决定基址（见 status().routesAtRoot），两边不能各算各的。
+  /** @param {string} id */
   const routesAtRoot = (id) => builtinDefs.has(id)
 
   const apiKit = createModuleApi({
-    state, isDisposed: (...args) => isLoaderDisposed(...args), logger, getConfig, setConfig, version, API_VERSION,
+    state, isDisposed: () => isLoaderDisposed(), logger, getConfig, setConfig, version, API_VERSION,
     BUILTIN_DIR, core, ctx, lib, defineTool, routesAtRoot, emit,
-    cleanup: (...args) => cleanup(...args),
+    cleanup: (/** @type {() => unknown} */ fn) => cleanup(fn),
   })
   note = apiKit.note
   const { makeApi, exportsOf } = apiKit
@@ -161,38 +175,44 @@ export function createModules({ ctx, core, getConfig, setConfig, logger, version
     DOC, TYPES, userDir, libKeys, scanUser, routesAtRoot, modCfg,
   })
   const { capabilitiesOf, status, installDocs, create, fork, promptFor } = registry
+  /** @param {{ platforms?: unknown }} def */
   const platformAllowed = (def) => {
     const wanted = Array.isArray(def?.platforms) ? def.platforms.filter(Boolean) : []
     if (!wanted.length) return true
-    // 没有 channel 注册表时保持旧行为（测试/工具型调用），有注册表才做平台门禁。
     if (!core?.channels?.get) return true
     const cfg = getConfig()
-    return wanted.some((p) => Boolean(core.channels.get(p)) && cfg?.platforms?.[p]?.enabled !== false)
+    const platforms = cfg?.platforms && typeof cfg.platforms === 'object' ? /** @type {Record<string, ModDynRec>} */ (cfg.platforms) : {}
+    return wanted.some((p) => Boolean(core.channels?.get?.(String(p))) && platforms[String(p)]?.enabled !== false)
   }
   const loader = createModuleLoader({
     state, builtinDefs, builtins, getConfig, setConfig, version, API_VERSION, SRC,
     makeApi, exportsOf, emit, cleanup, installDocs, status, publicHandle, log, modCfg,
     isEnabled, isUserOn, scanUser, checkDef, stampOf, filesOf, SNAP, loadLib, lib, platformAllowed,
-    refreshBridge: () => core.bridge?.refresh(),
+    refreshBridge: () => core.bridge?.refresh?.(),
   })
   isLoaderDisposed = loader.isDisposed
   const { boot, sync, reload, stop, dispose } = loader
 
-  // 卸载接口保持同步；模块自己的同步 / 异步收尾失败只记日志。
+  /** 卸载接口保持同步；模块自己的同步 / 异步收尾失败只记日志。 @param {() => unknown} fn */
   function cleanup(fn) {
-    const failed = (error) => log.warn('模块清理失败：', String(error?.message || error))
+    /** @param {unknown} error */
+    const failed = (error) => log.warn('模块清理失败：', error instanceof Error ? error.message : String(error))
     try { Promise.resolve(fn()).catch(failed) } catch (error) { failed(error) }
   }
 
   return {
     boot, sync, reload, stop, dispose, status, create, fork, promptFor, panelSource,
-    use: exportsOf, has: (id) => live.has(id), running: (id) => live.get(id)?.source || null, generation: () => state.generation,
+    use: exportsOf, has: (/** @type {string} */ id) => live.has(id), running: (/** @type {string} */ id) => live.get(id)?.source || null, generation: () => state.generation,
     capabilitiesOf,
     emit, claim, filter, filterSync, buildTools,
-    // 插件核心自己听事件（不属于任何模块，不会被撤掉）
-    listen: (event, fn) => { const item = { id: '@core', fn }; listeners.set(event, [...(listeners.get(event) || []), item]); return () => listeners.set(event, (listeners.get(event) || []).filter((x) => x !== item)) }, contextFor, rules, commands, dshTools, builtinOff, handle,
-    hasRoute: (path) => routes.has(path),
-    routeAccess: (path) => routes.get(path)?.access || null,
+    listen: (/** @type {string} */ event, /** @type {(...a: unknown[]) => unknown} */ fn) => {
+      const item = { id: '@core', fn }
+      listeners.set(event, [...(listeners.get(event) || []), item])
+      return () => listeners.set(event, (listeners.get(event) || []).filter((x) => x !== item))
+    },
+    contextFor, rules, commands, dshTools, builtinOff, handle,
+    hasRoute: (/** @type {string} */ path) => routes.has(path),
+    routeAccess: (/** @type {string} */ path) => routes.get(path)?.access || null,
     dir: userDir,
   }
 }

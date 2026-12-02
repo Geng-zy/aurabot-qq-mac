@@ -6,6 +6,15 @@
 /**
  * 和 @deepseek-ai/dsh-tools 的 defineTool 产物同形：parameters / output.schema 是 JSON Schema。
  * render 可选：默认只回一行文字；工具要把图片之类的内容块放进结果时自己传（见 imagegen 的 qq_draw_image）。
+ * @param {{
+ *   name: string,
+ *   description: string,
+ *   properties?: Record<string, unknown>,
+ *   required?: string[],
+ *   execute: (args: Record<string, unknown>, exec: unknown) => Promise<unknown> | unknown,
+ *   render?: (args: unknown, value: Record<string, unknown> | null | undefined) => unknown[],
+ *   slow?: string,
+ * }} spec
  */
 export function defineTool({ name, description, properties = {}, required = [], execute, render, slow }) {
   const parameters = { type: 'object', properties, required, additionalProperties: false }
@@ -18,19 +27,23 @@ export function defineTool({ name, description, properties = {}, required = [], 
     parameters,
     output: {
       schema: { type: 'object', additionalProperties: true, properties: {} },
-      render: render || ((_args, value) => [{ type: 'text', text: value && value.ok === false ? '✗ ' + (value.message || '没成功') : (value && value.message) || '✓' }]),
+      render: render || ((/** @type {unknown} */ _args, /** @type {{ ok?: boolean, message?: string } | null | undefined} */ value) => [{ type: 'text', text: value && value.ok === false ? '✗ ' + (value.message || '没成功') : (value && value.message) || '✓' }]),
     },
+    /** @param {Record<string, unknown>} [args] @param {unknown} [exec] */
     async execute(args, exec) {
       try {
         const r = await execute(args || {}, exec)
         return JSON.parse(JSON.stringify(r ?? { ok: true }))
       } catch (error) {
-        return { ok: false, message: String(error && error.message ? error.message : error) }
+        return { ok: false, message: error instanceof Error ? error.message : String(error) }
       }
     },
   }
 }
 
+/** @param {string} description */
 export const str = (description) => ({ type: 'string', description })
+/** @param {string} description */
 export const int = (description) => ({ type: 'integer', description })
+/** @param {string} description */
 export const bool = (description) => ({ type: 'boolean', description })

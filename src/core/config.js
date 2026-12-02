@@ -11,19 +11,23 @@ export { DEFAULTS } from './config-defaults.js'
 export { normalize } from './config-normalize.js'
 
 const SECRETS = [['snowluma', 'httpToken'], ['snowluma', 'wsToken'], ['platforms', 'qq', 'httpToken'], ['platforms', 'qq', 'wsToken'], ['platforms', 'telegram', 'token'], ['imageGen', 'apiKey'], ['mind', 'embedKey'], ['song', 'neteaseCookie'], ['bridge', 'token'], ['voice', 'asrApi', 'apiKey'], ['voice', 'breeze', 'key'], ['voice', 'breeze', 'password'], ['backup', 'remote', 'token'], ['backup', 'remote', 'webdav', 'password']]
-// 扩展模块设置里的密码类字段（模块加载时登记）：['ext', 模块id, 字段]
+/** @typedef {Record<string, unknown>} DynRec */
+/** @type {Map<string, string[]>} */
 const extraSecrets = new Map()
+/** @param {string[]} path */
 export function registerSecretField(path) { extraSecrets.set(path.join('\u0000'), path) }
 const allSecrets = () => [...SECRETS, ...extraSecrets.values()]
+/** @param {DynRec} obj @param {string[]} path @param {boolean} create @returns {DynRec | null} */
 const parentOf = (obj, path, create) => {
   let cur = obj
   for (const k of path.slice(0, -1)) {
     if (!isObj(cur[k])) { if (!create) return null; cur[k] = {} }
-    cur = cur[k]
+    cur = /** @type {DynRec} */ (cur[k])
   }
   return cur
 }
-const getAt = (obj, path) => { const p = parentOf(obj, path, false); return p ? p[path.at(-1)] : undefined }
+/** @param {DynRec} obj @param {string[]} path */
+const getAt = (obj, path) => { const p = parentOf(obj, path, false); const last = path.at(-1); return p && last !== undefined ? p[last] : undefined }
 const FILE = () => dataDir('config.json')
 
 /** 在某次更新里新增、会替她公开发东西的功能。以后再加这类功能，把配置键名加到这里。 */
@@ -38,8 +42,9 @@ export function loadConfig() {
   return normalize(raw)
 }
 
+/** @param {DynRec} cfg */
 export function ownerAuthorizationRevision(cfg) {
-  const binding = cfg.ownerAuthorization
+  const binding = isObj(cfg.ownerAuthorization) ? cfg.ownerAuthorization : null
   return cfg.ownerQQ && binding?.owner === cfg.ownerQQ && typeof binding.revision === 'string'
     && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/u.test(binding.revision) ? binding.revision : ''
 }
@@ -47,12 +52,17 @@ export function ownerAuthorizationRevision(cfg) {
 /**
  * 平台页和新面板会改 platforms.qq，旧面板/老模块会改顶层字段。
  * 保存时只有“这次真的改了”的一边覆盖另一边，避免旧镜像把新编辑冲掉。
+ * @param {DynRec} next
+ * @param {DynRec} [previous]
  */
 export function reconcilePlatformAliases(next, previous = {}) {
-  const nq = next?.platforms?.qq
-  if (!nq || typeof nq !== 'object') return next
-  const pq = previous?.platforms?.qq || {}
+  const nextPlatforms = isObj(next?.platforms) ? next.platforms : null
+  const nq = nextPlatforms && isObj(nextPlatforms.qq) ? nextPlatforms.qq : null
+  if (!nq) return next
+  const prevPlatforms = isObj(previous?.platforms) ? previous.platforms : null
+  const pq = prevPlatforms && isObj(prevPlatforms.qq) ? prevPlatforms.qq : {}
   const out = { ...next }
+  /** @param {unknown} a @param {unknown} b */
   const changed = (a, b) => JSON.stringify(a) !== JSON.stringify(b)
   for (const key of ['botQQ', 'ownerQQ']) {
     const platformChanged = nq[key] !== undefined && nq[key] !== pq[key]
@@ -64,6 +74,7 @@ export function reconcilePlatformAliases(next, previous = {}) {
   return out
 }
 
+/** @param {DynRec} cfg @param {DynRec} [previous] */
 export function saveConfig(cfg, previous = loadConfig()) {
   const c = normalize(reconcilePlatformAliases(cfg, previous))
   // Only the previous authoritative configuration can carry an authorization forward.
@@ -75,11 +86,13 @@ export function saveConfig(cfg, previous = loadConfig()) {
   return c
 }
 
-/** 给面板看的版本：密码 / token 不回传原文，只告诉有没有填。 */
+/** 给面板看的版本：密码 / token 不回传原文，只告诉有没有填。 @param {DynRec} cfg */
 export function publicConfig(cfg) {
   const c = structuredClone(cfg)
   delete c.ownerAuthorization
-  for (const item of c.imageGen?.fallbacks || []) {
+  const ig = isObj(c.imageGen) ? c.imageGen : null
+  for (const item of Array.isArray(ig?.fallbacks) ? ig.fallbacks : []) {
+    if (!isObj(item)) continue
     item.apiKeySet = Boolean(item.apiKey)
     item.apiKey = ''
   }
@@ -87,92 +100,114 @@ export function publicConfig(cfg) {
   c.dryRun = Boolean(c.dryRun && !c.debug)
   for (const path of allSecrets()) {
     const p = parentOf(c, path, false)
-    if (!p) continue
     const k = path.at(-1)
+    if (!p || k === undefined) continue
     p[`${k}Set`] = Boolean(p[k])
     p[k] = ''
   }
   // 模块未启动/被关掉时，模块自己的 password 字段不会被 registerSecretField 登记；
   // 先按名字兜底脱敏，避免 /state 把明文密钥交出去。
   const secretName = /(?:password|passwd|pwd|token|apikey|api_key|secret|cookie|authorization)$/i
+  /** @param {unknown} value */
   const scrub = (value) => {
-    if (!value || typeof value !== 'object') return
+    if (!isObj(value)) return
     for (const [k, v] of Object.entries(value)) {
-      if (v && typeof v === 'object') scrub(v)
+      if (isObj(v)) scrub(v)
       else if (secretName.test(k) && typeof v === 'string' && v) {
         value[k + 'Set'] = true
         value[k] = ''
       }
     }
   }
-  if (c.ext && typeof c.ext === 'object') scrub(c.ext)
+  if (isObj(c.ext)) scrub(c.ext)
   return c
 }
 
-/** 面板保存时：没改的密码字段（空串）保留原值。 */
+/** 面板保存时：没改的密码字段（空串）保留原值。 @param {DynRec} current @param {DynRec} incoming */
 export function mergeFromPanel(current, incoming) {
-  const next = deepMerge(current, incoming || {})
+  const inc = isObj(incoming) ? incoming : {}
+  const next = deepMerge(current, inc)
   for (const path of allSecrets()) {
-    const v = getAt(incoming || {}, path)
+    const v = getAt(inc, path)
     const p = parentOf(next, path, v !== undefined)
-    if (!p) continue
     const k = path.at(-1)
+    if (!p || k === undefined) continue
     if (v === null) p[k] = '' // 明确传 null = 清空
     else if (v === undefined || v === '') p[k] = getAt(current, path) ?? ''
     delete p[`${k}Set`]
     delete p[`${k}Hint`]
   }
-  if (Array.isArray(incoming?.imageGen?.fallbacks)) {
-    const saved = new Map((current.imageGen?.fallbacks || []).map((item) => [item.id, item]))
-    next.imageGen.fallbacks = incoming.imageGen.fallbacks.filter(isObj).map((item) => {
+  const incIg = isObj(inc.imageGen) ? inc.imageGen : null
+  const curIg = isObj(current.imageGen) ? current.imageGen : null
+  const nextIg = isObj(next.imageGen) ? next.imageGen : (next.imageGen = {})
+  if (Array.isArray(incIg?.fallbacks)) {
+    const saved = new Map((Array.isArray(curIg?.fallbacks) ? curIg.fallbacks : []).filter(isObj).map((item) => [item.id, item]))
+    nextIg.fallbacks = incIg.fallbacks.filter(isObj).map((item) => {
       const old = saved.get(item.id)
-      const provider = ['openai','seedream','xai','gemini','sensenova','comfyui','custom','codex','local'].includes(item.provider) ? item.provider : 'openai'
+      const provider = ['openai', 'seedream', 'xai', 'gemini', 'sensenova', 'comfyui', 'custom', 'codex', 'local'].includes(String(item.provider)) ? item.provider : 'openai'
       const sameEndpoint = old && old.baseUrl === String(item.baseUrl || '').trim().replace(/\/+$/, '') && provider === old.provider
       return { ...item, apiKey: item.apiKey === null ? '' : item.apiKey || (sameEndpoint ? old.apiKey : '') }
     })
   }
   // 主生图密钥跟实际服务端点绑定：换 provider / 地址时不能默默继承旧 Key。
-  if (isObj(incoming?.imageGen)) {
-    const before = current?.imageGen || {}
-    const after = incoming.imageGen
+  if (incIg) {
+    const before = curIg || {}
+    const after = incIg
     const oldProvider = String(before.provider || 'openai')
     const newProvider = String(after.provider || oldProvider)
-    const endpointOf = (ig) => String(ig?.provider === 'custom' ? ig?.custom?.url : ig?.provider === 'comfyui' ? ig?.comfy?.baseUrl : ig?.baseUrl || '').trim().replace(/\/+$/, '')
+    /** @param {DynRec} ig */
+    const endpointOf = (ig) => {
+      const custom = isObj(ig?.custom) ? ig.custom : null
+      const comfy = isObj(ig?.comfy) ? ig.comfy : null
+      return String(ig?.provider === 'custom' ? custom?.url : ig?.provider === 'comfyui' ? comfy?.baseUrl : ig?.baseUrl || '').trim().replace(/\/+$/, '')
+    }
     const oldBase = endpointOf(before)
-    const newBase = endpointOf({ ...before, ...after, provider: newProvider, custom: { ...(typeof before.custom === 'object' && before.custom ? before.custom : null), ...(typeof after.custom === 'object' && after.custom ? after.custom : null) }, comfy: { ...(typeof before.comfy === 'object' && before.comfy ? before.comfy : null), ...(typeof after.comfy === 'object' && after.comfy ? after.comfy : null) } })
-    if (after.apiKey !== null && !after.apiKey && (oldProvider !== newProvider || oldBase !== newBase)) next.imageGen.apiKey = ''
+    const newBase = endpointOf({ ...before, ...after, provider: newProvider, custom: { ...(isObj(before.custom) ? before.custom : null), ...(isObj(after.custom) ? after.custom : null) }, comfy: { ...(isObj(before.comfy) ? before.comfy : null), ...(isObj(after.comfy) ? after.comfy : null) } })
+    if (after.apiKey !== null && !after.apiKey && (oldProvider !== newProvider || oldBase !== newBase)) nextIg.apiKey = ''
   }
   // ASR Key 也跟实际识别端点绑定（内置 provider 的空地址用预设地址）。
-  if (isObj(incoming?.voice?.asrApi)) {
+  const incVoice = isObj(inc.voice) ? inc.voice : null
+  const curVoice = isObj(current.voice) ? current.voice : null
+  const nextVoice = isObj(next.voice) ? next.voice : null
+  if (incVoice && isObj(incVoice.asrApi)) {
+    /** @type {Record<string, string>} */
     const preset = { siliconflow: 'https://api.siliconflow.cn/v1', openai: 'https://api.openai.com/v1' }
+    /** @param {unknown} v */
     const endpoint = (v) => {
-      const provider = String(v?.provider || '')
-      const base = String(v?.baseUrl || preset[provider] || '').trim().replace(/\/+$/, '').replace(/\/audio\/(?:speech|transcriptions)\/?$/i, '')
+      const vo = isObj(v) ? v : {}
+      const provider = String(vo.provider || '')
+      const base = String(vo.baseUrl || preset[provider] || '').trim().replace(/\/+$/, '').replace(/\/audio\/(?:speech|transcriptions)\/?$/i, '')
       return provider + '|' + base
     }
-    const before = endpoint(current?.voice?.asrApi)
-    const after = endpoint(next.voice?.asrApi)
-    if (before !== after && !String(incoming.voice.asrApi.apiKey || '').trim()) next.voice.asrApi.apiKey = ''
+    const before = endpoint(curVoice?.asrApi)
+    const after = endpoint(nextVoice?.asrApi)
+    const nextAsr = nextVoice && isObj(nextVoice.asrApi) ? nextVoice.asrApi : null
+    if (nextAsr && before !== after && !String(incVoice.asrApi.apiKey || '').trim()) nextAsr.apiKey = ''
   }
   // Breeze 登录密码跟站点 + 邮箱绑定；换账号不继承旧密码。
-  if (isObj(incoming?.voice?.breeze)) {
-    const before = current?.voice?.breeze || {}
-    const after = next.voice?.breeze || {}
+  if (incVoice && isObj(incVoice.breeze)) {
+    const before = isObj(curVoice?.breeze) ? curVoice.breeze : {}
+    const nextBz = nextVoice && isObj(nextVoice.breeze) ? nextVoice.breeze : null
+    const after = nextBz || {}
     const same = String(before.siteUrl || '').replace(/\/+$/, '') === String(after.siteUrl || '').replace(/\/+$/, '') && String(before.email || '').toLowerCase() === String(after.email || '').toLowerCase()
-    if (!same && !String(incoming.voice.breeze.password || '').trim()) next.voice.breeze.password = ''
-  }
-  // Breeze 云端 Key 跟 API 地址绑定；换站点地址不继承旧 Key。
-  if (isObj(incoming?.voice?.breeze)) {
-    const endpoint = (v) => String(v?.url || 'https://api.breeze.blue').trim().replace(/\/+$/, '')
-    if (endpoint(current?.voice?.breeze) !== endpoint(next.voice?.breeze) && !String(incoming.voice.breeze.key || '').trim()) next.voice.breeze.key = ''
+    if (nextBz && !same && !String(incVoice.breeze.password || '').trim()) nextBz.password = ''
+    /** @param {unknown} v */
+    const endpoint = (v) => String((isObj(v) ? v.url : undefined) || 'https://api.breeze.blue').trim().replace(/\/+$/, '')
+    if (nextBz && endpoint(curVoice?.breeze) !== endpoint(nextBz) && !String(incVoice.breeze.key || '').trim()) nextBz.key = ''
   }
   // 联动密钥只由插件生成，面板不能改
-  next.bridge.token = current.bridge?.token || ''
-  if (incoming?.group?.overrides) next.group.overrides = incoming.group.overrides
+  const nextBridge = isObj(next.bridge) ? next.bridge : (next.bridge = {})
+  const curBridge = isObj(current.bridge) ? current.bridge : null
+  nextBridge.token = curBridge?.token || ''
+  const incGroup = isObj(inc.group) ? inc.group : null
+  const nextGroup = isObj(next.group) ? next.group : null
+  if (nextGroup && incGroup?.overrides) nextGroup.overrides = incGroup.overrides
   // 按聊天选模型：两张表整张替换（deepMerge 会让删掉的条目又回来）
-  if (incoming?.chatModels?.privates) next.chatModels.privates = incoming.chatModels.privates
-  if (incoming?.chatModels?.groups) next.chatModels.groups = incoming.chatModels.groups
-  if (incoming?.allow) next.allow = { ...current.allow, ...incoming.allow }
-  if (incoming && Object.hasOwn(incoming, 'memberFilter')) next.memberFilter = incoming.memberFilter
+  const incCm = isObj(inc.chatModels) ? inc.chatModels : null
+  const nextCm = isObj(next.chatModels) ? next.chatModels : null
+  if (nextCm && incCm?.privates) nextCm.privates = incCm.privates
+  if (nextCm && incCm?.groups) nextCm.groups = incCm.groups
+  if (isObj(inc.allow)) next.allow = { ...(isObj(current.allow) ? current.allow : {}), ...inc.allow }
+  if (Object.hasOwn(inc, 'memberFilter')) next.memberFilter = inc.memberFilter
   return normalize(reconcilePlatformAliases(next, current))
 }

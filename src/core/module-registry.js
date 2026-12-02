@@ -4,10 +4,31 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, relative, sep } from 'node:path'
 import { rewriteImports } from './module-code.js'
 
+/**
+ * @typedef {Record<string, unknown>} DynRec
+ * @param {{
+ *   state: ReturnType<typeof import('./module-state.js').createModuleState>,
+ *   builtinDefs: Map<string, DynRec & { name?: string, version?: string }>,
+ *   getConfig: () => DynRec,
+ *   setConfig: (c: DynRec) => void,
+ *   version: string,
+ *   API_VERSION: number,
+ *   ID_RE: RegExp,
+ *   BUILTIN_DIR: string,
+ *   SRC: string,
+ *   DOC: string,
+ *   TYPES: string,
+ *   userDir: () => string,
+ *   libKeys: () => string[],
+ *   scanUser: () => Array<{ id: string, dir: string, file: string, safe?: boolean }>,
+ *   routesAtRoot: (id: string) => boolean,
+ *   modCfg: (id: string) => DynRec,
+ * }} deps
+ */
 export function createModuleRegistry({ state, builtinDefs, getConfig, setConfig, version, API_VERSION, ID_RE, BUILTIN_DIR, SRC, DOC, TYPES, userDir, libKeys, scanUser, routesAtRoot, modCfg }) {
   const { live, errors, routes } = state
 
-  /** 模块声明的能力（module.json 的 capabilities 数组）：内置模块没有 module.json 就当未声明（[]）。 */
+  /** 模块声明的能力（module.json 的 capabilities 数组）：内置模块没有 module.json 就当未声明（[]）。 @param {string} id */
   function capabilitiesOf(id) {
     const key = String(id || '')
     if (!ID_RE.test(key)) return []
@@ -24,13 +45,16 @@ export function createModuleRegistry({ state, builtinDefs, getConfig, setConfig,
     return []
   }
 
+  /** @param {DynRec & { toolNamesCache?: string[], tools: unknown[] }} rec */
   function toolNames(rec) {
     if (Array.isArray(rec.toolNamesCache)) return rec.toolNamesCache
+    /** @type {string[]} */
     const names = []
     for (const b of rec.tools) {
       try {
         const r = typeof b === 'function' ? b({ chat: { chatId: 'private:0', kind: 'private', userId: '0' }, level: 'full', sessionId: '' }) : b
-        for (const t of [].concat(r || [])) if (t?.name) names.push(t.name)
+        const items = /** @type {Array<{ name?: string } | null | undefined>} */ ([]).concat(r || [])
+        for (const t of items) if (t?.name) names.push(t.name)
       } catch {}
     }
     rec.toolNamesCache = names
@@ -44,9 +68,10 @@ export function createModuleRegistry({ state, builtinDefs, getConfig, setConfig,
       const b = builtinDefs.get(id)
       const u = users.find((x) => x.id === id)
       const rec = live.get(id)
-      const def = rec?.def || b || {}
+      const def = /** @type {DynRec} */ (rec?.def || b || {})
       const m = modCfg(id)
       const err = errors.get(id)
+      const settings = Array.isArray(def.settings) ? def.settings : []
       return {
         id,
         name: def.name || id,
@@ -69,14 +94,14 @@ export function createModuleRegistry({ state, builtinDefs, getConfig, setConfig,
         tools: rec ? toolNames(rec) : [],
         commands: rec ? rec.commands.map((c) => c.name) : [],
         routes: [...routes].filter(([, r]) => r.id === id).map(([p]) => p.replace('/aurabot/api', '')),
-        settings: rec?.source === 'user' || (!rec && u) ? (def.settings || []) : [],
+        settings: rec?.source === 'user' || (!rec && u) ? settings : [],
         defaults: def.defaults || {},
         panel: Boolean(rec && def.panel),
         routesAtRoot: routesAtRoot(id),
         tab: def.tab || '',
         platform: def.platform || '',
         platformFeature: Boolean(def.platformFeature),
-        flag: typeof def.flag === 'string' ? def.flag : (def.settings || []).some((f) => f?.key === 'enabled') ? 'enabled' : '',
+        flag: typeof def.flag === 'string' ? def.flag : settings.some((f) => f && typeof f === 'object' && 'key' in f && f.key === 'enabled') ? 'enabled' : '',
         keepPanel: Boolean(def.keepPanel),
         startedAt: rec?.startedAt || 0,
       }
@@ -95,6 +120,7 @@ export function createModuleRegistry({ state, builtinDefs, getConfig, setConfig,
     } catch {}
   }
 
+  /** @param {string} id @param {string} [name] */
   function create(id, name) {
     if (!ID_RE.test(id)) return { ok: false, message: 'id 要小写字母开头，只能有小写字母、数字和 -，比如 weather' }
     const dir = join(userDir(), id)
@@ -106,14 +132,17 @@ export function createModuleRegistry({ state, builtinDefs, getConfig, setConfig,
     return { ok: true, dir, file: join(dir, 'index.mjs'), message: `建好了：${join(dir, 'index.mjs')}` }
   }
 
+  /** @param {string} id */
   function fork(id) {
     const b = builtinDefs.get(id)
     if (!b) return { ok: false, message: '没有这个内置模块' }
     const dir = join(userDir(), id)
     if (existsSync(dir)) return { ok: false, message: `modules/${id} 已经有了，先挪走它` }
+    /** @type {Map<string, string>} */
     const own = new Map()
-    own.set(b.sourcePath || `modules/${id}/index.js`, 'index.mjs')
-    for (const f of b.files || []) own.set(f, f.split('/').pop())
+    own.set(String(b.sourcePath || `modules/${id}/index.js`), 'index.mjs')
+    const files = Array.isArray(b.files) ? /** @type {string[]} */ (b.files) : []
+    for (const f of files) own.set(f, String(f.split('/').pop() || f))
     mkdirSync(dir, { recursive: true })
     for (const [key, name] of own) {
       let code = rewriteImports(readFileSync(join(SRC, ...key.split('/')), 'utf8'), key, new Set(own.keys()))
@@ -124,11 +153,13 @@ export function createModuleRegistry({ state, builtinDefs, getConfig, setConfig,
       }
       writeFileSync(join(dir, name), `// 从 Aurabot v${version} 的内置模块「${b.name}」复制出来的，改了就替换内置的。\n// 原文件：src/${key}\n` + code, 'utf8')
     }
-    setConfig({ ...getConfig(), modules: { ...getConfig().modules, [id]: { ...modCfg(id), useBuiltin: false, forkedFrom: b.version || version } } })
+    const curModules = /** @type {DynRec} */ (getConfig().modules && typeof getConfig().modules === 'object' ? getConfig().modules : {})
+    setConfig({ ...getConfig(), modules: { ...curModules, [id]: { ...modCfg(id), useBuiltin: false, forkedFrom: b.version || version } } })
     installDocs()
     return { ok: true, dir, message: `复制好了：${dir}。改完保存，几秒内就会换成你的版本` }
   }
 
+  /** @param {string} [id] */
   function promptFor(id) {
     const dir = id ? join(userDir(), id) : userDir()
     return `帮我写/改 AuraBot（大肥鱼 QQ 插件）的外部模块。模块目录：${dir}

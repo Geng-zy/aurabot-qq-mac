@@ -9,12 +9,12 @@
 /** 心智核心没起来（比如这个 Node 没有 node:sqlite）：所有心智接口用同一句话回执。 */
 export const MIND_OFF = Object.freeze({ ok: false, message: '心智核心没起来，看日志里的原因' })
 
-/** 统一的成功回执：{ ok: true, ...extra }。 */
+/** 统一的成功回执：{ ok: true, ...extra }。 @param {Record<string, unknown>} [extra] */
 export function ok(extra = {}) {
   return { ok: true, ...extra }
 }
 
-/** 统一的失败回执：{ ok: false, message }。 */
+/** 统一的失败回执：{ ok: false, message }。 @param {unknown} message @param {Record<string, unknown>} [extra] */
 export function fail(message, extra = {}) {
   return { ok: false, message: String(message ?? ''), ...extra }
 }

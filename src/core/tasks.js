@@ -10,16 +10,24 @@ const labels = {
   interrupted: '重启前未完成', unconfirmed: '发送结果未确认',
 }
 
+/** @typedef {keyof typeof labels} TaskState */
+/** @typedef {{ id: string, kind: string, chatId: string, requesters: string[], state: TaskState, stage: string, updatedAt: number }} TaskRecord */
+/** @typedef {(ctx: { checkpoint: (stage?: string) => void, beginDelivery: () => void, isCurrent: () => boolean, signal: AbortSignal }) => Promise<{ ok?: boolean, simulated?: boolean, detail?: string } | null | undefined>} TaskRunner */
+
+/** @param {{ file?: string, log?: { warn: (...a: unknown[]) => void }, now?: () => number }} [opts] */
 export function createTasks({ file = dataDir('creative-tasks.json'), log, now = Date.now } = {}) {
   const saved = readJson(file, [])
+  /** @type {Map<string, TaskRecord>} */
   const records = new Map()
   for (const item of Array.isArray(saved) ? saved : []) {
     if (!item?.id || !item.chatId || !Object.hasOwn(labels, item.state)) continue
-    const state = item.state === 'delivering' ? 'unconfirmed' : ACTIVE.has(item.state) ? 'interrupted' : item.state
+    const state = /** @type {TaskState} */ (item.state === 'delivering' ? 'unconfirmed' : ACTIVE.has(item.state) ? 'interrupted' : item.state)
     records.set(item.id, { ...item, requesters: Array.isArray(item.requesters) ? item.requesters : [],
       state, stage: state === item.state ? item.stage : '', updatedAt: state === item.state ? item.updatedAt : now() })
   }
+  /** @type {Map<string, TaskRunner>} */
   const waiting = new Map()
+  /** @type {Map<string, AbortController>} */
   const running = new Map()
   let closed = false
 
@@ -30,6 +38,7 @@ export function createTasks({ file = dataDir('creative-tasks.json'), log, now = 
   }
   if (Array.isArray(saved) && saved.some((item) => ACTIVE.has(item?.state))) persist()
 
+  /** @param {TaskRecord} item @param {TaskState} state @param {string} [stage] */
   function update(item, state, stage = '') {
     const previous = { ...item }
     Object.assign(item, { state, stage, updatedAt: now() })
@@ -40,7 +49,7 @@ export function createTasks({ file = dataDir('creative-tasks.json'), log, now = 
     if (closed) return
     for (const [id, run] of waiting) {
       const item = records.get(id)
-      if (running.has(item.kind)) continue
+      if (!item || running.has(item.kind)) continue
       waiting.delete(id)
       const controller = new AbortController()
       running.set(item.kind, controller)
@@ -48,8 +57,10 @@ export function createTasks({ file = dataDir('creative-tasks.json'), log, now = 
     }
   }
 
+  /** @param {TaskRecord} item @param {TaskRunner} run @param {AbortSignal} signal */
   async function execute(item, run, signal) {
     const isCurrent = () => !closed && (item.state === 'running' || item.state === 'delivering')
+    /** @param {string} [stage] */
     function checkpoint(stage) {
       if (!isCurrent()) throw new Error('任务已取消')
       if (stage && item.state === 'running' && stage !== item.stage) update(item, 'running', stage)
@@ -70,19 +81,21 @@ export function createTasks({ file = dataDir('creative-tasks.json'), log, now = 
     } catch (error) {
       if (!closed) {
         try { update(item, item.state === 'cancelling' ? 'cancelled' : item.state === 'delivering' ? 'unconfirmed' : 'failed') }
-        catch (storageError) { log?.warn('保存任务状态失败：', storageError.message) }
+        catch (storageError) { log?.warn('保存任务状态失败：', storageError instanceof Error ? storageError.message : String(storageError)) }
       }
-      if (item.state !== 'cancelled') log?.warn('后台任务未完成：', error.message)
+      if (item.state !== 'cancelled') log?.warn('后台任务未完成：', error instanceof Error ? error.message : String(error))
     } finally {
       running.delete(item.kind)
       schedule()
     }
   }
 
+  /** @param {{ kind: string, chatId: string, requesters?: string[], run: TaskRunner }} opts */
   function start({ kind, chatId, requesters = [], run }) {
     if (closed || waiting.size >= 12) return { ok: false, message: '后台任务暂时排满了' }
     let id
     do { id = randomUUID().slice(0, 8) } while (records.has(id))
+    /** @type {TaskRecord} */
     const item = { id, kind, chatId: normChat(chatId), requesters: [...new Set(requesters)], state: 'queued', stage: '', updatedAt: now() }
     records.set(item.id, item)
     try { persist() } catch (error) { records.delete(item.id); throw error }
@@ -91,10 +104,13 @@ export function createTasks({ file = dataDir('creative-tasks.json'), log, now = 
     return { ok: true, taskId: item.id, message: `${kind}已安排（编号 ${item.id}），完成后会发到当前会话。` }
   }
 
+  /** @param {TaskRecord} item */
   const describe = (item) => `${item.id} ${item.kind} · ${labels[item.state]}${item.stage ? ' · ' + item.stage : ''}`
+  /** @param {{ chat?: { kind?: string, chatId?: string } }} ctx @param {() => string[]} requesters */
   function tools({ chat }, requesters) {
     if (!chat || chat.kind === 'system') return []
     const chatId = normChat(chat.chatId)
+    /** @param {unknown} id */
     const find = (id) => {
       const item = records.get(String(id || '').trim())
       return item?.chatId === chatId ? item : null
@@ -104,7 +120,7 @@ export function createTasks({ file = dataDir('creative-tasks.json'), log, now = 
         name: 'aurabot_task_status', description: '查看当前聊天的后台生图、翻唱任务进度。可填任务编号。',
         properties: { id: str('可选任务编号') }, required: [],
         execute: async ({ id }) => {
-          const items = id ? [find(id)].filter(Boolean) : [...records.values()].filter((item) => item.chatId === chatId).sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 5)
+          const items = (id ? [find(id)].filter((x) => x !== null) : [...records.values()].filter((item) => item.chatId === chatId).sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 5))
           return { ok: true, message: items.map(describe).join('\n') || '这里没有找到该任务' }
         },
       }),

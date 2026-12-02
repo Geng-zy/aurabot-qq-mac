@@ -1,5 +1,6 @@
 // WAV 小工具：把任意 PCM16 WAV 转成 DSH 语音识别要的 16kHz 单声道 PCM16 WAV。纯函数。
 
+/** @param {Buffer} buf */
 export function parseWav(buf) {
   if (buf.length < 12 || buf.toString('ascii', 0, 4) !== 'RIFF' || buf.toString('ascii', 8, 12) !== 'WAVE') throw new Error('不是 WAV')
   let off = 12
@@ -18,6 +19,7 @@ export function parseWav(buf) {
   return { ...fmt, data }
 }
 
+/** @param {ArrayLike<number>} samples @param {number} rate */
 export function buildWav(samples, rate) {
   const out = Buffer.alloc(44 + samples.length * 2)
   out.write('RIFF', 0, 'ascii')
@@ -37,7 +39,7 @@ export function buildWav(samples, rate) {
   return out
 }
 
-/** 混成单声道并线性重采样到 target Hz。 */
+/** 混成单声道并线性重采样到 target Hz。 @param {Buffer} buf @param {number} [target] */
 export function toMono16k(buf, target = 16000) {
   const { channels, rate, data } = parseWav(buf)
   const frames = Math.floor(data.length / (2 * channels))

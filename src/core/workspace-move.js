@@ -5,6 +5,7 @@ import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync, realpathSync, re
 import { homedir } from 'node:os'
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path'
 
+/** @param {string} dir @returns {{ files: number, bytes: number }} */
 function tally(dir) {
   let files = 0
   let bytes = 0
@@ -22,7 +23,9 @@ function tally(dir) {
   return { files, bytes }
 }
 
+/** @param {string} p */
 const isLink = (p) => { try { return lstatSync(p).isSymbolicLink() } catch { return false } }
+/** @param {string} dir @returns {string} */
 function containsLink(dir) {
   for (const e of readdirSync(dir, { withFileTypes: true })) {
     const p = join(dir, e.name)
@@ -31,28 +34,31 @@ function containsLink(dir) {
   }
   return ''
 }
+/** @param {string} parent @param {string} child */
 const inside = (parent, child) => { const r = relative(parent, child); return r === '' || (r !== '..' && !r.startsWith('../') && !isAbsolute(r)) }
 
 // realpath 只能解析存在的路径。先解析最近的父目录，再接上尚未创建的路径。
+/** @param {string} path @returns {string} */
 function realTarget(path) {
   try { return realpathSync(path) } catch (error) {
     const parent = dirname(path)
-    if (error.code !== 'ENOENT' || parent === path) throw error
+    const code = error && typeof error === 'object' && 'code' in error ? error.code : undefined
+    if (code !== 'ENOENT' || parent === path) throw error
     return join(realTarget(parent), relative(parent, path))
   }
 }
 
-/** 现在文件实际在哪（搬过就是新位置）。 */
+/** 现在文件实际在哪（搬过就是新位置）。 @param {string} dir */
 export function realWorkspace(dir) {
   try { return realpathSync(dir) } catch { return dir }
 }
 
-/** 把工作区搬到 to，原路径 from 留联接。失败时一切恢复原样。 */
+/** 把工作区搬到 to，原路径 from 留联接。失败时一切恢复原样。 @param {string} from @param {unknown} to */
 export function moveWorkspace(from, to) {
   if (!String(to || '').trim() || !isAbsolute(String(to).trim())) return { ok: false, message: `要填完整路径，比如 ${join(homedir(), 'Aurabot', 'qq-chats')}` }
   let target
   try { target = realTarget(resolve(String(to).trim())) }
-  catch (error) { return { ok: false, message: '无法读取新位置：' + error.message } }
+  catch (error) { return { ok: false, message: '无法读取新位置：' + (error instanceof Error ? error.message : String(error)) } }
   mkdirSync(from, { recursive: true })
   const real = realpathSync(from)
   if (inside(real, target) || inside(target, real)) return { ok: false, message: '新位置不能和现在的位置重叠' }
@@ -71,20 +77,20 @@ export function moveWorkspace(from, to) {
     if (a.files !== b.files || a.bytes !== b.bytes) throw new Error(`复制不完整（${b.files}/${a.files} 个文件）`)
   } catch (error) {
     undoCopy()
-    return { ok: false, message: '复制失败，什么都没动：' + error.message }
+    return { ok: false, message: '复制失败，什么都没动：' + (error instanceof Error ? error.message : String(error)) }
   }
   try {
     renameSync(from, hold)
   } catch (error) {
     undoCopy()
-    return { ok: false, message: '有文件正在被使用，等她忙完再搬：' + error.message }
+    return { ok: false, message: '有文件正在被使用，等她忙完再搬：' + (error instanceof Error ? error.message : String(error)) }
   }
   try {
     symlinkSync(target, from, 'dir')
   } catch (error) {
     renameSync(hold, from)
     undoCopy()
-    return { ok: false, message: '建不了联接，什么都没动：' + error.message }
+    return { ok: false, message: '建不了联接，什么都没动：' + (error instanceof Error ? error.message : String(error)) }
   }
   let leftover = ''
   try {

@@ -7,7 +7,15 @@ import { mimeOf } from './image-info.js'
 import { parseWav, toMono16k } from './wav.js'
 import { stickerFileIn } from './sticker-path.js'
 
+/**
+ * @param {{
+ *   root: string,
+ *   use: (id: string) => { library?: () => { items: Array<{ md5: string, file?: string } & Record<string, unknown>> } } | null | undefined,
+ *   config: () => { local?: { ffmpegPath?: string } },
+ * }} deps
+ */
 export function createMediaAccess({ root, use, config }) {
+  /** @param {string} path */
   function picture(path) {
     if (!existsSync(path)) return null
     const bytes = readFileSync(path), type = mimeOf(bytes)
@@ -17,6 +25,7 @@ export function createMediaAccess({ root, use, config }) {
     mimeOf, parseWav, toMono16k,
     ffmpegPath: () => findFfmpeg(config().local?.ffmpegPath || ''),
     avatar: () => picture(existsSync(dataDir('avatar.img')) ? dataDir('avatar.img') : join(root, 'assets', 'dafeiyu.jpg')),
+    /** @param {string} md5 */
     sticker(md5) {
       const item = use('stickers')?.library?.().items.find((i) => i.md5 === md5)
       return item ? picture(stickerFileIn(dataDir('stickers'), item)) : null

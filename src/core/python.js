@@ -18,11 +18,12 @@ export const sharedRoot = () => process.env.AURABOT_PYTHON_ROOT || join(homedir(
 export const sharedPythonDir = () => join(sharedRoot(), 'python')
 export const sharedUvDir = () => join(sharedRoot(), 'bin')
 
-/** 跑一个命令（给本文件里装 uv 用）。 */
+/** 跑一个命令（给本文件里装 uv 用）。 @param {string} cmd @param {string[]} args @param {{ env?: Record<string, string | undefined>, log?: { debug?: (...a: unknown[]) => void }, timeoutMs?: number }} [opts] @returns {Promise<string>} */
 function run(cmd, args, { env, log, timeoutMs = 30 * 60_000 } = {}) {
   return new Promise((resolve, reject) => {
     const child = spawn(cmd, args, { env: { ...process.env, ...env } })
     let tail = ''
+    /** @param {unknown} buf */
     const feed = (buf) => { tail = (tail + String(buf)).slice(-4000) }
     child.stdout.on('data', feed)
     child.stderr.on('data', feed)
@@ -41,7 +42,7 @@ function run(cmd, args, { env, log, timeoutMs = 30 * 60_000 } = {}) {
 
 /**
  * 每个功能跑 uv 时都带上的环境变量：Python 装在共用目录、连快捷方式也不往 ~/.local/bin 放、只用 uv 自己装的 Python。
- * @param {{ cache: string, cn?: boolean, downloads?: 'automatic'|'manual'|'never' }} o  cache：这次的下载缓存放哪（各功能自己的目录里）
+ * @param {{ cache?: string, cn?: boolean, downloads?: 'automatic'|'manual'|'never' }} [o]
  */
 export function uvBaseEnv({ cache, cn = false, downloads } = {}) {
   return {
@@ -56,7 +57,7 @@ export function uvBaseEnv({ cache, cn = false, downloads } = {}) {
   }
 }
 
-/** 共用的 uv：没有就下载固定版本放进共用目录（带校验）。 */
+/** 共用的 uv：没有就下载固定版本放进共用目录（带校验）。 @param {{ note?: (s: string) => void, log?: { debug?: (...a: unknown[]) => void }, download?: (url: string, dest: string) => Promise<void> }} [o] */
 export function sharedUv(o = {}) {
   return ensurePinnedUv(sharedUvDir(), o)
 }
@@ -65,10 +66,11 @@ export function sharedUv(o = {}) {
 export const CN_PYPI = 'https://mirrors.aliyun.com/pypi/simple'
 export const CN_PYTHON = 'https://registry.npmmirror.com/-/binary/python-build-standalone'
 
-/** 自动模式下判断要不要用国内镜像：官方源 4 秒内连不上或者很慢就用。 */
+/** 自动模式下判断要不要用国内镜像：官方源 4 秒内连不上或者很慢就用。 @param {string} mode @param {typeof fetch} [fetchImpl] */
 export async function shouldUseCnMirror(mode, fetchImpl = fetch) {
   if (mode === 'cn' || mode === 'tuna') return true
   if (mode === 'off') return false
+  /** @param {string} url */
   const probe = async (url) => {
     const t = Date.now()
     try {
@@ -84,11 +86,12 @@ export async function shouldUseCnMirror(mode, fetchImpl = fetch) {
 
 // uv 的下载源：PyPI 上的 uv 0.13.7 安装包（wheel 就是 zip，里面带 uv 程序），先走国内镜像。
 // Apple 芯片 / Intel 各一份，校验值取自 PyPI 官方。
+/** @type {Record<string, [string, string]>} */
 const UV_WHEELS = {
   arm64: ['packages/40/a5/8756c38ace102fa13fd4e653e8bc40e1f65924f1c0a0d23350339dac97e5/uv-0.13.7-py3-none-macosx_11_0_arm64.whl', 'f91a229093163eefca89ea1b220a221d64c3beade05d03519a6584d1797a5a5f'],
   x64: ['packages/3d/5b/e0379e7b172659420b1ec99a8e8229830aa85ea59684847c80b1c959a056/uv-0.13.7-py3-none-macosx_10_12_x86_64.whl', 'fd04bf01ba5f2829f4f94ca8f0c24a743f21e73d75045613ed6fc2fd66fc7bda'],
 }
-/** 这台 Mac 能用的 uv 下载源（按顺序试）；没有对应的安装包时返回空数组。 */
+/** 这台 Mac 能用的 uv 下载源（按顺序试）；没有对应的安装包时返回空数组。 @param {string} [arch] */
 export function uvSources(arch = process.arch) {
   const hit = UV_WHEELS[arch]
   if (!hit) return []
@@ -97,7 +100,7 @@ export function uvSources(arch = process.arch) {
 }
 export const UV_SOURCES = uvSources()
 
-/** 电脑上已经装好的 uv：PATH、Homebrew、官方安装脚本的位置（从程序坞打开的 DSH，PATH 里通常没有 Homebrew）。找不到返回 ''。 */
+/** 电脑上已经装好的 uv：PATH、Homebrew、官方安装脚本的位置（从程序坞打开的 DSH，PATH 里通常没有 Homebrew）。找不到返回 ''。 @param {{ log?: { debug?: (...a: unknown[]) => void } }} [opts] */
 export async function findSystemUv({ log } = {}) {
   const cands = ['uv', '/opt/homebrew/bin/uv', '/usr/local/bin/uv', join(homedir(), '.local', 'bin', 'uv'), join(homedir(), '.cargo', 'bin', 'uv')]
   for (const c of cands) {
@@ -117,6 +120,7 @@ export async function findSystemUv({ log } = {}) {
  * @param {string} binDir 放 uv 的文件夹（一般是 sharedUvDir()）
  * @param {object} [o]
  * @param {(s: string) => void} [o.note] 进度说明
+ * @param {{ debug?: (...a: unknown[]) => void }} [o.log] 日志
  * @param {(url: string, dest: string) => Promise<void>} [o.download] 下载一个文件（默认用系统自带的 curl）
  */
 export async function ensurePinnedUv(binDir, { note = () => {}, log, download } = {}) {
@@ -126,11 +130,12 @@ export async function ensurePinnedUv(binDir, { note = () => {}, log, download } 
   const work = join(dirname(binDir), 'downloads-uv')
   const zip = join(work, 'uv.zip')
   const tmp = join(work, 'uv')
-  const get = download || (async (url, dest) => {
+  const get = download || (async (/** @type {string} */ url, /** @type {string} */ dest) => {
     mkdirSync(dirname(dest), { recursive: true })
     rmSync(dest, { force: true })
     await run('curl', ['-fL', '--retry', '3', '--max-time', '300', '-o', dest, url], { log, timeoutMs: 360_000 })
   })
+  /** @type {unknown} */
   let lastError = null
   const sources = uvSources()
   if (sources.length) note('  下载 uv（固定版本）')
@@ -150,7 +155,8 @@ export async function ensurePinnedUv(binDir, { note = () => {}, log, download } 
         return local
       } catch (error) {
         lastError = error
-        note(`  从 ${new URL(src.url).host} 下 uv 没成功（${error.message.slice(0, 80)}），换一个源`)
+        const msg = error instanceof Error ? error.message : String(error)
+        note(`  从 ${new URL(src.url).host} 下 uv 没成功（${msg.slice(0, 80)}），换一个源`)
       }
     }
   } finally {
@@ -159,11 +165,13 @@ export async function ensurePinnedUv(binDir, { note = () => {}, log, download } 
   const sys = await findSystemUv({ log })
   if (sys) { note(`  改用电脑上已经装好的 uv：${sys}`); return sys }
   if (!sources.length) throw new Error(`没有适合这台电脑（${process.platform}-${process.arch}）的 uv 安装包，请先自己装好 uv（https://docs.astral.sh/uv/）`)
-  throw new Error('uv 下载失败：' + (lastError?.message || ''))
+  throw new Error('uv 下载失败：' + (lastError instanceof Error ? lastError.message : String(lastError || '')))
 }
 /**
  * 把 zip 解到目录里（不靠外部工具）。拒绝跳出目标目录的路径；
  * bin/ 里的文件和没有扩展名的程序（uv、ffmpeg 等）加上可执行权限。
+ * @param {Buffer} buf
+ * @param {string} dir
  */
 export function extractZip(buf, dir) {
   const root = resolvePath(dir)
@@ -179,11 +187,12 @@ export function extractZip(buf, dir) {
   }
 }
 
-/** 在目录里（含子目录）找一个文件名。 */
+/** 在目录里（含子目录）找一个文件名。 @param {string} dir @param {string} name */
 export function findFile(dir, name) {
   const stack = [dir]
   while (stack.length) {
     const d = stack.pop()
+    if (!d) continue
     let names
     try { names = readdirSync(d, { withFileTypes: true }) } catch { continue }
     for (const e of names) {
