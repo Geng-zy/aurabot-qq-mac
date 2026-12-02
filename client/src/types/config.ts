@@ -166,6 +166,42 @@ export interface ImageGenConfig {
   apiKeySet?: boolean
 }
 
+export interface VideoMinimaxConfig {
+  baseUrl: string
+  apiKey: string
+  apiKeySet?: boolean
+  model: string
+  duration: number
+  resolution: string
+}
+
+export interface VideoCustomConfig {
+  createUrl: string
+  createMethod: string
+  createHeaders: string
+  createBody: string
+  apiKey: string
+  apiKeySet?: boolean
+  taskIdPath: string
+  pollUrl: string
+  pollHeaders: string
+  statusPath: string
+  successValues: string
+  failValues: string
+  videoUrlPath: string
+  pollIntervalMs: number
+  maxPollMs: number
+}
+
+export interface VideoConfig {
+  provider: 'local' | 'minimax' | 'custom' | string
+  confirmBeforeGenerate: boolean
+  expandPrompt: boolean
+  selfCheck: boolean
+  minimax: VideoMinimaxConfig
+  custom: VideoCustomConfig
+}
+
 export interface VoiceConfig {
   enabled: boolean
   engine: string
@@ -372,6 +408,7 @@ export interface AurabotConfig {
     ffmpegPath: string
     hashes: Record<string, string>
   }
+  video?: VideoConfig
   qzoneSocial: {
     enabled: boolean
     replyOwn: boolean

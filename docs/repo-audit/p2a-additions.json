@@ -1,0 +1,58 @@
+[
+  {
+    "path": "src/modules/video-understand/frames.js",
+    "area": "module",
+    "owner": "module-video-understand",
+    "verdict": "keep",
+    "evidence": "Phase 2-A 任务 1 新增：视频字幕解析（SRT/VTT/ASS）、音轨 16kHz WAV 提取与 FFmpeg 关键帧抽样模块（上限 12 帧、带超时），受 test/video-understand.test.js 覆盖。"
+  },
+  {
+    "path": "src/modules/video-understand/pipeline.js",
+    "area": "module",
+    "owner": "module-video-understand",
+    "verdict": "keep",
+    "evidence": "Phase 2-A 任务 1 新增：三级渐进视频理解深模块（字幕直读 → 音轨 ASR → FFmpeg 抽帧 VLM），含内容哈希磁盘缓存与成本/体积/时长护栏，受 test/video-understand.test.js 覆盖。"
+  },
+  {
+    "path": "src/modules/video-understand/index.js",
+    "area": "module",
+    "owner": "module-video-understand",
+    "verdict": "keep",
+    "evidence": "Phase 2-A 任务 1 新增：builtin video-understand 模块入口，通过 api.use('video-understand') 暴露 understand / extractFrames / clearCache / stats 及面板状态/清缓存路由。"
+  },
+  {
+    "path": "src/modules/video/confirm.js",
+    "area": "module",
+    "owner": "module-video",
+    "verdict": "keep",
+    "evidence": "Phase 2-A 任务 1 新增：生视频生成前用户显式确认门控（绑定会话与发起者、一次性消费、5 分钟 TTL 自动失效），防误触发计费，受 test/video-multi.test.js 覆盖。"
+  },
+  {
+    "path": "src/modules/video/providers.js",
+    "area": "module",
+    "owner": "module-video",
+    "verdict": "keep",
+    "evidence": "Phase 2-A 任务 1 新增：MiniMax Hailuo（v1/video_generation 异步流程）与通用自定义异步 HTTP（create → poll → download）视频后端及提示词扩写，强制公网 URL SSRF 校验与指数退避轮询，受 test/video-multi.test.js 覆盖。"
+  },
+  {
+    "path": "client/src/pages/Video.tsx",
+    "area": "client",
+    "owner": "client-pages",
+    "verdict": "keep",
+    "evidence": "Phase 2-A 任务 1 新增：生视频多后端配置（local / MiniMax / 自定义 HTTP）、生成前确认队列、提示词扩写、4 帧自检与视频理解缓存管理桌面页面。"
+  },
+  {
+    "path": "test/video-understand.test.js",
+    "area": "test",
+    "owner": "test-video",
+    "verdict": "keep",
+    "evidence": "Phase 2-A 任务 1 新增：video-understand 三级渐进管线、内容哈希缓存、护栏上限与 VLM 降级行为单元测试。"
+  },
+  {
+    "path": "test/video-multi.test.js",
+    "area": "test",
+    "owner": "test-video",
+    "verdict": "keep",
+    "evidence": "Phase 2-A 任务 1 新增：MiniMax/自定义 HTTP 异步轮询、SSRF 拦截、确认门控、提示词扩写、4 帧自检及密钥脱敏行为测试。"
+  }
+]

@@ -405,6 +405,40 @@ export interface ImageLastError {
   message?: string
 }
 
+export interface VideoPendingItem {
+  id: string
+  chatId: string
+  prompt: string
+  seconds?: number
+  provider: string
+  createdAt: number
+  expiresAt: number
+}
+
+export interface VideoStatusResponse {
+  provider?: string
+  active?: boolean
+  running?: boolean
+  understandReady?: boolean
+  pending?: VideoPendingItem[]
+  lastJob?: {
+    provider: string
+    prompt: string
+    file?: string
+    ok?: boolean
+    error?: string
+    at: number
+    selfCheck?: { ok: boolean; source?: string; summary?: string; error?: string } | null
+  } | null
+}
+
+export interface VideoUnderstandStatusResponse {
+  ffmpegReady?: boolean
+  entries?: number
+  maxEntries?: number
+  cacheBytes?: number
+}
+
 export interface ImageStatusResponse {
   lastError?: ImageLastError | null
 }

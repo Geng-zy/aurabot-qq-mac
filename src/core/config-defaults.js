@@ -180,6 +180,36 @@ export const DEFAULTS = {
   },
   // 本地接口：数据目录 local/ 里的脚本接管这几项（文件要在、开关要开）
   local: { tts: false, image: false, song: false, asr: false, video: false, videoTimeoutMin: 20, ffmpegPath: '', hashes: {} },
+  // 多后端生视频（local / minimax / custom）+ 生成前确认门控 + 4 帧自检
+  video: {
+    provider: 'local',
+    confirmBeforeGenerate: true,
+    expandPrompt: false,
+    selfCheck: true,
+    minimax: {
+      baseUrl: 'https://api.minimax.io',
+      apiKey: '',
+      model: 'MiniMax-Hailuo-2.3',
+      duration: 6,
+      resolution: '1080P',
+    },
+    custom: {
+      createUrl: '',
+      createMethod: 'POST',
+      createHeaders: '',
+      createBody: '{"prompt":{prompt},"seconds":{seconds}}',
+      apiKey: '',
+      taskIdPath: 'task_id',
+      pollUrl: '',
+      pollHeaders: '',
+      statusPath: 'status',
+      successValues: 'Success,success,completed,succeeded,done',
+      failValues: 'Fail,fail,failed,error,cancelled',
+      videoUrlPath: 'video_url',
+      pollIntervalMs: 3000,
+      maxPollMs: 600000,
+    },
+  },
   qzoneSocial: {
     enabled: true,
     replyOwn: true, // 回复自己说说下别人的新评论

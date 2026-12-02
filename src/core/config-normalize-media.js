@@ -15,6 +15,7 @@ import { DIARY_AUDIENCES } from './qzone-audience.js'
  *     voice: { http: Record<string, unknown>, breeze: Record<string, unknown>, asrApi: Record<string, unknown> },
  *     diary: { rich: Record<string, unknown>, archive: Record<string, unknown> },
  *     imageGen: { codex: Record<string, string>, custom: Record<string, unknown> },
+ *     video: { minimax: Record<string, unknown>, custom: Record<string, unknown> },
  *   },
  * }} MediaPrimitives
  */
@@ -230,6 +231,36 @@ export function normalizeMediaConfig(c, raw, p) {
   local.hashes = Object.fromEntries(Object.entries(isObj(local.hashes) ? local.hashes : {}).filter(([k, val]) => ['tts', 'image', 'song', 'asr', 'video'].includes(k) && typeof val === 'string' && /^[a-f0-9]{64}$/.test(val)))
 
   normalizeImageGenConfig(/** @type {Record<string, unknown>} */ (c.imageGen), p)
+
+  if (!isObj(c.video)) c.video = { provider: 'local', confirmBeforeGenerate: true, expandPrompt: false, selfCheck: true, minimax: structuredClone(defaults.video.minimax), custom: structuredClone(defaults.video.custom) }
+  const vd = /** @type {Record<string, unknown>} */ (c.video)
+  vd.provider = ['local', 'minimax', 'custom'].includes(String(vd.provider)) ? String(vd.provider) : 'local'
+  vd.confirmBeforeGenerate = bool(vd.confirmBeforeGenerate, true)
+  vd.expandPrompt = bool(vd.expandPrompt, false)
+  vd.selfCheck = bool(vd.selfCheck, true)
+  if (!isObj(vd.minimax)) vd.minimax = structuredClone(defaults.video.minimax)
+  const vmm = /** @type {Record<string, unknown>} */ (vd.minimax)
+  vmm.baseUrl = String(vmm.baseUrl || defaults.video.minimax.baseUrl).trim().replace(/\/+$/, '').slice(0, 400)
+  vmm.apiKey = String(vmm.apiKey || '').trim().slice(0, 400)
+  vmm.model = String(vmm.model || defaults.video.minimax.model).trim().slice(0, 120)
+  vmm.duration = Number(vmm.duration) === 10 ? 10 : 6
+  vmm.resolution = vmm.resolution === '768P' ? '768P' : '1080P'
+  if (!isObj(vd.custom)) vd.custom = structuredClone(defaults.video.custom)
+  const vcu = /** @type {Record<string, unknown>} */ (vd.custom)
+  vcu.createUrl = String(vcu.createUrl || '').trim().slice(0, 1000)
+  vcu.createMethod = String(vcu.createMethod || 'POST').toUpperCase() === 'GET' ? 'GET' : 'POST'
+  vcu.createHeaders = headerLines(vcu.createHeaders)
+  vcu.createBody = bodyText(vcu.createBody || defaults.video.custom.createBody)
+  vcu.apiKey = String(vcu.apiKey || '').trim().slice(0, 400)
+  vcu.taskIdPath = String(vcu.taskIdPath || 'task_id').trim().slice(0, 120)
+  vcu.pollUrl = String(vcu.pollUrl || '').trim().slice(0, 1000)
+  vcu.pollHeaders = headerLines(vcu.pollHeaders)
+  vcu.statusPath = String(vcu.statusPath || 'status').trim().slice(0, 120)
+  vcu.successValues = String(vcu.successValues || defaults.video.custom.successValues).trim().slice(0, 200)
+  vcu.failValues = String(vcu.failValues || defaults.video.custom.failValues).trim().slice(0, 200)
+  vcu.videoUrlPath = String(vcu.videoUrlPath || 'video_url').trim().slice(0, 120)
+  vcu.pollIntervalMs = num(vcu.pollIntervalMs, 3000, 500, 30000)
+  vcu.maxPollMs = num(vcu.maxPollMs, 600000, 10000, 1800000)
 
   const song = /** @type {Record<string, unknown>} */ (c.song)
   song.enabled = bool(song.enabled, false)

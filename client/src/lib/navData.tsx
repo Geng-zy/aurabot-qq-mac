@@ -49,7 +49,7 @@ export const NAV_GROUPS: NavGroup[] = [
     { id: 'stickers', label: '表情包', modules: ['stickers'], search: '小黄脸 GIF 商城表情 贴表情' },
     { id: 'imagegen', label: '生图', modules: ['imagegen'], search: '画图 图片 Codex 图库 自拍' },
     { id: 'song', label: '翻唱', modules: ['song'], search: '唱歌 RVC 点歌' },
-    { id: 'video', label: '生视频', modules: ['video'], search: 'ComfyUI 本地脚本 视频生成' },
+    { id: 'video', label: '生视频', modules: ['video'], search: 'MiniMax 海螺 HTTP ComfyUI 本地脚本 视频生成 视频理解 自检' },
   ] },
   { id: 'system', label: '系统', icon: 'settings', pages: [
     { id: 'logs', label: '日志', search: '诊断 报错' },
@@ -102,6 +102,7 @@ export const FIND_SECTIONS: Record<string, Array<[string, string, string]>> = {
   voice: [['voice-rvc', '语音条变声', 'RVC 说话音色 翻唱音色 语音克隆']],
   imagegen: [['image-fallbacks', '备用生图服务', '降级 后备'], ['image-appearance', '她的形象', '自拍 参考图 形象描述'], ['image-library', '她的画作', '图库 历史图片']],
   song: [['song-effects', '翻唱效果', '混音 伴唱 人声 特征检索'], ['song-netease', '网易云音乐', 'Cookie MUSIC_U 登录 版权']],
+  video: [['video-backend', '生视频后端', 'MiniMax 海螺 自定义 HTTP 本地脚本 确认 扩写 自检'], ['video-understand', '视频理解管线', '字幕 ASR VLM 抽帧 缓存']],
   security: [['security-remote', '远端管理', '反代 可信代理 主机名 外部访问'], ['security-download', 'SSRF 防护', '内网 下载 安全策略']],
   backup: [['backup-cloud', '云备份', 'WebDAV Gitee 自动 定时'], ['backup-restore', '从备份恢复', '导入 换电脑 还原']],
   modules: [['modules-simulate', '模拟测试', '扩展模块 接线 工具调试'], ['modules-create', '新建一个模块', '自定义 模板 插件']],

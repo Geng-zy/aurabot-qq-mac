@@ -25,6 +25,7 @@ import { Connect, Platforms } from '../pages/Platforms'
 import { Security } from '../pages/Security'
 import { Song } from '../pages/Song'
 import { Stickers } from '../pages/Stickers'
+import { Video } from '../pages/Video'
 import { Voice } from '../pages/Voice'
 
 export const TAB_CONTENT: Record<string, React.ComponentType<TabPageProps>> = {
@@ -47,7 +48,7 @@ export const TAB_CONTENT: Record<string, React.ComponentType<TabPageProps>> = {
   stickers: Stickers,
   imagegen: ImageGen,
   song: Song,
-  video: LocalApi,
+  video: Video,
   logs: Logs,
   backup: Backup,
   security: Security,
@@ -81,7 +82,7 @@ export const TAB_KEYS: Record<string, string[]> = {
   mood: ['mind', 'memory'],
   song: ['song'],
   local: ['local'],
-  video: ['local'],
+  video: ['video', 'local'],
   browser: ['browser'],
   security: ['security'],
   modules: ['modules', 'safeMode'],

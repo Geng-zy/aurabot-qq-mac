@@ -400,7 +400,7 @@ window.__ModuleLoader__.load({
         { id: "stickers", label: "表情包", modules: ["stickers"], search: "小黄脸 GIF 商城表情 贴表情" },
         { id: "imagegen", label: "生图", modules: ["imagegen"], search: "画图 图片 Codex 图库 自拍" },
         { id: "song", label: "翻唱", modules: ["song"], search: "唱歌 RVC 点歌" },
-        { id: "video", label: "生视频", modules: ["video"], search: "ComfyUI 本地脚本 视频生成" }
+        { id: "video", label: "生视频", modules: ["video"], search: "MiniMax 海螺 HTTP ComfyUI 本地脚本 视频生成 视频理解 自检" }
       ] },
       { id: "system", label: "系统", icon: "settings", pages: [
         { id: "logs", label: "日志", search: "诊断 报错" },
@@ -451,6 +451,7 @@ window.__ModuleLoader__.load({
       voice: [["voice-rvc", "语音条变声", "RVC 说话音色 翻唱音色 语音克隆"]],
       imagegen: [["image-fallbacks", "备用生图服务", "降级 后备"], ["image-appearance", "她的形象", "自拍 参考图 形象描述"], ["image-library", "她的画作", "图库 历史图片"]],
       song: [["song-effects", "翻唱效果", "混音 伴唱 人声 特征检索"], ["song-netease", "网易云音乐", "Cookie MUSIC_U 登录 版权"]],
+      video: [["video-backend", "生视频后端", "MiniMax 海螺 自定义 HTTP 本地脚本 确认 扩写 自检"], ["video-understand", "视频理解管线", "字幕 ASR VLM 抽帧 缓存"]],
       security: [["security-remote", "远端管理", "反代 可信代理 主机名 外部访问"], ["security-download", "SSRF 防护", "内网 下载 安全策略"]],
       backup: [["backup-cloud", "云备份", "WebDAV Gitee 自动 定时"], ["backup-restore", "从备份恢复", "导入 换电脑 还原"]],
       modules: [["modules-simulate", "模拟测试", "扩展模块 接线 工具调试"], ["modules-create", "新建一个模块", "自定义 模板 插件"]]
@@ -5857,12 +5858,137 @@ window.__ModuleLoader__.load({
       } }, "停") : /* @__PURE__ */ import_react34.default.createElement(Btn, { key: "ok", small: true, kind: "ghost", onClick: () => setJob(null) }, "知道了")) : null, loadErr ? /* @__PURE__ */ import_react34.default.createElement(ErrorBlock, { title: "读不到表情库", message: loadErr, hint: "表情存在数据目录 stickers/ 下。", onRetry: load }) : items === null ? /* @__PURE__ */ import_react34.default.createElement(Skeleton, { kind: "row", rows: 4, label: "正在读表情库" }) : items.length === 0 ? /* @__PURE__ */ import_react34.default.createElement(Empty, { icon: "🐳", title: "表情库还是空的", text: "别人在群里发真表情包时她会自己收；也可以点右上角上传，或者「从 QQ 收藏导入」机器人号已经收藏的表情。" }) : /* @__PURE__ */ import_react34.default.createElement("div", { className: cx("ab-stickers", picking && "picking") }, items.map((it) => /* @__PURE__ */ import_react34.default.createElement(StickerCell, { key: it.md5, it, onChanged: load, toast, picking, selected: picked.includes(it.md5), onToggle: toggle })))), /* @__PURE__ */ import_react34.default.createElement(Card, { title: "贴表情", right: f.sw("stickers.react"), desc: "默认关。打开后看到谁的消息，就可能贴个表情——不一定回话，只在旁边看着也行。emoji 直接给 Unicode 码点（🍬 127852、👍 128077），QQ 老表情是另一套编号（❓ 10068），两种混着用都行。" }, /* @__PURE__ */ import_react34.default.createElement(Row, { label: "主动贴表情的概率", hint: "默认 15%，和「表情包」那张卡里的自动配表情各算各的，互不影响；心情好会更频繁" }, /* @__PURE__ */ import_react34.default.createElement(Range, { min: 0, max: 100, value: pct(draft.stickers.reactChance ?? 0.15), onChange: (v) => setDraft(setPath(draft, "stickers.reactChance", v / 100)), fmt: (v) => v + "%" })), /* @__PURE__ */ import_react34.default.createElement(Row, { label: "概率表", hint: "实际概率 = 拖拽条的值 × 心情系数（心情越高越爱贴；超过 100% 就是必贴）" }, /* @__PURE__ */ import_react34.default.createElement("table", { className: "ab-mood-table" }, /* @__PURE__ */ import_react34.default.createElement("thead", null, /* @__PURE__ */ import_react34.default.createElement("tr", null, /* @__PURE__ */ import_react34.default.createElement("td", null, "心情"), /* @__PURE__ */ import_react34.default.createElement("td", { className: "ab-right" }, "系数"), /* @__PURE__ */ import_react34.default.createElement("td", { className: "ab-right" }, "实际概率"))), /* @__PURE__ */ import_react34.default.createElement("tbody", null, REACT_MOOD_BANDS.map(([label, mult]) => /* @__PURE__ */ import_react34.default.createElement("tr", { key: label }, /* @__PURE__ */ import_react34.default.createElement("td", null, label), /* @__PURE__ */ import_react34.default.createElement("td", { className: "ab-right" }, mult + "×"), /* @__PURE__ */ import_react34.default.createElement("td", { className: "ab-right" }, Math.min(100, Math.round(reactBase * mult * 1e3) / 10) + "%")))))), /* @__PURE__ */ import_react34.default.createElement(Row, { label: "每小时上限", hint: "每个会话单独算，免得在热闹的群里刷屏" }, f.range("stickers.reactMaxPerHour", 0, 60, 1, (v) => v + " 次"))), /* @__PURE__ */ import_react34.default.createElement(FaceMapCard, null), confirm.node);
     }
 
-    // client/src/pages/Voice.tsx
+    // client/src/pages/Video.tsx
     var import_react35 = __toESM(require("react"), 1);
+    var PROVIDER_OPTS = [
+      { value: "local", label: "本地脚本" },
+      { value: "minimax", label: "MiniMax 海螺" },
+      { value: "custom", label: "自定义 HTTP" }
+    ];
+    var RESOLUTION_OPTS = [
+      { value: "1080P", label: "1080P 高清" },
+      { value: "768P", label: "768P 标准" }
+    ];
+    var DURATION_OPTS = [
+      { value: 6, label: "6 秒" },
+      { value: 10, label: "10 秒" }
+    ];
+    var METHOD_OPTS = [
+      { value: "POST", label: "POST" },
+      { value: "GET", label: "GET" }
+    ];
+    function Video({ draft, setDraft, toast }) {
+      const f = useField(draft, setDraft);
+      const [st, setSt] = (0, import_react35.useState)(null);
+      const [vu, setVu] = (0, import_react35.useState)(null);
+      const [busy, setBusy] = (0, import_react35.useState)("");
+      const [testResult, setTestResult] = (0, import_react35.useState)(null);
+      const load = () => {
+        void get("/video/status").then((r) => {
+          if (r && r.ok !== false) setSt(r);
+        }).catch(() => {
+        });
+        void get("/video/understand/status").then((r) => {
+          if (r && r.ok !== false) setVu(r);
+        }).catch(() => {
+        });
+      };
+      (0, import_react35.useEffect)(() => {
+        load();
+      }, []);
+      const provider = String(draft.video?.provider || "local");
+      const pending = Array.isArray(st?.pending) ? st.pending : [];
+      const runTest = async () => {
+        setBusy("test");
+        setTestResult(null);
+        try {
+          const r = await post("/video/test", { video: draft.video });
+          setTestResult({ ok: Boolean(r.ok), message: String(r.message || (r.ok ? "连通测试通过" : "连通检查未通过")) });
+          notify(toast, r, "连通测试通过");
+        } catch (e) {
+          const msg = errMsg(e);
+          setTestResult({ ok: false, message: msg });
+          toast(msg, "err");
+        } finally {
+          setBusy("");
+        }
+      };
+      const handleConfirm = async (id, action) => {
+        setBusy(id + action);
+        try {
+          const r = await post("/video/confirm", { id, action });
+          notify(toast, r);
+          load();
+        } catch (e) {
+          toast(errMsg(e), "err");
+        } finally {
+          setBusy("");
+        }
+      };
+      const clearUnderstandCache = async () => {
+        setBusy("clear-vu");
+        try {
+          const r = await post("/video/understand/cache/clear", {});
+          notify(toast, r);
+          load();
+        } catch (e) {
+          toast(errMsg(e), "err");
+        } finally {
+          setBusy("");
+        }
+      };
+      return /* @__PURE__ */ import_react35.default.createElement("div", { className: "ab-grid" }, /* @__PURE__ */ import_react35.default.createElement(
+        Card,
+        {
+          id: "video-backend",
+          title: "生视频后端",
+          desc: "支持本机 ComfyUI/脚本、MiniMax Hailuo 官方接口与通用异步 HTTP 轮询后端。统一提供跨平台工具 generate_video 与兼容别名 qq_generate_video。",
+          right: /* @__PURE__ */ import_react35.default.createElement("span", { className: cx("ab-badge", st?.active ? "on" : "") }, st?.running ? "正在生成" : st?.active ? "已就绪" : "未就绪")
+        },
+        /* @__PURE__ */ import_react35.default.createElement(Row, { label: "生成方式", hint: "远程接口默认先在聊天里让对方回复「确认」再发起计费生成" }, /* @__PURE__ */ import_react35.default.createElement(
+          Seg,
+          {
+            value: provider,
+            options: PROVIDER_OPTS,
+            onChange: (val) => setDraft(setPath(draft, "video.provider", String(val)))
+          }
+        )),
+        provider === "minimax" ? /* @__PURE__ */ import_react35.default.createElement(import_react35.default.Fragment, null, /* @__PURE__ */ import_react35.default.createElement(Row, { label: "API 地址", hint: "海外默认 https://api.minimax.io，国内可用 https://api.minimaxi.com" }, f.text("video.minimax.baseUrl", { placeholder: "https://api.minimax.io" })), /* @__PURE__ */ import_react35.default.createElement(Row, { label: "API Key", hint: "仅用于服务端 Bearer 鉴权，面板不回显原文" }, f.secret("video.minimax.apiKey")), /* @__PURE__ */ import_react35.default.createElement(Row, { label: "模型", hint: "推荐 MiniMax-Hailuo-2.3 或 Hailuo-2.3-Fast" }, f.text("video.minimax.model", { placeholder: "MiniMax-Hailuo-2.3" })), /* @__PURE__ */ import_react35.default.createElement(Row, { label: "默认时长与清晰度" }, /* @__PURE__ */ import_react35.default.createElement("div", { className: "ab-flex" }, /* @__PURE__ */ import_react35.default.createElement(
+          Seg,
+          {
+            value: Number(draft.video?.minimax?.duration) === 10 ? 10 : 6,
+            options: DURATION_OPTS,
+            onChange: (val) => setDraft(setPath(draft, "video.minimax.duration", Number(val)))
+          }
+        ), /* @__PURE__ */ import_react35.default.createElement(
+          Seg,
+          {
+            value: draft.video?.minimax?.resolution === "768P" ? "768P" : "1080P",
+            options: RESOLUTION_OPTS,
+            onChange: (val) => setDraft(setPath(draft, "video.minimax.resolution", String(val)))
+          }
+        )))) : null,
+        provider === "custom" ? /* @__PURE__ */ import_react35.default.createElement(import_react35.default.Fragment, null, /* @__PURE__ */ import_react35.default.createElement(Row, { label: "创建任务 URL", hint: "只允许公网 HTTP/HTTPS；支持 {prompt}、{seconds}、{reqid}" }, f.text("video.custom.createUrl", { placeholder: "https://api.example.com/v1/videos" })), /* @__PURE__ */ import_react35.default.createElement(Row, { label: "请求方式与 API Key" }, /* @__PURE__ */ import_react35.default.createElement("div", { className: "ab-flex" }, /* @__PURE__ */ import_react35.default.createElement(
+          Seg,
+          {
+            value: draft.video?.custom?.createMethod === "GET" ? "GET" : "POST",
+            options: METHOD_OPTS,
+            onChange: (val) => setDraft(setPath(draft, "video.custom.createMethod", String(val)))
+          }
+        ), f.secret("video.custom.apiKey"))), /* @__PURE__ */ import_react35.default.createElement(Row, { label: "创建请求头", hint: "一行一个 Header；可用 {{apiKey}} 占位符" }, f.area("video.custom.createHeaders", { rows: 2, placeholder: "Authorization: Bearer {{apiKey}}" })), /* @__PURE__ */ import_react35.default.createElement(Row, { label: "创建请求体", hint: "JSON 模板；{prompt} 会自动转义" }, f.area("video.custom.createBody", { rows: 3, placeholder: '{"prompt":{prompt},"seconds":{seconds}}' })), /* @__PURE__ */ import_react35.default.createElement(Row, { label: "轮询 URL", hint: "支持 {taskId}；与 taskIdPath、videoUrlPath 配合完成异步轮询" }, f.text("video.custom.pollUrl", { placeholder: "https://api.example.com/v1/videos/{taskId}" })), /* @__PURE__ */ import_react35.default.createElement(Row, { label: "JSON 取值路径", hint: "taskId / status / videoUrl（点分路径）" }, /* @__PURE__ */ import_react35.default.createElement("div", { className: "ab-flex" }, f.text("video.custom.taskIdPath", { size: "sm", placeholder: "task_id" }), f.text("video.custom.statusPath", { size: "sm", placeholder: "status" }), f.text("video.custom.videoUrlPath", { size: "sm", placeholder: "video_url" })))) : null,
+        /* @__PURE__ */ import_react35.default.createElement(Row, { label: "生成前确认门控", hint: "开启后在聊天触发远程/高耗时生成前需明确回复「确认」或在此放行，防止误扣费" }, f.sw("video.confirmBeforeGenerate")),
+        /* @__PURE__ */ import_react35.default.createElement(Row, { label: "自动提示词扩写", hint: "用模型把简短想法润色成带镜头语言的分镜描述，失败自动退回原句" }, f.sw("video.expandPrompt")),
+        /* @__PURE__ */ import_react35.default.createElement(Row, { label: "生成后 4 帧自检", hint: "调用可复用视频理解模块抽取 4 个时间点，交给 VLM 检查画面质量" }, f.sw("video.selfCheck")),
+        /* @__PURE__ */ import_react35.default.createElement(Row, { label: "连通性校验" }, /* @__PURE__ */ import_react35.default.createElement(Btn, { small: true, kind: "primary", disabled: Boolean(busy), onClick: runTest }, busy === "test" ? "正在检查…" : "测试连通性"), testResult ? /* @__PURE__ */ import_react35.default.createElement("span", { role: "status", "aria-live": "polite", className: cx("ab-small", testResult.ok ? "ab-ok-text" : "ab-err-text") }, testResult.message) : null)
+      ), pending.length > 0 ? /* @__PURE__ */ import_react35.default.createElement(Card, { id: "video-confirm-queue", title: "待确认的生成请求", desc: "以下请求等待发起方回复「确认」或由面板放行，5 分钟未答将自动作废。" }, pending.map((item) => /* @__PURE__ */ import_react35.default.createElement(Row, { key: item.id, label: `${item.provider} · ${item.chatId}`, hint: `单号 ${item.id} · ${item.prompt}` }, /* @__PURE__ */ import_react35.default.createElement("div", { className: "ab-flex" }, /* @__PURE__ */ import_react35.default.createElement(Btn, { small: true, kind: "primary", disabled: Boolean(busy), onClick: () => handleConfirm(item.id, "confirm") }, "确认生成"), /* @__PURE__ */ import_react35.default.createElement(Btn, { small: true, kind: "ghost", disabled: Boolean(busy), onClick: () => handleConfirm(item.id, "cancel") }, "取消"))))) : null, /* @__PURE__ */ import_react35.default.createElement(Card, { id: "video-understand", title: "视频理解管线与缓存", desc: "三级渐进分析（字幕直读 → 音轨 ASR → FFmpeg 抽帧 VLM），内置内容哈希缓存与体积/时长限制。" }, /* @__PURE__ */ import_react35.default.createElement(Row, { label: "抽帧与理解能力" }, /* @__PURE__ */ import_react35.default.createElement("span", { className: cx("ab-small", vu?.ffmpegReady ? "ab-ok-text" : "ab-muted") }, vu?.ffmpegReady ? "● ffmpeg 已就绪，可解析音轨与抽取关键帧" : "未检测到 ffmpeg（仅支持外挂字幕）")), /* @__PURE__ */ import_react35.default.createElement(Row, { label: "哈希缓存条目" }, /* @__PURE__ */ import_react35.default.createElement("div", { className: "ab-flex" }, /* @__PURE__ */ import_react35.default.createElement("span", { className: "ab-small" }, `${vu?.entries ?? 0} / ${vu?.maxEntries ?? 64} 条`), /* @__PURE__ */ import_react35.default.createElement(Btn, { small: true, disabled: Boolean(busy), onClick: clearUnderstandCache }, "清空缓存"))), st?.lastJob ? /* @__PURE__ */ import_react35.default.createElement(Row, { label: "最近一次任务", hint: `${st.lastJob.provider} · ${timeAgo(st.lastJob.at)}` }, /* @__PURE__ */ import_react35.default.createElement("span", { className: cx("ab-small", st.lastJob.ok ? "ab-ok-text" : "ab-err-text") }, st.lastJob.ok ? `生成成功${st.lastJob.selfCheck?.summary ? " · 自检：" + st.lastJob.selfCheck.summary : ""}` : `失败：${st.lastJob.error || "未知原因"}`)) : null), provider === "local" ? /* @__PURE__ */ import_react35.default.createElement(LocalApi, { draft, setDraft, toast, slot: "video" }) : null);
+    }
+
+    // client/src/pages/Voice.tsx
+    var import_react36 = __toESM(require("react"), 1);
     function BreezeVoices({ b, draft, setDraft }) {
-      const [list, setList] = (0, import_react35.useState)(null);
-      const [err, setErr] = (0, import_react35.useState)("");
-      const [busy, setBusy] = (0, import_react35.useState)(false);
+      const [list, setList] = (0, import_react36.useState)(null);
+      const [err, setErr] = (0, import_react36.useState)("");
+      const [busy, setBusy] = (0, import_react36.useState)(false);
       const load = async () => {
         setBusy(true);
         setErr("");
@@ -5879,13 +6005,13 @@ window.__ModuleLoader__.load({
       const cur = String(b?.voiceId || "");
       const opts = (list || []).map((v) => ({ value: v.id, label: v.name || v.id, desc: [v.origin === "cloned" ? "克隆" : v.origin, v.desc].filter(Boolean).join(" · ") || void 0 }));
       if (list && cur && !opts.some((o) => o.value === cur)) opts.unshift({ value: cur, label: cur, desc: "当前配置里的音色（不在列表里）" });
-      return /* @__PURE__ */ import_react35.default.createElement("div", null, /* @__PURE__ */ import_react35.default.createElement(Row, { label: "Breeze 音色", hint: list ? "共 " + list.length + " 个，选一个就填进上面的音色 id" : "点「列出音色」从 Breeze 拉列表，选中自动填 id，不用去官网抄" }, /* @__PURE__ */ import_react35.default.createElement("div", { className: "ab-flex" }, list ? /* @__PURE__ */ import_react35.default.createElement(Select, { width: 340, value: cur, options: opts, onChange: (v) => setDraft(setPath(draft, "voice.breeze.voiceId", v)) }) : null, /* @__PURE__ */ import_react35.default.createElement(Btn, { small: true, kind: "ghost", disabled: busy, onClick: load }, busy ? "拉取中…" : list ? "刷新" : "列出音色"))), err ? /* @__PURE__ */ import_react35.default.createElement("div", { className: "ab-note warn ab-mt-2" }, err) : null);
+      return /* @__PURE__ */ import_react36.default.createElement("div", null, /* @__PURE__ */ import_react36.default.createElement(Row, { label: "Breeze 音色", hint: list ? "共 " + list.length + " 个，选一个就填进上面的音色 id" : "点「列出音色」从 Breeze 拉列表，选中自动填 id，不用去官网抄" }, /* @__PURE__ */ import_react36.default.createElement("div", { className: "ab-flex" }, list ? /* @__PURE__ */ import_react36.default.createElement(Select, { width: 340, value: cur, options: opts, onChange: (v) => setDraft(setPath(draft, "voice.breeze.voiceId", v)) }) : null, /* @__PURE__ */ import_react36.default.createElement(Btn, { small: true, kind: "ghost", disabled: busy, onClick: load }, busy ? "拉取中…" : list ? "刷新" : "列出音色"))), err ? /* @__PURE__ */ import_react36.default.createElement("div", { className: "ab-note warn ab-mt-2" }, err) : null);
     }
     function BreezeQuota({ b, toast }) {
-      const [st, setSt] = (0, import_react35.useState)(null);
-      const [busy, setBusy] = (0, import_react35.useState)("");
+      const [st, setSt] = (0, import_react36.useState)(null);
+      const [busy, setBusy] = (0, import_react36.useState)("");
       const load = () => get("/voice/breeze-status").then((r) => setSt(r && r.ok !== false ? r : null)).catch(() => setSt(null));
-      (0, import_react35.useEffect)(() => {
+      (0, import_react36.useEffect)(() => {
         void load();
       }, [b?.mode, b?.keySet, b?.emailSet, b?.autoClaim]);
       const claim = async () => {
@@ -5900,33 +6026,33 @@ window.__ModuleLoader__.load({
           setBusy("");
         }
       };
-      if (b?.mode === "local") return /* @__PURE__ */ import_react35.default.createElement("div", { className: "ab-muted ab-small" }, "本地自建模式：不查额度，也不用登录。");
+      if (b?.mode === "local") return /* @__PURE__ */ import_react36.default.createElement("div", { className: "ab-muted ab-small" }, "本地自建模式：不查额度，也不用登录。");
       const when = st?.lastClaimAt ? new Date(st.lastClaimAt).toLocaleString() : "";
-      return /* @__PURE__ */ import_react35.default.createElement("div", { className: "ab-note ab-mt-2" }, st ? [
-        /* @__PURE__ */ import_react35.default.createElement("div", { key: "a" }, st.online ? "云端在线" + (st.balance == null ? "" : "（额度 " + st.balance + "）") : "云端离线" + (st.note ? "：" + st.note : "")),
-        when ? /* @__PURE__ */ import_react35.default.createElement("div", { key: "b", className: "ab-muted ab-small" }, "上次领取：" + when + (st.lastTier ? "（" + st.lastTier + "）" : "")) : null,
-        !st.emailSet ? /* @__PURE__ */ import_react35.default.createElement("div", { key: "c", className: "ab-muted ab-small" }, "填了邮箱密码才能自动领每日额度。") : null
-      ] : /* @__PURE__ */ import_react35.default.createElement("div", { className: "ab-muted ab-small" }, "正在查额度…"), /* @__PURE__ */ import_react35.default.createElement("div", { className: "ab-mt-2" }, /* @__PURE__ */ import_react35.default.createElement(Btn, { small: true, disabled: busy === "claim" || !st?.emailSet, onClick: claim }, busy === "claim" ? "领取中…" : "领取今日额度")));
+      return /* @__PURE__ */ import_react36.default.createElement("div", { className: "ab-note ab-mt-2" }, st ? [
+        /* @__PURE__ */ import_react36.default.createElement("div", { key: "a" }, st.online ? "云端在线" + (st.balance == null ? "" : "（额度 " + st.balance + "）") : "云端离线" + (st.note ? "：" + st.note : "")),
+        when ? /* @__PURE__ */ import_react36.default.createElement("div", { key: "b", className: "ab-muted ab-small" }, "上次领取：" + when + (st.lastTier ? "（" + st.lastTier + "）" : "")) : null,
+        !st.emailSet ? /* @__PURE__ */ import_react36.default.createElement("div", { key: "c", className: "ab-muted ab-small" }, "填了邮箱密码才能自动领每日额度。") : null
+      ] : /* @__PURE__ */ import_react36.default.createElement("div", { className: "ab-muted ab-small" }, "正在查额度…"), /* @__PURE__ */ import_react36.default.createElement("div", { className: "ab-mt-2" }, /* @__PURE__ */ import_react36.default.createElement(Btn, { small: true, disabled: busy === "claim" || !st?.emailSet, onClick: claim }, busy === "claim" ? "领取中…" : "领取今日额度")));
     }
     function VoiceSongModel({ draft, setDraft }) {
-      const [s, setS] = (0, import_react35.useState)(null);
+      const [s, setS] = (0, import_react36.useState)(null);
       const f = useField(draft, setDraft);
-      (0, import_react35.useEffect)(() => {
+      (0, import_react36.useEffect)(() => {
         void get("/voice/song-voices").then(setS).catch(() => setS({ ok: false, voices: [], message: "没查到翻唱音色" }));
       }, []);
       const voices = s && s.voices || [];
-      return /* @__PURE__ */ import_react35.default.createElement(Card, { fold: "voice-rvc", title: "语音条变声（RVC）", desc: "把ta说话的声音也换成「翻唱」页导入的 RVC 音色模型：先 TTS 念出来，再用同一个音色变声。默认不变声，直接用 TTS 原声；变声失败会自动回退原声，不影响发送。" }, /* @__PURE__ */ import_react35.default.createElement(Row, { label: "翻唱音色", hint: s && s.available === false ? s.message || "翻唱环境还没装好，装好并导入音色后才能选" : "只列「翻唱」页导入过的 .pth 音色（带 index 的会标出来）" }, f.select("voice.songVoice", [{ value: "", label: "不变声（TTS 原声）" }, ...voices.map((v) => ({ value: v.id, label: v.id + (v.hasIndex ? "（有 index）" : "") }))], { width: 280 })), /* @__PURE__ */ import_react35.default.createElement(Row, { label: "变调", hint: "模型是男声训练的、想变成女声一般 +12；不确定就 0" }, f.num("voice.songPitch", { min: -24, max: 24 }), /* @__PURE__ */ import_react35.default.createElement("span", { className: "ab-muted" }, " 半音")), /* @__PURE__ */ import_react35.default.createElement("div", { className: "ab-muted ab-small" }, !s ? "正在查翻唱音色…" : s.available ? "变声要跑一次 RVC，会比普通语音慢几秒；单次变声失败会自动用原声。" : s.message || "翻唱环境还没装好（面板「翻唱」页一键安装、导入音色后才能给语音条变声）"));
+      return /* @__PURE__ */ import_react36.default.createElement(Card, { fold: "voice-rvc", title: "语音条变声（RVC）", desc: "把ta说话的声音也换成「翻唱」页导入的 RVC 音色模型：先 TTS 念出来，再用同一个音色变声。默认不变声，直接用 TTS 原声；变声失败会自动回退原声，不影响发送。" }, /* @__PURE__ */ import_react36.default.createElement(Row, { label: "翻唱音色", hint: s && s.available === false ? s.message || "翻唱环境还没装好，装好并导入音色后才能选" : "只列「翻唱」页导入过的 .pth 音色（带 index 的会标出来）" }, f.select("voice.songVoice", [{ value: "", label: "不变声（TTS 原声）" }, ...voices.map((v) => ({ value: v.id, label: v.id + (v.hasIndex ? "（有 index）" : "") }))], { width: 280 })), /* @__PURE__ */ import_react36.default.createElement(Row, { label: "变调", hint: "模型是男声训练的、想变成女声一般 +12；不确定就 0" }, f.num("voice.songPitch", { min: -24, max: 24 }), /* @__PURE__ */ import_react36.default.createElement("span", { className: "ab-muted" }, " 半音")), /* @__PURE__ */ import_react36.default.createElement("div", { className: "ab-muted ab-small" }, !s ? "正在查翻唱音色…" : s.available ? "变声要跑一次 RVC，会比普通语音慢几秒；单次变声失败会自动用原声。" : s.message || "翻唱环境还没装好（面板「翻唱」页一键安装、导入音色后才能给语音条变声）"));
     }
     function Voice({ st, draft, setDraft, toast, reload }) {
       const f = useField(draft, setDraft);
       const voiceDirty = Boolean(st && st.config) && JSON.stringify(draft.voice) !== JSON.stringify(st.config.voice);
-      const [txt, setTxt] = (0, import_react35.useState)("晚安啦，今天也辛苦了，明天见～");
+      const [txt, setTxt] = (0, import_react36.useState)("晚安啦，今天也辛苦了，明天见～");
       const noEngine = Boolean(st && st.voice) && !st.voice?.edgeInstalled && !(st.voice?.custom && st.voice.custom.url);
-      const [src, setSrc] = (0, import_react35.useState)("");
+      const [src, setSrc] = (0, import_react36.useState)("");
       const b = draft.voice.breeze;
       const miss = b.mode === "local" ? !String(b.url || "").trim() ? ["服务地址"] : [] : [!String(b.key || "").trim() && !b.keySet ? "API Key" : "", !String(b.voiceId || "").trim() ? "音色 id" : ""].filter(Boolean);
       const localDown = b.mode === "local" && !String(b.url || "").trim();
-      return /* @__PURE__ */ import_react35.default.createElement("div", { className: "ab-grid" }, noEngine ? /* @__PURE__ */ import_react35.default.createElement(
+      return /* @__PURE__ */ import_react36.default.createElement("div", { className: "ab-grid" }, noEngine ? /* @__PURE__ */ import_react36.default.createElement(
         Empty,
         {
           icon: "🔈",
@@ -5939,7 +6065,7 @@ window.__ModuleLoader__.load({
             if (reload) reload();
           }
         }
-      ) : null, /* @__PURE__ */ import_react35.default.createElement(Card, { title: "说话（文字转语音）", right: f.sw("voice.enabled"), desc: "回复里写了 <voice>…</voice> 的部分会变成 QQ 语音条；对方明确要语音时一定发语音；短回复也有一定概率整条变语音。" }, voiceDirty ? /* @__PURE__ */ import_react35.default.createElement("div", { className: "ab-note" }, "语音设置有没保存的改动：点「生成」试听会直接用这一页现在的设置；真正聊天要点底部「保存设置」后才生效。") : null, /* @__PURE__ */ import_react35.default.createElement("div", { className: "ab-mt-1 ab-mb-3" }, f.choices("voice.engine", [
+      ) : null, /* @__PURE__ */ import_react36.default.createElement(Card, { title: "说话（文字转语音）", right: f.sw("voice.enabled"), desc: "回复里写了 <voice>…</voice> 的部分会变成 QQ 语音条；对方明确要语音时一定发语音；短回复也有一定概率整条变语音。" }, voiceDirty ? /* @__PURE__ */ import_react36.default.createElement("div", { className: "ab-note" }, "语音设置有没保存的改动：点「生成」试听会直接用这一页现在的设置；真正聊天要点底部「保存设置」后才生效。") : null, /* @__PURE__ */ import_react36.default.createElement("div", { className: "ab-mt-1 ab-mb-3" }, f.choices("voice.engine", [
         { value: "auto", label: "自动", desc: "edge-tts 优先，不行用 macOS 自带语音" },
         { value: "edge", label: "微软 edge-tts", desc: st.voice?.edgeInstalled ? "在线，音色自然（已装好）" : "在线，音色自然（还没装）" },
         { value: "cosyvoice", label: "本地 CosyVoice", desc: "自己部署的 CosyVoice 服务，可克隆音色" },
@@ -5948,13 +6074,13 @@ window.__ModuleLoader__.load({
         { value: "http", label: "其他 HTTP 接口", desc: "任意返回音频的地址" },
         { value: "system", label: "macOS 自带", desc: "离线可用，机械感重一些" }
       ])), ["auto", "edge"].includes(draft.voice.engine) ? [
-        !st.voice?.edgeInstalled ? /* @__PURE__ */ import_react35.default.createElement(Row, { key: "i", label: "edge-tts", hint: "装在插件自己的 Python 环境里，不影响系统" }, /* @__PURE__ */ import_react35.default.createElement(Btn, { small: true, onClick: async () => {
+        !st.voice?.edgeInstalled ? /* @__PURE__ */ import_react36.default.createElement(Row, { key: "i", label: "edge-tts", hint: "装在插件自己的 Python 环境里，不影响系统" }, /* @__PURE__ */ import_react36.default.createElement(Btn, { small: true, onClick: async () => {
           toast("正在安装，可能要一两分钟…");
           const r = await post("/voice/install");
           toast(r.message);
           reload?.();
         } }, "安装 edge-tts")) : null,
-        /* @__PURE__ */ import_react35.default.createElement(Row, { key: "v", label: "音色" }, f.select("voice.voice", [
+        /* @__PURE__ */ import_react36.default.createElement(Row, { key: "v", label: "音色" }, f.select("voice.voice", [
           { value: "zh-CN-XiaoyiNeural", label: "晓伊", desc: "活泼女声", group: "普通话" },
           { value: "zh-CN-XiaoxiaoNeural", label: "晓晓", desc: "温柔女声", group: "普通话" },
           { value: "zh-CN-YunxiNeural", label: "云希", desc: "少年男声", group: "普通话" },
@@ -5962,21 +6088,21 @@ window.__ModuleLoader__.load({
           { value: "zh-CN-shaanxi-XiaoniNeural", label: "晓妮", desc: "陕西女声", group: "方言" },
           { value: "zh-TW-HsiaoChenNeural", label: "曉臻", desc: "台湾女声", group: "方言" }
         ], { width: 220 })),
-        /* @__PURE__ */ import_react35.default.createElement(Row, { key: "r", label: "语速" }, f.select("voice.rate", [{ value: "-20%", label: "慢一点" }, { value: "-10%", label: "稍慢" }, { value: "+0%", label: "正常" }, { value: "+10%", label: "稍快" }, { value: "+20%", label: "快一点" }], { width: 140 })),
-        /* @__PURE__ */ import_react35.default.createElement(Row, { key: "p", label: "音调", hint: "拖动调整，±80Hz 为上限（实测再往上 edge-tts 会静默夹住）；只对 edge-tts 有效" }, /* @__PURE__ */ import_react35.default.createElement(Range, { min: -80, max: 80, step: 10, value: pitchNum(draft.voice.pitch), fmt: pitchLabel, onChange: (v) => setDraft(setPath(draft, "voice.pitch", pitchText(v))) }))
+        /* @__PURE__ */ import_react36.default.createElement(Row, { key: "r", label: "语速" }, f.select("voice.rate", [{ value: "-20%", label: "慢一点" }, { value: "-10%", label: "稍慢" }, { value: "+0%", label: "正常" }, { value: "+10%", label: "稍快" }, { value: "+20%", label: "快一点" }], { width: 140 })),
+        /* @__PURE__ */ import_react36.default.createElement(Row, { key: "p", label: "音调", hint: "拖动调整，±80Hz 为上限（实测再往上 edge-tts 会静默夹住）；只对 edge-tts 有效" }, /* @__PURE__ */ import_react36.default.createElement(Range, { min: -80, max: 80, step: 10, value: pitchNum(draft.voice.pitch), fmt: pitchLabel, onChange: (v) => setDraft(setPath(draft, "voice.pitch", pitchText(v))) }))
       ] : null, draft.voice.engine === "cosyvoice" ? [
-        /* @__PURE__ */ import_react35.default.createElement(Row, { key: "u", label: "服务地址", hint: "CosyVoice 自带 runtime/python/fastapi/server.py" }, f.text("voice.cosyvoice.url", { size: "wide", placeholder: "http://127.0.0.1:50000" })),
-        /* @__PURE__ */ import_react35.default.createElement(Row, { key: "m", label: "模式" }, f.select("voice.cosyvoice.mode", [{ value: "sft", label: "预置音色（sft）" }, { value: "instruct", label: "带语气指令（instruct）" }], { width: 220 })),
-        /* @__PURE__ */ import_react35.default.createElement(Row, { key: "s", label: "音色 ID", hint: "例如 中文女、中文男" }, f.text("voice.cosyvoice.spkId")),
-        draft.voice.cosyvoice.mode === "instruct" ? /* @__PURE__ */ import_react35.default.createElement(Row, { key: "i", label: "语气指令", hint: "例如：用甜美撒娇的语气说" }, f.text("voice.cosyvoice.instruct", { size: "wide" })) : null,
-        /* @__PURE__ */ import_react35.default.createElement(Row, { key: "r", label: "采样率", hint: "CosyVoice 1 是 22050，CosyVoice 2 是 24000" }, f.select("voice.cosyvoice.sampleRate", [{ value: 22050, label: "22050 Hz" }, { value: 24e3, label: "24000 Hz" }], { width: 160 }))
+        /* @__PURE__ */ import_react36.default.createElement(Row, { key: "u", label: "服务地址", hint: "CosyVoice 自带 runtime/python/fastapi/server.py" }, f.text("voice.cosyvoice.url", { size: "wide", placeholder: "http://127.0.0.1:50000" })),
+        /* @__PURE__ */ import_react36.default.createElement(Row, { key: "m", label: "模式" }, f.select("voice.cosyvoice.mode", [{ value: "sft", label: "预置音色（sft）" }, { value: "instruct", label: "带语气指令（instruct）" }], { width: 220 })),
+        /* @__PURE__ */ import_react36.default.createElement(Row, { key: "s", label: "音色 ID", hint: "例如 中文女、中文男" }, f.text("voice.cosyvoice.spkId")),
+        draft.voice.cosyvoice.mode === "instruct" ? /* @__PURE__ */ import_react36.default.createElement(Row, { key: "i", label: "语气指令", hint: "例如：用甜美撒娇的语气说" }, f.text("voice.cosyvoice.instruct", { size: "wide" })) : null,
+        /* @__PURE__ */ import_react36.default.createElement(Row, { key: "r", label: "采样率", hint: "CosyVoice 1 是 22050，CosyVoice 2 是 24000" }, f.select("voice.cosyvoice.sampleRate", [{ value: 22050, label: "22050 Hz" }, { value: 24e3, label: "24000 Hz" }], { width: 160 }))
       ] : null, draft.voice.engine === "gptsovits" ? [
-        /* @__PURE__ */ import_react35.default.createElement(Row, { key: "u", label: "服务地址", hint: "GPT-SoVITS 的 api_v2.py" }, f.text("voice.gptsovits.url", { size: "wide", placeholder: "http://127.0.0.1:9880" })),
-        /* @__PURE__ */ import_react35.default.createElement(Row, { key: "a", label: "参考音频路径", hint: "服务那台电脑上的路径" }, f.text("voice.gptsovits.refAudio", { size: "wide" })),
-        /* @__PURE__ */ import_react35.default.createElement(Row, { key: "p", label: "参考音频的文字" }, f.text("voice.gptsovits.promptText", { size: "wide" }))
+        /* @__PURE__ */ import_react36.default.createElement(Row, { key: "u", label: "服务地址", hint: "GPT-SoVITS 的 api_v2.py" }, f.text("voice.gptsovits.url", { size: "wide", placeholder: "http://127.0.0.1:9880" })),
+        /* @__PURE__ */ import_react36.default.createElement(Row, { key: "a", label: "参考音频路径", hint: "服务那台电脑上的路径" }, f.text("voice.gptsovits.refAudio", { size: "wide" })),
+        /* @__PURE__ */ import_react36.default.createElement(Row, { key: "p", label: "参考音频的文字" }, f.text("voice.gptsovits.promptText", { size: "wide" }))
       ] : null, draft.voice.engine === "breeze" ? [
-        miss.length ? /* @__PURE__ */ import_react35.default.createElement("div", { key: "miss", className: "ab-note warn ab-mb-2" }, "还差：" + miss.join("、") + "。不填的话说话会退回 macOS 自带语音（照常发声，只是不是 Breeze 的音色）。", localDown ? "本地模式要先把 breeze_infer 跑起来，地址填它的 /v1 前缀（例如 http://127.0.0.1:7860）。" : "") : null,
-        /* @__PURE__ */ import_react35.default.createElement(Row, { key: "mode", label: "模式", hint: "云端走 BreezeBlue 官方接口；本地走自己跑的 breeze_infer" }, /* @__PURE__ */ import_react35.default.createElement(
+        miss.length ? /* @__PURE__ */ import_react36.default.createElement("div", { key: "miss", className: "ab-note warn ab-mb-2" }, "还差：" + miss.join("、") + "。不填的话说话会退回 macOS 自带语音（照常发声，只是不是 Breeze 的音色）。", localDown ? "本地模式要先把 breeze_infer 跑起来，地址填它的 /v1 前缀（例如 http://127.0.0.1:7860）。" : "") : null,
+        /* @__PURE__ */ import_react36.default.createElement(Row, { key: "mode", label: "模式", hint: "云端走 BreezeBlue 官方接口；本地走自己跑的 breeze_infer" }, /* @__PURE__ */ import_react36.default.createElement(
           Select,
           {
             width: 240,
@@ -5990,29 +6116,29 @@ window.__ModuleLoader__.load({
             }
           }
         )),
-        /* @__PURE__ */ import_react35.default.createElement(Row, { key: "u", label: "服务地址", hint: "云端填 https://api.breeze.blue；自建就填自己的地址" }, f.text("voice.breeze.url", { size: "wide", placeholder: "https://api.breeze.blue" })),
-        draft.voice.breeze?.mode === "local" ? null : /* @__PURE__ */ import_react35.default.createElement(Row, { key: "k", label: "API Key", hint: "Breeze 控制台 → API Keys 生成，brz_ 开头；已保存就不回显" }, f.secret("voice.breeze.key", { savedText: "已保存", fallback: "brz_…", size: "wide" })),
-        draft.voice.breeze?.mode === "local" ? null : /* @__PURE__ */ import_react35.default.createElement(Row, { key: "v", label: "音色 id", hint: "云端只用这个 id（不发描述，音色最稳）；也可以点下面的「列出音色」直接挑" }, f.text("voice.breeze.voiceId", { size: "wide", placeholder: "voc_…" })),
-        draft.voice.breeze?.mode === "local" ? null : /* @__PURE__ */ import_react35.default.createElement(BreezeVoices, { key: "voices", b: draft.voice.breeze, draft, setDraft }),
-        /* @__PURE__ */ import_react35.default.createElement(Row, { key: "m", label: "模型", hint: "默认 breeze-tts-2" }, f.text("voice.breeze.model", { placeholder: "breeze-tts-2" })),
-        /* @__PURE__ */ import_react35.default.createElement(Row, { key: "l", label: "语种" }, f.text("voice.breeze.languageCode", { placeholder: "zh" })),
-        draft.voice.breeze?.mode === "local" ? /* @__PURE__ */ import_react35.default.createElement(Row, { key: "i", label: "语气说明", hint: "本地模式用：这段描述就是音色设计（voice design），不填就用模型默认声音" }, f.text("voice.breeze.instructions", { size: "wide", placeholder: "清亮柔软、略带奶气的普通话少女音" })) : null,
-        draft.voice.breeze?.mode === "local" ? /* @__PURE__ */ import_react35.default.createElement(Row, { key: "g", label: "指令遵循强度", hint: "本地模式的 cfg_scale，越大越贴着描述走（默认 4）" }, f.range("voice.breeze.guidanceScale", 0, 10, 0.5, (v) => String(v || "4"))) : null,
-        draft.voice.breeze?.mode === "local" ? null : /* @__PURE__ */ import_react35.default.createElement(Row, { key: "em", label: "账号邮箱", hint: "填了才能自动领每日额度（免费额度约 250 句短话）" }, f.text("voice.breeze.email", { size: "wide", placeholder: "you@example.com" })),
-        draft.voice.breeze?.mode === "local" ? null : /* @__PURE__ */ import_react35.default.createElement(Row, { key: "pw", label: "账号密码", hint: "存在本机 config.json（和别的密钥一样，面板里不回显）；留空 = 用已保存的" }, f.secret("voice.breeze.password", { savedText: "已保存", fallback: "不填就不自动领额度" })),
-        draft.voice.breeze?.mode === "local" ? null : /* @__PURE__ */ import_react35.default.createElement(Row, { key: "ac", label: "自动领每日额度", hint: "每小时醒一次，一天最多领一次；失败只记日志" }, f.sw("voice.breeze.autoClaim")),
-        draft.voice.breeze?.mode === "local" ? null : /* @__PURE__ */ import_react35.default.createElement(BreezeQuota, { key: "quota", b: draft.voice.breeze, toast })
+        /* @__PURE__ */ import_react36.default.createElement(Row, { key: "u", label: "服务地址", hint: "云端填 https://api.breeze.blue；自建就填自己的地址" }, f.text("voice.breeze.url", { size: "wide", placeholder: "https://api.breeze.blue" })),
+        draft.voice.breeze?.mode === "local" ? null : /* @__PURE__ */ import_react36.default.createElement(Row, { key: "k", label: "API Key", hint: "Breeze 控制台 → API Keys 生成，brz_ 开头；已保存就不回显" }, f.secret("voice.breeze.key", { savedText: "已保存", fallback: "brz_…", size: "wide" })),
+        draft.voice.breeze?.mode === "local" ? null : /* @__PURE__ */ import_react36.default.createElement(Row, { key: "v", label: "音色 id", hint: "云端只用这个 id（不发描述，音色最稳）；也可以点下面的「列出音色」直接挑" }, f.text("voice.breeze.voiceId", { size: "wide", placeholder: "voc_…" })),
+        draft.voice.breeze?.mode === "local" ? null : /* @__PURE__ */ import_react36.default.createElement(BreezeVoices, { key: "voices", b: draft.voice.breeze, draft, setDraft }),
+        /* @__PURE__ */ import_react36.default.createElement(Row, { key: "m", label: "模型", hint: "默认 breeze-tts-2" }, f.text("voice.breeze.model", { placeholder: "breeze-tts-2" })),
+        /* @__PURE__ */ import_react36.default.createElement(Row, { key: "l", label: "语种" }, f.text("voice.breeze.languageCode", { placeholder: "zh" })),
+        draft.voice.breeze?.mode === "local" ? /* @__PURE__ */ import_react36.default.createElement(Row, { key: "i", label: "语气说明", hint: "本地模式用：这段描述就是音色设计（voice design），不填就用模型默认声音" }, f.text("voice.breeze.instructions", { size: "wide", placeholder: "清亮柔软、略带奶气的普通话少女音" })) : null,
+        draft.voice.breeze?.mode === "local" ? /* @__PURE__ */ import_react36.default.createElement(Row, { key: "g", label: "指令遵循强度", hint: "本地模式的 cfg_scale，越大越贴着描述走（默认 4）" }, f.range("voice.breeze.guidanceScale", 0, 10, 0.5, (v) => String(v || "4"))) : null,
+        draft.voice.breeze?.mode === "local" ? null : /* @__PURE__ */ import_react36.default.createElement(Row, { key: "em", label: "账号邮箱", hint: "填了才能自动领每日额度（免费额度约 250 句短话）" }, f.text("voice.breeze.email", { size: "wide", placeholder: "you@example.com" })),
+        draft.voice.breeze?.mode === "local" ? null : /* @__PURE__ */ import_react36.default.createElement(Row, { key: "pw", label: "账号密码", hint: "存在本机 config.json（和别的密钥一样，面板里不回显）；留空 = 用已保存的" }, f.secret("voice.breeze.password", { savedText: "已保存", fallback: "不填就不自动领额度" })),
+        draft.voice.breeze?.mode === "local" ? null : /* @__PURE__ */ import_react36.default.createElement(Row, { key: "ac", label: "自动领每日额度", hint: "每小时醒一次，一天最多领一次；失败只记日志" }, f.sw("voice.breeze.autoClaim")),
+        draft.voice.breeze?.mode === "local" ? null : /* @__PURE__ */ import_react36.default.createElement(BreezeQuota, { key: "quota", b: draft.voice.breeze, toast })
       ] : null, draft.voice.engine === "http" ? [
-        /* @__PURE__ */ import_react35.default.createElement(Row, { key: "u", label: "接口地址", hint: "GET：地址里带 {text}；POST：填接口地址就行" }, f.text("voice.http.urlTemplate", { size: "wide", placeholder: "https://openspeech.bytedance.com/api/v1/tts" })),
-        /* @__PURE__ */ import_react35.default.createElement(Row, { key: "m", label: "请求方式" }, f.select("voice.http.method", [{ value: "GET", label: "GET" }, { value: "POST", label: "POST" }], { width: 140 })),
-        /* @__PURE__ */ import_react35.default.createElement(Row, { key: "h", label: "请求头", hint: "一行一个。多个头就多写几行" }, f.area("voice.http.headers", { size: "wide", rows: 2, placeholder: "Authorization: Bearer;你的token" })),
-        String((draft.voice.http || {}).method || "GET").toUpperCase() !== "GET" ? /* @__PURE__ */ import_react35.default.createElement(Row, { key: "b", label: "请求体", hint: "{text} 换成要念的话（自动转义），{reqid} 换成每次不同的随机串" }, f.area("voice.http.body", { size: "wide", rows: 6, placeholder: '{"app":{"appid":"你的appid","token":"随便填","cluster":"volcano_tts"},"user":{"uid":"aurabot"},"audio":{"voice_type":"zh_female_wanwanxiaohe_moon_bigtts","encoding":"mp3"},"request":{"reqid":"{reqid}","text":"{text}"}}' })) : null
-      ] : null, /* @__PURE__ */ import_react35.default.createElement(Row, { label: "短回复变语音的概率" }, f.percent("voice.autoChance")), /* @__PURE__ */ import_react35.default.createElement(Row, { label: "多短算短回复" }, f.range("voice.autoMaxChars", 10, 200, 5, (v) => v + " 字")), /* @__PURE__ */ import_react35.default.createElement(Row, { label: "表情和语音分开发", hint: "语音条里的表情 / emoji 不念出来，语音发完再单独补一条文字发出去（没有表情就不补）；关掉 = 表情直接丢掉，不补发" }, f.sw("voice.emojiSeparate")), /* @__PURE__ */ import_react35.default.createElement(Row, { label: "试听", hint: "用这一页现在的设置试听（没保存也行；本地接口不会把这里顶掉）" }, /* @__PURE__ */ import_react35.default.createElement("input", { className: "ab-input", value: txt, onChange: (e) => setTxt(e.target.value) }), /* @__PURE__ */ import_react35.default.createElement(Btn, { small: true, onClick: async () => {
+        /* @__PURE__ */ import_react36.default.createElement(Row, { key: "u", label: "接口地址", hint: "GET：地址里带 {text}；POST：填接口地址就行" }, f.text("voice.http.urlTemplate", { size: "wide", placeholder: "https://openspeech.bytedance.com/api/v1/tts" })),
+        /* @__PURE__ */ import_react36.default.createElement(Row, { key: "m", label: "请求方式" }, f.select("voice.http.method", [{ value: "GET", label: "GET" }, { value: "POST", label: "POST" }], { width: 140 })),
+        /* @__PURE__ */ import_react36.default.createElement(Row, { key: "h", label: "请求头", hint: "一行一个。多个头就多写几行" }, f.area("voice.http.headers", { size: "wide", rows: 2, placeholder: "Authorization: Bearer;你的token" })),
+        String((draft.voice.http || {}).method || "GET").toUpperCase() !== "GET" ? /* @__PURE__ */ import_react36.default.createElement(Row, { key: "b", label: "请求体", hint: "{text} 换成要念的话（自动转义），{reqid} 换成每次不同的随机串" }, f.area("voice.http.body", { size: "wide", rows: 6, placeholder: '{"app":{"appid":"你的appid","token":"随便填","cluster":"volcano_tts"},"user":{"uid":"aurabot"},"audio":{"voice_type":"zh_female_wanwanxiaohe_moon_bigtts","encoding":"mp3"},"request":{"reqid":"{reqid}","text":"{text}"}}' })) : null
+      ] : null, /* @__PURE__ */ import_react36.default.createElement(Row, { label: "短回复变语音的概率" }, f.percent("voice.autoChance")), /* @__PURE__ */ import_react36.default.createElement(Row, { label: "多短算短回复" }, f.range("voice.autoMaxChars", 10, 200, 5, (v) => v + " 字")), /* @__PURE__ */ import_react36.default.createElement(Row, { label: "表情和语音分开发", hint: "语音条里的表情 / emoji 不念出来，语音发完再单独补一条文字发出去（没有表情就不补）；关掉 = 表情直接丢掉，不补发" }, f.sw("voice.emojiSeparate")), /* @__PURE__ */ import_react36.default.createElement(Row, { label: "试听", hint: "用这一页现在的设置试听（没保存也行；本地接口不会把这里顶掉）" }, /* @__PURE__ */ import_react36.default.createElement("input", { className: "ab-input", value: txt, onChange: (e) => setTxt(e.target.value) }), /* @__PURE__ */ import_react36.default.createElement(Btn, { small: true, onClick: async () => {
         setSrc("");
         const r = await post("/voice/test", { text: txt, voice: draft.voice });
         if (r.ok) setSrc("data:" + (r.mime || "audio/mpeg") + ";base64," + (r.data || ""));
         else toast(r.message);
-      } }, "生成"), src ? /* @__PURE__ */ import_react35.default.createElement("audio", { key: src, className: "ab-audio-ctl", src, controls: true, autoPlay: true }) : null)), /* @__PURE__ */ import_react35.default.createElement(VoiceSongModel, { draft, setDraft }));
+      } }, "生成"), src ? /* @__PURE__ */ import_react36.default.createElement("audio", { key: src, className: "ab-audio-ctl", src, controls: true, autoPlay: true }) : null)), /* @__PURE__ */ import_react36.default.createElement(VoiceSongModel, { draft, setDraft }));
     }
 
     // client/src/lib/tabContent.ts
@@ -6036,7 +6162,7 @@ window.__ModuleLoader__.load({
       stickers: Stickers,
       imagegen: ImageGen,
       song: Song,
-      video: LocalApi,
+      video: Video,
       logs: Logs,
       backup: Backup,
       security: Security,
@@ -6094,7 +6220,7 @@ window.__ModuleLoader__.load({
       mood: ["mind", "memory"],
       song: ["song"],
       local: ["local"],
-      video: ["local"],
+      video: ["video", "local"],
       browser: ["browser"],
       security: ["security"],
       modules: ["modules", "safeMode"]
@@ -6133,12 +6259,12 @@ window.__ModuleLoader__.load({
     }
 
     // client/src/pages/AurabotPage.tsx
-    var import_react38 = __toESM(require("react"), 1);
+    var import_react39 = __toESM(require("react"), 1);
 
     // client/src/lib/useStyle.ts
-    var import_react36 = require("react");
+    var import_react37 = require("react");
     function useStyle() {
-      (0, import_react36.useEffect)(() => {
+      (0, import_react37.useEffect)(() => {
         if (typeof document === "undefined" || !document.head) return;
         const old = document.getElementById("aurabot-style");
         if (old) {
@@ -6154,10 +6280,10 @@ window.__ModuleLoader__.load({
     }
 
     // client/src/pages/Wizard.tsx
-    var import_react37 = __toESM(require("react"), 1);
+    var import_react38 = __toESM(require("react"), 1);
     var WIZ_STEPS = ["你们的 QQ 号", "接 QQ 网关", "连上机器人号", "完成"];
     function Wizard({ st, draft, setDraft, save, toast, reload, onClose }) {
-      const [step, setStep] = (0, import_react37.useState)(() => {
+      const [step, setStep] = (0, import_react38.useState)(() => {
         try {
           return Number(localStorage.getItem("aurabot.wiz") || 0);
         } catch {
@@ -6174,7 +6300,7 @@ window.__ModuleLoader__.load({
       const f = useField(draft, setDraft);
       const conn = st.onebot.state === "connected";
       const login = st.onebot.login;
-      const [live, setLive] = (0, import_react37.useState)("dry");
+      const [live, setLive] = (0, import_react38.useState)("dry");
       const botQQ = draft.platforms?.qq?.botQQ || draft.botQQ;
       const ownerQQ = draft.platforms?.qq?.ownerQQ || draft.ownerQQ;
       const qqOk = /^\d{5,11}$/.test(botQQ || "") && /^\d{5,11}$/.test(ownerQQ || "") && botQQ !== ownerQQ;
@@ -6203,24 +6329,24 @@ window.__ModuleLoader__.load({
         }
       };
       const body = [
-        /* @__PURE__ */ import_react37.default.createElement("div", { key: "qq" }, /* @__PURE__ */ import_react37.default.createElement("p", { className: "ab-desc" }, "大肥鱼需要一个自己的 QQ 号（机器人号），还要知道谁是ta的管理员。"), /* @__PURE__ */ import_react37.default.createElement(Row, { label: "机器人 QQ 号", hint: "强烈建议用小号：非官方 QQ 工具有被限制的风险" }, f.text("platforms.qq.botQQ", { placeholder: "例如 123456789" })), /* @__PURE__ */ import_react37.default.createElement(Row, { label: "你的 QQ 号（管理员）", hint: "群管、操作电脑这些只听管理员的" }, f.text("platforms.qq.ownerQQ", { placeholder: "你的大号" })), /* @__PURE__ */ import_react37.default.createElement(Row, { label: "ta怎么称呼你" }, f.text("ownerName", { placeholder: "管理员" })), /* @__PURE__ */ import_react37.default.createElement(
+        /* @__PURE__ */ import_react38.default.createElement("div", { key: "qq" }, /* @__PURE__ */ import_react38.default.createElement("p", { className: "ab-desc" }, "大肥鱼需要一个自己的 QQ 号（机器人号），还要知道谁是ta的管理员。"), /* @__PURE__ */ import_react38.default.createElement(Row, { label: "机器人 QQ 号", hint: "强烈建议用小号：非官方 QQ 工具有被限制的风险" }, f.text("platforms.qq.botQQ", { placeholder: "例如 123456789" })), /* @__PURE__ */ import_react38.default.createElement(Row, { label: "你的 QQ 号（管理员）", hint: "群管、操作电脑这些只听管理员的" }, f.text("platforms.qq.ownerQQ", { placeholder: "你的大号" })), /* @__PURE__ */ import_react38.default.createElement(Row, { label: "ta怎么称呼你" }, f.text("ownerName", { placeholder: "管理员" })), /* @__PURE__ */ import_react38.default.createElement(
           Row,
           {
             label: "工作区文件夹",
             hint: "ta在 QQ 会话里读写文件的地方，想放在别处就填完整路径，比如 " + exPath("Aurabot/qq-chats") + "。填完整路径，留空用默认位置。以后想换，在「连接」页能搬。聊天记录和记忆在用户目录的 .dsh 里，不在这个文件夹"
           },
           f.text("platforms.qq.workspaceDir", { size: "wide", placeholder: st.config.platforms?.qq?.workspaceDir || st.workspaceDir || "" })
-        ), (draft.platforms?.qq?.botQQ || draft.botQQ) && (draft.platforms?.qq?.ownerQQ || draft.ownerQQ) && (draft.platforms?.qq?.botQQ || draft.botQQ) === (draft.platforms?.qq?.ownerQQ || draft.ownerQQ) ? /* @__PURE__ */ import_react37.default.createElement("div", { className: "ab-note err" }, "机器人号和管理员号不能是同一个。") : null),
-        /* @__PURE__ */ import_react37.default.createElement("div", { key: "gw" }, /* @__PURE__ */ import_react37.default.createElement("p", { className: "ab-desc" }, "SnowLuma 没有 macOS 版：在 OrbStack（或 Docker Desktop）里用它官方的 docker-compose.yml 跑起来，打开它的远程桌面登录机器人号，再把 OneBot 的正向 WebSocket 地址（一般是 ws://127.0.0.1:3001）和令牌填在下面。NapCat、LLOneBot、Lagrange 等任何 OneBot v11 实现也可以。插件只连接，不会启动或注入任何东西。"), /* @__PURE__ */ import_react37.default.createElement(OneBotFields, { draft, f })),
-        /* @__PURE__ */ import_react37.default.createElement("div", { key: "conn" }, /* @__PURE__ */ import_react37.default.createElement("p", { className: "ab-desc" }, "确认你的 OneBot 服务登录的是机器人号 " + (st.config.botQQ || "") + "，然后点「连接」。插件连上后会先核对登录的号，不是机器人号就断开。"), /* @__PURE__ */ import_react37.default.createElement("div", { className: "ab-flex" }, /* @__PURE__ */ import_react37.default.createElement(Btn, { kind: "primary", small: true, onClick: async () => {
+        ), (draft.platforms?.qq?.botQQ || draft.botQQ) && (draft.platforms?.qq?.ownerQQ || draft.ownerQQ) && (draft.platforms?.qq?.botQQ || draft.botQQ) === (draft.platforms?.qq?.ownerQQ || draft.ownerQQ) ? /* @__PURE__ */ import_react38.default.createElement("div", { className: "ab-note err" }, "机器人号和管理员号不能是同一个。") : null),
+        /* @__PURE__ */ import_react38.default.createElement("div", { key: "gw" }, /* @__PURE__ */ import_react38.default.createElement("p", { className: "ab-desc" }, "SnowLuma 没有 macOS 版：在 OrbStack（或 Docker Desktop）里用它官方的 docker-compose.yml 跑起来，打开它的远程桌面登录机器人号，再把 OneBot 的正向 WebSocket 地址（一般是 ws://127.0.0.1:3001）和令牌填在下面。NapCat、LLOneBot、Lagrange 等任何 OneBot v11 实现也可以。插件只连接，不会启动或注入任何东西。"), /* @__PURE__ */ import_react38.default.createElement(OneBotFields, { draft, f })),
+        /* @__PURE__ */ import_react38.default.createElement("div", { key: "conn" }, /* @__PURE__ */ import_react38.default.createElement("p", { className: "ab-desc" }, "确认你的 OneBot 服务登录的是机器人号 " + (st.config.botQQ || "") + "，然后点「连接」。插件连上后会先核对登录的号，不是机器人号就断开。"), /* @__PURE__ */ import_react38.default.createElement("div", { className: "ab-flex" }, /* @__PURE__ */ import_react38.default.createElement(Btn, { kind: "primary", small: true, onClick: async () => {
           const r = await post("/onebot/reconnect");
           notify(toast, r);
           reload();
-        } }, "连接"), /* @__PURE__ */ import_react37.default.createElement(Btn, { small: true, onClick: async () => {
+        } }, "连接"), /* @__PURE__ */ import_react38.default.createElement(Btn, { small: true, onClick: async () => {
           const r = await get("/onebot/test");
           toast(r.message);
-        } }, "测试连接")), conn && login ? /* @__PURE__ */ import_react37.default.createElement("div", { className: "ab-note ab-mt-3" }, login.uin === st.config.botQQ ? "✓ 连上了：" + login.nickname + "（" + login.uin + "）" : "⚠ 连上的是 " + login.uin + "，不是机器人号") : /* @__PURE__ */ import_react37.default.createElement("div", { className: "ab-muted ab-small ab-mt-3" }, "点「连接」后稍等几秒，连上了这里会显示。")),
-        /* @__PURE__ */ import_react37.default.createElement("div", { key: "done" }, /* @__PURE__ */ import_react37.default.createElement("p", { className: "ab-desc" }, "都准备好了！最后选一下ta怎么上线："), /* @__PURE__ */ import_react37.default.createElement(
+        } }, "测试连接")), conn && login ? /* @__PURE__ */ import_react38.default.createElement("div", { className: "ab-note ab-mt-3" }, login.uin === st.config.botQQ ? "✓ 连上了：" + login.nickname + "（" + login.uin + "）" : "⚠ 连上的是 " + login.uin + "，不是机器人号") : /* @__PURE__ */ import_react38.default.createElement("div", { className: "ab-muted ab-small ab-mt-3" }, "点「连接」后稍等几秒，连上了这里会显示。")),
+        /* @__PURE__ */ import_react38.default.createElement("div", { key: "done" }, /* @__PURE__ */ import_react38.default.createElement("p", { className: "ab-desc" }, "都准备好了！最后选一下ta怎么上线："), /* @__PURE__ */ import_react38.default.createElement(
           Choices,
           {
             value: live,
@@ -6230,7 +6356,7 @@ window.__ModuleLoader__.load({
               { value: "live", label: "直接上线", desc: "马上开始真的回 QQ 消息" }
             ]
           }
-        ), /* @__PURE__ */ import_react37.default.createElement("div", { className: "ab-flex ab-mt-3" }, /* @__PURE__ */ import_react37.default.createElement(
+        ), /* @__PURE__ */ import_react38.default.createElement("div", { className: "ab-flex ab-mt-3" }, /* @__PURE__ */ import_react38.default.createElement(
           Btn,
           {
             small: true,
@@ -6244,7 +6370,7 @@ window.__ModuleLoader__.load({
           "给我发一条自测消息"
         )))
       ][step];
-      return /* @__PURE__ */ import_react37.default.createElement("div", { className: "ab-card ab-wiz-card" }, /* @__PURE__ */ import_react37.default.createElement("div", { className: "ab-flex ab-mb-2" }, /* @__PURE__ */ import_react37.default.createElement("h3", { className: "ab-wiz-title" }, "设置向导"), /* @__PURE__ */ import_react37.default.createElement("span", { className: "ab-muted ab-small" }, "第 " + (step + 1) + " / " + WIZ_STEPS.length + " 步 · " + WIZ_STEPS[step]), /* @__PURE__ */ import_react37.default.createElement("div", { className: "ab-spacer" }), st.config.setupDone && onClose ? /* @__PURE__ */ import_react37.default.createElement(Btn, { small: true, kind: "ghost", onClick: onClose }, "关闭向导") : null), !st.config.setupDone ? /* @__PURE__ */ import_react37.default.createElement("details", { className: "ab-details-card" }, /* @__PURE__ */ import_react37.default.createElement("summary", { className: "ab-small ab-clickable" }, "换电脑了？从备份恢复"), /* @__PURE__ */ import_react37.default.createElement("div", { className: "ab-mt-3" }, /* @__PURE__ */ import_react37.default.createElement(Backup, { toast }))) : null, /* @__PURE__ */ import_react37.default.createElement("div", { className: "ab-wiz-bar" }, WIZ_STEPS.map((s, i) => /* @__PURE__ */ import_react37.default.createElement(
+      return /* @__PURE__ */ import_react38.default.createElement("div", { className: "ab-card ab-wiz-card" }, /* @__PURE__ */ import_react38.default.createElement("div", { className: "ab-flex ab-mb-2" }, /* @__PURE__ */ import_react38.default.createElement("h3", { className: "ab-wiz-title" }, "设置向导"), /* @__PURE__ */ import_react38.default.createElement("span", { className: "ab-muted ab-small" }, "第 " + (step + 1) + " / " + WIZ_STEPS.length + " 步 · " + WIZ_STEPS[step]), /* @__PURE__ */ import_react38.default.createElement("div", { className: "ab-spacer" }), st.config.setupDone && onClose ? /* @__PURE__ */ import_react38.default.createElement(Btn, { small: true, kind: "ghost", onClick: onClose }, "关闭向导") : null), !st.config.setupDone ? /* @__PURE__ */ import_react38.default.createElement("details", { className: "ab-details-card" }, /* @__PURE__ */ import_react38.default.createElement("summary", { className: "ab-small ab-clickable" }, "换电脑了？从备份恢复"), /* @__PURE__ */ import_react38.default.createElement("div", { className: "ab-mt-3" }, /* @__PURE__ */ import_react38.default.createElement(Backup, { toast }))) : null, /* @__PURE__ */ import_react38.default.createElement("div", { className: "ab-wiz-bar" }, WIZ_STEPS.map((s, i) => /* @__PURE__ */ import_react38.default.createElement(
         "button",
         {
           key: s,
@@ -6253,8 +6379,8 @@ window.__ModuleLoader__.load({
           onClick: () => i <= step && go(i),
           title: s
         },
-        /* @__PURE__ */ import_react37.default.createElement("span", null, s)
-      ))), verified && !st.config.setupDone ? /* @__PURE__ */ import_react37.default.createElement("div", { className: "ab-note ab-mt-3" }, "机器人号已经连接并核对通过。", " ", /* @__PURE__ */ import_react37.default.createElement(Btn, { small: true, onClick: useExisting }, "使用现有连接，进入面板")) : null, /* @__PURE__ */ import_react37.default.createElement("div", { className: "ab-wiz-body" }, body), /* @__PURE__ */ import_react37.default.createElement("div", { className: "ab-flex ab-wiz-foot" }, step > 0 ? /* @__PURE__ */ import_react37.default.createElement(Btn, { kind: "ghost", onClick: () => go(step - 1) }, "上一步") : null, /* @__PURE__ */ import_react37.default.createElement("div", { className: "ab-spacer" }), step < WIZ_STEPS.length - 1 ? /* @__PURE__ */ import_react37.default.createElement(Btn, { kind: "primary", disabled: !canNext, onClick: next }, "下一步") : /* @__PURE__ */ import_react37.default.createElement(
+        /* @__PURE__ */ import_react38.default.createElement("span", null, s)
+      ))), verified && !st.config.setupDone ? /* @__PURE__ */ import_react38.default.createElement("div", { className: "ab-note ab-mt-3" }, "机器人号已经连接并核对通过。", " ", /* @__PURE__ */ import_react38.default.createElement(Btn, { small: true, onClick: useExisting }, "使用现有连接，进入面板")) : null, /* @__PURE__ */ import_react38.default.createElement("div", { className: "ab-wiz-body" }, body), /* @__PURE__ */ import_react38.default.createElement("div", { className: "ab-flex ab-wiz-foot" }, step > 0 ? /* @__PURE__ */ import_react38.default.createElement(Btn, { kind: "ghost", onClick: () => go(step - 1) }, "上一步") : null, /* @__PURE__ */ import_react38.default.createElement("div", { className: "ab-spacer" }), step < WIZ_STEPS.length - 1 ? /* @__PURE__ */ import_react38.default.createElement(Btn, { kind: "primary", disabled: !canNext, onClick: next }, "下一步") : /* @__PURE__ */ import_react38.default.createElement(
         Btn,
         {
           kind: "primary",
@@ -6279,18 +6405,18 @@ window.__ModuleLoader__.load({
     // client/src/pages/AurabotPage.tsx
     function AurabotPage() {
       useStyle();
-      const initialCached = (0, import_react38.useMemo)(() => PANEL_CACHE.readState(), []);
-      const [st, setSt] = (0, import_react38.useState)(initialCached);
-      const [err, setErr] = (0, import_react38.useState)("");
-      const [draft, setDraftRaw] = (0, import_react38.useState)(() => initialCached ? clone(initialCached.config) : null);
-      const setDraft = (0, import_react38.useCallback)((next) => {
+      const initialCached = (0, import_react39.useMemo)(() => PANEL_CACHE.readState(), []);
+      const [st, setSt] = (0, import_react39.useState)(initialCached);
+      const [err, setErr] = (0, import_react39.useState)("");
+      const [draft, setDraftRaw] = (0, import_react39.useState)(() => initialCached ? clone(initialCached.config) : null);
+      const setDraft = (0, import_react39.useCallback)((next) => {
         setDraftRaw((prev) => {
           if (typeof next === "function") return prev ? next(prev) : prev;
           return next;
         });
       }, []);
-      const [coreReady, setCoreReady] = (0, import_react38.useState)(false);
-      const [tab, setTab] = (0, import_react38.useState)(() => {
+      const [coreReady, setCoreReady] = (0, import_react39.useState)(false);
+      const [tab, setTab] = (0, import_react39.useState)(() => {
         try {
           if (!localStorage.getItem("aurabot.persona-tab-v2")) {
             if (localStorage.getItem("aurabot.tab") === "persona") localStorage.setItem("aurabot.tab", "selfmind");
@@ -6302,18 +6428,18 @@ window.__ModuleLoader__.load({
           return "overview";
         }
       });
-      const [toastMsg, setToastMsg] = (0, import_react38.useState)(null);
-      const [jump, setJump] = (0, import_react38.useState)(null);
-      const [collapsedGroup, setCollapsedGroup] = (0, import_react38.useState)(null);
-      const [wizardOpen, setWizardOpen] = (0, import_react38.useState)(false);
-      const [saving, setSaving] = (0, import_react38.useState)(false);
-      const [savedFlash, setSavedFlash] = (0, import_react38.useState)(false);
-      const toastTimer = (0, import_react38.useRef)(null);
-      const dirtyRef = (0, import_react38.useRef)(false);
-      const saveRef = (0, import_react38.useRef)(null);
-      const writeLock = (0, import_react38.useRef)(false);
-      const stateRevision = (0, import_react38.useRef)(0);
-      const scrollRef = (0, import_react38.useRef)(null);
+      const [toastMsg, setToastMsg] = (0, import_react39.useState)(null);
+      const [jump, setJump] = (0, import_react39.useState)(null);
+      const [collapsedGroup, setCollapsedGroup] = (0, import_react39.useState)(null);
+      const [wizardOpen, setWizardOpen] = (0, import_react39.useState)(false);
+      const [saving, setSaving] = (0, import_react39.useState)(false);
+      const [savedFlash, setSavedFlash] = (0, import_react39.useState)(false);
+      const toastTimer = (0, import_react39.useRef)(null);
+      const dirtyRef = (0, import_react39.useRef)(false);
+      const saveRef = (0, import_react39.useRef)(null);
+      const writeLock = (0, import_react39.useRef)(false);
+      const stateRevision = (0, import_react39.useRef)(0);
+      const scrollRef = (0, import_react39.useRef)(null);
       const toast = (m, kind) => {
         const text = String(m || "");
         const k = kind || (/失败|出错|没成功|不能|读不到|连不上/.test(text) ? "err" : "");
@@ -6322,12 +6448,12 @@ window.__ModuleLoader__.load({
         if (toastTimer.current) clearTimeout(toastTimer.current);
         toastTimer.current = setTimeout(() => setToastMsg(null), 3200);
       };
-      (0, import_react38.useEffect)(() => () => {
+      (0, import_react39.useEffect)(() => () => {
         if (toastTimer.current) clearTimeout(toastTimer.current);
       }, []);
       const toastView = (msg) => {
         const p = primitives();
-        return /* @__PURE__ */ import_react38.default.createElement(
+        return /* @__PURE__ */ import_react39.default.createElement(
           p.Toast,
           {
             key: msg.kind + ":" + msg.text,
@@ -6338,7 +6464,7 @@ window.__ModuleLoader__.load({
           }
         );
       };
-      const reload = (0, import_react38.useCallback)(async (signal) => {
+      const reload = (0, import_react39.useCallback)(async (signal) => {
         if (writeLock.current) return;
         const revision = ++stateRevision.current;
         const r = await get("/state", { signal });
@@ -6353,7 +6479,7 @@ window.__ModuleLoader__.load({
         setSt(r);
         if (!dirtyRef.current) setDraftRaw(clone(r.config));
       }, []);
-      (0, import_react38.useEffect)(() => {
+      (0, import_react39.useEffect)(() => {
         let alive = true;
         let timer2 = null;
         let controller = null;
@@ -6406,7 +6532,7 @@ window.__ModuleLoader__.load({
         } catch {
         }
       };
-      (0, import_react38.useEffect)(() => {
+      (0, import_react39.useEffect)(() => {
         if (!jump?.section) return;
         const root = scrollRef.current;
         if (!root) return;
@@ -6432,7 +6558,7 @@ window.__ModuleLoader__.load({
           clearTimeout(timer2);
         };
       }, [jump]);
-      const dirty = (0, import_react38.useMemo)(() => !!(st && draft) && JSON.stringify(draft) !== JSON.stringify(st.config), [st, draft]);
+      const dirty = (0, import_react39.useMemo)(() => !!(st && draft) && JSON.stringify(draft) !== JSON.stringify(st.config), [st, draft]);
       dirtyRef.current = dirty;
       const save = async (body = draft || void 0, immediate = false) => {
         if (writeLock.current || !body) return false;
@@ -6466,7 +6592,7 @@ window.__ModuleLoader__.load({
         }
       };
       saveRef.current = save;
-      (0, import_react38.useEffect)(() => {
+      (0, import_react39.useEffect)(() => {
         const onKey = (e) => {
           if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s" && dirtyRef.current) {
             e.preventDefault();
@@ -6478,7 +6604,7 @@ window.__ModuleLoader__.load({
       }, []);
       if (!st || !draft) {
         if (err) {
-          return /* @__PURE__ */ import_react38.default.createElement("div", { className: "ab-root" }, /* @__PURE__ */ import_react38.default.createElement("div", { className: "ab-standalone" }, /* @__PURE__ */ import_react38.default.createElement(
+          return /* @__PURE__ */ import_react39.default.createElement("div", { className: "ab-root" }, /* @__PURE__ */ import_react39.default.createElement("div", { className: "ab-standalone" }, /* @__PURE__ */ import_react39.default.createElement(
             ErrorBlock,
             {
               title: "暂时无法读取 AuraBot",
@@ -6488,7 +6614,7 @@ window.__ModuleLoader__.load({
             }
           )));
         }
-        return /* @__PURE__ */ import_react38.default.createElement("div", { className: "ab-root" }, /* @__PURE__ */ import_react38.default.createElement("div", { className: "ab-workspace" }, /* @__PURE__ */ import_react38.default.createElement("aside", { className: "ab-rail" }, /* @__PURE__ */ import_react38.default.createElement("div", { className: "ab-rail-skel" }, Array.from({ length: 8 }, (_, i) => /* @__PURE__ */ import_react38.default.createElement("div", { key: i, className: "ab-skel ab-skel-line" })))), /* @__PURE__ */ import_react38.default.createElement("div", { className: "ab-stage" }, /* @__PURE__ */ import_react38.default.createElement("div", { className: "ab-content" }, /* @__PURE__ */ import_react38.default.createElement(Skeleton, { kind: "card", label: "正在读取插件状态" }), /* @__PURE__ */ import_react38.default.createElement(Skeleton, { kind: "row", rows: 4, label: "正在读取插件状态" })))));
+        return /* @__PURE__ */ import_react39.default.createElement("div", { className: "ab-root" }, /* @__PURE__ */ import_react39.default.createElement("div", { className: "ab-workspace" }, /* @__PURE__ */ import_react39.default.createElement("aside", { className: "ab-rail" }, /* @__PURE__ */ import_react39.default.createElement("div", { className: "ab-rail-skel" }, Array.from({ length: 8 }, (_, i) => /* @__PURE__ */ import_react39.default.createElement("div", { key: i, className: "ab-skel ab-skel-line" })))), /* @__PURE__ */ import_react39.default.createElement("div", { className: "ab-stage" }, /* @__PURE__ */ import_react39.default.createElement("div", { className: "ab-content" }, /* @__PURE__ */ import_react39.default.createElement(Skeleton, { kind: "card", label: "正在读取插件状态" }), /* @__PURE__ */ import_react39.default.createElement(Skeleton, { kind: "row", rows: 4, label: "正在读取插件状态" })))));
       }
       const cfg = st.config;
       const conn = st.onebot.state === "connected" && !st.onebot.problem;
@@ -6524,9 +6650,9 @@ window.__ModuleLoader__.load({
         extPage: ExtPage
       });
       if (showWizard) {
-        return /* @__PURE__ */ import_react38.default.createElement("div", { className: "ab-root", ref: scrollRef }, /* @__PURE__ */ import_react38.default.createElement("div", { className: "ab-standalone" }, /* @__PURE__ */ import_react38.default.createElement(Wizard, { st, draft, setDraft, save, toast, reload, onClose: () => setWizardOpen(false) }), toastMsg && !AB_TOAST.hosted() ? toastView(toastMsg) : null));
+        return /* @__PURE__ */ import_react39.default.createElement("div", { className: "ab-root", ref: scrollRef }, /* @__PURE__ */ import_react39.default.createElement("div", { className: "ab-standalone" }, /* @__PURE__ */ import_react39.default.createElement(Wizard, { st, draft, setDraft, save, toast, reload, onClose: () => setWizardOpen(false) }), toastMsg && !AB_TOAST.hosted() ? toastView(toastMsg) : null));
       }
-      return /* @__PURE__ */ import_react38.default.createElement("div", { className: "ab-root", ref: scrollRef }, /* @__PURE__ */ import_react38.default.createElement("div", { className: "ab-workspace" }, /* @__PURE__ */ import_react38.default.createElement(
+      return /* @__PURE__ */ import_react39.default.createElement("div", { className: "ab-root", ref: scrollRef }, /* @__PURE__ */ import_react39.default.createElement("div", { className: "ab-workspace" }, /* @__PURE__ */ import_react39.default.createElement(
         WorkspaceNav,
         {
           groups,
@@ -6537,7 +6663,7 @@ window.__ModuleLoader__.load({
           collapsedGroup,
           toggleGroup: (id) => setCollapsedGroup((old) => old === id ? null : id)
         }
-      ), /* @__PURE__ */ import_react38.default.createElement("div", { className: "ab-stage" }, /* @__PURE__ */ import_react38.default.createElement("header", { className: "ab-topbar" }, /* @__PURE__ */ import_react38.default.createElement("div", { className: "ab-breadcrumb" }, navIcon(group.icon), group.label, current2.id === "overview" ? null : /* @__PURE__ */ import_react38.default.createElement(import_react38.Fragment, null, /* @__PURE__ */ import_react38.default.createElement("span", { "aria-hidden": true }, "/"), /* @__PURE__ */ import_react38.default.createElement("b", null, current2.label))), /* @__PURE__ */ import_react38.default.createElement("div", { className: "ab-top-actions" }, /* @__PURE__ */ import_react38.default.createElement(FeatureFinder, { groups, go, st, embeddedModules }), /* @__PURE__ */ import_react38.default.createElement(
+      ), /* @__PURE__ */ import_react39.default.createElement("div", { className: "ab-stage" }, /* @__PURE__ */ import_react39.default.createElement("header", { className: "ab-topbar" }, /* @__PURE__ */ import_react39.default.createElement("div", { className: "ab-breadcrumb" }, navIcon(group.icon), group.label, current2.id === "overview" ? null : /* @__PURE__ */ import_react39.default.createElement(import_react39.Fragment, null, /* @__PURE__ */ import_react39.default.createElement("span", { "aria-hidden": true }, "/"), /* @__PURE__ */ import_react39.default.createElement("b", null, current2.label))), /* @__PURE__ */ import_react39.default.createElement("div", { className: "ab-top-actions" }, /* @__PURE__ */ import_react39.default.createElement(FeatureFinder, { groups, go, st, embeddedModules }), /* @__PURE__ */ import_react39.default.createElement(
         RunControls,
         {
           cfg,
@@ -6545,7 +6671,7 @@ window.__ModuleLoader__.load({
           onToggle: (enabled) => save({ enabled }, true),
           onMode: (mode) => save({ debug: mode === "调试模式", dryRun: mode !== "正式模式" }, true)
         }
-      ))), group.pages.length > 1 ? /* @__PURE__ */ import_react38.default.createElement(PageNav, { key: group.id, group, current: current2, go, dirtyOf: tabDirty, expanded: collapsedGroup !== group.id }) : null, /* @__PURE__ */ import_react38.default.createElement(SectionNav, { pageId: current2.id, go, sections: FIND_SECTIONS[current2.id], activeId: jump?.section }), /* @__PURE__ */ import_react38.default.createElement("div", { key: current2.id, className: "ab-content", role: "region", "aria-label": current2.label }, current2.id === "overview" || current2.id === "now" ? null : /* @__PURE__ */ import_react38.default.createElement("h1", { className: "ab-page-title" }, current2.label), err ? /* @__PURE__ */ import_react38.default.createElement(ErrorBlock, { title: "读不到插件状态", message: err, hint: "插件可能正在重载；也可以看一下日志页。", onRetry: () => reload() }) : null, /* @__PURE__ */ import_react38.default.createElement(TabBoundary, { key: current2.id, onHome: () => go("overview") }, Body ? /* @__PURE__ */ import_react38.default.createElement(Body, { ...props, mod: current2.ext, slot: current2.id === "video" ? "video" : void 0 }) : null), (embeddedModules[current2.id] || []).map((m) => /* @__PURE__ */ import_react38.default.createElement(Card, { key: m.id, fold: "module-" + m.id, title: m.name }, /* @__PURE__ */ import_react38.default.createElement(ExtPage, { ...props, mod: m.id, embedded: true }))), dirty ? /* @__PURE__ */ import_react38.default.createElement(
+      ))), group.pages.length > 1 ? /* @__PURE__ */ import_react39.default.createElement(PageNav, { key: group.id, group, current: current2, go, dirtyOf: tabDirty, expanded: collapsedGroup !== group.id }) : null, /* @__PURE__ */ import_react39.default.createElement(SectionNav, { pageId: current2.id, go, sections: FIND_SECTIONS[current2.id], activeId: jump?.section }), /* @__PURE__ */ import_react39.default.createElement("div", { key: current2.id, className: "ab-content", role: "region", "aria-label": current2.label }, current2.id === "overview" || current2.id === "now" ? null : /* @__PURE__ */ import_react39.default.createElement("h1", { className: "ab-page-title" }, current2.label), err ? /* @__PURE__ */ import_react39.default.createElement(ErrorBlock, { title: "读不到插件状态", message: err, hint: "插件可能正在重载；也可以看一下日志页。", onRetry: () => reload() }) : null, /* @__PURE__ */ import_react39.default.createElement(TabBoundary, { key: current2.id, onHome: () => go("overview") }, Body ? /* @__PURE__ */ import_react39.default.createElement(Body, { ...props, mod: current2.ext, slot: current2.id === "video" ? "video" : void 0 }) : null), (embeddedModules[current2.id] || []).map((m) => /* @__PURE__ */ import_react39.default.createElement(Card, { key: m.id, fold: "module-" + m.id, title: m.name }, /* @__PURE__ */ import_react39.default.createElement(ExtPage, { ...props, mod: m.id, embedded: true }))), dirty ? /* @__PURE__ */ import_react39.default.createElement(
         SaveBar,
         {
           state: "dirty",
@@ -6554,7 +6680,7 @@ window.__ModuleLoader__.load({
           onSave: () => save(),
           onReset: () => setDraft(clone(cfg))
         }
-      ) : savedFlash ? /* @__PURE__ */ import_react38.default.createElement(SaveBar, { state: "saved" }) : null))), toastMsg && !AB_TOAST.hosted() ? toastView(toastMsg) : null, /* @__PURE__ */ import_react38.default.createElement(GlobalConfirmHost, null));
+      ) : savedFlash ? /* @__PURE__ */ import_react39.default.createElement(SaveBar, { state: "saved" }) : null))), toastMsg && !AB_TOAST.hosted() ? toastView(toastMsg) : null, /* @__PURE__ */ import_react39.default.createElement(GlobalConfirmHost, null));
     }
     function apply(ctx) {
       const slots = ctx.get("slots");
@@ -6562,7 +6688,7 @@ window.__ModuleLoader__.load({
       try {
         primitives();
       } catch (error) {
-        slots.inject("main", () => slots.register({ name: "main", key: PANEL_ID }, () => /* @__PURE__ */ import_react38.default.createElement(MissingPrimitivesPage, { error })));
+        slots.inject("main", () => slots.register({ name: "main", key: PANEL_ID }, () => /* @__PURE__ */ import_react39.default.createElement(MissingPrimitivesPage, { error })));
         slots.inject("sidebar.panellist", () => slots.register({ name: "sidebar.panellist", id: PANEL_ID, order: 20, label: () => "Aurabot" }, WhaleIcon));
         return;
       }

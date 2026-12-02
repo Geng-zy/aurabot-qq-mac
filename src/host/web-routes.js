@@ -21,6 +21,8 @@ const MODULE_POST_ONLY = new Set([
   '/song/voice/profile',
   '/voice/asr-prepare',
   '/voice/breeze-claim',
+  '/video/test',
+  '/video/understand/cache/clear',
 ])
 
 /** @typedef {Record<string, unknown>} DynamicRecord */
