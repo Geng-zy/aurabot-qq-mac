@@ -4,11 +4,11 @@
 事实（行数、依赖、被依赖、测试引用）来自 `git ls-files` + 源码解析；结论来自 `docs/repo-audit/*.json`。
 口径见 [REFACTOR-PLAN.md](REFACTOR-PLAN.md)；宿主兼容判定见 [HOST-COMPAT.md](HOST-COMPAT.md)。
 
-纳入清单的文件：**1008**（受版本控制 + 未提交的新文件）；其中自有代码（src / client/src / 脚本）**464**。
+纳入清单的文件：**1009**（受版本控制 + 未提交的新文件）；其中自有代码（src / client/src / 脚本）**464**。
 
 | 结论 | 文件数 |
 |---|---|
-| 保留 | 710 |
+| 保留 | 711 |
 | 待审 | 214 |
 | 保留·生成物 | 40 |
 | 保留·补文档 | 37 |
@@ -774,7 +774,7 @@
 | `src/security/html-fragments.js` | source | security | 203 | 2 | 0 | 保留 | security | 203 行；0 内部依赖；块级 HTML 残片配对剥离（保留代码围栏与 <br>），被 security/outbound-clean.js 与 chat/html-fragments.js（兼容 re-export）引用，受 test/html-fragments.test.js 覆盖。 |
 | `src/security/leak-guard.js` | source | security | 211 | 6 | 2 | 保留 | security | 204 行；0 内部依赖（只用 node:async_hooks 的 AsyncLocalStorage）；被 src/chat/hub.js:22、src/chat/hub.js:35、src/chat/reply.js:12、src/host/prompt-vars.js:6 引用；被 test/leak-guard.test.js、test/output-guard.test.js 覆盖；导出 9 个（normalizeForMatch/withPromptCapture/currentPromptSources/captureSystemPrompt/contextInjectionRanges/memoryPromptRanges/promptFingerprint/promptTextRanges/PROMPT_MATCH_LENGTH） |
 | `src/security/outbound-clean.js` | source | security | 397 | 4 | 0 | 保留 | security | 397 行；内部依赖 security/leak-guard.js 与 security/html-fragments.js；统一承接 chat 与 channels 共用的出站清洗/Markdown 剥离/提示词防漏逻辑（chat/outbound-clean.js 保留兼容出口），受 test/dsml-leak.test.js 与 test/output-guard.test.js 覆盖。 |
-| `src/song/fetch_file.py` | source | song | 221 | 0 | 0 | 保留 | song-source | 221 行；0 import（Python），被 src/song/studio.js:45 FETCH_SCRIPT 拼绝对路径后 spawn 调用，test/modules.test.js:195 断言源码里保留 new URL('song/fetch_file.py', globalThis.aurabot.src) 的等价形式；0 测试直接执行；职责：带 sha256 校验的多源下载（备源切换 + 断点）。 |
+| `src/song/fetch-file.js` | source | song | 541 | 2 | 1 | 保留 | song-source | 541 行；Phase 1-C2 由原 src/song/fetch_file.py 迁移为 Node 24 原生 ESM 下载器（// @ts-check），内部依赖 8 个（node:*），复用原生 fetch / AbortSignal.timeout / FileHandle / crypto sha256 与环境变量代理支持；被 src/song/separator-env.js 引用，由 test/song-fetch-file.test.js 覆盖（HEAD/Range/ETag/慢源切换/停滞超时/代理）。 |
 | `src/song/installer.js` | source | song | 256 | 1 | 0 | 保留 | song | 256 行；6 个内部依赖（core/python.js 的一整套 uv/pip 工具、pipeline.js 的 PIPELINE_MODELS、stack.js、run.js、repo.js、separator-env.js）；1 处 import（song/studio.js）；经安装清单与 modules 复制测试间接覆盖。职责：一键安装——建两套 Python 环境、下预训练与分离模型（含橡胶带/ffmpeg 备份）、可断点、进度写进 installRef。进度状态由外部持有（面板要边看进度边点），因此这一支可以喂假 run/fetch 测「哪一步失败、错误怎么翻译」。B59 从 studio.js 抽出。 |
 | `src/song/local_music.js` | source | song | 84 | 2 | 1 | 保留 | song-source | 84 行；被 src/song/studio.js import（选曲前优先本地）、test/macos.test.js 覆盖；内部依赖 3 个（node:fs、node:path、node:os）；导出 4 个（MUSIC_DIR、norm、parseName、findLocalSong）；常量 MAX_DEPTH=3、SKIP_DIRS 5 个系统音乐目录（12 行）决定扫描边界，改这两个值改变命中率。 |
 | `src/song/netease.js` | source | song | 97 | 3 | 1 | 保留 | song-source | 97 行；被 src/song/studio.js import、test/song.test.js 覆盖；内部依赖 1 个（node:crypto）；导出 weapi 等；weapi 是 AES-128-CBC 双层 + RSA 无填充（PRESET_KEY/IV/MODULUS/EXPONENT 四个常量 7-10 行），与网易云服务端协议绑定，属外部契约。 |
@@ -786,9 +786,9 @@
 | `src/song/pipeline/tone_match.py` | source | song | 146 | 0 | 0 | 保留 | song-pipeline | 146 行；0 import（Python），被 src/song/pipeline.js:20 SCRIPT.tone 拼路径调用，最后一行打印 JSON 由 pipeline.js:44 lastJson 解析；0 测试直接执行；无音色参照时打印 skipped（102、117 行），失败不阻断出歌。 |
 | `src/song/pipeline/voice_profile.py` | source | song | 70 | 0 | 0 | 保留 | song-pipeline | 70 行；0 import（Python），被 src/song/pipeline.js:22 SCRIPT.profile 与 src/song/studio.js:859（importModels 时生成 <音色>.profile.json）两处调用；0 测试直接执行；产出物 <音色>.profile.json 是自动定调与音色校正的前置（studio.js:313 注释）。 |
 | `src/song/repo.js` | source | song | 5 | 2 | 0 | 保留 | song | 5 行；0 个内部依赖；2 处 import（studio.js 再导出、installer.js）；经安装清单测试覆盖。职责：装哪个版本的 Applio（官方 tag 对应提交，固定住以免上游改动把安装弄坏）。B59 从 studio.js 抽出，避免 studio ↔ installer 循环依赖。 |
-| `src/song/run.js` | source | song | 57 | 3 | 0 | 保留 | song | 57 行；0 个内部依赖；2 处 import（separator-env.js、studio.js）；经安装链与做歌测试间接覆盖。职责：跑外部命令（超时、可中断、逐行回调、失败时把最后两行塞进错误）。B58 从 studio.js 抽出，作为最小依赖点。 |
+| `src/song/run.js` | source | song | 57 | 2 | 0 | 保留 | song | 57 行；0 个内部依赖；2 处 import（separator-env.js、studio.js）；经安装链与做歌测试间接覆盖。职责：跑外部命令（超时、可中断、逐行回调、失败时把最后两行塞进错误）。B58 从 studio.js 抽出，作为最小依赖点。 |
 | `src/song/separator_run.py` | source | song | 84 | 0 | 0 | 保留 | song-source | 84 行；0 import（Python），被 src/song/studio.js:191 SEPARATOR_RUN 拼路径、208 行 separatorCommand 决策（有 extra-models.json 才用它）；test/macos.test.js:99 覆盖该分支；职责：把清单外模型登记进 audio-separator，否则直调 audio-separator。 |
-| `src/song/separator-env.js` | source | song | 270 | 3 | 0 | 保留 | song | 262 行；4 个内部依赖（core/store.js 的 readJson/writeJson、core/img.js 的 findFfmpeg、song/run.js、song/stack.js）；1 处 import（song/studio.js 再导出）；被 test/macos.test.js（separatorCommand / pathsOf / withSystemFfmpeg / checkRoot）覆盖。职责：分离器模型清单（UVR / BS-RoFormer / Leap / 可选 EXTRA_SEPARATORS）、下载（镜像轮换 + 断点续传 + 校验）、路径与命令行、从系统里找 ffmpeg、导入手工模型、安装目录体检（checkRoot/pathsOf/dirSize）。B58 从 studio.js 抽出。 |
+| `src/song/separator-env.js` | source | song | 273 | 3 | 0 | 保留 | song | 262 行；4 个内部依赖（core/store.js 的 readJson/writeJson、core/img.js 的 findFfmpeg、song/run.js、song/stack.js）；1 处 import（song/studio.js 再导出）；被 test/macos.test.js（separatorCommand / pathsOf / withSystemFfmpeg / checkRoot）覆盖。职责：分离器模型清单（UVR / BS-RoFormer / Leap / 可选 EXTRA_SEPARATORS）、下载（镜像轮换 + 断点续传 + 校验）、路径与命令行、从系统里找 ffmpeg、导入手工模型、安装目录体检（checkRoot/pathsOf/dirSize）。B58 从 studio.js 抽出。 |
 | `src/song/separator/model_bs_roformer_ep_317_sdr_12.9755.yaml` | source | song | 133 | 0 | 0 | 保留 | song-source | 133 行；0 import（模型配置），被 src/song/studio.js:190 BUNDLED_SEP 指向目录、645 行 readdirSync(BUNDLED_SEP) 在目标目录缺文件时 copyFileSync 到 separatorModels；0 测试；与 studio.js:181 SEPARATOR_FILES 里同名下载项 sha256 2bfdd16c656bd9519aba757cc4f8834b7ede675eb1e00ec4772d74ae1c41af7f 同源，是断网时的兜底配置。 |
 | `src/song/session.js` | source | song | 406 | 1 | 0 | 保留 | song | 406 行；5 个内部依赖（song-utils、separator-env、voice-library、run、pipeline、netease/local_music、core/store）；1 处 import（song/studio.js）；被 test/song.test.js（点歌前置检查、取消、失败提示）覆盖。职责：做一首歌的全流程——找歌（网易云/本地）、下载与缓存、分离、RVC 换声、变调、混音、截成语音条、失败提示节流；队列 queue/current 与 failNoticed/profileJob 也归它（只服务于做歌）。status/P/cfg/say 由 studio 注入。B60 从 studio.js 抽出。 |
 | `src/song/song-utils.js` | source | song | 42 | 2 | 0 | 保留 | song | 42 行；0 个内部依赖；2 处 import（studio.js、session.js）；被 test/song.test.js 覆盖。职责：做歌用的纯函数——mixArgs（ffmpeg 混音参数）、INSTRUMENTAL 判断与 rankCandidates（纯音乐排最后）、clipWindow（取副歌窗口）、explainSongError（把错误翻译成人话）、VOCAL_MIN_DB。B60 从 studio.js 抽出。 |
@@ -996,6 +996,7 @@
 | `test/session-deadlock-recovery.test.js` | test | test | — | 0 | 0 | 保留 | test | 测试文件：验证依据是全量运行（node --test "test/**/*.test.js"）；本行由 scripts/repo-inventory.mjs 自动生成。 |
 | `test/session-mode.test.js` | test | test | — | 0 | 0 | 保留 | test | 测试文件：验证依据是全量运行（node --test "test/**/*.test.js"）；本行由 scripts/repo-inventory.mjs 自动生成。 |
 | `test/sl-gaps.test.js` | test | test | — | 0 | 0 | 保留 | test | 测试文件：验证依据是全量运行（node --test "test/**/*.test.js"）；本行由 scripts/repo-inventory.mjs 自动生成。 |
+| `test/song-fetch-file.test.js` | test | test | — | 0 | 0 | 保留 | test | 测试文件：验证依据是全量运行（node --test "test/**/*.test.js"）；本行由 scripts/repo-inventory.mjs 自动生成。 |
 | `test/song-pipeline.test.js` | test | test | — | 0 | 0 | 保留 | test | 测试文件：验证依据是全量运行（node --test "test/**/*.test.js"）；本行由 scripts/repo-inventory.mjs 自动生成。 |
 | `test/song.test.js` | test | test | — | 0 | 0 | 保留 | test | 测试文件：验证依据是全量运行（node --test "test/**/*.test.js"）；本行由 scripts/repo-inventory.mjs 自动生成。 |
 | `test/steps.test.js` | test | test | — | 0 | 0 | 保留 | test | 测试文件：验证依据是全量运行（node --test "test/**/*.test.js"）；本行由 scripts/repo-inventory.mjs 自动生成。 |

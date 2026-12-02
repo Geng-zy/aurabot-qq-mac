@@ -280,11 +280,11 @@
     "evidence": "37 行；仅被 src/mind-adapter/index.js:41 import；shouldRotate 被 src/chat/agent-resolve.js:96 消费并由 test/mind-adapter.test.js:66-69、test/mind-rotate-encode.test.js 覆盖，recentUserMessages 被 src/chat/hub.js:772 消费，canSeedHistory 被 src/chat/hub.js:722 消费，attention 被 src/chat/hub.js:584 消费（读 attention.single / attention.ownerCutsQueue，见 src/mind/params.js:55-58），effects 被 src/host.js:378 的 moodEffects 消费；内部依赖 0 个、注入依赖 10 个；无会话状态、纯读取 mind.setting，与 turn-context（持有 Map）职责不重叠。"
   },
   {
-    "path": "src/song/fetch_file.py",
+    "path": "src/song/fetch-file.js",
     "area": "song",
     "owner": "song-source",
     "verdict": "keep",
-    "evidence": "221 行；0 import（Python），被 src/song/studio.js:45 FETCH_SCRIPT 拼绝对路径后 spawn 调用，test/modules.test.js:195 断言源码里保留 new URL('song/fetch_file.py', globalThis.aurabot.src) 的等价形式；0 测试直接执行；职责：带 sha256 校验的多源下载（备源切换 + 断点）。"
+    "evidence": "541 行；Phase 1-C2 由原 src/song/fetch_file.py 迁移为 Node 24 原生 ESM 下载器（// @ts-check），内部依赖 8 个（node:*），复用原生 fetch / AbortSignal.timeout / FileHandle / crypto sha256 与环境变量代理支持；被 src/song/separator-env.js 引用，由 test/song-fetch-file.test.js 覆盖（HEAD/Range/ETag/慢源切换/停滞超时/代理）。"
   },
   {
     "path": "src/song/local_music.js",

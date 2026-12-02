@@ -9,15 +9,14 @@ import { homedir } from 'node:os'
 import { createHash } from 'node:crypto'
 import { readJson, writeJson } from '../core/store.js'
 import { findFfmpeg } from '../core/img.js'
-import { run } from './run.js'
+import { fetchFileWithMirrors } from './fetch-file.js'
 import { MAC_STACK } from './stack.js'
 
 // 国内直连 HuggingFace 常常很慢：先试镜像，太慢或卡住再换官方
 const HF_HOSTS = ['https://hf-mirror.com', 'https://huggingface.co']
-const FETCH_SCRIPT = fileURLToPath(new URL('./fetch_file.py', import.meta.url))
 
-export async function downloadWithMirror(python, rel, dest, note, log, onProgress) {
-  return fetchFile(python, dest, HF_HOSTS.map((host) => `${host}/IAHispano/Applio/resolve/main/Resources/${rel}`), note, log, onProgress, rel)
+export async function downloadWithMirror(rel, dest, note, log, onProgress) {
+  return fetchFile(dest, HF_HOSTS.map((host) => `${host}/IAHispano/Applio/resolve/main/Resources/${rel}`), note, log, onProgress, rel)
 }
 
 /** 默认分离模型的文件都在不在。 */
@@ -30,24 +29,28 @@ export function separatorReady(dir, model) {
 }
 
 /** 下载一个文件：已经有了就跳过；地址按顺序轮流试，断了接着下，走系统代理。 */
-export async function fetchFile(python, dest, urls, note, log, onProgress, label = basename(dest), sha256 = '') {
+export async function fetchFile(dest, urls, note, log, onProgress, label = basename(dest), sha256 = '') {
   const rel = label
   if (fileSize(dest) > 0) return
-  // 上次没下完的（.download）会接着下
-  const part = dest + '.download'
-  note?.(fileSize(part) ? `接着下 ${rel}（上次下到 ${Math.round(fileSize(part) / 1048576)} MB）` : `下载 ${rel}`)
+  const hasPart = urls.some((u) => fileSize(`${dest}.download.${createHash('sha1').update(u, 'utf8').digest('hex').slice(0, 10)}`) > 0)
+  note?.(hasPart ? `接着下 ${rel}` : `下载 ${rel}`)
   let lastPct = -1
-  await run(python, [FETCH_SCRIPT, ...(sha256 ? ['--sha256', sha256] : []), dest, ...urls], {
-    log,
-    env: { PYTHONIOENCODING: 'utf-8' },
-    timeoutMs: 2 * 3600_000,
-    onLine: (line) => {
-      const m = line.match(/^progress (\d+) (\d+)/)
-      if (m && Number(m[2])) {
-        onProgress?.(Number(m[1]), Number(m[2]))
-        const pct = Math.floor((Number(m[1]) / Number(m[2])) * 10) * 10
-        if (pct !== lastPct) { lastPct = pct; note?.(`  ${rel}：${pct}%`) }
-      } else if (line.startsWith('retry ')) note?.('  ' + line.replace(/^retry /, '断了，换个源接着下：'))
+  await fetchFileWithMirrors({
+    dest,
+    urls,
+    sha256,
+    onProgress: (done, total) => {
+      if (!total) return
+      onProgress?.(done, total)
+      const pct = Math.floor((done / total) * 10) * 10
+      if (pct !== lastPct) {
+        lastPct = pct
+        note?.(`  ${rel}：${pct}%`)
+      }
+    },
+    onRetry: (info) => {
+      log?.warn?.(`下载重试 ${info.host}：${info.message}`)
+      note?.(`  断了，换个源接着下：${info.host} ${info.error.name} ${info.message}`)
     },
   })
 }

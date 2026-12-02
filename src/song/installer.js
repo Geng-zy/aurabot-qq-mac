@@ -78,9 +78,9 @@ export function createInstaller({ getConfig, log, installRef, findFfmpeg }) {
         if (existsSync(join(p.applio, 'core.py'))) return note('  已经有了，跳过')
         // 直接下代码压缩包（固定版本），不需要电脑上装 git
         const zip = join(p.root, 'downloads', 'applio.zip')
-        // 用环境里的 Python 下（断了能接着下、走系统代理）；万一不行再用 curl 下
+        // 用原生 Node fetch 多源断点下载（断了能接着下、支持代理环境变量）；万一不行再用 curl 下
         try {
-          await fetchFile(p.python, zip, [`https://github.com/IAHispano/Applio/archive/${APPLIO_COMMIT}.zip`, `https://codeload.github.com/IAHispano/Applio/zip/${APPLIO_COMMIT}`], note, log, (done, total) => {
+          await fetchFile(zip, [`https://github.com/IAHispano/Applio/archive/${APPLIO_COMMIT}.zip`, `https://codeload.github.com/IAHispano/Applio/zip/${APPLIO_COMMIT}`], note, log, (done, total) => {
             getInstall().progress = { kind: 'file', name: 'Applio', done, total }
           })
         } catch {
@@ -123,7 +123,7 @@ export function createInstaller({ getConfig, log, installRef, findFfmpeg }) {
       })
       await step('下载 RVC 需要的预训练文件（音高、音色特征）', '约 560 MB，看网速几分钟', async () => {
         for (const [rel, dest] of PREREQS) {
-          await downloadWithMirror(p.python, rel, join(p.applio, dest), note, log, (done, total) => {
+          await downloadWithMirror(rel, join(p.applio, dest), note, log, (done, total) => {
             getInstall().progress = { kind: 'file', name: rel.split('/').pop(), done, total }
           })
         }
@@ -136,7 +136,7 @@ export function createInstaller({ getConfig, log, installRef, findFfmpeg }) {
         const wanted = new Set(files.map(([n]) => n))
         for (const n of readdirSync(BUNDLED_SEP)) if (wanted.has(n) && !existsSync(join(p.separatorModels, n))) copyFileSync(join(BUNDLED_SEP, n), join(p.separatorModels, n))
         for (const [name, urls, sha] of files) {
-          await fetchFile(p.python, join(p.separatorModels, name), urls, note, log, (done, total) => {
+          await fetchFile(join(p.separatorModels, name), urls, note, log, (done, total) => {
             getInstall().progress = { kind: 'file', name, done, total }
           }, name, sha || '')
         }
@@ -221,7 +221,7 @@ export function createInstaller({ getConfig, log, installRef, findFfmpeg }) {
     const tmp = join(p.root, 'downloads', 'rubberband')
     const tarball = join(tmp, 'rubberband.tar.bz2')
     mkdirSync(tmp, { recursive: true })
-    await fetchFile(p.python, tarball, [RUBBERBAND_MAC.url], note, log, (done, total) => {
+    await fetchFile(tarball, [RUBBERBAND_MAC.url], note, log, (done, total) => {
       getInstall().progress = { kind: 'file', name: 'rubberband', done, total }
     }, 'rubberband', RUBBERBAND_MAC.sha256)
     await run('tar', ['-xjf', tarball, '-C', tmp], { log, timeoutMs: 60_000 })
