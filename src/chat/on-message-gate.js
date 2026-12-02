@@ -11,7 +11,7 @@
 
 /**
  * 创建入站门禁与群聊决策器。
- * @param {DynObj} d
+ * @param {OnMessageDeps} d
  */
 export function createInboundGate(d) {
   const {

@@ -1,5 +1,43 @@
 // Chat domain shared types (expanded in Phase 1-C2 Task 3)
 
+export type HubConfig = {
+  enabled?: boolean
+  dryRun?: boolean
+  debug?: boolean
+  ownerQQ?: unknown
+  ownerName?: unknown
+  botQQ?: unknown
+  ownerLevel?: string
+  freedom?: boolean
+  longTasks?: boolean
+  subagentBackground?: boolean
+  allow?: { private?: unknown[]; groups?: unknown[] }
+  drawAllow?: { private?: unknown[]; groups?: unknown[] }
+  group?: { ownerTools?: string; ownerToolsGroups?: unknown[]; overrides?: Record<string, { interjectChance?: number } | undefined> }
+  profilePerms?: Record<string, string>
+  platforms?: Record<string, { ownerQQ?: unknown; botQQ?: unknown; allow?: { private?: unknown[]; groups?: unknown[] }; drawAllow?: { private?: unknown[]; groups?: unknown[] } }>
+  local?: { ffmpegPath?: string }
+  files?: { relayHost?: unknown; dirs?: unknown[]; maxMB?: unknown; enabled?: boolean; imageByPath?: boolean; relay?: boolean }
+  stickers: { enabled?: boolean; faces?: boolean; autoChance: number; collectMode?: string; collect?: boolean; fromGroups?: boolean; fromPrivate?: boolean; react?: boolean; reactChance?: number; reactMaxPerHour?: number }
+  voice: { enabled?: boolean; emojiSeparate?: boolean; autoMaxChars: number; autoChance: number; asr?: boolean; asrApi?: { prefer?: string } & Record<string, unknown> } & Record<string, unknown>
+  model: { provider?: string; model?: string; vision?: string; visionModel?: { provider?: unknown; model?: unknown }; visionReasoningEffort?: string; reasoningEffort?: string } & Record<string, unknown>
+  memory?: { keepChatlogDays?: number }
+  merge: { enabled?: boolean; groupWaitSec: number; waitSec: number; groupMaxSec: number; maxSec: number }
+  chat?: {
+    everyStep?: boolean
+    replyMarker?: boolean
+    thinkingGuard?: boolean
+    rescueFromThinking?: boolean
+    clicheFilters?: string | string[]
+    seedHistory?: boolean
+    seedHistoryCount?: number
+    turnTimeoutMinutes?: unknown
+    secretary?: { enabled?: boolean; provider?: string; model?: string; maxRecent?: number; groups?: Record<string, Record<string, unknown>> }
+  }
+  titleFilter?: { enabled?: boolean; title?: string; groups?: unknown[] }
+  chatModels?: unknown
+}
+
 export interface InboundMessage {
   chatId: string
   kind: string
@@ -53,14 +91,14 @@ export interface OnMessageDeps {
   LEGACY_PLATFORM: string
   addGroupImages: (m: InboundMessage, e: GroupContextEntry | null) => Promise<void>
   animatedNote: (imgs: unknown[]) => string
-  bump: (k: string) => void
+  bump: (k: 'errors' | 'received' | 'sent' | 'stickers' | 'voice') => void
   canSeeFor: (msg: InboundMessage) => Promise<boolean | undefined>
-  channelOf: (chatId: string) => { forward: (id: unknown) => Promise<{ images: unknown[], stickers: unknown[] }> }
+  channelOf: (chatId: string) => { forward: (id: unknown) => Promise<{ lines: string[], images: unknown[], stickers: unknown[] }> }
   checkAllowed: (cfg: Record<string, unknown>, msg: InboundMessage) => { allowed: boolean, reason?: string }
-  decideGroupReply: (opts: Record<string, unknown>) => { reply?: boolean, mode?: string, reason?: string }
+  decideGroupReply: (opts: { now: number, hour: number, [k: string]: unknown }) => { reply?: boolean, mode?: string, reason?: string }
   dislikes?: (uid: string, chatId: string) => boolean
-  enqueue: (...args: unknown[]) => void
-  forwardBody: (r: unknown) => string
+  enqueue: (chat: { chatId: string, kind: string, [k: string]: unknown }, content: Array<{ type: string, text?: string } & Record<string, unknown>>, senderId: string | undefined, wantVoice: boolean, mode?: string, extra?: { stickerPick?: number, observedText?: string, replyId?: unknown }) => void
+  forwardBody: (r: { lines: string[], images: unknown[], stickers: unknown[] }) => string
   getConfig: () => Record<string, unknown>
   groupBuf: Map<string, GroupContextEntry[]>
   groupEngaged: Map<string, number>
@@ -72,7 +110,7 @@ export interface OnMessageDeps {
   hooks?: {
     message?: (msg: InboundMessage) => Promise<boolean>
     groupDecide?: (dec: Record<string, unknown>, ctx: Record<string, unknown>) => Promise<Record<string, unknown> | null | undefined>
-  }
+  } | null
   imagesOf: (msg: InboundMessage) => Promise<Array<{ data: unknown, mediaType: string }>>
   indentBody: (text: string) => string
   inlineLabel: (nick: string) => string
@@ -89,22 +127,22 @@ export interface OnMessageDeps {
   ownerAuthorizationRevision: (cfg: Record<string, unknown>) => string
   parseChat: (chatId: string) => { platform: string } | null
   pending: Map<string, unknown>
-  policyFor: (g: Record<string, unknown>, ov: Record<string, unknown>, gid: unknown) => { activeWindowSec: number, interests: string[], wakeWords: string[], [k: string]: unknown }
+  policyFor: (g: Record<string, unknown>, ov: Record<string, Record<string, unknown>> | null | undefined, gid: unknown) => { activeWindowSec: number, interests: string[], wakeWords: string[], [k: string]: unknown }
   privateSources: Map<string, unknown>
-  quoteImages: (quoted: Record<string, unknown>, max: number) => Promise<unknown[]>
-  quoteInline: (quoted: Record<string, unknown>) => string
+  quoteImages: (quoted: { ok?: boolean, chatId?: string, uid?: unknown, images: unknown[], stickers: unknown[] } | null | undefined, take?: number) => Promise<Array<{ type: string, data: unknown, mediaType: string, name: string }>>
+  quoteInline: (quoted: { ok?: boolean, isBot?: boolean, who?: unknown, uid?: unknown, text?: unknown, images: unknown[], stickers: unknown[], records?: unknown, time?: unknown } | null | undefined) => string
   quotedInfo: (replyId: unknown, msg: InboundMessage) => Promise<{ ok?: boolean, images: unknown[], stickers: unknown[] } | null>
   random: () => number
   recentFiles: Map<string, unknown[]>
-  recentMedia: { remember: (chatId: string, items: unknown[]) => void }
+  recentMedia: { remember: (chatId: string, items: Array<Record<string, unknown>>) => void }
   repliedToBot: (replyId: unknown, msg: InboundMessage) => Promise<boolean>
   sendSegments: (chatId: string, segs: Array<{ type: string, data: { text: string } }>, label: string, opts: Record<string, unknown>) => Promise<void>
   senderLabel: (chatId: string, uid: string) => string
   sentIds: Set<string>
   sleep: (ms: number) => Promise<void>
-  stickerStash: unknown
-  stickers: unknown
-  titleFilter: { shouldIgnore: (raw: unknown) => Promise<boolean> }
+  stickerStash: { remember: (chatId: string, stickers: unknown[]) => number }
+  stickers: { collect: (seg: unknown, chatId: string) => Promise<{ ok: boolean, reason?: string }> }
+  titleFilter: { shouldIgnore: (raw: { group_id?: unknown, user_id?: unknown, sender?: { user_id?: unknown, title?: unknown } } | null | undefined) => Promise<boolean> }
   lastPrivateAt: Map<string, number>
   topicRelevance: (texts: string[], interests: string[], memScore: number) => number
   transcribe: (msg: InboundMessage) => Promise<string>

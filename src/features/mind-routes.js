@@ -98,7 +98,7 @@ export function registerMindLiveRoutes({ route, readBody, getMind, getConfig, sh
 
   mroute('/mind/wake', (mind) => {
     const ev = mind.wakeUp(String(getConfig().ownerQQ || ''))
-    return ev ? { ok: true, message: `叫醒了（睡了 ${ev.hours.toFixed(1)} 小时）` } : { ok: false, message: '她没在睡' }
+    return ev ? { ok: true, message: `叫醒了（睡了 ${(ev.hours ?? 0).toFixed(1)} 小时）` } : { ok: false, message: '她没在睡' }
   })
 
   mroute('/mind/sleepnow', (mind) => (
@@ -140,17 +140,17 @@ export function registerMindLiveRoutes({ route, readBody, getMind, getConfig, sh
  *           savedSettings: () => unknown,
  *           resetSetting: (key: string) => void,
  *           sleep: () => Promise<unknown>,
- *           feeling: () => { body: unknown, mood: unknown, emotions: Array<{ name: unknown, intensity: unknown, target: string, why: unknown, source: unknown, hidden: unknown, at: unknown }> },
+ *           feeling: () => { body: import('../mind/body/index.js').BodyView, mood: { v: number, label: string }, emotions: Array<{ name: unknown, intensity: unknown, target: string, why: unknown, source: unknown, hidden: unknown, at: unknown }> },
  *           isOwner: (target: string) => boolean,
  *           person: (target: string) => { name?: string } | null | undefined,
  *           emotion: { history: (n: number) => unknown },
  *           nowText: () => unknown,
  *           body: { sleepNow: () => boolean },
- *           inner: { diary: (n: number) => unknown, boredom: () => unknown },
- *           motivation: { state: (body: unknown) => unknown, motives: (opts: unknown) => unknown },
+ *           inner: { diary: (n: number) => unknown, boredom: () => number },
+ *           motivation: { state: (body?: import('../mind/body/index.js').BodyView) => unknown, motives: (opts: { body?: import('../mind/body/index.js').BodyView, mood?: { v: number, label?: string }, boredom?: number }) => unknown },
  *         },
  *         feed: (food: string, ownerQQ: string, note: string) => unknown,
- *         wakeUp: (ownerQQ: string) => { hours: number } | null | undefined,
+ *         wakeUp: (ownerQQ: string) => { hours?: number } | null | undefined,
  *       }
  *     ) | null | undefined,
  *     getConfig: () => { ownerQQ?: string, mind?: { embedKey?: string }, persona: { current: string } },

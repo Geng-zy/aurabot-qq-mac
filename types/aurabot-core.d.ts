@@ -17,10 +17,16 @@ export interface Logger {
   info: (...args: unknown[]) => void
   warn: (...args: unknown[]) => void
   error: (...args: unknown[]) => void
-  child: (area: string) => Logger
+  child?: (area: string) => Logger
   recent?: (n?: number) => LogEntry[]
   onLog?: (fn: (entry: LogEntry) => void) => () => void
   clear?: () => void
+}
+
+export interface LoggerFactory {
+  child: (area: string) => Logger
+  recent?: (limit?: number, filter?: { level?: LogLevel; area?: string }) => LogEntry[]
+  onEntry?: (fn: (entry: LogEntry) => void) => () => void
 }
 
 export type AccessLevel = 'full' | 'social' | 'chat'

@@ -8,17 +8,21 @@ import { join } from 'node:path'
 import { mimeOf } from '../core/image-info.js'
 
 export const MAX_APPEARANCE = 8
+/** @type {Record<string, string>} */
 const EXT = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif' }
 const NAME_RE = /^look-[0-9a-f]{12}\.(png|jpg|webp|gif)$/
 
 /**
+ * @typedef {{ primary?: string, added?: Record<string, number>, description?: string, describedBy?: string, describedAt?: number }} AppearanceMeta
  * @param {{ dir: string, trashDir: string, shrink?: (buf: Buffer) => Promise<Buffer>, now?: () => number }} o
  */
 export function createAppearance({ dir, trashDir, shrink = async (b) => b, now = Date.now }) {
   const metaFile = () => join(dir, 'appearance.json')
+  /** @returns {AppearanceMeta} */
   const meta = () => {
     try { const m = JSON.parse(readFileSync(metaFile(), 'utf8')); return m && typeof m === 'object' ? m : {} } catch { return {} }
   }
+  /** @param {AppearanceMeta} m */
   const saveMeta = (m) => { mkdirSync(dir, { recursive: true }); writeFileSync(metaFile(), JSON.stringify(m, null, 2)) }
 
   /** 现在有哪些（主图排第一，其余按导入先后）。 */
@@ -32,7 +36,9 @@ export function createAppearance({ dir, trashDir, shrink = async (b) => b, now =
     return files.map((f) => ({ ...f, primary: f.file === primary })).sort((a, b) => Number(b.primary) - Number(a.primary) || a.at - b.at)
   }
 
-  /** 导入一张（同一张图不重复存；最多 MAX_APPEARANCE 张）。 */
+  /** 导入一张（同一张图不重复存；最多 MAX_APPEARANCE 张）。
+   * @param {Buffer} buf
+   */
   async function add(buf) {
     if (!Buffer.isBuffer(buf) || !buf.length) throw new Error('是空的')
     const type = String(mimeOf(buf))
@@ -52,7 +58,9 @@ export function createAppearance({ dir, trashDir, shrink = async (b) => b, now =
     return { ok: true, file: name }
   }
 
-  /** 删一张：移到废纸篓，不直接删。 */
+  /** 删一张：移到废纸篓，不直接删。
+   * @param {string} file
+   */
   function remove(file) {
     if (!NAME_RE.test(String(file)) || !existsSync(join(dir, file))) return { ok: false, message: '没有这张' }
     mkdirSync(trashDir, { recursive: true })
@@ -64,14 +72,18 @@ export function createAppearance({ dir, trashDir, shrink = async (b) => b, now =
     return { ok: true, message: '移到废纸篓了' }
   }
 
-  /** 设成主图（只能交一张参考图的生图服务用它）。 */
+  /** 设成主图（只能交一张参考图的生图服务用它）。
+   * @param {string} file
+   */
   function setPrimary(file) {
     if (!list().some((f) => f.file === file)) return { ok: false, message: '没有这张' }
     saveMeta({ ...meta(), primary: file })
     return { ok: true }
   }
 
-  /** 读一张的字节（面板预览用）；名字不对返回 null。 */
+  /** 读一张的字节（面板预览用）；名字不对返回 null。
+   * @param {string} file
+   */
   function read(file) {
     if (!NAME_RE.test(String(file)) || !existsSync(join(dir, file))) return null
     return readFileSync(join(dir, file))
@@ -84,6 +96,7 @@ export function createAppearance({ dir, trashDir, shrink = async (b) => b, now =
 
   /** 文字描述（看图写的或管理员自己写的）。 */
   const description = () => String(meta().description || '')
+  /** @param {unknown} text */
   function setDescription(text, by = 'owner') {
     saveMeta({ ...meta(), description: String(text || '').trim().slice(0, 1200), describedBy: by, describedAt: now() })
     return { ok: true }

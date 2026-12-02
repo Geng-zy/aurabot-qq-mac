@@ -9,6 +9,7 @@ export const PRIVILEGED_QQ_TOOLS = new Set([
   'qq_read_file', 'qq_send_qzone', 'qq_group_admin', 'mind_change_self',
 ])
 
+/** @param {unknown} name */
 export function isPrivilegedQqTool(name) {
   return PRIVILEGED_QQ_TOOLS.has(String(name || ''))
 }

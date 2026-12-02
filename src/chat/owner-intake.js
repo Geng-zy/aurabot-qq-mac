@@ -16,9 +16,9 @@ import { mimeOf } from '../core/image-info.js'
  * @param {() => string} deps.ownerLabel
  * @param {(cfg: DynamicRecord, chat: { kind: 'group' | 'private', userId: string, groupId: string }) => { allowed: boolean }} deps.checkAllowed
  * @param {((chatId: string) => boolean) | undefined} deps.isMuted
- * @param {(msg: unknown, wav: unknown) => Promise<string>} deps.transcribe
- * @param {(image: unknown) => Promise<Buffer>} deps.fitForModel
- * @param {() => { perceive?: (info: DynamicRecord) => void } | undefined} deps.getMind
+ * @param {(msg: { records: unknown[], chatId?: string }, wav: Buffer | null) => Promise<string>} deps.transcribe
+ * @param {(image: Buffer) => Promise<Buffer>} deps.fitForModel
+ * @param {() => { perceive?: (info: { chatId: string, userId: string, kind?: string, nickname?: string, text?: unknown, images?: unknown[], messageId?: unknown }) => void } | null | undefined} deps.getMind
  * @param {{ debug: (...a: unknown[]) => void }} deps.log
  * @param {(chatId: string, who: string, text: string, uid: string, meta?: DynamicRecord) => void} deps.logChat
  * @param {(at: number, ownerChatId: string, owner: string) => void} deps.touchOwnerActivity
@@ -72,10 +72,10 @@ export function createOwnerIntake({
     }
     let chat = validate()
     const source = String(via || 'external').replace(/[\r\n【】]/g, '').slice(0, 40)
-    if (wav) text = await transcribe({ records: [{ data: {} }], messageId: '' }, wav)
+    if (wav && Buffer.isBuffer(wav)) text = await transcribe({ records: [{ data: {} }] }, wav)
     /** @type {{ type: string, text?: string, data?: string, mediaType?: string, name?: string }[]} */
     const content = [{ type: 'text', text: `【${chat.kind === 'group' ? '群聊' : '私聊'} · ${source}】${chat.nickname}(${owner})：${text || '[图片]'}` }]
-    if (image) {
+    if (Buffer.isBuffer(image)) {
       const bytes = await fitForModel(image)
       content.push({ type: 'image', data: bytes.toString('base64'), mediaType: mimeOf(bytes), name: 'external-image' })
     }

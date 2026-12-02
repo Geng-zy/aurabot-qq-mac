@@ -19,6 +19,9 @@ import { drawChatAllowed, isOwner } from '../../core/access.js'
 import { ownerAuthorizationRevision } from '../../core/config.js'
 import { createLocalImage } from '../../features/local-image.js'
 
+/** @param {unknown} error */
+const errMsg = (error) => (error instanceof Error ? error.message : String(error))
+
 export default {
   id: 'imagegen',
   name: '生图',
@@ -26,34 +29,38 @@ export default {
   description: '画一张图发到聊天里（qq_draw_image）',
   tab: 'imagegen',
   files: ['features/imagegen.js', 'features/image-shape.js', 'features/paintings.js', 'features/codex-auth.js', 'features/codex-pkce.js', 'features/codex-jwt.js', 'features/codex-image.js', 'features/appearance.js', 'features/local-image.js'],
+  /** @param {import('../aurabot.d.ts').Api} api */
   setup(api) {
     const { hub, local } = api.core
-    const localImage = createLocalImage({ log: api.log, mirror: () => api.config().song?.pypiMirror || 'auto' })
+    const localImage = createLocalImage({ log: api.log, mirror: () => String(api.config().song?.pypiMirror || 'auto') })
     const gen = createImageGen({ getConfig: api.config, log: api.log, local, localImage })
     const auth = gen.codexAuth
     const lifetime = new AbortController()
     api.onDispose?.(() => { lifetime.abort(); localImage.dispose(); gen.dispose() })
     const closed = () => lifetime.signal.aborted
 
-    const accountAction = (fn) => async (req) => {
+    /** @param {(req: import('../aurabot.d.ts').HttpReq) => Promise<Record<string, unknown>>} fn */
+    const accountAction = (fn) => async (/** @type {import('../aurabot.d.ts').HttpReq} */ req) => {
       if (req?.method !== 'POST' || !/^application\/json(?:\s*;|$)/i.test(String(req.headers?.['content-type'] || ''))) return { ok: false, message: '账号操作需要 POST JSON 请求' }
       return fn(req)
     }
-    api.route('/image/codex/status', async () => ({ ok: true, ...auth.status(), login: auth.loginStatus() }))
-    api.route('/image/codex/login', accountAction(async () => ({ ok: true, ...(await auth.startLogin()), ...auth.loginStatus() })))
-    api.route('/image/codex/login/status', async () => ({ ok: true, ...auth.loginStatus(), ...auth.status() }))
+    api.route('/image/codex/status', async () => Object.assign({ ok: true }, auth.status(), { login: auth.loginStatus() }))
+    api.route('/image/codex/login', accountAction(async () => Object.assign({ ok: true }, await auth.startLogin(), auth.loginStatus())))
+    api.route('/image/codex/login/status', async () => Object.assign({ ok: true }, auth.loginStatus(), auth.status()))
     api.route('/image/codex/complete', accountAction(async (req) => {
       const body = await api.core.http.body(req)
       const credential = await auth.completeLogin(String(body?.input || ''))
       return { ok: true, email: credential.email || '', accountId: credential.accountId || '' }
     }))
-    api.route('/image/codex/cancel', accountAction(async () => ({ ok: true, ...auth.cancelLogin('已取消') })))
-    api.route('/image/codex/logout', accountAction(async () => ({ ok: true, ...auth.logout() })))
+    api.route('/image/codex/cancel', accountAction(async () => Object.assign({ ok: true }, auth.cancelLogin('已取消'))))
+    api.route('/image/codex/logout', accountAction(async () => Object.assign({ ok: true }, auth.logout())))
 
-    const localAction = (fn) => async (req) => {
+    /** @param {() => Promise<Record<string, unknown>>} fn */
+    const localAction = (fn) => async (/** @type {import('../aurabot.d.ts').HttpReq} */ req) => {
       if (req?.method !== 'POST' || !/^application\/json(?:\s*;|$)/i.test(String(req.headers?.['content-type'] || ''))) return { ok: false, message: '请从生图面板发起操作。' }
       return fn()
     }
+    /** @type {{ access: 'panel' }} */
     const panelOnly = { access: 'panel' }
     api.route('/image/status', async () => ({ ok: true, lastError: gen.lastError?.() || null }), panelOnly)
     api.route('/image/status/clear', async (req) => req?.method === 'POST' ? gen.clearLastError?.() || { ok: true } : { ok: false, message: '要用 POST' }, panelOnly)
@@ -62,7 +69,7 @@ export default {
       const status = localImage.status()
       if (!status.supported || status.running || status.pending) return localImage.install()
       void localImage.install()
-      return { ok: true, ...localImage.status() }
+      return Object.assign({ ok: true }, localImage.status())
     }), panelOnly)
     api.route('/image/test', async (req) => {
       if (req?.method !== 'POST') return { ok: false, message: '请从生图面板发起测试' }
@@ -70,13 +77,13 @@ export default {
       try {
         const buf = await gen.generate('一条蓝色小鱼在水草间游动，柔和光线，水彩插画', { size: '512x512' })
         return { ok: true, image: buf.toString('base64'), message: '试画成功。' }
-      } catch (error) { return { ok: false, message: error.message } }
+      } catch (error) { return { ok: false, message: errMsg(error) } }
     }, panelOnly)
     api.route('/image/local/test', localAction(async () => {
       try {
         const buf = await localImage.generate('一条蓝色小鱼在水草间游动，柔和光线，水彩插画', { size: '512x512', steps: 8 })
         return { ok: true, image: buf.toString('base64'), message: '本地试画成功。' }
-      } catch (error) { return { ok: false, message: error.message } }
+      } catch (error) { return { ok: false, message: errMsg(error) } }
     }), panelOnly)
     api.rule?.(() => api.config().imageGen.provider === 'local' && gen.enabled()
       ? '你会画图，可以用 qq_draw_image 在当前聊天发图。是否能画由生图权限决定。'
@@ -88,7 +95,7 @@ export default {
       dir: dataDir('appearance'),
       trashDir: join(homedir(), '.Trash'),
       // 存之前缩到 1536 以内（有 sharp 用 sharp），省地方也省生图请求的大小
-      shrink: async (buf) => { const sharp = await findSharp().catch(() => null); return sharp ? shrinkWithSharp(sharp, buf, 1536) : buf },
+      shrink: async (buf) => { const sharp = await findSharp().catch(() => null); return (sharp && await shrinkWithSharp(sharp, buf, 1536)) || buf },
     })
     registerAppearanceRoutes(api, { looks, mimeOf, canSeeImages })
 
@@ -99,25 +106,25 @@ export default {
       id: 'own-painting', label: '画一张自己的画', needs: { beauty: 0.75, fun: 0.3 },
       effort: 0.3, cooldownMinutes: 360,
       matchWant: (text) => hasActionPhrase(text, /画(?:画|图|一张|一幅|下来|点什么|个)|涂鸦|(?:想|去|先)画/u),
-      available: () => api.mind.creativeBlocked('art') || gen.enabled() || '生图服务未启用或尚未就绪',
+      available: () => api.mind?.creativeBlocked?.('art') || gen.enabled() || '生图服务未启用或尚未就绪',
       async run({ checkpoint, signal, wants }) {
         await checkpoint()
-        const prompt = await api.mind.creativeIdea('art', wants)
+        const prompt = await api.mind?.creativeIdea?.('art', wants)
         if (!prompt) return { ok: false, summary: '这次没有想出画面' }
-        if (!gen.enabled() || !api.mind.creativeTarget('art', { continuing: true })) return { ok: false, summary: '主动画画已暂停' }
+        if (!gen.enabled() || !api.mind?.creativeTarget?.('art', { continuing: true })) return { ok: false, summary: '主动画画已暂停' }
         if (!gen.localReady() && hub.containsProtectedText?.('system:creative', prompt)) return { ok: false, summary: '画面描述含私密内容' }
         await checkpoint()
         const bytes = await gen.generate(prompt, { signal })
         await checkpoint()
-        if (!api.mind.creativeTarget('art', { continuing: true })) return { ok: false, summary: '主动画画已暂停' }
+        if (!api.mind?.creativeTarget?.('art', { continuing: true })) return { ok: false, summary: '主动画画已暂停' }
         const saved = savePainting(bytes, prompt)
         if (!saved) return { ok: false, summary: '画作未能保存' }
-        api.mind.experience({ text: `自己画了一张图，主题是：${prompt}`, tags: ['画画'], importance: 0.5, effort: 0.05, secret: true })
+        api.mind?.experience({ text: `自己画了一张图，主题是：${prompt}`, tags: ['画画'], importance: 0.5, effort: 0.05, secret: true })
         return { ok: true, summary: '画了一张图，已保存', outcome: 0.7 }
       },
     })
 
-    api.tool(({ chat, sessionId }) => (gen.enabled() && chat.kind !== 'system' ? defineTool({
+    api.tool(({ chat, sessionId }) => (gen.enabled() && chat.kind !== 'system' ? /** @type {import('../aurabot.d.ts').Tool} */ (defineTool({
       name: 'qq_draw_image',
       description: '画一张图并发到当前 QQ 聊天里。prompt 详细描述画面；可以用 image 参考当前聊天最近收到的图（last）、引用消息里的图（quote）或自己画作的文件名来改画；shape 可按用途选择方图、竖图、横图或宽幅；size 可显式指定常用尺寸（含 2K/4K），不填就沿用 shape / 面板默认。画好会直接发出去，并给你一个画作编号（换头像、收成表情时用这个编号）。回复里用自己的话简单说一句。对方先发图然后让你画这个，用 last。引用带图的消息，用 quote。想重画同一角色时具体描述新的构图，并设置 redraw；局部改图不用 redraw。任务排队时只能说正在画，以成品实际发出为准。',
       properties: {
@@ -136,9 +143,9 @@ export default {
       render: drawResultBlocks,
       execute: async ({ prompt, format, shape, image, images, size, self, redraw, background }) => {
         const cfg = api.config()
-        try { drawFormat(format) } catch (error) { return { ok: false, message: error.message } }
+        try { drawFormat(format) } catch (error) { return { ok: false, message: errMsg(error) } }
         if (format === 'gif' && !cfg.imageGen?.allowGif) return { ok: false, message: 'GIF 动图还没开启，请管理员在生图设置中打开「允许按需生成 GIF」' }
-        const ownerTurn = hub.turnSendersAllOwner(sessionId)
+        const ownerTurn = Boolean(hub.turnSendersAllOwner?.(sessionId))
         const ownerPrivate = ownerTurn && chat.kind === 'private' && isOwner(cfg, chat.userId, chat.chatId)
         const ownerRevision = ownerAuthorizationRevision(cfg)
         const allowed = () => {
@@ -149,14 +156,15 @@ export default {
         if (!allowed()) return { ok: false, message: '这个会话未开放生图，请在生图白名单勾选。' }
         const hasRefs = Boolean(image) || (Array.isArray(images) && images.length > 0)
         if (hasRefs && cfg.imageGen.img2img === false) return { ok: false, message: '参考图功能已关闭' }
-        if (hub.containsProtectedText?.(chat.chatId, prompt)) return { ok: false, message: '画面描述含私密内容' }
+        if (hub.containsProtectedText?.(chat.chatId, String(prompt || ''))) return { ok: false, message: '画面描述含私密内容' }
         const startedAt = Date.now()
         let references
         try {
           references = await resolveDrawImages({ image, images }, { hub, chat, allowGlobalPaintings: ownerPrivate, quoteId: hub.quoteIdOf?.(sessionId) })
         } catch (error) {
-          return { ok: false, message: error.message }
+          return { ok: false, message: errMsg(error) }
         }
+        /** @type {Buffer | null} */
         let reference = references[0] || null
         let extra = references.slice(1)
         const strictRefs = references.length > 1
@@ -186,9 +194,10 @@ export default {
               text: drawPrompt, maxTokens: 500, reasoningEffort: 'low',
             }) || '').trim()
             if (translated) { drawPrompt = translated; api.log.info('生图提示词已转成英文（Pollinations 中文服从度差）') }
-          } catch (error) { api.log.debug('生图提示词转写失败，继续用原文：', error.message) }
+          } catch (error) { api.log.debug('生图提示词转写失败，继续用原文：', errMsg(error)) }
         }
         if (hub.containsProtectedText?.(chat.chatId, drawPrompt)) return { ok: false, message: '画面描述含私密内容' }
+        /** @param {{ isCurrent: () => boolean, signal?: AbortSignal, checkpoint: (s: string) => void, beginDelivery: () => void }} [task] */
         const draw = async (task) => {
           const isCurrent = () => !closed() && allowed() && api.config().enabled !== false && (!task || task.isCurrent())
           if (!isCurrent()) return { ok: false, message: '生图目前不可用' }
@@ -202,7 +211,7 @@ export default {
             buf = await renderImage()
           } catch (error) {
             // 生图服务不收参考图：形象图不用了，只靠形象描述再画一次（她自己要的参考图出错就照常报错）
-            if (!(usedLooks && !image && /参考图|reference|edit/i.test(String(error.message)))) throw error
+            if (!(usedLooks && !image && /参考图|reference|edit/i.test(errMsg(error)))) throw error
             api.log.info('生图服务不支持参考图，这次只按形象描述画她自己')
             reference = null
             usedLooks = false
@@ -215,7 +224,7 @@ export default {
           const cfg = api.config()
           const dryRun = cfg.dryRun && !cfg.debug
           if (!dryRun) task?.beginDelivery()
-          const sent = dryRun ? null : await hub.sendSegments(chat.chatId, [{ type: 'image', data: { file: 'base64://' + buf.toString('base64') } }], `[生图] ${String(prompt).slice(0, 30)}`, { isCurrent, allowQueue: !task })
+          const sent = dryRun ? null : await hub.sendSegments?.(chat.chatId, [{ type: 'image', data: { file: 'base64://' + buf.toString('base64') } }], `[生图] ${String(prompt).slice(0, 30)}`, { isCurrent, allowQueue: !task })
           if (!sent && !dryRun) {
             const message = '画好了，但未确认图片已发到 QQ。'
             return { ok: false, message, summary: message, deliveryFailed: true }
@@ -225,12 +234,12 @@ export default {
           try {
             if (sent && !sent.queued && !sent.simulated) api.mind?.experience?.({ chatId: chat.chatId, about: chat.kind === 'private' ? chat.userId : '', text: reference ? `参考了一张图画了：${String(prompt).slice(0, 120)}（提示词不一定等于实际画面）` : `按提示词画了一张图（不一定等于实际画面）：${String(prompt).slice(0, 120)}`, tags: ['画画'], importance: 0.4 })
           }
-          catch (error) { api.log.warn('生图已发送，但经历没记下来：', error.message) }
+          catch (error) { api.log.warn('生图已发送，但经历没记下来：', errMsg(error)) }
           if (task) {
             if (saved) rememberPainting(chat.chatId, saved)
             return { ok: Boolean(sent && !sent.queued && !sent.simulated), simulated: dryRun }
           }
-          let visual = (await hub.canSeeImages(chat)) === true
+          let visual = (await hub.canSeeImages?.(chat)) === true
           // 「让她画完自己看一眼」是总开关：关掉就当没视觉能力处理 —— 不给图、也不给路径。
           const seeOwn = api.config().imageGen.seeOwn !== false
           // 只有明确能看图的模型才把图交给它；纯文本模型只拿文字，不会崩。
@@ -254,6 +263,7 @@ export default {
           else if (sent?.queued) message = '画好了，图片正在排队发送。' + (!shown ? '你还没看到图，别描述画面。' : '')
           // 画作编号：换头像 / 收表情时用编号，别用路径（路径只在图真的交出去时才附带）
           const index = saved ? rememberPainting(chat.chatId, saved) : 0
+          /** @type {Record<string, unknown> & { ok: boolean, message: string, deliveryFailed?: boolean }} */
           const out = {
             ok: true,
             message,
@@ -275,16 +285,17 @@ export default {
           if (shown && saved) out.message += `\n已保存到本机：${saved}（要收录表情包、存素材时可以用这个路径）`
           return out
         }
+        /** @param {{ isCurrent: () => boolean, signal?: AbortSignal, checkpoint: (s: string) => void, beginDelivery: () => void }} [task] */
         const run = async (task) => {
           const current = () => !closed() && allowed() && api.config().enabled !== false && task?.isCurrent()
           let result
           try { result = await draw(task) }
           catch (error) {
-            const detail = error?.safeDetail || '生图服务未能完成这张图。'
-            if (current()) await hub.sendText(chat.chatId, detail).catch(() => {})
+            const detail = error && typeof error === 'object' && 'safeDetail' in error && typeof error.safeDetail === 'string' ? error.safeDetail : '生图服务未能完成这张图。'
+            if (current()) await hub.sendText?.(chat.chatId, detail).catch(() => {})
             return { ok: false, message: detail, detail }
           }
-          if (current() && result.deliveryFailed) await hub.sendText(chat.chatId, result.message).catch(() => {})
+          if (current() && 'deliveryFailed' in result && result.deliveryFailed) await hub.sendText?.(chat.chatId, result.message).catch(() => {})
           return result
         }
         if (background === false || !api.core.tasks || api.config().debug) return run()
@@ -293,7 +304,7 @@ export default {
         })
         return scheduled.ok ? { ...scheduled, message: '图片已排队，画好会发到当前聊天。请用你自己的话回应。' } : scheduled
       },
-    }) : []))
+    })) : []))
     return gen
   },
 }

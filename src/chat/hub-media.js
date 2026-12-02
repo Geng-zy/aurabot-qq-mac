@@ -26,14 +26,14 @@ import { flatHistory } from './hub-pure.js'
  * 装配媒体感知与会话前置辅助工具。
  * @param {object} deps
  * @param {ReturnType<typeof import('./hub-runtime.js').createHubRuntime>} deps.runtime
- * @param {() => DynamicRecord} deps.getConfig
- * @param {() => Record<string, unknown> | undefined} deps.getMind
- * @param {(cfg: DynamicRecord, uid: unknown, chatId?: string) => boolean} deps.isOwner
- * @param {unknown} deps.localApi
- * @param {DynamicRecord} deps.dsh
- * @param {{ warn: (...a: unknown[]) => void, debug: (...a: unknown[]) => void, info?: (...a: unknown[]) => void }} deps.log
- * @param {(chatId: string) => unknown} deps.cleaningFor
- * @param {(chat: DynamicRecord) => { provider?: string, model?: string, reasoningEffort?: string } | null} deps.getTargetModel
+ * @param {() => import('../../types/aurabot-chat.d.ts').HubConfig} deps.getConfig
+ * @param {() => Record<string, unknown> | null | undefined} deps.getMind
+ * @param {(cfg: DynamicRecord, uid: string, chatId?: string) => boolean} deps.isOwner
+ * @param {{ active: (k: string) => boolean, call: (k: string, payload: Record<string, unknown>) => Promise<unknown> } | null | undefined} deps.localApi
+ * @param {import('../core/llm.js').DshLlmCtx} deps.dsh
+ * @param {import('../../types/aurabot-core.d.ts').Logger} deps.log
+ * @param {(chatId: string) => { protectedText?: (text: string) => boolean }} deps.cleaningFor
+ * @param {(chat: { chatId: string, kind?: string, userId?: string, groupId?: string }) => { provider: string, model: string, reasoningEffort?: string } | null} deps.getTargetModel
  * @param {number} deps.MAX_IMAGE_BYTES
  * @param {number} deps.MAX_MESSAGE_IMAGES
  * @param {number} deps.MODEL_IMAGE_BYTES
@@ -52,6 +52,21 @@ export function createHubMedia({
   MAX_MESSAGE_IMAGES,
   MODEL_IMAGE_BYTES,
 }) {
+  /** @param {unknown} seg @param {unknown} chan @param {{ maxBytes: number, allowLocal: boolean }} opts */
+  const readSegmentBytes = (seg, chan, opts) => segmentBytes(
+    /** @type {Parameters<typeof segmentBytes>[0]} */ (seg),
+    /** @type {Parameters<typeof segmentBytes>[1]} */ (chan),
+    opts,
+  )
+  const { animatedNote, fitForModel, imagesOf } = createImageTools({
+    getConfig,
+    channelOf: runtime.channelOf,
+    segmentBytes: readSegmentBytes,
+    log,
+    maxImageBytes: MAX_IMAGE_BYTES,
+    maxMessageImages: MAX_MESSAGE_IMAGES,
+    modelImageBytes: MODEL_IMAGE_BYTES,
+  })
   const quotedInfo = createQuoteResolver({
     channelOf: runtime.channelOf,
     getConfig,
@@ -65,9 +80,9 @@ export function createHubMedia({
     isOwner,
     quotedInfo,
     quoteCache: quotedInfo.cache,
-    imagesOf: (/** @type {unknown[]} */ ...args) => /** @type {(...a: unknown[]) => unknown} */ (imagesOf)(...args),
+    imagesOf,
     recentMedia: runtime.recentMedia,
-    segmentBytes,
+    segmentBytes: readSegmentBytes,
     channelOf: runtime.channelOf,
     maxImageBytes: MAX_IMAGE_BYTES,
     sentIds: runtime.sentIds,
@@ -82,15 +97,6 @@ export function createHubMedia({
     toMono16k,
     asrConfigured,
     transcribeAudio,
-  })
-  const { animatedNote, fitForModel, imagesOf } = createImageTools({
-    getConfig,
-    channelOf: runtime.channelOf,
-    segmentBytes,
-    log,
-    maxImageBytes: MAX_IMAGE_BYTES,
-    maxMessageImages: MAX_MESSAGE_IMAGES,
-    modelImageBytes: MODEL_IMAGE_BYTES,
   })
   const admit = createImageAdmission({
     optionalService: runtime.optionalService,

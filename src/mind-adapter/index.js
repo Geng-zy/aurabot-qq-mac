@@ -81,7 +81,7 @@ export { windowOf, personOf }
  *   trashDir?: string,           // 旧快照移去哪（默认 ~/.Trash，不直接删）
  *   persona?: () => ({ name?: string, body: string } | null),   // 当前面板里的人格卡
  *   legacyDir?: string,          // Aurabot 旧数据目录：第一次启动从这里迁移；恢复备份后从这里找恢复前的库
- *   ask?: (o: { system: string, text: string, maxTokens: number, reasoningEffort?: string, scene: string }) => Promise<string>,   // 调模型
+ *   ask?: (o: { system: string, text: string, maxTokens: number, reasoningEffort?: string, scene: string }) => Promise<string | { text: string, tokens?: number }>,   // 调模型
  *   embedKey?: () => string,     // 向量接口密钥
  *   fetch?: typeof fetch,
  *   random?: () => number,
@@ -98,7 +98,7 @@ export { windowOf, personOf }
  *     [key: string]: unknown,
  *   },            // 测试用：替换本地小模型
  *   localEmbedding?: ReturnType<typeof createEmbedder>,
- *   groupName?: (groupId: string) => string,   // 群名（拿不到就用群号）
+ *   groupName?: (groupId: string, platform?: string) => string,   // 群名（拿不到就用群号）
  *   notifyOwner?: (text: string) => Promise<void>,   // 给管理员发一条系统通知（她改了自己之后）
  *   onSelfChange?: (c: { what: string, after: string, by: string }) => void,   // 她改了人格卡 / 名字：面板里的人格卡文件跟着改
  *   memoryDb?: boolean,
@@ -181,7 +181,7 @@ export function createMindAdapter(opts) {
   const { relationContext, dislikes, ignoreChance, groupInterest, reactWish, interjectCap, wakeWords } = socialPrefs
   const contextAssembly = createContextAssembly({
     mind, mem, windowOf, keywords, dayKey, personIn, shortId, speakersOf, isOwnerChat, debug,
-    isFoodTopic, elsewhere, getTurnContext: () => turnContext, getInner: () => inner,
+    isFoodTopic: (/** @type {unknown} */ text) => isFoodTopic(String(text || '')), elsewhere, getTurnContext: () => turnContext, getInner: () => inner,
     getRelationContext: () => relationContext, getPendingShares: () => pendingShares,
   })
   const { carryOver, contextFor } = contextAssembly

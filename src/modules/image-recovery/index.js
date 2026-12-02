@@ -1,7 +1,13 @@
 import { randomUUID } from 'node:crypto'
 import { parseChat } from '../../core/ids.js'
 
+/**
+ * @typedef {import('../aurabot.d.ts').DshSessionHandle} SessionHandle
+ * @typedef {{ type?: string, seq: number, data?: { turn?: unknown, reason?: { kind?: string, error?: { code?: string, message?: string }, failure?: { code?: string, message?: string } }, source?: { kind?: string }, stream?: Array<{ chunk?: { type?: string }, type?: string }> } }} RecoveryEvent
+ */
+
 // 上游或网关因图片/输入拒收后安全脱敏，防止整条会话死锁；不自动重试、不删除原聊天记录或附件。
+/** @param {RecoveryEvent | null | undefined} event */
 export function isImageRejection(event) {
   const reason = event?.data?.reason
   if (event?.type !== 'turn/end' || reason?.kind !== 'error') return false
@@ -14,6 +20,7 @@ export function isImageRejection(event) {
       /\bimage is sensitive\b/i.test(message) && /\(1026\)/.test(message))
 }
 
+/** @param {RecoveryEvent[]} events */
 export function lastImageRejection(events) {
   for (let i = events.length - 1; i >= 0; i--) {
     const e = events[i]
@@ -23,12 +30,13 @@ export function lastImageRejection(events) {
   return null
 }
 
+/** @param {SessionHandle} session @param {RecoveryEvent[]} events @param {number} cutoff */
 export function imageTargets(session, events, cutoff) {
   const current = new Set(session.surface?.nodes || [])
   const targets = []
   for (const event of events) {
-    if (event.seq > cutoff || !current.has(event.seq) || !['user/message', 'tool/result'].includes(event.type)) continue
-    const message = session.surface.deriveEventMessage(event)
+    if (event.seq > cutoff || !current.has(event.seq) || !event.type || !['user/message', 'tool/result'].includes(event.type)) continue
+    const message = session.surface?.deriveEventMessage(event)
     const imageIndexes = []
     let imageIndex = 0
     for (const block of message?.content || []) {
@@ -42,31 +50,35 @@ export function imageTargets(session, events, cutoff) {
 }
 
 // 通用整轮输入拒收：仅撤回仍未产生任何回复的失败轮次输入，保留表面节点之外的原始档案。
+/** @param {RecoveryEvent | null | undefined} event */
 export function isInputRejection(event) {
   const reason = event?.data?.reason
   const error = reason?.error || reason?.failure
-  return event?.type === 'turn/end' && reason?.kind === 'error' &&
-    ['INVALID_REQUEST', 'PI_AI_ERROR'].includes(error?.code) &&
-    /\bSensitiveContentDetected\b/.test(error.message || '')
+  return Boolean(event?.type === 'turn/end' && reason?.kind === 'error' &&
+    error?.code && ['INVALID_REQUEST', 'PI_AI_ERROR'].includes(error.code) &&
+    /\bSensitiveContentDetected\b/.test(error.message || ''))
 }
 
+/** @param {SessionHandle} session @param {RecoveryEvent[]} events @param {RecoveryEvent} failure */
 export function rejectedInputPlan(session, events, failure) {
   if (!isInputRejection(failure)) return null
   const start = events.findLast((e) => e.seq < failure.seq && e.type === 'turn/start' && e.data?.turn === failure.data?.turn)
   if (!start) return null
   const turn = events.filter((e) => e.seq > start.seq && e.seq <= failure.seq)
-  if (turn.some((e) => ['assistant/message', 'tool/result'].includes(e.type))) return null
+  if (turn.some((e) => Boolean(e.type && ['assistant/message', 'tool/result'].includes(e.type)))) return null
   if (turn.some((e) => e.type === 'assistant/attempt' && (e.data?.stream || []).some((item) => {
     const c = item.chunk || item
-    return ['text-delta', 'reasoning-delta', 'tool-call-start', 'tool-call-delta', 'block-start', 'block-end'].includes(c.type)
+    return Boolean(c.type && ['text-delta', 'reasoning-delta', 'tool-call-start', 'tool-call-delta', 'block-start', 'block-end'].includes(c.type))
   }))) return null
   const current = new Set(session.surface?.nodes || [])
   const inputs = turn.filter((e) => e.type === 'user/message' && current.has(e.seq))
-  if (!inputs.some((e) => ['aurabot', 'user'].includes(e.data?.source?.kind))) return null
+  if (!inputs.some((e) => Boolean(e.data?.source?.kind && ['aurabot', 'user'].includes(e.data.source.kind)))) return null
   const wanted = new Set(inputs.map((e) => e.seq))
+  /** @type {number[][]} */
   const ranges = []
-  let range
-  for (const seq of session.surface.nodes) {
+  /** @type {number[] | null} */
+  let range = null
+  for (const seq of session.surface?.nodes || []) {
     if (!wanted.has(seq)) { range = null; continue }
     if (!range) { range = []; ranges.push(range) }
     range.push(seq)
@@ -74,6 +86,7 @@ export function rejectedInputPlan(session, events, failure) {
   return { inputs, ranges }
 }
 
+/** @param {import('../aurabot.d.ts').Api} api @param {SessionHandle} session @param {RecoveryEvent[]} events @param {RecoveryEvent} failure */
 export async function withdrawRejectedInput(api, session, events, failure) {
   const plan = rejectedInputPlan(session, events, failure)
   if (!plan) return 0
@@ -90,13 +103,20 @@ export async function withdrawRejectedInput(api, session, events, failure) {
   return plan.inputs.length
 }
 
+/**
+ * @param {import('../aurabot.d.ts').Api} api
+ * @param {NonNullable<import('../aurabot.d.ts').DshHost['sessionQuery']>} query
+ */
 function inputRecovery(api, query) {
   let stopped = false
   let withdrawn = 0
+  /** @type {Map<string, Promise<void>>} */
   const pending = new Map()
   const checked = new WeakSet()
-  const owned = (session) => Boolean(parseChat(api.core.hub.chatOfSession(session.id)))
+  /** @param {SessionHandle} session */
+  const owned = (session) => Boolean(parseChat(api.core.hub.chatOfSession?.(session.id) || ''))
 
+  /** @param {SessionHandle} session @param {RecoveryEvent} [failure] */
   function schedule(session, failure) {
     if (stopped || !owned(session)) return Promise.resolve()
     if (!failure && checked.has(session)) return pending.get(session.id) || Promise.resolve()
@@ -107,16 +127,17 @@ function inputRecovery(api, query) {
       const lease = await query.observeSession(session.id, { projectionMode: 'none' })
       try {
         if (stopped || !owned(session) || api.dsh.sessions.get(session.id) !== session) return
+        const events = /** @type {RecoveryEvent[]} */ (lease.events)
         const failures = failure ? [failure] : []
         if (!failure) {
-          for (let i = lease.events.length - 1; i >= 0; i--) {
-            const e = lease.events[i]
+          for (let i = events.length - 1; i >= 0; i--) {
+            const e = events[i]
             if (e.type !== 'turn/end') continue
             if (!isInputRejection(e)) break
             failures.unshift(e)
           }
         }
-        for (const e of failures) withdrawn += await withdrawRejectedInput(api, session, lease.events, e)
+        for (const e of failures) withdrawn += await withdrawRejectedInput(api, session, events, e)
       } finally { lease[Symbol.dispose]?.() }
     }).catch(() => { if (!stopped) api.log.warn('被拒输入未能退出上下文；请检查会话，未自动重试。') })
     pending.set(session.id, run)
@@ -124,19 +145,20 @@ function inputRecovery(api, query) {
     return run
   }
 
-  const offRequest = api.dsh.on('agent/request-error', async (info, next) => {
+  const offRequest = api.dsh.on('agent/request-error', async (/** @type {{ agent?: { session?: SessionHandle }, turn?: unknown, failure?: { code?: string, message?: string } }} */ info, /** @type {() => Promise<{ kind?: string } | null | undefined>} */ next) => {
     const action = await next()
     const session = info.agent?.session
     if (session && action?.kind !== 'retry') {
-      const failure = { type: 'turn/end', seq: session.seq, data: { turn: info.turn, reason: { kind: 'error', error: info.failure } } }
+      /** @type {RecoveryEvent} */
+      const failure = { type: 'turn/end', seq: session.seq ?? 0, data: { turn: info.turn, reason: { kind: 'error', error: info.failure } } }
       if (isInputRejection(failure)) await schedule(session, failure)
     }
     return action
   }, { global: true })
-  const offEvent = api.dsh.on('session/event', (session, event) => {
+  const offEvent = api.dsh.on('session/event', (/** @type {SessionHandle} */ session, /** @type {RecoveryEvent} */ event) => {
     if (isInputRejection(event)) schedule(session, event)
   })
-  const offPrepare = api.dsh.on('agent/pre-step', async (info, next) => {
+  const offPrepare = api.dsh.on('agent/pre-step', async (/** @type {{ agent?: { session?: SessionHandle } }} */ info, /** @type {() => Promise<unknown>} */ next) => {
     if (info.agent?.session) await schedule(info.agent.session)
     return next()
   }, { global: true })
@@ -155,26 +177,33 @@ export default {
   version: '1.1.0',
   api: 1,
   description: '图片被拒时保留文字；整轮输入被拒时保留原记录，让新消息继续对话',
+  /** @param {import('../aurabot.d.ts').Api} api */
   setup(api) {
-    const query = api.dsh.get?.('sessionQuery') ?? api.dsh.sessionQuery
-    if (typeof query?.observeSession !== 'function') {
+    const rawQuery = api.dsh.get?.('sessionQuery') ?? api.dsh.sessionQuery
+    const query = /** @type {NonNullable<import('../aurabot.d.ts').DshHost['sessionQuery']> | null | undefined} */ (rawQuery)
+    if (!query || typeof query.observeSession !== 'function') {
       api.log.warn('当前 DSH 缺少会话观察接口，图片上下文恢复未启用。')
       return {}
     }
-    const inputs = inputRecovery(api, query)
+    const sessionQuery = query
+    const inputs = inputRecovery(api, sessionQuery)
     let stopped = false
     let recovered = 0
     let omitted = 0
+    /** @type {Map<string, { event?: RecoveryEvent }>} */
     const pending = new Map()
-    const owned = (session) => Boolean(parseChat(api.core.hub.chatOfSession(session.id)))
+    /** @param {SessionHandle} session */
+    const owned = (session) => Boolean(parseChat(api.core.hub.chatOfSession?.(session.id) || ''))
 
+    /** @param {SessionHandle} session @param {{ event?: RecoveryEvent }} job */
     async function recover(session, job) {
-      const lease = await query.observeSession(session.id, { projectionMode: 'none' })
+      const lease = await sessionQuery.observeSession(session.id, { projectionMode: 'none' })
       try {
         if (stopped || !owned(session) || api.dsh.sessions.get(session.id) !== session) return
-        const failure = job.event || lastImageRejection(lease.events)
+        const events = /** @type {RecoveryEvent[]} */ (lease.events)
+        const failure = job.event || lastImageRejection(events)
         if (!failure || !isImageRejection(failure)) return
-        const targets = imageTargets(session, lease.events, failure.seq)
+        const targets = imageTargets(session, events, failure.seq)
         if (!targets.length) return
         session.append('image/offload', { targets })
         const count = targets.reduce((n, t) => n + t.imageIndexes.length, 0)
@@ -185,10 +214,12 @@ export default {
       } finally { lease[Symbol.dispose]?.() }
     }
 
+    /** @param {SessionHandle} session @param {RecoveryEvent} [event] */
     function schedule(session, event) {
       if (stopped || !owned(session)) return
       const existing = pending.get(session.id)
       if (existing) { if (event) existing.event = event; return }
+      /** @type {{ event?: RecoveryEvent }} */
       const job = { event }
       pending.set(session.id, job)
       const run = async () => {
@@ -203,10 +234,10 @@ export default {
       }).finally(() => pending.delete(session.id))
     }
 
-    const off = api.dsh.on('session/event', (session, event) => {
+    const off = api.dsh.on('session/event', (/** @type {SessionHandle} */ session, /** @type {RecoveryEvent} */ event) => {
       if (isImageRejection(event)) schedule(session, event)
     })
-    const offCreated = api.dsh.on('session/created', (session) => schedule(session))
+    const offCreated = api.dsh.on('session/created', (/** @type {SessionHandle} */ session) => schedule(session))
     api.onDispose(() => { stopped = true; off(); offCreated() })
     for (const entry of Object.values(api.core.hub.sessions())) {
       const session = api.dsh.sessions.get(entry.sessionId)

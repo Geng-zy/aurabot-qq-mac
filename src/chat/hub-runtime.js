@@ -11,7 +11,8 @@ import { createStickerStash } from './sticker-stash.js'
 /**
  * @typedef {Record<string, unknown>} DynamicRecord
  * @typedef {import('./run-system-turn.js').SystemTurnRecord} SystemTurnRecord
- * @typedef {{ lastTurn: number, text: string, senders: Set<string>, pendingSenders?: Set<string>, lastText?: string, prevText?: string, prevInputMessageId?: string, lastInputMessageId?: string, quoteId?: string, pendingQuoteId?: string, speakers?: string[], wantVoice?: boolean, autoReply?: unknown, retry?: unknown, activeTurn?: unknown, rewriting?: boolean, recovering?: boolean, runToken?: number, deliveryReceipt?: ((delivered: boolean) => void) | null, deliveryTokens?: number, system?: { resolve: (text: string) => void, reject: (error: Error) => void, timedOutAt?: number, started?: boolean, tokens?: number } | null }} TurnStateEntry
+ * @typedef {{ chat: { chatId: string, kind: string }, model?: unknown, persona: string, text: string, sources?: unknown, assertAuthorized?: () => void, mustReply?: boolean }} TurnRetryRequest
+ * @typedef {{ lastTurn: number, text: string, senders: Set<string>, pendingSenders?: Set<string>, lastText?: string, prevText?: string, prevInputMessageId?: string, lastInputMessageId?: string, quoteId?: string, pendingQuoteId?: string, speakers?: string[], wantVoice?: boolean, autoReply?: unknown, retry?: TurnRetryRequest | null, activeTurn?: number | null, rewriting?: boolean, recovering?: boolean, runToken?: number, deliveryReceipt?: ((delivered: boolean) => void) | null, deliveryTokens?: number, finishedTurns?: Set<number>, directOwner?: boolean, lastTool?: { name: string, turn?: number } | null, thinking?: { turn?: number, text: string } | null, interimTurn?: number | null, interimText?: string, interimStep?: number, system?: { resolve: (text: string) => void, reject: (error: Error) => void, timedOutAt?: number, started?: boolean, tokens?: number } | null }} TurnStateEntry
  */
 
 const ENGAGE_MS = 3 * 60_000
@@ -41,12 +42,12 @@ export const sessionKey = (id) => {
  * @param {object} opts
  * @param {unknown} opts.onebot
  * @param {unknown} opts.outbox
- * @param {() => DynamicRecord} opts.getConfig
+ * @param {() => import('../../types/aurabot-chat.d.ts').HubConfig} opts.getConfig
  * @param {{ info: (...a: unknown[]) => void, warn: (...a: unknown[]) => void, debug: (...a: unknown[]) => void }} opts.log
  */
 function channelsFromOnebot({ onebot, outbox, getConfig, log }) {
   const chans = createChannels()
-  const qqFactory = /** @type {(opts: Record<string, unknown>) => unknown} */ (createQqChannel)
+  const qqFactory = /** @type {(opts: Record<string, unknown>) => Partial<import('../channels/index.js').Channel>} */ (/** @type {unknown} */ (createQqChannel))
   chans.add(qqFactory({
     getConfig,
     log,
@@ -61,7 +62,7 @@ function channelsFromOnebot({ onebot, outbox, getConfig, log }) {
  * 创建消息中枢运行时：管理并发队列、会话映射、统计与确定性清理生命周期。
  * @param {object} options
  * @param {DynamicRecord} options.dsh
- * @param {() => DynamicRecord} options.getConfig
+ * @param {() => import('../../types/aurabot-chat.d.ts').HubConfig} options.getConfig
  * @param {{ info: (...a: unknown[]) => void, warn: (...a: unknown[]) => void, debug: (...a: unknown[]) => void }} options.log
  * @param {DynamicRecord | undefined} options.channels
  * @param {unknown} options.onebot
@@ -98,13 +99,13 @@ export function createHubRuntime({ dsh, getConfig, log, channels: initialChannel
   const systemTurns = new Map()
   /** @type {Set<string>} */
   const systemStarting = new Set()
-  /** @type {Map<string, { count: number, until: number }>} */
+  /** @type {Map<string, import('./session-recovery.js').RecoveryFailure>} */
   const systemFailures = new Map()
-  /** @type {Map<string, unknown>} */
+  /** @type {Map<string, import('./session-recovery.js').RecoveryFailure>} */
   const sessionFailures = new Map()
-  /** @type {Map<string, Promise<unknown>>} */
+  /** @type {Map<string, Promise<string>>} */
   const sessionCreating = new Map()
-  /** @type {Map<string, unknown[]>} */
+  /** @type {Map<string, import('./group-context.js').CtxGroupRow[]>} */
   const groupBuf = new Map()
   /** @type {Map<string, number[]>} */
   const groupInterjects = new Map()
@@ -112,7 +113,7 @@ export function createHubRuntime({ dsh, getConfig, log, channels: initialChannel
   const groupSaid = new Map()
   /** @type {Map<string, number[]>} */
   const groupMusts = new Map()
-  /** @type {Map<string, Record<string, { mid: string, uid: string }>>} */
+  /** @type {Map<string, Record<string, { mid: string, uid: string, direct?: boolean }>>} */
   const groupRefs = new Map()
   /** @type {Map<string, number>} */
   const groupEngaged = new Map()
@@ -138,18 +139,18 @@ export function createHubRuntime({ dsh, getConfig, log, channels: initialChannel
   const replyWaits = new Set()
   /** @type {Map<string, Promise<unknown>>} */
   const sendChain = new Map()
-  /** @type {Map<string, { chat: DynamicRecord, texts: unknown[], images: unknown[], senders: Set<string>, wantVoice: boolean, timer: ReturnType<typeof setTimeout>, firstAt: number, mode: string, count: number, waiting?: boolean }>} */
+  /** @type {Map<string, import('./attention.js').PendingBatch>} */
   const pending = new Map()
   /** @type {Map<string, ReturnType<typeof setTimeout>>} */
   const attentionRetryTimers = new Map()
-  /** @type {Map<string, Promise<unknown>>} */
+  /** @type {Map<string, { task: Promise<unknown>, wait: Promise<unknown> | null }>} */
   const handoffEncodings = new Map()
-  /** @type {Map<string, unknown[]>} */
+  /** @type {Map<string, Array<{ at: number, allowed: boolean, reason: string }>>} */
   const secretaryLogs = new Map()
   const secretaryStatsFile = dataDir('secretary-stats.json')
   const secretaryStats = (() => {
     const v = readJson(secretaryStatsFile, {})
-    return v && typeof v === 'object' ? /** @type {Record<string, { allowed: number, blocked: number, lastAt: number }>} */ (v) : {}
+    return v && typeof v === 'object' ? /** @type {Record<string, import('./attention.js').SecretaryRow>} */ (v) : {}
   })()
   /** @type {Map<string, number>} */
   const busy = new Map()
@@ -157,7 +158,7 @@ export function createHubRuntime({ dsh, getConfig, log, channels: initialChannel
   const flushing = new Set()
   /** @type {Map<string, number>} */
   const running = new Map()
-  /** @type {Map<string, { token: number, st: TurnStateEntry }>} */
+  /** @type {Map<string, { token: number, st?: TurnStateEntry }>} */
   const turnEpochs = new Map()
   /** @type {Map<string, ReturnType<typeof setTimeout>>} */
   const runningTimers = new Map()
@@ -171,7 +172,7 @@ export function createHubRuntime({ dsh, getConfig, log, channels: initialChannel
   const noticesFor = new Map()
   /** @type {Map<string, { at: number, text: string }[]>} */
   const saidElsewhere = new Map()
-  /** @type {Map<string, unknown>} */
+  /** @type {Map<string, import('./privacy-cleaning.js').PromptSources>} */
   const outputSources = new Map()
   const outputScope = new AsyncLocalStorage()
   /** @type {Map<string, Promise<unknown>>} */
@@ -201,7 +202,7 @@ export function createHubRuntime({ dsh, getConfig, log, channels: initialChannel
   let lastOwnerChatId = ''
   let lastBotToOwner = { at: 0, text: '' }
 
-  /** @type {{ stopTyping: (key: string) => void, clearRunning: (chatId: string) => void, rememberFinished: (st: TurnStateEntry, activeTurn: unknown) => void, flush: (chatId: string) => Promise<void>, drainAttention: () => void, closeSubsystems: () => void }} */
+  /** @type {{ stopTyping: (key: string) => void, clearRunning: (chatId: string) => void, rememberFinished: (st: TurnStateEntry, turn: number | null | undefined) => void, flush: (chatId: string) => Promise<void>, drainAttention: () => void, closeSubsystems: () => void }} */
   const hooks = {
     stopTyping: () => {},
     clearRunning: () => {},
@@ -364,13 +365,13 @@ export function createHubRuntime({ dsh, getConfig, log, channels: initialChannel
 
   /**
    * @param {string} name
-   * @returns {{ archiveSession?: (id: string) => Promise<void>, archivedSessionIds?: string[] } | null}
+   * @returns {Record<string, unknown> | null}
    */
   function optionalService(name) {
     try {
       const getFn = /** @type {((n: string) => unknown) | undefined} */ (dsh.get)
       const service = getFn ? getFn.call(dsh, name) : dsh[name]
-      return /** @type {{ archiveSession?: (id: string) => Promise<void>, archivedSessionIds?: string[] } | null} */ (service ?? null)
+      return /** @type {Record<string, unknown> | null} */ (service ?? null)
     } catch { return null }
   }
 
@@ -378,7 +379,7 @@ export function createHubRuntime({ dsh, getConfig, log, channels: initialChannel
   function dispose() {
     if (disposed) return
     disposed = true
-    for (const p of pending.values()) clearTimeout(p.timer)
+    for (const p of pending.values()) if (p.timer) clearTimeout(p.timer)
     pending.clear()
     for (const done of Array.from(pauses)) done()
     for (const wait of Array.from(replyWaits)) {

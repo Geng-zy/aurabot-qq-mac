@@ -17,7 +17,7 @@ const SYSTEM_BACKOFF = [2, 5, 15, 30, 60, 120].map((minutes) => minutes * 60_000
  * @param {(chat: { chatId: string, kind: string, title: string, noTools: boolean }) => Promise<{ agent: SystemTurnRecord['agent'], sessionId: string }>} deps.agentFor
  * @param {() => void} deps.assertActive
  * @param {(text: string) => string} deps.cleanText
- * @param {() => { reserveActionModel?: (prompt: string) => Promise<((started?: boolean, tokens?: number) => void) | undefined> } | undefined} deps.getMind
+ * @param {() => { reserveActionModel?: (prompt: string) => Promise<((started: boolean, tokens?: number) => void) | null | undefined> } | null | undefined} deps.getMind
  * @param {() => boolean} deps.isDisposed
  * @param {() => string} deps.randomUUID
  * @param {Set<{ timer: ReturnType<typeof setTimeout> | undefined, reject: (err: Error) => void, result: Promise<string> | null }>} deps.replyWaits
@@ -180,7 +180,7 @@ export function createRunSystemTurn({
       wait.result = base.then((text) => { systemFailures.delete(chat.chatId); return text }, (error) => {
         if (system.timedOutAt == null && !isDisposed()) systemFailed(chat.chatId)
         throw error
-      }).finally(() => { clearTimeout(timer); replyWaits.delete(wait); budget?.(system.started, system.tokens) })
+      }).finally(() => { clearTimeout(timer); replyWaits.delete(wait); budget?.(Boolean(system.started), system.tokens) })
       replyWaits.add(wait)
       wait.result.catch(() => {})
       result = wait.result

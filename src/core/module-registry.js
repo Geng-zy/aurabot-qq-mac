@@ -74,9 +74,9 @@ export function createModuleRegistry({ state, builtinDefs, getConfig, setConfig,
       const settings = Array.isArray(def.settings) ? def.settings : []
       return {
         id,
-        name: def.name || id,
-        description: def.description || '',
-        version: def.version || '',
+        name: String(def.name || id),
+        description: String(def.description || ''),
+        version: String(def.version || ''),
         builtin: Boolean(b),
         builtinVersion: b?.version || '',
         hasUser: Boolean(u),

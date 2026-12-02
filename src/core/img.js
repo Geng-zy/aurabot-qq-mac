@@ -95,7 +95,7 @@ export function shrinkImage(buf, maxSide, ffmpeg, { timeoutMs = 30000 } = {}) {
 
 /**
  * 工具结果里要带的那张图：太大的先缩图，再交给 DSH 的附件服务登记成附件块。
- * @param {{ attachments?: { admitPromptContent?: (blocks: unknown[]) => Promise<Array<{ type?: string, attachment?: unknown } & Record<string, unknown>>> }, get?: (k: string) => unknown } | null | undefined} dsh
+ * @param {{ attachments?: { admitPromptContent?: (blocks: unknown[]) => Promise<unknown[]> }, get?: (k: string) => unknown } | null | undefined} dsh
  * @param {Buffer} buf
  * @param {{ ffmpegPath?: string, maxSide?: number, maxBytes?: number, log?: { debug?: (...a: unknown[]) => void } | null }} [opts]
  */
@@ -119,7 +119,8 @@ export async function imageToolBlock (dsh, buf, { ffmpegPath = '', maxSide = 102
   const att = dsh.attachments || (typeof dsh.get === 'function' ? /** @type {typeof dsh.attachments} */ (dsh.get('attachments')) : null)
   if (!att || typeof att.admitPromptContent !== 'function') return null
   try {
-    const [block] = await att.admitPromptContent([{ type: 'image', data: data.toString('base64'), mediaType }])
+    const [rawBlock] = await att.admitPromptContent([{ type: 'image', data: data.toString('base64'), mediaType }])
+    const block = rawBlock && typeof rawBlock === 'object' ? /** @type {Record<string, unknown>} */ (rawBlock) : null
     if (block && block.type === 'image' && block.attachment) {
       const registered = { ...block }
       delete registered.data // 登记过的附件块不再携带原始 base64。

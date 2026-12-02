@@ -3,6 +3,7 @@
 
 import { statSync } from 'node:fs'
 
+/** @param {{ dataDir: (name: string) => string }} deps */
 export function createAvatarStore({ dataDir }) {
   const file = () => dataDir('avatar.img')
   const info = () => {

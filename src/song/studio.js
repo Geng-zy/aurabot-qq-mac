@@ -44,7 +44,7 @@ export { VOCAL_MIN_DB, mixArgs, rankCandidates, clipWindow, explainSongError } f
  *   log: import('../../types/aurabot-core.d.ts').Logger,
  *   sendVoiceFile: (chatId: string, file: string, note: string, opts?: { isCurrent?: () => boolean, allowQueue?: boolean }) => Promise<{ queued?: boolean, simulated?: boolean } | null | undefined>,
  *   sendText?: (chatId: string, text: string) => Promise<unknown>,
- *   say?: (o: { chatId: string, title: string, query: string, why: string, error: string }) => Promise<unknown>,
+ *   say?: (o: { chatId: string, title: string, query: string, why: string, generated: boolean, error: string }) => Promise<unknown>,
  *   onSung?: (...a: unknown[]) => unknown,
  *   local?: { active: (k: string) => boolean, call: (k: string, payload: Record<string, unknown>, opts?: { signal?: AbortSignal }) => Promise<unknown> },
  * }} deps

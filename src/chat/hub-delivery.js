@@ -33,29 +33,30 @@ import { currentPromptSources } from '../security/leak-guard.js'
 
 /**
  * @typedef {Record<string, unknown>} DynamicRecord
+ * @typedef {import('../../types/aurabot-chat.d.ts').HubConfig} DeliveryConfig
  */
 
 /**
  * 装配消息中枢的出站投递能力与回复日志。
  * @param {object} deps
  * @param {ReturnType<typeof import('./hub-runtime.js').createHubRuntime>} deps.runtime
- * @param {() => DynamicRecord} deps.getConfig
- * @param {() => unknown} deps.getMind
- * @param {DynamicRecord | undefined} deps.hooks
- * @param {unknown} deps.stickers
- * @param {unknown} deps.tts
- * @param {unknown} deps.mood
+ * @param {() => DeliveryConfig} deps.getConfig
+ * @param {() => { said?: (o: { chatId: string, message: unknown, note?: string, messageId?: unknown, kind?: string }) => void, confirmReplyFeed?: (chatId: string, feed: { food?: string, giver?: string, at?: number }) => void, checkOutgoingPrivacy?: (chatId: string, text: string, userText?: string) => Promise<boolean> } | null | undefined} deps.getMind
+ * @param {Parameters<typeof createSendSegments>[0]['hooks'] & Parameters<typeof createDeliverTurn>[0]['hooks'] | undefined} deps.hooks
+ * @param {Parameters<typeof createStickerSender>[0]['stickers'] & Parameters<typeof createDeliverTurn>[0]['stickers']} deps.stickers
+ * @param {{ speak: (text: string) => Promise<{ engine: string, file: string }> }} deps.tts
+ * @param {() => { voice: number, sticker: number, delay: number }} deps.mood
  * @param {((ev: DynamicRecord) => void) | undefined} deps.onActivity
  * @param {{ info: (...a: unknown[]) => void, warn: (...a: unknown[]) => void, debug: (...a: unknown[]) => void }} deps.log
- * @param {(chatId: string) => unknown} deps.cleaningFor
+ * @param {(chatId: string) => import('../security/outbound-clean.js').CleanOutboundOptions} deps.cleaningFor
  * @param {(chatId: string) => string} deps.audienceRevision
  * @param {typeof import('../security/outbound-clean.js').capOutboundText} deps.capOutboundText
- * @param {(cfg: DynamicRecord | undefined, platform?: string) => string} deps.workspaceDirOf
+ * @param {(cfg: import('./file-policy.js').FilePolicyConfig, platform?: string) => string} deps.workspaceDirOf
  * @param {number} deps.MAX_IMAGE_BYTES
  * @param {(chatId: string, who: string, text: string) => void} deps.logChat
- * @param {(chatId: string) => DynamicRecord} deps.chatInfo
+ * @param {(chatId: string) => { kind: string, id: string, platform: string }} deps.chatInfo
  * @param {(chatId: string) => string} deps.groupKey
- * @param {(chatId: string, key: string) => void} deps.blockSessionPrivacy
+ * @param {(chatId: string, key?: string) => void} deps.blockSessionPrivacy
  */
 export function createHubDelivery({
   runtime,
@@ -91,6 +92,8 @@ export function createHubDelivery({
       ? [{ type: 'at', data: { qq: String(userId) } }, { type: 'text', data: { text: ' ' } }]
       : []
   )
+  const channelOfTyped = /** @type {(chatId: string) => (Parameters<typeof createSendSegments>[0]['channelOf'] extends (id: string) => infer A ? NonNullable<A> : never) & (Parameters<typeof createTextSender>[0]['channelOf'] extends (id: string) => infer B ? NonNullable<B> : never) & (Parameters<typeof createVoiceFileSender>[0]['channelOf'] extends (id: string) => infer C ? NonNullable<C> : never) & (Parameters<typeof createFileSender>[0]['channelOf'] extends (id: string) => infer D ? NonNullable<D> : never) & (Parameters<typeof createStickerSender>[0]['channelOf'] extends (id: string) => infer E ? NonNullable<E> : never) & (Parameters<typeof createTurnHelpers>[0]['channelOf'] extends (id: string) => infer F ? NonNullable<F> : never) | null | undefined} */ (/** @type {unknown} */ (runtime.channelOf))
+  const membersOfTyped = /** @type {(id: string, platform: string) => Promise<Array<{ user_id?: unknown, card?: unknown, nickname?: unknown }>>} */ (/** @type {unknown} */ (runtime.membersOf))
 
   const onDelivered = createOnDelivered({
     isDisposed: runtime.isDisposed,
@@ -98,7 +101,7 @@ export function createHubDelivery({
     sentIds: runtime.sentIds,
     mind: getMind(),
     log,
-    recordReply: (...args) => recordReply(...args),
+    recordReply: (chatId, items, opts) => recordReply(chatId, items, opts),
     deliveredItems,
     bump: runtime.bump,
   })
@@ -110,13 +113,13 @@ export function createHubDelivery({
     cleanOutboundSegments,
     hooks,
     log,
-    outputScope: runtime.outputScope,
+    outputScope: /** @type {Parameters<typeof createSendSegments>[0]['outputScope']} */ (runtime.outputScope),
     audienceRevision,
     getMind,
     capOutboundText,
     captureStore: runtime.captureStore,
     getConfig,
-    channelOf: runtime.channelOf,
+    channelOf: channelOfTyped,
     privateSources: runtime.privateSources,
     normChat,
     deliveredItems,
@@ -128,12 +131,12 @@ export function createHubDelivery({
   const sendText = createTextSender({
     cleanOutboundText,
     cleaningFor,
-    channelOf: runtime.channelOf,
+    channelOf: channelOfTyped,
     getConfig,
     stripFaceTags,
     chatInfo,
     hasMention,
-    membersOf: runtime.membersOf,
+    membersOf: membersOfTyped,
     expandMentions,
     quote,
     mention,
@@ -145,10 +148,10 @@ export function createHubDelivery({
   const sendVoice = createVoiceSender({
     cleanOutboundText,
     cleaningFor,
-    channelOf: runtime.channelOf,
+    channelOf: channelOfTyped,
     getConfig,
     audienceRevision,
-    outputScope: runtime.outputScope,
+    outputScope: /** @type {Parameters<typeof createVoiceSender>[0]['outputScope']} */ (runtime.outputScope),
     mind: getMind(),
     tts,
     sendText,
@@ -160,7 +163,7 @@ export function createHubDelivery({
 
   const sendVoiceFile = createVoiceFileSender({
     isDisposed: runtime.isDisposed,
-    channelOf: runtime.channelOf,
+    channelOf: channelOfTyped,
     getConfig,
     sendSegments,
     durationOf: (/** @type {string} */ file) => audioDurationSec(file, getConfig),
@@ -170,7 +173,7 @@ export function createHubDelivery({
     isDisposed: runtime.isDisposed,
     getConfig,
     targetOf,
-    channelOf: runtime.channelOf,
+    channelOf: channelOfTyped,
     definiteFailure: runtime.definiteFailure,
     cleanOutboundText,
     cleaningFor,
@@ -182,7 +185,7 @@ export function createHubDelivery({
   })
 
   const sendSticker = createStickerSender({
-    channelOf: runtime.channelOf,
+    channelOf: channelOfTyped,
     getConfig,
     stickers,
     sendSegments,
@@ -239,26 +242,26 @@ export function createHubDelivery({
     localImageBlocked,
     log,
     mood,
-    outputScope: runtime.outputScope,
+    outputScope: /** @type {Parameters<typeof createDeliverTurn>[0]['outputScope']} */ (runtime.outputScope),
     parseReply,
     pause: runtime.pause,
     polishChatProse,
-    sendImage: (...a) => sendImage(...a),
-    sendSticker: (...a) => sendSticker(...a),
-    sendText: (...a) => sendText(...a),
-    sendVoice: (...a) => sendVoice(...a),
-    silenceTurn: (...a) => silenceTurn(...a),
+    sendImage,
+    sendSticker,
+    sendText,
+    sendVoice,
+    silenceTurn: (/** @type {string} */ chatId) => silenceTurn(chatId),
     stickers,
     turnSendLocks: runtime.turnSendLocks,
     workspaceDirOf,
     getMind,
-    recordReply: (...a) => recordReply(...a),
-    pokeBack: (...a) => pokeBack(...a),
+    recordReply,
+    pokeBack: (/** @type {string} */ chatId) => pokeBack(chatId),
   })
 
   const { pokeBack, silenceTurn, deliver, whenTurnIdle, sendBackground } = createTurnHelpers({
     getConfig,
-    channelOf: runtime.channelOf,
+    channelOf: channelOfTyped,
     chatInfo,
     lastPoker: runtime.lastPoker,
     lastSpeaker: runtime.lastSpeaker,
@@ -267,9 +270,9 @@ export function createHubDelivery({
     groupEngaged: runtime.groupEngaged,
     groupEngagedRun: runtime.groupEngagedRun,
     groupKey,
-    currentPromptSources,
-    outputSources: runtime.outputSources,
-    outputScope: runtime.outputScope,
+    currentPromptSources: /** @type {Parameters<typeof createTurnHelpers>[0]['currentPromptSources']} */ (currentPromptSources),
+    outputSources: /** @type {Parameters<typeof createTurnHelpers>[0]['outputSources']} */ (runtime.outputSources),
+    outputScope: /** @type {Parameters<typeof createTurnHelpers>[0]['outputScope']} */ (runtime.outputScope),
     deliverTurn,
     turnSendLocks: runtime.turnSendLocks,
     sendSegments,

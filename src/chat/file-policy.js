@@ -8,13 +8,18 @@ import { fileURLToPath } from 'node:url'
 export const FILE_TIMEOUT_MS = 120_000
 export const FILE_BASE64_MAX = 30 * 1024 * 1024
 
+/** @typedef {{ files?: { dirs?: unknown[], maxMB?: unknown }, platforms?: Record<string, { ownerQQ?: unknown } | undefined>, ownerQQ?: unknown }} FilePolicyConfig */
+/** @param {string} s */
 export const isExternalFile = (s) => /^(https?:\/\/|base64:\/\/)/i.test(s)
+/** @param {unknown} name @param {string} src */
 export const fileLabel = (name, src) => String(name || '').trim() || basename(src.split(/[?#]/)[0]) || '文件'
+/** @param {FilePolicyConfig} cfg @param {(cfg: FilePolicyConfig) => string} workspaceDirOf */
 export const fileRootsOf = (cfg, workspaceDirOf) => [workspaceDirOf(cfg), ...(Array.isArray(cfg?.files?.dirs) ? cfg.files.dirs : [])]
   .filter(Boolean)
   .map((d) => { try { return resolve(String(d)) } catch { return '' } })
   .filter(Boolean)
 
+/** @param {string} file @param {string[]} roots */
 export function insideRoots(file, roots) {
   let p
   try { p = resolve(file) } catch { return false }
@@ -24,12 +29,16 @@ export function insideRoots(file, roots) {
   })
 }
 
-/** 发文件、发图共用的一套检查：绝对路径、存在、是文件、在允许的目录里、不超过大小上限。 */
+/** 发文件、发图共用的一套检查：绝对路径、存在、是文件、在允许的目录里、不超过大小上限。
+ * @param {FilePolicyConfig} cfg
+ * @param {unknown} file
+ * @param {(cfg: FilePolicyConfig) => string} workspaceDirOf
+ */
 export function checkSendableFile(cfg, file, workspaceDirOf) {
   const src = String(file ?? '').trim()
   if (!src) throw new Error('要发哪个文件？')
   const external = isExternalFile(src)
-  const maxBytes = Math.max(1, Number(cfg.files.maxMB) || 50) * 1024 * 1024
+  const maxBytes = Math.max(1, Number(cfg.files?.maxMB) || 50) * 1024 * 1024
   let size = 0
   if (!external) {
     if (!isAbsolute(src)) throw new Error('要发本机文件得给绝对路径')
@@ -47,6 +56,11 @@ export function checkSendableFile(cfg, file, workspaceDirOf) {
 // 本机图片发送边界：管理员私聊之外，只允许工作区、面板额外目录和插件数据目录。
 
 
+/**
+ * @param {string} chatId
+ * @param {unknown} src
+ * @param {{ getConfig: () => FilePolicyConfig, chatInfo: (id: string) => { platform: string, kind: string, id: string }, workspaceDirOf: (cfg: FilePolicyConfig) => string, dataDir: () => string }} ctx
+ */
 export function localImageBlocked(chatId, src, { getConfig, chatInfo, workspaceDirOf, dataDir }) {
   const cfg = getConfig()
   const info = chatInfo(chatId)

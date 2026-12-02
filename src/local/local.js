@@ -76,7 +76,7 @@ export async function localImageBuffer(result, signal) {
 
 /**
  * @typedef {{ ok: boolean, at: number, message: string }} LocalSlotStatus
- * @param {{ getConfig: () => { local?: Record<string, unknown> & { hashes?: Record<string, string>, videoTimeoutMin?: number } }, log: import('../../types/aurabot-core.d.ts').Logger }} deps
+ * @param {{ getConfig: () => { local?: Record<string, unknown> & { hashes?: Record<string, string>, videoTimeoutMin?: number } }, log: import('../../types/aurabot-core.d.ts').Logger | import('../../types/aurabot-core.d.ts').LoggerFactory }} deps
  */
 export function createLocal({ getConfig, log }) {
   const dir = () => dataDir('local')
@@ -170,8 +170,8 @@ export function createLocal({ getConfig, log }) {
       const msg = error instanceof Error ? error.message : String(error)
       last[slot] = { ok: false, at: Date.now(), message: msg.slice(0, 300) }
       // 传进来的可能是根 logger（只有 child，没有 warn），直接调会把真实错误盖成 TypeError
-      const say = typeof log.warn === 'function' ? log : log.child('local')
-      say.warn(`本地接口「${spec.title}」出错：`, last[slot].message)
+      const say = 'warn' in log && typeof log.warn === 'function' ? log : log.child?.('local')
+      say?.warn(`本地接口「${spec.title}」出错：`, last[slot].message)
       throw error
     } finally {
       clearTimeout(timer)

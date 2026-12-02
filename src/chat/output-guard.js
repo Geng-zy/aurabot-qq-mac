@@ -5,8 +5,11 @@ export const CODE_INSTRUCTION = '给对方看代码、命令行或日志时，�
 export const DIRECT_REPLY_INSTRUCTION = '回复正文和 <voice> 里只写你要让聊天对象听见的话。判断谁在问你、该不该回、怎么措辞，留在内部思考里。'
 export const MARKER_INSTRUCTION = '把对方应该看到的全部正文包在 ⟦REPLY⟧ 和 ⟦/REPLY⟧ 之间。保持沉默时在里面写 [沉默]。标记外的内容不会发送。'
 
+/** @param {string} value */
 export function codeFences(value) {
+  /** @type {Array<{ start: number, end: number }>} */
   const ranges = []
+  /** @type {{ start: number, sign: string } | null} */
   let open = null
   for (const line of value.matchAll(/[^\n]*(?:\n|$)/g)) {
     const mark = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line[0].trimEnd())
@@ -20,14 +23,16 @@ export function codeFences(value) {
   return ranges
 }
 
+/** @param {unknown} value @param {{ includeFeel?: boolean }} [opts] */
 export function extractReply(value, { includeFeel = false } = {}) {
   const text = String(value || '')
   const code = codeFences(text)
+  /** @param {RegExp} re */
   const markers = (re) => [...text.matchAll(re)].filter((m) => !code.some((r) => m.index >= r.start && m.index < r.end))
   const opens = markers(OPEN)
   const closes = markers(CLOSE)
-  if (!opens.length) return null
   const open = opens.at(-1)
+  if (!open) return null
   const start = open.index + open[0].length
   const close = closes.find((m) => m.index >= start)
   if (!close) return null
@@ -45,19 +50,22 @@ const EN_SENTENCE = /[A-Za-z][^\p{Script=Han}\n]{0,200}?[.!?]/gu
 const PLANNING_HEAD = /^(?:管理员|用户|群友|对方|他|她)(?:刚才|刚刚|又|正在|在|刚){0,2}\s*(?:问我|叫我|让我|在等我)/u
 const PLANNING_DECISION = /[，。；、！？,;：:]\s*(?:我)?\s*(?:得|该|应该|需要|最好|先|要)(?:赶紧|马上|赶快|立刻|先|直接|礼貌地|简单)?\s*(?:回(?:他|她|应|复|答|一句|一下|(?=[。！？.!?]|$))|接话|解释一下)/u
 
+/** @param {string} text */
 function stripPlanningPrefix(text) {
   const prefix = /^\s*(<reply:\s*\d+\s*>)?\s*/.exec(text)
-  const lines = text.slice(prefix[0].length).split(/(\r?\n|\|\|\|)/)
+  const head = prefix ? prefix[0].length : 0
+  const lines = text.slice(head).split(/(\r?\n|\|\|\|)/)
   let removed = false
   for (let i = 0; i < lines.length; i += 2) {
     const line = lines[i].trimStart()
     if (!line) continue
     if (PLANNING_HEAD.test(line) && PLANNING_DECISION.test(line)) removed = true
-    else return removed ? (prefix[1] || '') + lines.slice(i).join('').trimStart() : text
+    else return removed ? (prefix?.[1] || '') + lines.slice(i).join('').trimStart() : text
   }
   return removed ? '' : text
 }
 
+/** @param {string} value */
 function guardProse(value) {
   let text = value.replace(/<think\b[^>]*>[\s\S]*?(?:<\/think\s*>|$)/gi, '')
   const meta = [...text.slice(0, 600).matchAll(EN_SENTENCE)].filter((m) => {
@@ -74,6 +82,7 @@ function guardProse(value) {
   }).join('')
 }
 
+/** @param {unknown} value */
 export function guardReply(value) {
   const text = String(value || '')
   const chunks = []

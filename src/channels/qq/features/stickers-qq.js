@@ -42,8 +42,8 @@ export function createQqStickerHooks({ onebot, log: _log }) {
 /**
  * @param {{
  *   onebot: { call: (action: string, params: StRec, opts?: StRec) => Promise<unknown> },
- *   store: { addFromBuffer: (buf: Buffer, opts: StRec) => Promise<{ ok: boolean, existed?: boolean, reason?: string, item: { name?: string } }>, captionLibrary: (opts: StRec) => void },
- *   getConfig: () => { stickers: { maxLibrary?: number, caption?: boolean, collect?: boolean, collectMode?: string }, platforms?: { qq?: { ownerQQ?: string } }, ownerQQ?: string },
+ *   store: { addFromBuffer: (buf: Buffer, opts: StRec) => Promise<{ ok: boolean, existed?: boolean, reason?: string, item?: { name?: string } }>, captionLibrary: (opts: StRec) => void },
+ *   getConfig: () => { stickers: { maxLibrary?: number, caption?: boolean, collect?: boolean, collectMode?: string }, platforms?: Record<string, { ownerQQ?: string, [k: string]: unknown } | undefined>, ownerQQ?: string },
  *   log: import('../../../../types/aurabot-core.d.ts').Logger,
  * }} deps
  */
@@ -98,8 +98,8 @@ export function createQqStickerBridge({ onebot, store, getConfig, log }) {
  *       onebot: Parameters<typeof segmentBytes>[1],
  *       channels?: { get: (k: string) => unknown },
  *     },
- *     config: () => { stickers: { collect?: boolean, collectMode?: string }, platforms?: { qq?: { ownerQQ?: string } }, ownerQQ?: string },
- *     route: (path: string, fn: () => Promise<unknown>, opts?: { access?: string }) => void,
+ *     config: () => import('../../../core/access.js').AccessConfig & { stickers: { collect?: boolean, collectMode?: string }, platforms?: Record<string, { ownerQQ?: string, [k: string]: unknown }>, ownerQQ?: string },
+ *     route: (path: string, fn: () => Promise<unknown>, opts?: { access?: 'panel' }) => void,
  *   },
  *   store: Parameters<typeof createQqStickerBridge>[0]['store'],
  *   bridge: ReturnType<typeof createQqStickerBridge>,
@@ -133,8 +133,8 @@ export function createQqStickerFeature({ api, store, bridge }) {
           try { buf = readFileSync(p.path) } catch (error) { return { ok: false, message: '这张画的文件读不到了：' + (error instanceof Error ? error.message : String(error)) } }
           const r = await store.addFromBuffer(buf, { name: String(name || '').trim().slice(0, 12), tags: Array.isArray(tags) ? tags.slice(0, 3) : [], from: 'painting' })
           if (!r.ok) return { ok: false, message: r.reason || '没存成' }
-          if (r.existed) return { ok: true, message: `库里已经有这张了（叫「${r.item.name || '未命名'}」）` }
-          return { ok: true, message: `收进库了：「${r.item.name || '未命名'}」（${p.prompt ? '画的是' + p.prompt : '自己画的'}）` }
+          if (r.existed) return { ok: true, message: `库里已经有这张了（叫「${r.item?.name || '未命名'}」）` }
+          return { ok: true, message: `收进库了：「${r.item?.name || '未命名'}」（${p.prompt ? '画的是' + p.prompt : '自己画的'}）` }
         }
         if (!api.config().stickers.collect) return { ok: false, message: '偷表情关着' }
         const mode = (api.config().stickers.collectMode || 'auto')
@@ -147,8 +147,8 @@ export function createQqStickerFeature({ api, store, bridge }) {
         try { buf = await segmentBytes(/** @type {Parameters<typeof segmentBytes>[0]} */ (seg), onebot, { maxBytes: 5 * 1024 * 1024 }) } catch (error) { return { ok: false, message: '这张表情下载失败了：' + (error instanceof Error ? error.message : String(error)) } }
         const r = await store.addFromBuffer(buf, { name: String(name || '').trim().slice(0, 12), tags: Array.isArray(tags) ? tags.slice(0, 3) : [], from: current })
         if (!r.ok) return { ok: false, message: r.reason || '没存成' }
-        if (r.existed) return { ok: true, message: `库里已经有这张了（叫「${r.item.name || '未命名'}」）` }
-        return { ok: true, message: `收进库了：「${r.item.name || '未命名'}」` }
+        if (r.existed) return { ok: true, message: `库里已经有这张了（叫「${r.item?.name || '未命名'}」）` }
+        return { ok: true, message: `收进库了：「${r.item?.name || '未命名'}」` }
       },
     }))
     // 管理员让她存当前聊天里刚发来的表情/图片；painting 可存她自己刚画的图。
@@ -175,8 +175,8 @@ export function createQqStickerFeature({ api, store, bridge }) {
         }
         const r = await store.addFromBuffer(buf, { name: String(name || '').slice(0, 12), tags: Array.isArray(tags) ? tags.slice(0, 3) : [], from: 'tool' })
         if (!r.ok) return { ok: false, message: r.reason || '没存成' }
-        if (r.existed) return { ok: true, message: `库里已经有这张了（叫「${r.item.name || '未命名'}」）` }
-        return { ok: true, message: `存好了${r.item.name ? '「' + r.item.name + '」' : ''}` }
+        if (r.existed) return { ok: true, message: `库里已经有这张了（叫「${r.item?.name || '未命名'}」）` }
+        return { ok: true, message: `存好了${r.item?.name ? '「' + r.item.name + '」' : ''}` }
       },
     }))
     list.push(defineTool({

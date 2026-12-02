@@ -7,6 +7,9 @@ import { ownerOrFree } from '../../chat/access.js'
 import { normPerson, parseChat, refOfChat } from '../../channels/ids.js'
 import { hasActionPhrase } from '../../mind/motivation/index.js'
 
+/** @param {unknown} error */
+const errMsg = (error) => (error instanceof Error ? error.message : String(error))
+
 export default {
   id: 'song',
   name: '翻唱',
@@ -14,10 +17,12 @@ export default {
   description: '用她的声音翻唱一首歌，做好发语音条（qq_song_cover、/sing）',
   tab: 'song',
   files: ['song/studio.js', 'song/voice-library.js', 'song/separator-env.js', 'song/fetch-file.js', 'song/run.js', 'song/stack.js', 'song/installer.js', 'song/repo.js', 'song/session.js', 'song/session-ops.js', 'song/song-utils.js'],
+  /** @param {import('../aurabot.d.ts').Api} api */
   setup(api) {
     const { hub, local, http } = api.core
     let closed = false
     const lifetime = new AbortController()
+    /** @param {AbortSignal} [signal] */
     const activeSignal = (signal) => signal ? AbortSignal.any([lifetime.signal, signal]) : lifetime.signal
     api.onDispose?.(() => { closed = true; lifetime.abort(new Error('翻唱模块已关闭')) })
     const song = createSongStudio({
@@ -39,27 +44,30 @@ export default {
         // 唱过的歌记成她的经历：私聊记到对方头上
         const target = parseChat(chatId)
         const who = target?.kind === 'private' ? (refOfChat(chatId) === normPerson(cfg.platforms?.qq?.ownerQQ || cfg.ownerQQ) ? cfg.ownerName || '管理员' : '对方') : '群里'
-        api.mind?.experience?.({ text: `给${who}唱了《${title}》`, chatId, tags: ['唱歌'], importance: 0.5, effort: 0.05, emotion: { name: '满足', intensity: 0.4 } })
+        api.mind?.experience?.({ text: `给${who}唱了《${title}》`, chatId: /** @type {import('../aurabot.d.ts').ChatId} */ (chatId), tags: ['唱歌'], importance: 0.5, effort: 0.05, emotion: { name: '满足', intensity: 0.4 } })
         api.emit('song/sung', { title, chatId })
       },
     })
+    /** @param {{ song?: string, songId?: string | number, pitch?: number, acapella?: boolean, duet?: boolean, voice?: string, chatId: string }} options @param {string[]} requesters */
     function requestTask(options, requesters) {
       if (!api.core.tasks || api.config().debug) return song.request({ ...options, signal: lifetime.signal })
       if (!api.config().song.enabled) return { ok: false, message: '翻唱还没打开' }
       const status = song.status()
       if (!status.ready) return { ok: false, message: '翻唱环境还没装好：' + status.message }
-      if (hub.containsProtectedText?.(options.chatId, options.song)) return { ok: false, message: '点歌内容含私密信息' }
+      if (hub.containsProtectedText?.(options.chatId, String(options.song || ''))) return { ok: false, message: '点歌内容含私密信息' }
       return api.core.tasks.start({
         kind: '翻唱', chatId: options.chatId, requesters,
+        /** @param {{ signal?: AbortSignal, checkpoint: (s: string) => void, isCurrent: () => boolean }} task */
         run: async (task) => {
-          const checkpoint = (stage) => {
+          /** @param {string} [stage] */
+          const checkpoint = (stage = '') => {
             if (closed) throw new Error('翻唱模块已关闭')
             task.checkpoint(stage)
           }
           checkpoint('等待翻唱')
           const result = await song.requestAutonomous({ ...options, signal: activeSignal(task.signal), checkpoint, progress: checkpoint, delivery: { ...task, isCurrent: () => !closed && task.isCurrent() } })
           if (!result.ok && !result.simulated && !closed && task.isCurrent()) {
-            await hub.sendText(options.chatId, result.generated ? '这首歌已经做好了，暂时没确认送到。' : '这首歌没唱成，可以问我当前进度。')
+            await hub.sendText?.(options.chatId, result.generated ? '这首歌已经做好了，暂时没确认送到。' : '这首歌没唱成，可以问我当前进度。')
           }
           return result
         },
@@ -72,44 +80,50 @@ export default {
       retryMinutes: ({ summary }) => summary === '这次没有选出歌' ? 15 : 0,
       matchWant: (text) => !/(?:动态|说说|空间|没唱成)/u.test(text) && hasActionPhrase(text, /翻唱|清唱|唱(?:歌|一首|一段|给)|(?:想|去|先)唱|练(?:唱|歌)/u),
       available: () => {
-        const blocked = api.mind.creativeBlocked('song')
+        const blocked = api.mind?.creativeBlocked?.('song')
         if (blocked) return blocked
         if (!api.config().song.enabled) return '翻唱未开启'
         const status = song.status()
         return status.ready || status.message || '翻唱环境尚未就绪'
       },
       async run({ checkpoint, signal, wants }) {
-        const chatId = api.mind.creativeTarget('song')
+        const chatId = api.mind?.creativeTarget?.('song') || ''
         if (!chatId) return { ok: false, summary: '主动翻唱已暂停' }
         await checkpoint()
-        const title = await api.mind.creativeIdea('song', wants)
+        const title = (await api.mind?.creativeIdea?.('song', wants)) || ''
         if (!title) return { ok: false, summary: '这次没有选出歌' }
         if (hub.containsProtectedText?.('system:creative', title)) return { ok: false, summary: '歌名含私密内容' }
         return await song.requestAutonomous({ song: title, chatId, signal: activeSignal(signal), checkpoint: async () => {
           await checkpoint()
-          if (closed || api.mind.creativeTarget('song', { continuing: true }) !== chatId) throw new Error('主动翻唱已暂停')
-        }, delivery: { isCurrent: () => !closed && !signal?.aborted && api.mind.creativeTarget('song', { continuing: true }) === chatId } })
+          if (closed || api.mind?.creativeTarget?.('song', { continuing: true }) !== chatId) throw new Error('主动翻唱已暂停')
+        }, delivery: { isCurrent: () => !closed && !signal?.aborted && api.mind?.creativeTarget?.('song', { continuing: true }) === chatId } })
       },
     })
 
     // 面板里打开了才给她（没开就别让她答应唱歌）
-    api.tool(({ chat, sessionId }) => (api.config().song.enabled && chat.kind !== 'system' ? defineTool({
+    api.tool(({ chat, sessionId }) => (api.config().song.enabled && chat.kind !== 'system' ? /** @type {import('../aurabot.d.ts').Tool} */ (defineTool({
       name: 'qq_song_cover',
       description: '用你自己的声音翻唱一首歌，做好后自动以语音条发到当前聊天（要两三分钟，调用后先简单回一句「等我一下」就好）。song 照点歌的人原话写：只说了歌名就只写歌名（会用网易云搜索结果的第一首），说了歌手或版本（比如「小幸运 田馥甄」「Live 版」）才带上，不要自己猜着加歌手。pitch 是变调半音：你是女声，原唱是男声时一般 +12，原唱是女声时 0。别人说清唱、不要伴奏时 acapella 填 true。点歌的人明确说了「对唱」「男女对唱」时 duet 填 true（本地换声脚本会先把男声、女声分开各自唱，换人处不破音，多花两三分钟）；没说就别填。',
       properties: { song: str('歌名；对方说了歌手 / 版本才带上，别自己加'), pitch: int('变调半音：原唱男声 +12，女声 0'), acapella: bool('清唱：只留人声，不要伴奏'), duet: bool('男女对唱：点歌的人说了「对唱」「男女对唱」才填 true') },
       required: ['song'],
       slow: '好，我这就去弄，稍等一会儿（做好了发你）。',
       execute: async ({ song: name, pitch, acapella, duet }) => {
-        if (api.config().song.ownerOnly && !ownerOrFree(api.config(), hub.turnSendersAllOwner(sessionId))) return { ok: false, message: '只有管理员能点歌' }
-        return requestTask({ song: name, pitch, acapella, duet, chatId: chat.chatId }, api.core.taskRequesters?.({ chat, sessionId }) || [])
+        if (api.config().song.ownerOnly && !ownerOrFree(api.config(), hub.turnSendersAllOwner?.(sessionId))) return { ok: false, message: '只有管理员能点歌' }
+        return requestTask({
+          song: String(name || ''),
+          pitch: pitch !== undefined ? Number(pitch) : undefined,
+          acapella: acapella !== undefined ? Boolean(acapella) : undefined,
+          duet: duet !== undefined ? Boolean(duet) : undefined,
+          chatId: chat.chatId,
+        }, api.core.taskRequesters?.({ chat, sessionId }) || [])
       },
-    }) : []))
+    })) : []))
 
     api.route('/song/status', async () => ({ ok: true, ...song.status() }))
     api.route('/song/install', async () => song.install(), { access: 'panel' })
-    api.route('/song/root/check', async (req) => ({ ok: true, ...checkRoot(http.query(req).path || '') }))
+    api.route('/song/root/check', async (req) => Object.assign({ ok: true }, checkRoot(http.query(req).path || '')))
     api.route('/song/search', async (req) => {
-      try { return { ok: true, list: await song.search(http.query(req).q || '') } } catch (error) { return { ok: false, message: error.message, list: [] } }
+      try { return { ok: true, list: await song.search(http.query(req).q || '') } } catch (error) { return { ok: false, message: errMsg(error), list: [] } }
     })
     api.route('/song/account', async () => song.account())
     // 导入音色：面板把文件原样传上来（.zip / .pth / .index），文件名放在 ?name= 里
@@ -123,7 +137,7 @@ export default {
         if (r.ok) api.log.info('导入音色：' + r.message)
         return r
       } catch (error) {
-        return { ok: false, message: '导入失败：' + error.message }
+        return { ok: false, message: '导入失败：' + errMsg(error) }
       }
     }, { access: 'panel' })
     api.route('/song/voice/delete', async (req) => song.deleteVoice(String((await http.body(req)).id || '')), { access: 'panel' })
@@ -131,7 +145,13 @@ export default {
     // 面板里试唱：发到管理员私聊
     api.route('/song/request', async (req) => {
       const b = await http.body(req)
-      return requestTask({ song: b.song, songId: b.songId, pitch: b.pitch, voice: b.voice, chatId: b.chatId || `private:${api.config().platforms?.qq?.ownerQQ || api.config().ownerQQ}` }, [String(api.config().ownerQQ)])
+      return requestTask({
+        song: b.song !== undefined ? String(b.song) : undefined,
+        songId: typeof b.songId === 'string' || typeof b.songId === 'number' ? b.songId : undefined,
+        pitch: b.pitch !== undefined ? Number(b.pitch) : undefined,
+        voice: b.voice !== undefined ? String(b.voice) : undefined,
+        chatId: String(b.chatId || `private:${api.config().platforms?.qq?.ownerQQ || api.config().ownerQQ}`),
+      }, [String(api.config().ownerQQ)])
     }, { access: 'panel' })
     return { ...song, requestTask }
   },
@@ -139,6 +159,7 @@ export default {
 
 // 翻唱失败时给她看的事：歌名 + 真实原因（标明是内部信息），要她自己说一句。
 // 原因写进来是让她知道「为什么没成」，不是让她复述——所以明说不许念技术细节。
+/** @param {string} title @param {string} why @param {boolean} [generated] */
 export function failFacts(title, why, generated = false) {
   return [
     generated ? `《${title}》已经做好了，暂时没有确认送达。请说清这两件事。` : `有人点了一首《${title}》，但这次没唱成。`,
@@ -151,7 +172,9 @@ const SILENT = /^[[【(（]\s*沉默\s*[\]】)）]$/
 // 模型万一把内部信息念出来了（报错原文、路径、额度），这句就不能发，交给兜底
 const LEAK = /error|enoent|traceback|http:\/\/|https:\/\/|api[ _-]?key|token|额度|字节|\d+\s*(?:mb|gb)\b/i
 
-/** 把她那一轮说的话洗成一句能直接发出去的：去引号/前缀/多余行，[沉默] 或念了内部信息就当没说话。 */
+/** 把她那一轮说的话洗成一句能直接发出去的：去引号/前缀/多余行，[沉默] 或念了内部信息就当没说话。
+ * @param {unknown} text
+ */
 export function cleanFailLine(text) {
   const first = String(text || '')
     .replace(/```[\s\S]*?```/g, ' ')

@@ -10,7 +10,12 @@
 
 const BACKUP_ZIP_RE = /^aurabot-(?:backup|config)-\d{8}-\d{4,6}(?:-\d{1,3})?(?:-[a-z0-9]{6,})?\.zip$/u
 
-/** 面板看到的云备份设置（令牌/密码只回「有没有」，不回内容）。 */
+/** @param {unknown} error */
+const errMsg = (error) => (error instanceof Error ? error.message : String(error))
+
+/** 面板看到的云备份设置（令牌/密码只回「有没有」，不回内容）。
+ * @param {Record<string, unknown> & { enabled?: unknown, provider?: unknown, owner?: unknown, repo?: unknown, branch?: unknown, time?: unknown, keep?: unknown, autoCreate?: unknown, forceOverwrite?: unknown, token?: unknown, webdav?: { url?: string, username?: string, password?: unknown, configOnly?: unknown } }} [r]
+ */
 export function remoteView(r = {}) {
   return {
     enabled: !!r.enabled,
@@ -32,10 +37,52 @@ export function remoteView(r = {}) {
   }
 }
 
+/**
+ * @typedef {Record<string, unknown> & { provider?: unknown, owner?: unknown, repo?: unknown, enabled?: unknown, time?: unknown, keep?: unknown, webdav?: { url?: string, password?: unknown } }} RemoteBackupCfg
+ * @param {{
+ *   route: (path: string, fn: (req: unknown) => Promise<unknown>) => void,
+ *   backupAction: (fn: (req: unknown) => Promise<unknown>) => (req: unknown) => Promise<unknown>,
+ *   readBody: (req: unknown) => Promise<Record<string, unknown>>,
+ *   readRaw: (req: unknown, maxBytes: number) => Promise<Buffer>,
+ *   query: (req: unknown) => Record<string, string | undefined>,
+ *   dataDir: (...parts: string[]) => string,
+ *   openFolder: (dir: string) => unknown,
+ *   log: { info: (...a: unknown[]) => void, error: (...a: unknown[]) => void },
+ *   getConfig: () => import('../../types/aurabot-core.d.ts').ConfigObject,
+ *   setConfig: (cfg: import('../../types/aurabot-core.d.ts').ConfigObject) => unknown,
+ *   mergeFromPanel: (cfg: import('../../types/aurabot-core.d.ts').ConfigObject, patch: Record<string, unknown>) => import('../../types/aurabot-core.d.ts').ConfigObject,
+ *   version: string,
+ *   workspaceDirOf: (cfg: import('../../types/aurabot-core.d.ts').ConfigObject) => string,
+ *   captureMind: () => unknown,
+ *   backup: {
+ *     getJob: () => { running?: boolean, [k: string]: unknown } | null | undefined,
+ *     setJob: (job: Record<string, unknown>) => void,
+ *     listBackups: () => unknown[],
+ *     pendingRestore: () => unknown,
+ *     pendingSessions: () => unknown,
+ *     pendingModules: () => unknown,
+ *     inspectBackup: (name: string) => Promise<Record<string, unknown>>,
+ *     createBackup: (opts: { version: string, workspaceDir: string, captureMind: unknown, onProgress: (p: Record<string, unknown>) => void }) => Promise<{ name: string, files: number }>,
+ *     stageReceivedBackup: (buf: Buffer, name?: string) => Promise<unknown>,
+ *     stageRestore: (path: string) => Promise<unknown>,
+ *     cancelRestore: () => void,
+ *     retryPendingSessions: () => number,
+ *     cancelPendingSessions: () => void,
+ *   },
+ *   remote?: {
+ *     getPushJob: () => unknown,
+ *     nextAt: () => unknown,
+ *     doPush: (auto: boolean) => Promise<unknown>,
+ *     cancelPush?: () => unknown,
+ *     listWebdavBackups: (r: RemoteBackupCfg) => Promise<unknown>,
+ *     downloadWebdavBackup: (r: RemoteBackupCfg, name: string) => Promise<{ buffer: Buffer }>,
+ *   },
+ * }} deps
+ */
 export function registerBackupRoutes({
   route, backupAction, readBody, readRaw, query, dataDir, openFolder, log,
   getConfig, setConfig, mergeFromPanel, version, workspaceDirOf, captureMind,
-  backup = {}, remote = {},
+  backup, remote = /** @type {never} */ ({}),
 }) {
   const {
     getJob, setJob, listBackups, pendingRestore, pendingSessions, pendingModules,
@@ -59,8 +106,8 @@ export function registerBackupRoutes({
   route('/backup/verify', async (req) => {
     try {
       const body = await readBody(req).catch(() => ({}))
-      return { ok: true, ...(await inspectBackup(String(body?.name || query(req).name || ''))) }
-    } catch (error) { return { ok: false, message: error.message } }
+      return { ok: true, ...(await inspectBackup(String(('name' in body ? body.name : undefined) || query(req).name || ''))) }
+    } catch (error) { return { ok: false, message: errMsg(error) } }
   })
 
   route('/backup/create', backupAction(async () => {
@@ -73,7 +120,7 @@ export function registerBackupRoutes({
       onProgress: (p) => setJob({ ...getJob(), ...p }),
     })
       .then((result) => { setJob({ running: false, result }); log.info(`备份完成：${result.name}，${result.files} 个文件`) })
-      .catch((error) => { setJob({ running: false, error: error.message }); log.error('备份失败：', error.message) })
+      .catch((error) => { setJob({ running: false, error: errMsg(error) }); log.error('备份失败：', errMsg(error)) })
     return { ok: true, message: '开始打包了' }
   }))
 
@@ -82,39 +129,40 @@ export function registerBackupRoutes({
   route('/backup/upload', backupAction(async (req) => {
     const buf = await readRaw(req, 2 * 1024 * 1024 * 1024 - 1)
     if (!buf.length) return { ok: false, message: '文件是空的' }
-    try { return await stageReceivedBackup(buf) } catch (error) { return { ok: false, message: error.message } }
+    try { return await stageReceivedBackup(buf) } catch (error) { return { ok: false, message: errMsg(error) } }
   }))
 
   route('/backup/restore-path', backupAction(async (req) => {
     const path = String((await readBody(req)).path || '').trim().replace(/^"|"$/g, '')
     if (!path) return { ok: false, message: '填备份文件的完整路径' }
-    try { return await stageRestore(path) } catch (error) { return { ok: false, message: error.message } }
+    try { return await stageRestore(path) } catch (error) { return { ok: false, message: errMsg(error) } }
   }))
 
   route('/backup/cancel', backupAction(async () => {
-    try { cancelRestore(); return { ok: true, message: '取消了' } } catch (error) { return { ok: false, message: error.message } }
+    try { cancelRestore(); return { ok: true, message: '取消了' } } catch (error) { return { ok: false, message: errMsg(error) } }
   }))
 
   route('/backup/sessions/retry', backupAction(async () => {
     try {
       const n = retryPendingSessions()
       return n ? { ok: true, files: n, message: `补回了 ${n} 个会话` } : { ok: false, message: '工作区还没挂回，或者没有待迁入的会话' }
-    } catch (error) { return { ok: false, message: error.message } }
+    } catch (error) { return { ok: false, message: errMsg(error) } }
   }))
 
   route('/backup/sessions/cancel', backupAction(async () => {
-    try { cancelPendingSessions(); return { ok: true, message: '取消了等待中的会话恢复' } } catch (error) { return { ok: false, message: error.message } }
+    try { cancelPendingSessions(); return { ok: true, message: '取消了等待中的会话恢复' } } catch (error) { return { ok: false, message: errMsg(error) } }
   }))
 
   // ---------- 云备份：定时器与推送任务在 host 的调度器里，这里只读状态、触发、取消 ----------
-  route('/backup/remote/state', async () => ({ ok: true, remote: remoteView(getConfig().backup?.remote || {}), job: getPushJob(), nextAt: nextAt() }))
+  route('/backup/remote/state', async () => ({ ok: true, remote: remoteView(/** @type {RemoteBackupCfg} */ (getConfig().backup?.remote || {})), job: getPushJob(), nextAt: nextAt() }))
 
   route('/backup/remote/config', backupAction(async (req) => {
+    /** @type {Record<string, unknown> & { token?: unknown, webdav?: Record<string, unknown> }} */
     const patch = { ...(await readBody(req)) }
     if (!patch.token) delete patch.token // 令牌留空 = 沿用旧值
     if (patch.webdav && !patch.webdav.password) delete patch.webdav.password
     setConfig(mergeFromPanel(getConfig(), { backup: { remote: patch } }))
-    const r = getConfig().backup.remote
+    const r = /** @type {RemoteBackupCfg} */ (getConfig().backup.remote)
     const where = r.provider === 'webdav' ? (r.webdav?.url || 'WebDAV') : `${r.owner}/${r.repo}`
     log.info(`云备份设置已更新｜${r.enabled ? `每天 ${r.time} 推 ${where}，留 ${r.keep} 份` : '关'}`)
     return { ok: true, message: '存好了', remote: remoteView(r) }
@@ -126,13 +174,13 @@ export function registerBackupRoutes({
   route('/backup/remote/cancel', backupAction(async () => cancelPush()))
 
   route('/backup/remote/list', backupAction(async () => {
-    const r = getConfig().backup?.remote || {}
+    const r = /** @type {RemoteBackupCfg} */ (getConfig().backup?.remote || {})
     if (r.provider !== 'webdav') return { ok: false, message: '先把云备份方式切到 WebDAV' }
-    try { return await listWebdavBackups(r) } catch (error) { return { ok: false, message: error.message } }
+    try { return await listWebdavBackups(r) } catch (error) { return { ok: false, message: errMsg(error) } }
   }))
 
   route('/backup/remote/restore', backupAction(async (req) => {
-    const r = getConfig().backup?.remote || {}
+    const r = /** @type {RemoteBackupCfg} */ (getConfig().backup?.remote || {})
     if (r.provider !== 'webdav') return { ok: false, message: '先把云备份方式切到 WebDAV' }
     const name = String((await readBody(req)).name || '')
     if (!BACKUP_ZIP_RE.test(name)) return { ok: false, message: '备份文件名不对' }
@@ -142,7 +190,7 @@ export function registerBackupRoutes({
       log.info(`已从 WebDAV 拉回备份：${name}（${got.buffer.length} 字节）`)
       return result
     } catch (error) {
-      return { ok: false, message: error.message }
+      return { ok: false, message: errMsg(error) }
     }
   }))
 }

@@ -8,10 +8,36 @@ import { validMemberFilter } from '../core/member-filter.js'
 
 // 面板核心：概览、用量、保存设置、调试会话和首次向导完成。
 
+/** @param {unknown} error */
+const errMsg = (error) => (error instanceof Error ? error.message : String(error))
+
+/**
+ * @typedef {import('../../types/aurabot-core.d.ts').ConfigObject} PanelConfig
+ * @typedef {{
+ *   route: (path: string, fn: (req: unknown) => Promise<unknown>) => void,
+ *   readBody: (req: unknown) => Promise<Record<string, unknown>>,
+ *   query: (req: unknown) => Record<string, string | undefined>,
+ *   getConfig: () => PanelConfig,
+ *   setConfig: (cfg: PanelConfig) => unknown,
+ *   overview: () => Promise<Record<string, unknown>>,
+ *   usageReport: (opt: { range: string }) => Record<string, unknown>,
+ *   applyPanelSave: (d: Record<string, unknown>) => Promise<{ message?: string }>,
+ *   mergeFromPanel: unknown,
+ *   clearReasoningCache: () => void,
+ *   clearVisionCache: () => void,
+ *   startWatchdog: () => void,
+ *   qq: { ready: () => boolean },
+ *   log: { info: (...a: unknown[]) => void },
+ *   mods: { commands: () => unknown },
+ *   hub: { ensureDebugSession: () => Promise<unknown> },
+ * }} PanelCoreDeps
+ * @param {PanelCoreDeps} deps
+ */
 export function registerPanelCoreRoutes({
   route, readBody, query, getConfig, setConfig, overview, usageReport, applyPanelSave, mergeFromPanel,
   clearReasoningCache, clearVisionCache, startWatchdog, qq, log, mods, hub,
 }) {
+  /** @type {Promise<Record<string, unknown>> | null} */
   let pendingOverview = null
   const sharedOverview = () => {
     if (pendingOverview) return pendingOverview
@@ -48,7 +74,7 @@ export function registerPanelCoreRoutes({
   })
 
   route('/debug/session', async () => {
-    try { return await hub.ensureDebugSession() } catch (error) { return { ok: false, message: error.message } }
+    try { return await hub.ensureDebugSession() } catch (error) { return { ok: false, message: errMsg(error) } }
   })
 
   route('/setup/done', async (req) => {
@@ -66,6 +92,26 @@ export function registerPanelCoreRoutes({
 // 这些只读或单一副作用入口从 host.js 拆出，避免宿主继续堆路由。
 
 
+/**
+ * @typedef {{
+ *   route: (path: string, fn: (req: unknown) => Promise<unknown>) => void,
+ *   readBody: (req: unknown) => Promise<Record<string, unknown>>,
+ *   query: (req: unknown) => Record<string, string | undefined>,
+ *   logger: { recent: (n: number, filter: { level: string, area: string }) => unknown[] },
+ *   mods: { commands: () => unknown },
+ *   commandList: (cmds: unknown) => unknown[],
+ *   root: string,
+ *   version: string,
+ *   changelogSection: (text: string, version: string) => unknown,
+ *   getConfig: () => PanelConfig,
+ *   qq: { ready: () => boolean },
+ *   onebot: { call: (action: string, params: Record<string, unknown>, opts: Record<string, unknown>) => Promise<unknown> },
+ *   moveWorkspace: (from: string, to: unknown) => { ok: boolean, message?: string },
+ *   workspaceDirOf: (cfg: PanelConfig) => string,
+ *   log: { info: (...a: unknown[]) => void },
+ * }} PanelMiscDeps
+ * @param {PanelMiscDeps} deps
+ */
 export function registerPanelMiscRoutes({
   route, readBody, query, logger, mods, commandList, root, version, changelogSection,
   getConfig, qq, onebot, moveWorkspace, workspaceDirOf, log,
@@ -79,6 +125,7 @@ export function registerPanelMiscRoutes({
 
   route('/access/chat-names', async () => {
     const cfg = getConfig()
+    /** @param {string} action @param {string} idKey @param {string} nameKey @param {'private' | 'groups'} kind */
     const namesOf = async (action, idKey, nameKey, kind) => {
       if (!cfg.allow[kind].length || !qq.ready()) return {}
       const bot = cfg.botQQ
@@ -86,7 +133,7 @@ export function registerPanelMiscRoutes({
         const rows = await onebot.call(action, {}, { wsOnly: true, timeoutMs: 2500 })
         if (getConfig().botQQ !== bot || !qq.ready()) return {}
         const allowed = new Set(cfg.allow[kind])
-        return Object.fromEntries((Array.isArray(rows) ? rows : []).flatMap((row) => {
+        return Object.fromEntries((Array.isArray(rows) ? rows : []).flatMap((/** @type {Record<string, unknown>} */ row) => {
           const id = String(row?.[idKey] ?? '')
           const name = String(row?.[nameKey] ?? '').trim().slice(0, 100)
           return name && allowed.has(id) ? [[id, name]] : []
@@ -117,6 +164,7 @@ export function registerPanelMiscRoutes({
 /**
  * 面板核心接口的统一入口：先核心（概览/用量/保存/命令/日志/变更/搬家），再杂项。
  * 顺序与拆分前 src/host/routes.js 一致。
+ * @param {PanelCoreDeps & PanelMiscDeps} d
  */
 export function registerPanelRoutes(d) {
   registerPanelCoreRoutes({

@@ -5,7 +5,7 @@ import { createTelegramAdapter } from './telegram/index.js'
 
 /**
  * @typedef {import('./index.js').Channel} Channel
- * @typedef {{ getConfig: () => import('../../types/aurabot-core.d.ts').ConfigObject, log: import('../../types/aurabot-core.d.ts').Logger, canReplayDelivery?: (...a: unknown[]) => boolean }} PlatformCtx
+ * @typedef {{ getConfig: () => import('../../types/aurabot-core.d.ts').ConfigObject, log: import('../../types/aurabot-core.d.ts').LoggerFactory, canReplayDelivery?: (...a: unknown[]) => boolean }} PlatformCtx
  * @typedef {{ id: string, label?: string, create: (ctx: PlatformCtx) => Channel }} PlatformAdapterDef
  */
 
@@ -50,7 +50,7 @@ export function createPlatformChannels(ctx) {
     try {
       return adapter.create(ctx)
     } catch (error) {
-      ctx.log?.warn?.(`创建平台 ${adapter.id} 失败：`, error instanceof Error ? error.message : String(error))
+      ctx.log.child('channels')?.warn?.(`创建平台 ${adapter.id} 失败：`, error instanceof Error ? error.message : String(error))
       return null
     }
   }).filter((ch) => ch !== null)

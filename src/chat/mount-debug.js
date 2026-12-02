@@ -1,6 +1,22 @@
 // 调试模式的「建一条调试会话 + 第一次开场白」。
 // 从 chat/mount.js 拆出（2026-11-30 R3 第四刀）：它只服务面板的「调试对话」，与挂载生命周期无关。
 
+/**
+ * @typedef {{ chats: Record<string, { sessionId?: string, sessions?: Record<string, string>, mode?: string, debugSeeded?: boolean } | undefined> }} DebugChatMap
+ * @param {{
+ *   getConfig: () => { debug?: boolean, ownerQQ?: unknown },
+ *   ownerLabel: () => string,
+ *   map: () => DebugChatMap,
+ *   agentFor: (chat: { kind: string, chatId: string, userId: string, groupId: string, nickname: string }) => Promise<{ sessionId: string }>,
+ *   log: { info: (...a: unknown[]) => void, debug: (...a: unknown[]) => void },
+ *   isBusy: (chatId: string) => boolean,
+ *   isDisposed: () => boolean,
+ *   pushToSession: (chat: { kind: string, chatId: string, userId: string, groupId: string, nickname: string }, content: Array<{ type: string, text: string }>, uid: string, opts: { internal: boolean, assertAuthorized: () => void }) => Promise<unknown>,
+ *   saveMap: (m: DebugChatMap) => void,
+ *   busy: Map<string, number>,
+ *   release: (chatId: string) => void,
+ * }} deps
+ */
 export function createDebugSession({ getConfig, ownerLabel, map, agentFor, log, isBusy, isDisposed, pushToSession, saveMap, busy, release }) {
     async function ensureDebugSession() {
       const cfg = getConfig()
@@ -30,7 +46,7 @@ export function createDebugSession({ getConfig, ownerLabel, map, agentFor, log, 
           }
         }).catch((error) => {
           if (!isDisposed() && busy.get(chat.chatId) === reservation) release(chat.chatId)
-          log.debug('调试会话开场白失败：', error.message)
+          log.debug('调试会话开场白失败：', error instanceof Error ? error.message : String(error))
         })
       }
       return {

@@ -1,11 +1,30 @@
 // QQ 通知和戳一戳：记流水、过滤白名单、把戳一戳转成一条消息。
 import { blockedGroupTrigger } from '../core/member-filter.js'
 
+/**
+ * @typedef {{ platform?: string, groupId?: string, userId: string, people: string[], raw?: unknown }} NoticeEvent
+ * @typedef {{ groupId?: string, userId: string, chatId: string, raw?: unknown }} PokeEvent
+ * @param {{
+ *   getConfig: () => Record<string, unknown> & { ownerQQ?: unknown, allow?: { groups?: unknown[], private?: unknown[] }, platforms?: Record<string, { ownerQQ?: unknown, allow?: { groups?: unknown[], private?: unknown[] } } | undefined> },
+ *   channels: { get: (platform: string) => { label?: string, member: (chatId: string, uid: string, opts?: Record<string, unknown>) => Promise<{ card?: string, nickname?: string } | null | undefined>, noticeText: (n: NoticeEvent, ctx: { name: (id: unknown) => string, ownMessage: (id: unknown) => boolean }) => { chatId: string, text: string } | null } | null | undefined },
+ *   logChat: (chatId: string, who: string, text: string) => void,
+ *   noticesFor: Map<string, string[]>,
+ *   sentIds: Set<string>,
+ *   isDisposed: () => boolean,
+ *   hooks?: { poke?: (raw: unknown) => Promise<boolean> | boolean } | null,
+ *   titleFilter: { shouldIgnore: (ev: { group_id: string, user_id: string }) => Promise<boolean> },
+ *   channelOf: (chatId: string) => { member: (chatId: string, uid: string) => Promise<{ card?: string, nickname?: string } | null | undefined>, user: (uid: string) => Promise<{ card?: string, nickname?: string } | null | undefined>, pokeMessage: (poke: PokeEvent, nick: string) => unknown } | null | undefined,
+ *   lastPoker: Map<string, string>,
+ *   pokeAt: Map<string, number>,
+ *   log: { info: (...a: unknown[]) => void },
+ *   onMessage: (msg: unknown) => Promise<unknown>,
+ * }} deps
+ */
 export function createNotifyEvents({
   getConfig, channels, logChat, noticesFor, sentIds,
   isDisposed, hooks, titleFilter, channelOf, lastPoker, pokeAt, log, onMessage,
 }) {
-  /** notice 是连接认出的通知：{ platform, groupId, userId, people, raw }。 */
+  /** notice 是连接认出的通知：{ platform, groupId, userId, people, raw }。 @param {NoticeEvent | null | undefined} notice */
   async function onNotice(notice) {
     if (!notice) return
     const cfg = getConfig()
@@ -18,6 +37,7 @@ export function createNotifyEvents({
     if (!inAllow) return
     const channel = channels.get(platform)
     if (!channel) return
+    /** @type {Map<string, string>} */
     const names = new Map()
     for (const id of notice.people) {
       try {
@@ -33,6 +53,7 @@ export function createNotifyEvents({
     noticesFor.set(note.chatId, [...(noticesFor.get(note.chatId) || []), note.text].slice(-8))
   }
 
+  /** @param {PokeEvent | null | undefined} poke */
   async function onPoke(poke) {
     if (isDisposed() || !poke) return
     if (hooks?.poke) {

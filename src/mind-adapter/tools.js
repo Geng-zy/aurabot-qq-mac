@@ -2,7 +2,7 @@
 import { createKnowledge } from '../features/knowledge.js'
 
 /**
- * @typedef {{ chatId: string, kind: string, userId: string }} ToolChat
+ * @typedef {{ chatId: string, kind: string, userId?: string }} ToolChat
  * @typedef {{ id: string, at: number, text: string, level: string, kind: string }} RecallHit
  * @typedef {{ at: number, text: string, related: Array<{ id: string, at: number, text: string }>, evidence: Array<{ at: number, dir: string, who: string, text: string }> }} RecallDetail
  * @param {{
@@ -46,7 +46,7 @@ export function createMindTools({ mind, mem, inspectionTools, defineTool, str, i
   function buildTools(chat, ownerTurn) {
     const window = windowOf(chat.chatId)
     const target = parseChat(window)
-    const ownerPrivate = () => isOwnerChat(window) && personIn(window, chat.userId) === ownerOf()
+    const ownerPrivate = () => isOwnerChat(window) && personIn(window, chat.userId || '') === ownerOf()
     const ownerPrivateTurn = () => ownerPrivate()
       && (typeof ownerTurn === 'function' ? ownerTurn() === true : ownerTurn === true)
     return [

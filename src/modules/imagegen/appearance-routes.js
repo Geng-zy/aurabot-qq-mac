@@ -8,11 +8,11 @@ import { DESCRIBE_SYSTEM, MAX_APPEARANCE } from '../../features/appearance.js'
 import { canUnderstandImages } from '../../core/llm.js'
 
 /**
- * @param {object} api 内置模块 API（route / core.http / config / ask / dsh）
+ * @param {import('../aurabot.d.ts').Api} api 内置模块 API（route / core.http / config / ask / dsh）
  * @param {object} o
- * @param {{list:Function, description:Function, read:Function, add:Function, remove:Function, setPrimary:Function, setDescription:Function, buffers:Function}} o.looks
+ * @param {{list: () => unknown[], description: () => string, read: (f: string) => Buffer | null, add: (b: Buffer) => Promise<unknown>, remove: (f: string) => unknown, setPrimary: (f: string) => unknown, setDescription: (d: string, by?: string) => unknown, buffers: (n?: number) => Buffer[]}} o.looks
  * @param {(buf: Buffer) => string} o.mimeOf
- * @param {(dsh: object, cfg: object, target: object|null) => Promise<boolean|null>} o.canSeeImages
+ * @param {(dsh: import('../../core/llm.js').DshLlmCtx, cfg?: import('../../core/llm.js').LlmCfg, target?: Partial<import('../../core/llm.js').ModelTarget>) => Promise<boolean|null>} o.canSeeImages
  */
 export function registerAppearanceRoutes(api, { looks, mimeOf, canSeeImages }) {
   api.route('/image/appearance', async () => ({ ok: true, list: looks.list(), description: looks.description(), max: MAX_APPEARANCE }))
@@ -23,7 +23,7 @@ export function registerAppearanceRoutes(api, { looks, mimeOf, canSeeImages }) {
   })
   api.route('/image/appearance/upload', async (req) => {
     if (req?.method !== 'POST') return { ok: false, message: '要用 POST 上传' }
-    try { return await looks.add(await api.core.http.raw(req, 20 * 1024 * 1024)) } catch (error) { return { ok: false, message: error.message } }
+    try { return await looks.add(await api.core.http.raw(req, 20 * 1024 * 1024)) } catch (error) { return { ok: false, message: error instanceof Error ? error.message : String(error) } }
   }, { access: 'panel' })
   api.route('/image/appearance/delete', async (req) => looks.remove(String((await api.core.http.body(req)).file || '')), { access: 'panel' })
   api.route('/image/appearance/primary', async (req) => looks.setPrimary(String((await api.core.http.body(req)).file || '')), { access: 'panel' })
@@ -42,15 +42,23 @@ export function registerAppearanceRoutes(api, { looks, mimeOf, canSeeImages }) {
       looks.setDescription(text, 'vision')
       return { ok: true, description: looks.description() }
     } catch (error) {
-      return { ok: false, message: '没写成：' + error.message }
+      return { ok: false, message: '没写成：' + (error instanceof Error ? error.message : String(error)) }
     }
   }, { access: 'panel' })
 }
 
 /**
  * 她的画作面板：图库列表、取单张、删除、开文件夹。
- * @param {object} api
- * @param {object} o { listPaintings, paintingPath, removePainting, openPaintFolder, dataDir, readFileSync, mimeOf }
+ * @param {import('../aurabot.d.ts').Api} api
+ * @param {{
+ *   listPaintings: (o: { limit?: number }) => Record<string, unknown>,
+ *   paintingPath: (file: unknown) => string | null,
+ *   removePainting: (file: string) => unknown,
+ *   openPaintFolder: () => unknown,
+ *   dataDir: (...parts: string[]) => string,
+ *   readFileSync: typeof import('node:fs').readFileSync,
+ *   mimeOf: (buf: Buffer) => string,
+ * }} o
  */
 export function registerGalleryRoutes(api, { listPaintings, paintingPath, removePainting, openPaintFolder, dataDir, readFileSync, mimeOf }) {
   api.route('/image/gallery', async (req) => {
@@ -65,8 +73,9 @@ export function registerGalleryRoutes(api, { listPaintings, paintingPath, remove
     api.core.http.send(res, 200, buf, String(mimeOf(buf) || 'image/png'))
   })
   api.route('/image/gallery/delete', async (req) => {
+    /** @type {Record<string, unknown>} */
     const b = await api.core.http.body(req).catch(() => ({}))
-    return removePainting(String((b && b.file) || ''))
+    return removePainting(String(b.file || ''))
   }, { access: 'panel' })
   api.route('/image/open-folder', async () => openPaintFolder(), { access: 'panel' })
 }

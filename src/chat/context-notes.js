@@ -3,6 +3,15 @@
 //   2) 她之前在别处安排下、已经在这里发出去的话（带时间），免得她重复或前后矛盾。
 // 另加一条「管理员正在叫你」的回应要求。从 chat/hub.js 拆出（2026-11-30 R3 第十刀）。
 
+/**
+ * @param {{
+ *   content: Array<{ type: string, text?: string } & Record<string, unknown>>,
+ *   chatId: string,
+ *   noticesFor: Map<string, string[]>,
+ *   saidElsewhere: Map<string, Array<{ at: number, text: string }>>,
+ *   mustReply?: boolean,
+ * }} o
+ */
 export function applyContextNotes({ content, chatId, noticesFor, saidElsewhere, mustReply }) {
     const happened = noticesFor.get(chatId)
     if (happened?.length) {

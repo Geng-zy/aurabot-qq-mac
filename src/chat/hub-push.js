@@ -12,34 +12,34 @@
  * @param {string} deps.SOURCE_KIND
  * @param {number} deps.BUSY_MAX_MS
  * @param {() => void} deps.assertActive
- * @param {(chat: DynamicRecord) => Promise<{ agent: { steer?: (msg: unknown) => Promise<void>, followup: (msg: unknown) => Promise<void>, session: unknown } | null, sessionId: string }>} deps.agentFor
+ * @param {(chat: { chatId: string, kind: string, noTools?: boolean }) => Promise<{ agent: { steer?: (msg: unknown) => Promise<void>, followup: (msg: unknown) => Promise<void>, session: unknown } | null, sessionId: string }>} deps.agentFor
  * @param {(chatId: string) => Promise<void>} deps.waitForHandoff
  * @param {(id: unknown) => string} deps.sessionKey
  * @param {Map<string, TurnStateEntry>} deps.turnState
  * @param {(chatId: string) => { chatId: string, system: Map<string, string>, context: string, memory: string[], userText: string }} deps.sourcesFor
  * @param {() => DynamicRecord} deps.getConfig
  * @param {DynamicRecord | undefined} deps.hooks
- * @param {() => DynamicRecord | undefined} deps.getMind
+ * @param {() => DynamicRecord | null | undefined} deps.getMind
  * @param {(cfg: DynamicRecord, uid: unknown, chatId: string) => boolean} deps.isOwner
  * @param {{ info: (...a: unknown[]) => void, warn: (...a: unknown[]) => void, debug: (...a: unknown[]) => void }} deps.log
  * @param {(chat: DynamicRecord, content: unknown[], who: string) => Promise<unknown[]>} deps.dropUnseenImages
  * @param {(chatId: string, uid: unknown) => string} deps.senderLabel
  * @param {Map<string, number>} deps.running
- * @param {(chat: DynamicRecord) => { provider?: string, model?: string, reasoningEffort?: string } | null} deps.targetModel
- * @param {(dsh: unknown, provider: string, model: string, level: string) => Promise<string | undefined>} deps.pickReasoningEffort
- * @param {unknown} deps.dsh
+ * @param {(chat: { kind?: string, userId?: string, groupId?: string }) => { provider?: string, model?: string, reasoningEffort?: string } | null} deps.targetModel
+ * @param {typeof import('../core/llm.js').pickReasoningEffort} deps.pickReasoningEffort
+ * @param {import('../core/llm.js').DshLlmCtx} deps.dsh
  * @param {(agent: unknown, target: DynamicRecord) => void} deps.applyModel
- * @param {(args: { content: unknown[], chatId: string, noticesFor: Map<string, string[]>, saidElsewhere: Map<string, unknown[]>, mustReply: unknown }) => unknown[]} deps.applyContextNotes
+ * @param {(args: { content: unknown[], chatId: string, noticesFor: Map<string, string[]>, saidElsewhere: Map<string, unknown[]>, mustReply: unknown }) => Array<{ type?: string, text?: unknown } & Record<string, unknown>>} deps.applyContextNotes
  * @param {Map<string, string[]>} deps.noticesFor
  * @param {Map<string, unknown[]>} deps.saidElsewhere
- * @param {(content: unknown[]) => unknown[]} deps.cleanContent
+ * @param {(content: Array<{ type?: string, text?: unknown } & Record<string, unknown>>) => Array<{ type?: string, text?: unknown } & Record<string, unknown>>} deps.cleanContent
  * @param {Map<string, Promise<unknown>>} deps.sendChain
  * @param {Map<string, { token: number, st: TurnStateEntry }>} deps.turnEpochs
  * @param {(key: string, sessionId: string) => void} deps.applyTurnToolGate
  * @param {(sessionId: string, chat: DynamicRecord, content: unknown[], userText: string) => Promise<unknown[]>} deps.seedHistoryOnce
  * @param {(content: unknown[]) => Promise<{ type: string, text?: string }[]>} deps.admit
  * @param {(text: string, opts: { toEndOfText: boolean }) => { start: number, end: number }[]} deps.memoryPromptRanges
- * @param {(key: string, chat: DynamicRecord) => void} deps.startTyping
+ * @param {(key: string, chat: { kind: string, chatId: string }) => void} deps.startTyping
  * @param {Map<string, unknown>} deps.outputSources
  * @param {() => string} deps.randomUUID
  * @param {<T>(sources: object, fn: () => Promise<T>) => Promise<T>} deps.withPromptCapture

@@ -132,7 +132,7 @@ export function checkDef(def, id) {
  * @param {ModDynRec & { channels?: { get?: (p: string) => unknown }, bridge?: { refresh?: () => void }, mindFor?: (id: string, source: string) => (ModDynRec & { offer: (a: unknown) => () => void }) | null, hub: { deliver: (chatId: string, text: string) => Promise<unknown>, sendBackground?: (chatId: string, segs: unknown[], note?: string) => Promise<unknown>, sendText: (chatId: string, text: string, replyTo?: unknown) => Promise<unknown>, sendImage: (chatId: string, src: unknown) => Promise<unknown>, sendSegments: (chatId: string, segs: unknown[], note?: string) => Promise<unknown>, sendFile: (chatId: string, file: unknown, name?: unknown) => Promise<unknown>, sendVoiceFile: (chatId: string, file: unknown, note?: string) => Promise<unknown>, runSystemTurn: (id: string, title: string, prompt: string, opts?: ModDynRec) => Promise<unknown> }, ask: (opts: ModDynRec) => Promise<unknown>, onebot: { call: (action: string, params?: unknown, opts?: unknown) => Promise<unknown> } }} o.core
  * @param {() => ModDynRec} o.getConfig
  * @param {(cfg: ModDynRec) => void} o.setConfig
- * @param {import('../../types/aurabot-core.d.ts').Logger} o.logger
+ * @param {import('../../types/aurabot-core.d.ts').LoggerFactory} o.logger
  * @param {string} o.version     插件版本
  * @param {ModuleDef[]} o.builtins  内置模块定义（按启动顺序）
  */

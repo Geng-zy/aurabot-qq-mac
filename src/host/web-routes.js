@@ -28,7 +28,7 @@ const MODULE_POST_ONLY = new Set([
 /** @param {string} method */
 const isWriteMethod = (method) => ['POST', 'PUT', 'PATCH', 'DELETE'].includes(String(method || 'GET').toUpperCase())
 
-/** @param {DynamicRecord & { setHeader?: (k: string, v: string) => void }} res @param {(r: unknown, code: number, body: unknown) => void} send */
+/** @param {import('./http.js').HttpRes} res @param {(r: import('./http.js').HttpRes, code: number, body: unknown) => void} send */
 function rejectGetOnly(res, send) {
   try { res.setHeader?.('Allow', 'POST') } catch {}
   send(res, 405, { ok: false, message: '这个接口只能用 POST' })
@@ -41,7 +41,7 @@ function rejectGetOnly(res, send) {
  * @param {DynamicRecord} deps.ctx
  * @param {string} deps.prefix
  * @param {() => DynamicRecord} deps.getConfig
- * @param {{ info: (...a: unknown[]) => void }} deps.log
+ * @param {{ info: (...a: unknown[]) => void, warn: (...a: unknown[]) => void }} deps.log
  * @param {() => { handle: (path: string, req: unknown, res: unknown) => unknown }} deps.getMods
  * @param {() => DynamicRecord} deps.getRouteDeps
  */
@@ -65,19 +65,19 @@ export function createWebMount({ ctx, prefix, getConfig, log, getMods, getRouteD
     const route = (path, handler, opts = {}) => effectFn(() => webServer.register({
       kind: 'exact',
       path: prefix + path,
-      handler: (/** @type {DynamicRecord & { method: string }} */ req, /** @type {DynamicRecord & { setHeader?: (k: string, v: string) => void }} */ res) => answer(res, () => {
+      handler: (/** @type {import('./http.js').HttpReq & { method: string }} */ req, /** @type {import('./http.js').HttpRes} */ res) => answer(res, () => {
         if (panelBlocked(req, res)) return undefined
         if (!opts.skipHostCheck && adminHostBlocked(req, res)) return undefined
         if (csrfBlocked(req, res)) return undefined
         if ((WRITE_LIKE_PATH.test(path) || POST_ONLY.has(path)) && !isWriteMethod(req.method)) return rejectGetOnly(res, send)
-        return handler(req, res)
+        return handler(/** @type {DynamicRecord} */ (/** @type {unknown} */ (req)), /** @type {DynamicRecord} */ (/** @type {unknown} */ (res)))
       }),
     }), `aurabot: 路由 ${path}`)
 
     effectFn(() => webServer.register({
       kind: 'prefix',
       path: prefix,
-      handler: (/** @type {DynamicRecord & { url?: string, method?: string }} */ req, /** @type {DynamicRecord & { setHeader?: (k: string, v: string) => void }} */ res) => answer(res, () => {
+      handler: (/** @type {import('./http.js').HttpReq & { url?: string, method?: string }} */ req, /** @type {import('./http.js').HttpRes} */ res) => answer(res, () => {
         let path = ''
         try { path = new URL(String(req.url || ''), 'http://x').pathname } catch {}
         if (csrfBlocked(req, res)) return undefined

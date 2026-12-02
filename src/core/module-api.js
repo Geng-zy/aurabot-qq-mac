@@ -9,7 +9,7 @@ import { scopeCoreForModule, lazyProxy, deepMerge } from './module-code.js'
  * @param {{
  *   state: ReturnType<typeof import('./module-state.js').createModuleState>,
  *   isDisposed: () => boolean,
- *   logger: import('../../types/aurabot-core.d.ts').Logger,
+ *   logger: import('../../types/aurabot-core.d.ts').LoggerFactory,
  *   getConfig: () => ApiDynRec & { ext?: Record<string, ApiDynRec>, debug?: boolean, ownerQQ?: string },
  *   setConfig: (c: ApiDynRec) => void,
  *   version: string,

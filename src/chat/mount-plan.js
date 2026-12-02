@@ -6,10 +6,10 @@
 //   · 指纹（key）必须把工具名、被禁工具、权限范围和模块代际都算进去，任何一个变了就整套重挂。
 
 /**
- * @param {object} input
- * @param {string} input.chatKind       'private' | 'group' | …
- * @param {string} input.level          这一轮要给的权限级别（mount 的入参）
- * @param {string} input.groupLevel     配置里对这个聊天的级别（levelFor 的结果）
+ * @param {object} [input]
+ * @param {string} [input.chatKind]       'private' | 'group' | …
+ * @param {string} [input.level]          这一轮要给的权限级别（mount 的入参）
+ * @param {string} [input.groupLevel]     配置里对这个聊天的级别（levelFor 的结果）
  * @param {string} [input.botQQ]        管理员会话指纹里要带机器人号
  * @param {string} [input.ownerRevision] 管理员授权版本号（换管理员后必须重挂）
  * @param {string[]} [input.denied]     会话级被禁的工具名
@@ -18,7 +18,7 @@
  * @returns {{ownerMaintenance: boolean, maintenanceKey: string, key: string}}
  */
 export function planMount({
-  chatKind, level, groupLevel,
+  chatKind = '', level = '', groupLevel = '',
   botQQ = '', ownerRevision = '',
   denied = [], toolNames = [], generation = 0,
 } = {}) {

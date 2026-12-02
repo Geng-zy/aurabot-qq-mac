@@ -13,12 +13,12 @@
  * }} deps
  */
 export function createSocialPreferences({ mind, mem, isOwnerChat, shortId, speakersOf, windowOf, personIn, effects, debug }) {
-  /** @param {{ chatId: string, kind: string, userId: string } | null | undefined} chat */
+  /** @param {{ chatId: string, kind?: string, userId?: string } | null | undefined} chat */
   function relationContext(chat) {
     if (!chat || chat.kind === 'system') return ''
     try {
       const group = chat.kind === 'group'
-      const people = group ? speakersOf.get(windowOf(chat.chatId)) || [] : [personIn(chat.chatId, chat.userId)].filter(Boolean)
+      const people = group ? speakersOf.get(windowOf(chat.chatId)) || [] : [personIn(chat.chatId, chat.userId || '')].filter(Boolean)
       /** @param {string} pid */
       const nameOf = (pid) => (mind.isOwner(pid) ? (isOwnerChat(chat.chatId) ? mind.self.ownerCall() : '管理员') : mind.person(pid)?.name || shortId(pid))
       const parts = []

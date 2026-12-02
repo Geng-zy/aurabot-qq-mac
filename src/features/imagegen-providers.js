@@ -11,22 +11,30 @@ import { mimeOf } from '../core/image-info.js'
 import { dotted, findImage, multiReference } from './imagegen-template.js'
 import { GIF_FIELDS } from './image-format.js'
 
-/**
- * @param {object} o
- * @param {(url: string, init: object) => Promise<Response>} o.request 带超时/错误包装的 fetch
- * @param {(v: any, signal?: AbortSignal) => Promise<Buffer>} o.valueToBuffer
- * @param {(status: number, message: string, image?: any) => Error} o.serviceError
- * @param {(cfg: object, prompt: string, image?: Buffer) => object} o.customRequest
- * @param {object} o.log
- */
 // 与 features/imagegen.js 里的 PROVIDER_PRESETS 保持一致（那边给面板/回退用）
 const GEMINI_BASE = 'https://generativelanguage.googleapis.com/v1beta'
 const GEMINI_MODEL = 'gemini-2.5-flash-image'
 
+/**
+ * @typedef {{
+ *   provider?: string, baseUrl?: string, model?: string, apiKey?: string, size?: string,
+ *   gif?: boolean, isFallback?: boolean,
+ *   comfy?: { baseUrl?: string, workflow?: string | Record<string, unknown>, promptNode?: string, imageNode?: string, outputNode?: string, pollMs?: number },
+ *   custom?: { url?: string, method?: string, params?: Array<{ key?: unknown, value?: unknown }>, bodyType?: string, responsePath?: string },
+ * }} ImageProviderConfig
+ * @param {object} o
+ * @param {(url: string, init: RequestInit) => Promise<Response>} o.request 带超时/错误包装的 fetch
+ * @param {(v: unknown, signal?: AbortSignal) => Promise<Buffer>} o.valueToBuffer
+ * @param {(status: number, message: string, image?: unknown) => Error} o.serviceError
+ * @param {(cfg: ImageProviderConfig, prompt: string, image?: Buffer | null) => { url: string, method: string, headers: Record<string, string>, body?: string }} o.customRequest
+ * @param {{ info?: (...a: unknown[]) => void }} [o.log]
+ */
 export function createProviders({ request, valueToBuffer, serviceError, customRequest, log }) {
+  /** @param {ImageProviderConfig} c @param {string} prompt @param {Buffer} image @param {AbortSignal} [signal] */
   async function viaXaiEdit(c, prompt, image, signal) {
     const base = String(c.baseUrl || '').replace(/\/+$/, '')
     if (!base || !c.model) throw serviceError(404, '还没填生图服务地址或模型', false)
+    /** @type {Record<string, string>} */
     const headers = { 'content-type': 'application/json' }
     if (c.apiKey) headers.authorization = `Bearer ${c.apiKey}`
     const body = { model: c.model, prompt, image: { type: 'image_url', url: `data:${mimeOf(image)};base64,${image.toString('base64')}` }, n: 1, response_format: 'b64_json' }
@@ -40,19 +48,24 @@ export function createProviders({ request, valueToBuffer, serviceError, customRe
     throw serviceError(502, 'xAI 没有返回图片', false)
   }
 
-  /** OpenAI 兼容接口。 */
+  /** OpenAI 兼容接口。
+   * @param {ImageProviderConfig} c @param {string} prompt @param {Buffer | null | undefined} image @param {Buffer[] | undefined} extra @param {AbortSignal} [signal]
+   */
   async function viaOpenAI (c, prompt, image, extra, signal) {
     const base = String(c.baseUrl || '').replace(/\/+$/, '')
     if (!base || !c.model) throw serviceError(404, '还没填生图服务地址或模型', false)
     if (image && c.provider === 'xai') return viaXaiEdit(c, prompt, image, signal)
     // 火山方舟（豆包 Seedream）没有 /images/edits：图生图走 /images/generations + JSON image 字段，并关闭默认水印。
     const isArk = c.provider === 'seedream' || /(^|\.)volces\.com|volcengine/i.test(base)
+    /** @type {Record<string, string>} */
     const headers = image && !isArk ? {} : { 'content-type': 'application/json' }
     if (c.apiKey) headers.authorization = `Bearer ${c.apiKey}`
     // response_format、image_size 不是每家都认（官方 OpenAI 就不认）：被拒了去掉再发。被拒的请求没出图，重发不会多画
+    /** @type {Record<string, unknown>} */
     const body = { model: c.model, prompt, size: c.size, n: 1, ...(c.gif ? GIF_FIELDS : { response_format: 'b64_json', image_size: c.size }) }
     const endpoint = image && !isArk ? 'edits' : 'generations'
     const more = (isArk || multiReference(c.model)) ? (extra || []).filter((b) => Buffer.isBuffer(b)).slice(0, 7) : []
+    /** @type {FormData | undefined} */
     let requestBody
     if (image && isArk) {
       const refsData = [image, ...more].map((b) => `data:${mimeOf(b)};base64,${b.toString('base64')}`)
@@ -63,16 +76,16 @@ export function createProviders({ request, valueToBuffer, serviceError, customRe
       requestBody = new FormData()
       // 一次收好几张的（gpt-image 系列）用 image[]，别家只认一个 image
       const field = more.length ? 'image[]' : 'image'
-      for (const [i, b] of [image, ...more].entries()) requestBody.append(field, new Blob([b], { type: mimeOf(b) }), `reference-${i + 1}.` + mimeOf(b).split('/')[1])
-      for (const [key, value] of Object.entries({ prompt, model: c.model, size: c.size, ...(c.gif ? GIF_FIELDS : {}) })) requestBody.append(key, value)
+      for (const [i, b] of [image, ...more].entries()) requestBody.append(field, new Blob([new Uint8Array(b)], { type: String(mimeOf(b) || 'image/png') }), `reference-${i + 1}.` + String(mimeOf(b) || 'image/png').split('/')[1])
+      for (const [key, value] of Object.entries({ prompt, model: c.model, size: c.size, ...(c.gif ? GIF_FIELDS : {}) })) requestBody.append(key, String(value ?? ''))
     }
     let r, j
     for (;;) {
       signal?.throwIfAborted()
-      r = await request(`${base}/images/${endpoint}`, { method: 'POST', headers, body: requestBody || JSON.stringify(body), signal: withTimeoutSignal(180000, signal), ...(c.isFallback ? { redirect: 'error' } : {}) })
+      r = await request(`${base}/images/${endpoint}`, { method: 'POST', headers, body: requestBody || JSON.stringify(body), signal: withTimeoutSignal(180000, signal), ...(c.isFallback ? { redirect: /** @type {'error'} */ ('error') } : {}) })
       j = await r.json().catch(() => ({}))
       if (r.ok) break
-      const message = j?.error?.message || j?.message || `HTTP ${r.status}`
+      const message = String(j?.error?.message || j?.message || `HTTP ${r.status}`)
       const bad = !image && r.status === 400 && ['response_format', 'image_size'].find((k) => k in body && message.includes(k))
       if (!bad) throw serviceError(r.status, message, image)
       delete body[bad]
@@ -89,18 +102,23 @@ export function createProviders({ request, valueToBuffer, serviceError, customRe
     return buf
   }
 
-  /** ComfyUI 直连：提交 API workflow，轮询 history，取输出图。 */
+  /** ComfyUI 直连：提交 API workflow，轮询 history，取输出图。
+   * @param {ImageProviderConfig} c @param {string} prompt @param {Buffer | null | undefined} image @param {AbortSignal} [signal]
+   */
   async function viaComfy(c, prompt, image, signal) {
     const cf = c.comfy || {}
     const base = String(cf.baseUrl || '').replace(/\/+$/, '')
     if (!base || !cf.workflow) throw serviceError(404, '还没填 ComfyUI 地址或 workflow', false)
+    /** @type {Record<string, unknown>} */
     let workflow
     try { workflow = typeof cf.workflow === 'string' ? JSON.parse(cf.workflow) : cf.workflow } catch { throw serviceError(400, 'ComfyUI workflow 不是合法 JSON', false) }
     if (!workflow || typeof workflow !== 'object') throw serviceError(400, 'ComfyUI workflow 为空', false)
     let hasPrompt = false
+    /** @param {unknown} obj @param {string} value @returns {unknown} */
     const put = (obj, value) => {
       if (Array.isArray(obj)) return obj.map((x) => put(x, value))
       if (!obj || typeof obj !== 'object') return obj
+      /** @type {Record<string, unknown>} */
       const out = {}
       for (const [k, v] of Object.entries(obj)) {
         if (typeof v === 'string' && v.includes('__PROMPT__')) { out[k] = v.replaceAll('__PROMPT__', value); hasPrompt = true }
@@ -108,10 +126,10 @@ export function createProviders({ request, valueToBuffer, serviceError, customRe
       }
       return out
     }
-    workflow = put(workflow, prompt)
+    workflow = /** @type {Record<string, unknown>} */ (put(workflow, prompt))
     const promptNode = String(cf.promptNode || '')
     if (promptNode) {
-      const node = workflow[promptNode]
+      const node = /** @type {{ inputs?: Record<string, unknown> } | undefined} */ (workflow[promptNode])
       if (!node?.inputs) throw serviceError(400, `找不到 ComfyUI 提示词节点 ${promptNode}`, false)
       node.inputs.text = prompt
       hasPrompt = true
@@ -119,15 +137,16 @@ export function createProviders({ request, valueToBuffer, serviceError, customRe
     if (!hasPrompt) throw serviceError(400, 'workflow 里没有 __PROMPT__，也没配提示词节点', false)
     if (image) {
       const fd = new FormData()
-      fd.append('image', new Blob([image], { type: mimeOf(image) }), 'reference.' + mimeOf(image).split('/')[1])
+      fd.append('image', new Blob([new Uint8Array(image)], { type: String(mimeOf(image) || 'image/png') }), 'reference.' + String(mimeOf(image) || 'image/png').split('/')[1])
       fd.append('overwrite', 'true')
       const up = await request(base + '/upload/image', { method: 'POST', body: fd, signal: withTimeoutSignal(60000, signal) })
       const uj = await up.json().catch(() => ({}))
       if (!up.ok) throw serviceError(up.status, uj?.error || 'ComfyUI 上传参考图失败', image)
       const name = [uj.subfolder, uj.name].filter(Boolean).join('/') || uj.name
       const imageNode = String(cf.imageNode || '')
-      if (!imageNode || !workflow[imageNode]?.inputs) throw serviceError(400, '用了参考图，但没配 ComfyUI LoadImage 节点', image)
-      workflow[imageNode].inputs.image = name
+      const targetNode = /** @type {{ inputs?: Record<string, unknown> } | undefined} */ (workflow[imageNode])
+      if (!imageNode || !targetNode?.inputs) throw serviceError(400, '用了参考图，但没配 ComfyUI LoadImage 节点', image)
+      targetNode.inputs.image = name
     }
     const clientId = randomUUID()
     const r = await request(base + '/prompt', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ prompt: workflow, client_id: clientId }), signal: withTimeoutSignal(60000, signal) })
@@ -145,8 +164,8 @@ export function createProviders({ request, valueToBuffer, serviceError, customRe
       const entry = hj[id]
       const outputs = entry?.outputs || {}
       const nodes = cf.outputNode ? [outputs[cf.outputNode]] : Object.values(outputs)
-      const img = nodes.flatMap((o) => o?.images || []).find((x) => x?.filename)
-      if (img) {
+      const img = /** @type {Array<{ images?: Array<{ filename?: string, subfolder?: string, type?: string }> }>} */ (nodes).flatMap((o) => o?.images || []).find((x) => x?.filename)
+      if (img && img.filename) {
         const q = new URLSearchParams({ filename: img.filename, subfolder: img.subfolder || '', type: img.type || 'output' })
         const fr = await request(base + '/view?' + q.toString(), { signal: withTimeoutSignal(60000, signal) })
         if (!fr.ok) throw serviceError(fr.status, 'ComfyUI 取图失败', image)
@@ -158,7 +177,9 @@ export function createProviders({ request, valueToBuffer, serviceError, customRe
     throw serviceError(504, 'ComfyUI 等待出图超时', image)
   }
 
-  /** Gemini 原生 generateContent（API Key 走 query，和 OpenAI 兼容层分开）。 */
+  /** Gemini 原生 generateContent（API Key 走 query，和 OpenAI 兼容层分开）。
+   * @param {ImageProviderConfig} c @param {string} prompt @param {Buffer | null | undefined} image @param {AbortSignal} [signal]
+   */
   async function viaGemini(c, prompt, image, signal) {
     const base = String(c.baseUrl || GEMINI_BASE).replace(/\/+$/, '')
     const model = c.model || GEMINI_MODEL
@@ -170,23 +191,26 @@ export function createProviders({ request, valueToBuffer, serviceError, customRe
     const r = await request(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ contents: [{ parts }] }), signal: withTimeoutSignal(180000, signal) })
     const j = await r.json().catch(() => ({}))
     if (!r.ok) throw serviceError(r.status, j?.error?.message || `HTTP ${r.status}`, image)
-    const out = (j.candidates || []).flatMap((x) => x?.content?.parts || []).find((p) => p?.inlineData?.data)
+    const candidates = /** @type {Array<{ content?: { parts?: Array<{ inlineData?: { data?: string }, text?: string }> } }>} */ (j.candidates || [])
+    const out = candidates.flatMap((x) => x?.content?.parts || []).find((p) => p?.inlineData?.data)
     if (out?.inlineData?.data) {
       const buf = Buffer.from(out.inlineData.data, 'base64')
       if (buf.length > 20 * 1024 * 1024) throw serviceError(502, '生图服务返回的图片太大', false)
       return buf
     }
-    const text = (j.candidates || []).flatMap((x) => x?.content?.parts || []).map((p) => p?.text).filter(Boolean).join('\n')
+    const text = candidates.flatMap((x) => x?.content?.parts || []).map((p) => p?.text).filter(Boolean).join('\n')
     if (text) return valueToBuffer(text, signal)
     throw serviceError(502, 'Gemini 没有返回图片', image)
   }
 
-  /** 自定义接口：GET 直接把参数拼在地址上，POST 放进 JSON / 表单。 */
+  /** 自定义接口：GET 直接把参数拼在地址上，POST 放进 JSON / 表单。
+   * @param {ImageProviderConfig} c @param {string} prompt @param {Buffer | null | undefined} image @param {AbortSignal} [signal]
+   */
   async function viaCustom (c, prompt, image, signal) {
     const cp = c.custom || {}
     if (!cp.url) throw serviceError(404, '还没填自定义生图接口地址', false)
     const req = customRequest(c, prompt, image)
-    log.info(`生图请求：${req.method} ${image ? '（含参考图）' : req.url.slice(0, 160)}`)
+    log?.info?.(`生图请求：${req.method} ${image ? '（含参考图）' : req.url.slice(0, 160)}`)
     const r = await request(req.url, {
       method: req.method,
       headers: req.headers,

@@ -16,7 +16,7 @@
  *   elsewhere: (chat: { chatId: string, kind?: string, userId?: string }) => string,
  *   getTurnContext: () => { workingOf: (chatId: string) => { text?: string, recalled: string[], plan?: import('../mind/conversation.js').SpeechPlan | null } | null | undefined } | null,
  *   getInner: () => { doing: () => { id: string, label: string, at: number } | null },
- *   getRelationContext: () => (chat: { chatId: string, kind: string, userId: string } | null | undefined) => string,
+ *   getRelationContext: () => (chat: { chatId: string, kind?: string, userId?: string } | null | undefined) => string,
  *   getPendingShares: () => () => string,
  * }} deps
  */
@@ -81,7 +81,7 @@ export function createContextAssembly({ mind, mem, windowOf, keywords, dayKey, p
   }
 
   /** 每轮给她的「此刻」：按她的时区；生日那天告诉她。
-   * @param {{ chat?: { chatId: string, kind: string, userId: string }, userText?: unknown, publicOnly?: boolean }} [args]
+   * @param {{ chat?: { chatId: string, kind?: string, userId?: string }, userText?: unknown, publicOnly?: boolean }} [args]
    */
   function contextFor(args = {}) {
     try {
@@ -98,7 +98,7 @@ export function createContextAssembly({ mind, mem, windowOf, keywords, dayKey, p
       // 身体和心情：QQ 聊天、她自己做事的后台会话（写空间、整理东西……）都带上，哪里都是同一个她
       if (args.chat) {
         parts.push(mind.body.prompt(b, { includeHunger }))
-        const people = args.chat.kind === 'system' ? [] : speakersOf.get(chatId) || [personIn(chatId, args.chat.userId)].filter(Boolean)
+        const people = args.chat.kind === 'system' ? [] : speakersOf.get(chatId) || [personIn(chatId, args.chat.userId || '')].filter(Boolean)
         parts.push(mind.emotion.prompt({ window: chatId, people, body: b, name: (pid) => (mind.isOwner(pid) ? '管理员' : mind.person(pid)?.name || shortId(pid)) }))
       }
       const wm = getTurnContext()?.workingOf(chatId)

@@ -10,29 +10,33 @@ import { open } from 'node:fs/promises'
 import { randomBytes } from 'node:crypto'
 import { basename } from 'node:path'
 
-/** 文件名放进网址：去掉斜杠，其余按 URL 编码。 */
+/** 文件名放进网址：去掉斜杠，其余按 URL 编码。 @param {unknown} name */
 const urlName = (name) => encodeURIComponent(String(name || 'file').replace(/[\\/]/g, '_')) || 'file'
 
 /**
  * @param {object} [opts]
  * @param {() => string} [opts.host] 网关那边看宿主机用的地址（默认 host.docker.internal）
  * @param {number} [opts.ttlMs] 口令多久作废
- * @param {object} [opts.log]
+ * @param {{ debug?: (...a: unknown[]) => void }} [opts.log]
  */
 export function createFileRelay({ host = () => 'host.docker.internal', ttlMs = 15 * 60_000, log } = {}) {
+  /** @type {Map<string, { path: string, name: string, expires: number }>} */
   const offers = new Map() // token → { path, name, expires }
+  /** @type {import('node:http').Server | null} */
   let server = null
   let port = 0
+  /** @type {Promise<void> | null} */
   let starting = null
   let closed = false
 
   const prune = () => { const now = Date.now(); for (const [k, v] of offers) if (v.expires <= now) offers.delete(k) }
 
+  /** @param {import('node:http').IncomingMessage} req @param {import('node:http').ServerResponse} res */
   async function handle(req, res) {
     prune()
     const m = /^\/f\/([a-f0-9]{32})(?:\/|$)/.exec(req.url || '')
     const offer = m && offers.get(m[1])
-    if (!offer || !['GET', 'HEAD'].includes(req.method)) { res.writeHead(404).end(); return }
+    if (!offer || !req.method || !['GET', 'HEAD'].includes(req.method)) { res.writeHead(404).end(); return }
     let file
     let size
     try {
@@ -61,18 +65,19 @@ export function createFileRelay({ host = () => 'host.docker.internal', ttlMs = 1
   async function start() {
     if (server) return
     if (!starting) {
-      starting = new Promise((resolve, reject) => {
+      starting = /** @type {Promise<void>} */ (new Promise((resolve, reject) => {
         const s = createServer((req, res) => { handle(req, res).catch(() => res.destroy()) })
         s.on('error', reject)
         // 0 = 让系统挑一个空闲端口；只听 127.0.0.1
         s.listen(0, '127.0.0.1', () => {
           if (closed) { s.close(); reject(new Error('文件下载口已关闭')); return }
           server = s
-          port = s.address().port
+          const addr = s.address()
+          port = addr && typeof addr === 'object' ? addr.port : 0
           s.unref()
-          resolve()
+          resolve(undefined)
         })
-      }).finally(() => { starting = null })
+      })).finally(() => { starting = null })
     }
     await starting
   }
@@ -92,7 +97,7 @@ export function createFileRelay({ host = () => 'host.docker.internal', ttlMs = 1
     return `http://${host() || 'host.docker.internal'}:${port}/f/${token}/${urlName(name)}`
   }
 
-  /** 发完就收回口令（不等过期）。 */
+  /** 发完就收回口令（不等过期）。 @param {unknown} url */
   function revoke(url) {
     const m = /\/f\/([a-f0-9]{32})/.exec(String(url || ''))
     if (m) offers.delete(m[1])

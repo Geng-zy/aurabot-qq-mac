@@ -164,7 +164,7 @@ export function collectSources(api, settings, history = [], now = Date.now()) {
       if (!item || typeof item.file !== 'string' || basename(item.file) !== item.file || /[\\/]/.test(item.file) || !/\.(png|jpe?g|gif|webp)$/i.test(item.file)) continue
       const caption = clip([item.name, ...(Array.isArray(item.tags) ? item.tags : [])].filter(Boolean).join(' · '), 100)
       if (!caption || !publicText(caption)) continue
-      const src = stickerPath(item)
+      const src = stickerPath({ file: item.file })
       if (src) add({ id: 'sticker:' + item.md5, kind: 'sticker', src, root: dataDir('stickers'), caption, at: item.at || 0 })
     }
   }

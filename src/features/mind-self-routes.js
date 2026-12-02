@@ -13,15 +13,15 @@ import { createMindRoute } from '../panel/route-kit.js'
  *     personaCard: () => unknown,
  *     selfPrompt: () => unknown,
  *     listVersions: (kind: string, n: number, before?: number) => VersionRecord[],
- *     getVersion: (id: unknown) => VersionRecord | null | undefined,
- *     deleteVersion: (id: unknown) => number,
+ *     getVersion: (id: string | number) => VersionRecord | null | undefined,
+ *     deleteVersion: (id: string | number) => number,
  *     deleteVersions: (kind: string, range: { from: number, through: number }) => number,
  *     pinVersion: (id: number, pinned: boolean) => void,
  *     restorePersona: (id: number) => void,
  *     self: {
  *       profile: () => unknown,
  *       ownerCall: () => unknown,
- *       canChangeOwnerCall: () => boolean,
+ *       canChangeOwnerCall: () => boolean | string,
  *       dropGoal: (text: string) => boolean,
  *       restore: (id: number) => unknown,
  *     },
@@ -29,11 +29,11 @@ import { createMindRoute } from '../panel/route-kit.js'
  *       state: () => unknown,
  *       restore: (id: number) => void,
  *       restoreHabits: (id: number) => void,
- *       confirm: (base: unknown) => void,
+ *       confirm: (base: Record<string, number>) => unknown,
  *       readAlerts: () => void,
  *     },
  *   },
- *   changeSelf: (patch: Record<string, unknown>, by: string) => Promise<unknown> | unknown,
+ *   changeSelf: (patch: { what: string, content: unknown, why?: string, trait?: string, dir?: number }, by?: string) => Promise<unknown> | unknown,
  *   inferTraits: (opts: { force: boolean }) => Promise<unknown>,
  * }} MindSelfAdapter
  */
@@ -81,7 +81,13 @@ export function registerMindSelfRoutes({ route, readBody, query, getMind, getCon
 
   mroute('/mind/self/change', async (mind, req) => {
     const b = await readBody(req)
-    return mind.changeSelf({ what: b.what, content: b.content, why: b.why || '管理员在面板里改的', trait: b.trait, dir: b.dir }, 'owner')
+    return mind.changeSelf({
+      what: String(b.what || ''),
+      content: b.content,
+      why: String(b.why || '管理员在面板里改的'),
+      trait: b.trait !== undefined ? String(b.trait) : undefined,
+      dir: b.dir !== undefined ? Number(b.dir) : undefined,
+    }, 'owner')
   })
 
   mroute('/mind/self/goal/drop', async (mind, req) => {
@@ -124,15 +130,15 @@ export function registerMindSelfRoutes({ route, readBody, query, getMind, getCon
 
   mroute('/mind/version/compare', (mind, req) => {
     const { first, second } = query(req)
-    const a = mind.mind.getVersion(first)
-    const b = mind.mind.getVersion(second)
+    const a = mind.mind.getVersion(first || '')
+    const b = mind.mind.getVersion(second || '')
     return a && b && a.kind === b.kind ? { ok: true, versions: [a, b] } : { ok: false, message: '请选择同一类别的两个版本' }
   })
 
   mroute('/mind/version/delete', async (mind, req) => {
     const b = await readBody(req)
     try {
-      const n = b.id ? mind.mind.deleteVersion(b.id) : mind.mind.deleteVersions(String(b.kind), { from: Number(b.from), through: Number(b.through) })
+      const n = b.id ? mind.mind.deleteVersion(String(b.id)) : mind.mind.deleteVersions(String(b.kind), { from: Number(b.from), through: Number(b.through) })
       return { ok: true, message: `清理了 ${n} 个版本` }
     } catch (error) {
       return { ok: false, message: error instanceof Error ? error.message : String(error) }
@@ -141,7 +147,8 @@ export function registerMindSelfRoutes({ route, readBody, query, getMind, getCon
 
   mroute('/mind/traits/confirm', async (mind, req) => {
     const b = await readBody(req)
-    mind.mind.personality.confirm(b.base || {})
+    const base = b.base && typeof b.base === 'object' ? /** @type {Record<string, number>} */ (b.base) : {}
+    mind.mind.personality.confirm(base)
     return { ok: true, message: '确认好了：这就是她本来的样子' }
   })
 

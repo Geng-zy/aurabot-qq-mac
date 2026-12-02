@@ -9,13 +9,13 @@ import { MIND_OFF, createMindRoute } from '../panel/route-kit.js'
  * @typedef {{
  *   mind: {
  *     setting: (key: string) => unknown,
- *     updateSettings: (patch: Record<string, unknown>, by: string) => unknown,
+ *     updateSettings: (patch: Record<string, unknown>, by?: 'owner' | 'self') => unknown,
  *     identity: () => { exclusive?: unknown, sexualDesire?: unknown, name?: string, timezone?: string },
  *     motivation: { closeWant: (id: string, reason: string) => boolean },
  *     relations: {
  *       list: () => unknown[],
  *       groups: () => Array<{ id: unknown } & Record<string, unknown>>,
- *       edit: (id: string, patch: unknown) => unknown,
+ *       edit: (id: string, patch?: Record<string, unknown>) => unknown,
  *     },
  *     memory: {
  *       followups: () => unknown[],
@@ -27,7 +27,7 @@ import { MIND_OFF, createMindRoute } from '../panel/route-kit.js'
  *   },
  *   local: {
  *     status: () => { python?: string, modelDir?: string, lastError?: string } & Record<string, unknown>,
- *     check: () => { ok: boolean, reason?: string },
+ *     check?: () => { ok: boolean, reason?: string },
  *     chat: (msgs: Array<{ role: string, content: string }>, opts: { maxTokens: number }) => Promise<string | null>,
  *   },
  *   decide: (n: number, yes: boolean, by: string) => { granted: boolean } | null | undefined,
@@ -52,7 +52,7 @@ import { MIND_OFF, createMindRoute } from '../panel/route-kit.js'
  *   localInstaller: {
  *     supported: boolean,
  *     status: () => { running?: boolean } & Record<string, unknown>,
- *     install: (opts: { python?: string, model?: string }) => Promise<{ ok?: boolean, python?: string }>,
+ *     install: (opts: { python?: string, model?: string }) => Promise<{ ok?: boolean | null, python?: string }>,
  *   },
  * }} deps
  */
@@ -103,7 +103,7 @@ export function registerMindPeopleRoutes({
   })
 
   mroute('/mind/local/test', async (mind) => {
-    const c = mind.local.check()
+    const c = mind.local.check ? mind.local.check() : { ok: false, reason: '本地小模型不支持测试' }
     if (!c.ok) return { ok: false, message: c.reason }
     const t0 = Date.now()
     const out = await mind.local.chat([{ role: 'user', content: '用一句话说说你现在在想什么。' }], { maxTokens: 60 })
@@ -160,7 +160,8 @@ export function registerMindPeopleRoutes({
   mroute('/mind/people/edit', async (mind, req) => {
     const b = await readBody(req)
     if (!b.id) return { ok: false, message: '要改谁？' }
-    const g = mind.mind.relations.edit(String(b.id), b.patch || {})
+    const patch = b.patch && typeof b.patch === 'object' ? /** @type {Record<string, unknown>} */ (b.patch) : {}
+    const g = mind.mind.relations.edit(String(b.id), patch)
     return { ok: true, person: g, message: '改好了' }
   })
 }

@@ -1,3 +1,52 @@
+/**
+ * @typedef {{ id?: unknown }} EventSession
+ * @typedef {{ turn?: number, step?: number, interrupted?: boolean, usage?: Record<string, unknown>, message?: { content?: Array<{ type?: string } & Record<string, unknown>> }, source?: { kind?: string }, name?: unknown, reason?: { kind?: string, error?: { code?: unknown, message?: unknown }, failure?: { code?: unknown, message?: unknown } } }} SessionEventData
+ * @typedef {{ type: string, time?: number, data?: SessionEventData }} SessionEvent
+ * @typedef {import('./hub-runtime.js').TurnStateEntry} HandlerTurnState
+ * @param {{
+ *   sessionKey: (id: unknown) => string,
+ *   sessionToChat: Map<string, string>,
+ *   chatOfSession: (sid: string) => string,
+ *   turnState: Map<string, HandlerTurnState>,
+ *   running: Map<string, number>,
+ *   turnCurrent: (chatId: string, key: string, token: number) => boolean,
+ *   markRunning: (chatId: string, st: HandlerTurnState, opts?: { rewrite?: boolean }) => number,
+ *   accountUsage: (p: { st: HandlerTurnState, chatId: string, target: { provider?: string, model?: string } | undefined, usage: Record<string, unknown>, turn: number | undefined, time: number | undefined }) => number,
+ *   sessionTarget: Map<string, { provider: string, model: string }>,
+ *   reasoningOf: (msg: { content?: Array<{ type?: string, text?: unknown } | null | undefined> } | null | undefined) => string,
+ *   assistantReplyText: typeof import('./hub-pure.js').assistantReplyText,
+ *   cleaningFor: (chatId: string) => { protectedText?: (text: string) => boolean },
+ *   blockSessionPrivacy: (chatId: string, key: string) => void,
+ *   log: { info: (...a: unknown[]) => void, warn: (...a: unknown[]) => void, debug: (...a: unknown[]) => void },
+ *   getConfig: () => { debug?: boolean, chat?: { everyStep?: boolean, replyMarker?: boolean, thinkingGuard?: boolean, rescueFromThinking?: boolean } },
+ *   getMind: () => { feel?: (chatId: string, text: string, opts: { senders: string[], deferFeed: (pending: unknown) => void }) => string, noteTurn?: (chatId: string, senders: string[]) => void } | null | undefined,
+ *   noteUsage: (chatId: string, key: string, usage: Record<string, unknown>) => void,
+ *   takeInterim: (st: { interimTurn?: number, interimStep?: number, interimText?: string }, opts: { turn?: number, step?: number, text?: unknown }) => string | null,
+ *   extractReply: (v: unknown, opts?: { includeFeel?: boolean }) => string | null,
+ *   guardReply: (v: unknown) => string,
+ *   chainSend: (chatId: string, fn: () => Promise<unknown>, label: string) => void,
+ *   deliver: (chatId: string, text: string, opts?: Record<string, unknown>) => Promise<{ delivered?: boolean } | null | undefined>,
+ *   map: () => { chats: Record<string, { sessionId?: string, mode?: string, privacyRevision?: Record<string, string> }> },
+ *   audienceRevision: (chatId: string) => string,
+ *   release: (chatId: string, token?: number) => void,
+ *   rememberFinished: (st: HandlerTurnState, turn: number | null | undefined) => void,
+ *   slowNoticeSent: Set<string>,
+ *   clearSlowNotices: (key?: string) => void,
+ *   clearRunning: (chatId: string) => void,
+ *   stopTyping: (key: string) => void,
+ *   rescueFromThinking: (thinking: unknown) => string,
+ *   isSilence: (text: unknown) => boolean,
+ *   requestReplyRewrite: (chatId: string, key: string, st: HandlerTurnState) => void,
+ *   completedTurn: (d: SessionEventData | undefined) => boolean,
+ *   redact: (text: string) => string,
+ *   recoverReply: (chatId: string, key: string, st: HandlerTurnState, token: number, opts?: { timedOut?: boolean }) => boolean,
+ *   debugWaiters: Map<string, (text: string) => void>,
+ *   turnSessionCurrent: (chatId: string, key: string) => boolean,
+ *   outputSources: Map<string, import('./privacy-cleaning.js').PromptSources>,
+ *   turnEpochs: Map<string, { token: number, st?: HandlerTurnState }>,
+ *   sendChain: Map<string, Promise<unknown>>,
+ * }} deps
+ */
 export function createSessionEventHandler({
   sessionKey, sessionToChat, chatOfSession, turnState, running, turnCurrent, markRunning,
   accountUsage, sessionTarget, reasoningOf, assistantReplyText,
@@ -7,6 +56,7 @@ export function createSessionEventHandler({
   requestReplyRewrite, completedTurn, redact, recoverReply, debugWaiters, turnSessionCurrent,
   outputSources, turnEpochs, sendChain,
 }) {
+  /** @param {EventSession | null | undefined} session @param {SessionEvent | null | undefined} event */
   return function onSessionEvent(session, event) {
     const mind = getMind()
     const key = sessionKey(session && session.id)
@@ -14,12 +64,13 @@ export function createSessionEventHandler({
     // 中间段也一样要兜底：重启后第一段正文可能早于 turn/end 到达，拿不到 chatId 就整段丢了。
     const chatId = sessionToChat.get(key) || chatOfSession(key)
     if (!chatId || !event) return
+    /** @type {HandlerTurnState} */
     const st = turnState.get(key) || { lastTurn: -1, text: '', senders: new Set() }
     turnState.set(key, st)
     const dTurn = event.data?.turn
     if (dTurn != null && st.finishedTurns?.has(dTurn) && ['turn/start', 'assistant/message', 'turn/end', 'tool/call'].includes(event.type)) return
     if (event.type === 'turn/start' || event.type === 'assistant/message' || event.type === 'tool/call') {
-      if (st.runToken !== undefined && st.activeTurn != null && st.finishedTurns?.has(st.activeTurn)
+      if (st.runToken !== undefined && st.activeTurn != null && st.finishedTurns?.has(/** @type {number} */ (st.activeTurn))
         && dTurn != null && dTurn !== st.activeTurn && !running.has(chatId)
         && (event.type === 'turn/start' || (typeof dTurn === 'number' && typeof st.activeTurn === 'number' && dTurn > st.activeTurn))
         && turnCurrent(chatId, key, st.runToken)) {
@@ -46,7 +97,7 @@ export function createSessionEventHandler({
     }
     if (event.type === 'assistant/message') {
       const d = event.data || {}
-      if (d.message?.content?.some((block) => ['tool-call', 'tool_use'].includes(block.type))) st.retry = null
+      if (d.message?.content?.some((block) => Boolean(block.type && ['tool-call', 'tool_use'].includes(block.type)))) st.retry = null
       // 用量：DSH 把每次模型调用的 token 数记在这个事件里（含重试）。
       // 平时按「聊天」记账；如果这一步是在处理某个工具的结果（比如聊天里让她生图），
       // 算到那个工具所属的模块名下，别把生图的消耗全算成聊天。
@@ -71,17 +122,18 @@ export function createSessionEventHandler({
       // 否则最后一条是空的（或只有工具调用）时会拿上一条过程性文字补发，把思考发出去。
       // 例外是开了 chat.everyStep：那时中间段已经陆续发过，这一步没说话就别把上一段盖掉，
       // 否则「说完一段又去调工具」的那段话会永远发不出去。
-      st.lastTurn = d.turn
+      st.lastTurn = d.turn ?? -1
       st.text = getConfig().chat?.everyStep ? raw || st.text : raw
-      if (mind && !chatId.startsWith('system:')) noteUsage(chatId, key, d.usage)
+      if (mind && !chatId.startsWith('system:') && d.usage) noteUsage(chatId, key, d.usage)
       // chat.everyStep：一轮里分几段说就发几条（默认关，只发最后一段）。发的是「上一段」——
       // 此刻还不知道后面有没有话，把当前段提前发掉会让最后一段变成重复。最后一段仍由 turn/end 发。
       if (raw && getConfig().chat?.everyStep) {
-        let prev = takeInterim(st, { turn: d.turn, step: d.step, text: raw })
+        let prev = takeInterim({ interimTurn: st.interimTurn ?? undefined, interimStep: st.interimStep, interimText: st.interimText }, { turn: d.turn, step: d.step, text: raw })
         if (prev && getConfig().chat?.replyMarker) prev = extractReply(prev, { includeFeel: true }) || ''
         if (prev && getConfig().chat?.thinkingGuard !== false) prev = guardReply(prev)
         const token = st.runToken
         // 中间段里的 <feel> 也交给心智核心（发出去时会被剥掉，这里不收就丢了）
+        /** @type {unknown} */
         let feed
         if (prev && mind?.feel) { try { prev = mind.feel(chatId, prev, { senders: [...(st.senders || [])], deferFeed: (pending) => { feed ??= pending } }) } catch {} }
         if (prev) {
@@ -91,7 +143,7 @@ export function createSessionEventHandler({
           log.debug(`${chatId}：分条发出上一段（${prev.length} 字）`)
           const receipt = st.deliveryReceipt
           const userText = st.lastText || ''
-          chainSend(chatId, () => deliver(chatId, prev, { own: true, interim: true, userText, isCurrent: () => turnCurrent(chatId, key, token), confirmDelivery: Boolean(receipt), feed })
+          chainSend(chatId, () => deliver(chatId, prev, { own: true, interim: true, userText, isCurrent: () => token !== undefined && turnCurrent(chatId, key, token), confirmDelivery: Boolean(receipt), feed })
             .then((result) => { if (result?.delivered) receipt?.(true) }), '分条发送出错：')
         }
       }
@@ -146,9 +198,10 @@ export function createSessionEventHandler({
       st.rewriting = false
       // 心智核心：收走回复里的 <feel>（她的感受，别人看不到），一轮聊完花一点精力
       const turnSenders = [...(st.senders || [])]
+      /** @type {unknown} */
       let feed
       if (mind?.feel && text) {
-        try { text = mind.feel(chatId, text, { senders: turnSenders, deferFeed: (pending) => { feed ??= pending } }) } catch (error) { log.debug('心智记录感受失败：', error.message) }
+        try { text = mind.feel(chatId, text, { senders: turnSenders, deferFeed: (pending) => { feed ??= pending } }) } catch (error) { log.debug('心智记录感受失败：', error instanceof Error ? error.message : String(error)) }
       }
       if (mind?.noteTurn && completedTurn(d) && !chatId.startsWith('system:')) {
         try { mind.noteTurn(chatId, turnSenders) } catch {}
@@ -171,16 +224,17 @@ export function createSessionEventHandler({
         else sys.reject(new Error('这一轮没正常结束：' + (d.reason?.kind || '?')))
         return
       }
-      if (!completed) {
+      if (!completed && token !== undefined) {
         const failure = d.reason?.error || d.reason?.failure
         const code = typeof failure?.code === 'string' ? failure.code.replace(/[^\w/-]/g, '').slice(0, 60) : ''
         const detail = String(failure?.message || '').replace(/\s+/g, ' ').slice(0, 180)
-        log.warn(`${chatId} 这一轮没正常结束（${d.reason?.kind || '?'}${code ? ' ' + code : ''}${detail ? '：' + redact(detail) : ''}），不发`)
-        if (code !== 'TOOL_ACTIVATION_FAILED' && ['error', 'failed', 'max-tokens'].includes(d.reason?.kind) && recoverReply(chatId, key, st, token)) return
+        const kind = d.reason?.kind || '?'
+        log.warn(`${chatId} 这一轮没正常结束（${kind}${code ? ' ' + code : ''}${detail ? '：' + redact(detail) : ''}），不发`)
+        if (code !== 'TOOL_ACTIVATION_FAILED' && ['error', 'failed', 'max-tokens'].includes(kind) && recoverReply(chatId, key, st, token)) return
         release(chatId, token)
         return
       }
-      if (chatId.startsWith('system:')) return // 已超时的后台轮次不能误发到 QQ
+      if (chatId.startsWith('system:') || token === undefined) return // 已超时的后台轮次不能误发到 QQ
       if ((!text || (st.retry?.mustReply && isSilence(text))) && recoverReply(chatId, key, st, token)) return
       // 面板里的调试对话在等这一轮：把她说的话交回去（调试模式下照常只进日志，不发 QQ）
       const waiter = debugWaiters.get(chatId)
@@ -193,11 +247,11 @@ export function createSessionEventHandler({
       const userText = st.lastText || ''
       const isCurrent = () => turnSessionCurrent(chatId, key)
       const captured = outputSources.get(chatId)
-      const sources = captured && { ...captured, system: new Map(captured.system), memory: [...captured.memory] }
+      const sources = captured && { ...captured, system: new Map(captured.system), memory: [...(captured.memory || [])] }
       const receipt = st.deliveryReceipt
       const sendLast = () => deliver(chatId, text, { wantVoice, autoReply, userText, own: true, isCurrent, sources, confirmDelivery: Boolean(receipt), feed })
         .then((result) => receipt?.(result?.delivered === true))
-        .catch((error) => log.warn('发送出错：', error.message))
+        .catch((error) => log.warn('发送出错：', error instanceof Error ? error.message : String(error)))
         .finally(() => { if (turnEpochs.get(chatId)?.token === token) release(chatId, token) })
       const pending = sendChain.get(chatId)
       if (pending) {

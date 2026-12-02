@@ -14,25 +14,37 @@ const indexFile = () => join(dir(), 'index.json')
 
 export const DEFAULT_TAGS = ['开心', '卖萌', '生气', '委屈', '无语', '嘲讽', '疑惑', '早晚安']
 
+/**
+ * @typedef {{ md5: string, file: string, name?: string, tags?: string[], primary?: boolean, from?: string, uses?: number, lastUsed?: number, at?: number, market?: { emojiId?: string, packageId?: number, key?: string } }} StickerItem
+ * @typedef {{ items: StickerItem[] }} StickerLib
+ * @returns {StickerLib}
+ */
 export function loadLibrary() {
   return readJson(indexFile(), () => ({ items: [] }))
 }
 
+/** @param {StickerLib} lib */
 export function saveLibrary(lib) {
   writeJson(indexFile(), lib)
 }
 
+/** @param {{ file?: string } | null | undefined} item */
 export function stickerPath(item) {
-  return stickerFileIn(dir(), item)
+  return stickerFileIn(dir(), /** @type {{ file?: string }} */ (item))
 }
 
-/** 模糊匹配：备注 / 标签里包含关键词得分高；完全找不到返回 null。 */
+/** 模糊匹配：备注 / 标签里包含关键词得分高；完全找不到返回 null。
+ * @param {StickerItem[]} items
+ * @param {unknown} query
+ * @returns {StickerItem | null}
+ */
 export function matchSticker(items, query) {
   const q = String(query || '').trim()
   if (!q || !items.length) return null
   // 同名变体有主图时优先用主图；没有主图再在变体里随机。
   const named = items.filter((it) => it.name === q)
   if (named.length) return named.find((it) => it.primary) || named[Math.floor(Math.random() * named.length)]
+  /** @type {StickerItem | null} */
   let best = null
   let bestScore = 0
   for (const it of items) {
@@ -58,7 +70,10 @@ export function matchSticker(items, query) {
 /** 打了这个标签的表情不参与自动配（太吓人、容易误会的梗图靠手动发）。 */
 export const NEVER_RANDOM = '不随机'
 
-/** 自动配表情：先按回复里的词匹配，匹配不到随机挑一张；带「不随机」标签的不参与。 */
+/** 自动配表情：先按回复里的词匹配，匹配不到随机挑一张；带「不随机」标签的不参与。
+ * @param {StickerItem[]} items
+ * @param {unknown} replyText
+ */
 export function pickForReply(items, replyText) {
   if (!items.length) return null
   const pool = items.filter((i) => !(i.tags || []).includes(NEVER_RANDOM))
@@ -73,10 +88,12 @@ export function pickForReply(items, replyText) {
   return pool[Math.floor(Math.random() * pool.length)]
 }
 
-/** 超过上限时该清掉哪张：只看偷来的，最少被发过的里最老的那张。 */
+/** 超过上限时该清掉哪张：只看偷来的，最少被发过的里最老的那张。
+ * @param {StickerItem[]} items
+ */
 export function pickEvict(items) {
   // 管理员加的、从 QQ 收藏导进来的不清（那些本来就在机器人号的收藏里）
-  const pool = items.filter((i) => !['manual', 'panel', 'qq', 'tool'].includes(i.from))
+  const pool = items.filter((i) => !i.from || !['manual', 'panel', 'qq', 'tool'].includes(i.from))
   if (!pool.length) return null
   return pool.slice().sort((a, b) => (a.uses || 0) - (b.uses || 0) || (a.lastUsed || a.at || 0) - (b.lastUsed || b.at || 0))[0]
 }

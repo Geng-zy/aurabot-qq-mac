@@ -14,17 +14,17 @@ const TOKEN_KEYS = ['inputTokens', 'outputTokens', 'cacheReadTokens', 'cacheWrit
 
 /**
  * @param {object} d
- * @param {Function} d.recordUsage 真正落账（core/usage.js）
+ * @param {(o: Record<string, unknown>) => unknown} d.recordUsage 真正落账（core/usage.js）
  * @param {(chatId: string) => string} d.moduleLabel 这个聊天默认记在谁名下
  * @param {(toolName: string) => string} d.moduleOfTool 这个工具属于哪个模块（空串 = 认不出）
  */
 export function createUsageAccounting({ recordUsage, moduleLabel, moduleOfTool }) {
   /**
    * @param {object} p
-   * @param {object} p.st 这一轮的会话状态
+   * @param {{ system?: { tokens?: number } | null, deliveryReceipt?: unknown, deliveryTokens?: number, lastTool?: { turn?: number, name: string } | null }} p.st 这一轮的会话状态
    * @param {string} p.chatId
    * @param {{provider?: string, model?: string}|undefined} p.target 这条会话用的模型
-   * @param {object} p.usage DSH 事件里的 usage
+   * @param {Record<string, unknown> | null | undefined} p.usage DSH 事件里的 usage
    * @param {number|undefined} p.turn 这一步属于第几轮
    * @param {number|undefined} p.time 事件时间
    * @returns {number} 这次一共多少 token
@@ -32,7 +32,7 @@ export function createUsageAccounting({ recordUsage, moduleLabel, moduleOfTool }
   return function accountUsage({ st, chatId, target, usage, turn, time }) {
     const used = TOKEN_KEYS.reduce((sum, key) => sum + (Number(usage?.[key]) || 0), 0)
     if (st.system) st.system.tokens = (st.system.tokens || 0) + used
-    if (st.deliveryReceipt) st.deliveryTokens += used
+    if (st.deliveryReceipt) st.deliveryTokens = (st.deliveryTokens || 0) + used
     const viaTool = st.lastTool && st.lastTool.turn === turn ? moduleOfTool(st.lastTool.name) : ''
     st.lastTool = null
     try {

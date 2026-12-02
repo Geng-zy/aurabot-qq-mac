@@ -159,7 +159,7 @@ export async function fetchGuarded(url, o = {}) {
 /**
  * 取一个 OneBot 图片 / 表情段的字节：先试 url，再试 file；都不行就问网关 get_image 换真实地址。
  * @param {{ data?: Record<string, unknown> } | null | undefined} seg
- * @param {{ call?: (a: string, p: Record<string, unknown>, o?: Record<string, unknown>) => Promise<{ file?: string, url?: string } | null | undefined> } | null | undefined} onebot
+ * @param {{ call?: (a: string, p: Record<string, unknown>, o?: Record<string, unknown>) => Promise<unknown> } | null | undefined} onebot
  * @param {{ maxBytes?: number, timeoutMs?: number, allowLocal?: boolean, fetchImpl?: typeof fetch, signal?: AbortSignal }} [o]
  */
 export async function segmentBytes(seg, onebot, o = {}) {
@@ -176,7 +176,8 @@ export async function segmentBytes(seg, onebot, o = {}) {
   }
   if (typeof onebot?.call === 'function' && d.file) {
     try {
-      const info = await onebot.call('get_image', { file: d.file }, { timeoutMs: 15000 })
+      const raw = await onebot.call('get_image', { file: d.file }, { timeoutMs: 15000 })
+      const info = raw && typeof raw === 'object' ? /** @type {{ file?: unknown, url?: unknown }} */ (raw) : null
       for (const src of [info?.file, info?.url].filter(Boolean)) {
         try {
           return await fetchImage(String(src), o)

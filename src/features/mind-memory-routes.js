@@ -11,7 +11,7 @@ import { createMindRoute } from '../panel/route-kit.js'
  *   mind: {
  *     status: () => unknown,
  *     budget: { spent: () => unknown },
- *     _store: { get: (key: string, fallback: unknown) => unknown[] },
+ *     _store: { get: <T>(key: string, fallback: T) => T },
  *     memory: {
  *       pendingWindows: () => unknown[],
  *       vectorProgress: () => Record<string, unknown>,

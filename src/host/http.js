@@ -7,12 +7,15 @@ import { StringDecoder } from 'node:string_decoder'
 import { redact } from '../core/redact.js'
 
 /**
+ * @typedef {{ statusCode: number, setHeader?: (k: string, v: string) => void, end?: (body?: unknown) => void }} HttpRes
+ * @typedef {{ url?: string, method?: string, headers?: Record<string, string | string[] | undefined>, socket?: { remoteAddress?: string }, connection?: { remoteAddress?: string }, [Symbol.asyncIterator](): AsyncIterator<Buffer | Uint8Array | string> }} HttpReq
  * @param {object} deps
- * @param {() => object} deps.getConfig
- * @param {object} deps.log
+ * @param {() => { security?: { trustedProxy?: string, panelRemoteAccess?: boolean, publicHostname?: string } }} deps.getConfig
+ * @param {{ warn: (...a: unknown[]) => void }} deps.log
  * @param {string} deps.prefix 管理接口前缀（/aurabot/api）
  */
 export function createHttpKit({ getConfig, log, prefix: PREFIX }) {
+  /** @param {HttpRes} res @param {number} code @param {unknown} body @param {string} [type] */
   const send = (res, code, body, type = 'application/json; charset=utf-8') => {
     try {
       res.statusCode = code
@@ -21,6 +24,7 @@ export function createHttpKit({ getConfig, log, prefix: PREFIX }) {
       res.end?.(typeof body === 'string' || Buffer.isBuffer(body) ? body : JSON.stringify(body))
     } catch {}
   }
+  /** @param {HttpReq} req @param {number} [max] */
   const readBody = async (req, max = 2 * 1024 * 1024) => {
     let s = ''
     let n = 0
@@ -33,15 +37,19 @@ export function createHttpKit({ getConfig, log, prefix: PREFIX }) {
         s += decoder.write(part)
       }
       s += decoder.end()
-    } catch (error) { throw new Error(error.message || '请求内容没有接收完整') }
+    } catch (error) { throw new Error((error instanceof Error ? error.message : String(error)) || '请求内容没有接收完整') }
     if (!s.trim()) return {}
+    /** @type {unknown} */
     let body
     try { body = JSON.parse(s) } catch { throw new Error('请求内容不是有效的 JSON') }
     if (!body || typeof body !== 'object' || Array.isArray(body)) throw new Error('请求内容需要是一个 JSON 对象')
-    return body
+    return /** @type {Record<string, unknown>} */ (body)
   }
-  /** 原样读请求体（上传大文件用），超过 max 字节就报错。 */
+  /** 原样读请求体（上传大文件用），超过 max 字节就报错。
+   * @param {HttpReq} req @param {number} max
+   */
   const readRaw = async (req, max) => {
+    /** @type {Buffer[]} */
     const parts = []
     let n = 0
     for await (const c of req) {
@@ -52,17 +60,20 @@ export function createHttpKit({ getConfig, log, prefix: PREFIX }) {
     }
     return Buffer.concat(parts)
   }
+  /** @param {HttpReq} req */
   const query = (req) => {
-    try { return Object.fromEntries(new URL(req.url, 'http://x').searchParams) } catch { return {} }
+    try { return Object.fromEntries(new URL(String(req.url || ''), 'http://x').searchParams) } catch { return {} }
   }
   // 核心自己的接口登记成精确路径；模块的接口都走一个前缀路由，请求进来再查表
   // （模块随时开关、重新加载；关着的模块的接口回「模块没开」，面板不会白屏）
+  /** @param {HttpRes} res @param {() => Promise<unknown> | unknown} fn */
   const answer = async (res, fn) => {
     try {
       const r = await fn()
       if (r !== undefined) send(res, 200, r)
     } catch (error) {
-      send(res, 200, { ok: false, message: redact(String(error && error.message ? error.message : error)) })
+      const msg = error instanceof Error ? error.message : String(error)
+      send(res, 200, { ok: false, message: redact(msg) })
     }
   }
   // ---------- 面板级访问闸（安全基线，2026-11-02） ----------
@@ -74,6 +85,7 @@ export function createHttpKit({ getConfig, log, prefix: PREFIX }) {
   // 【首审 P1-1】闸的覆盖范围不能只有 /panel/*：/state（能读到全部配置与密钥）、/save（能改配置）、
   // /logs、/modules*（能装代码）、/bridge/token（直接返回联动密钥）
   // 这些**都是管理面**，必须一起纳入。/ext/<模块>/* 由模块路由自己的管理面策略处理；/asset/* 路由并不存在。
+  /** @param {unknown} ip */
   const isLoopbackAddr = (ip) => {
     const s = String(ip || '').trim().replace(/^\[|\]$/g, '')
     if (s === '::1') return true
@@ -82,6 +94,7 @@ export function createHttpKit({ getConfig, log, prefix: PREFIX }) {
     if (fam === 6) return /^::ffff:127\./i.test(s) || /^::ffff:7f00:/i.test(s)
     return false
   }
+  /** @param {unknown} ip */
   const normAddr = (ip) => String(ip || '').trim().replace(/^::ffff:/i, '').replace(/^\[|\]$/g, '')
   /** 可信反代地址列表（security.trustedProxy，逗号分隔；留空 = 从不相信任何转发头）。 */
   const trustedProxies = () => String(getConfig().security?.trustedProxy || '').split(',').map(normAddr).filter(Boolean)
@@ -92,7 +105,9 @@ export function createHttpKit({ getConfig, log, prefix: PREFIX }) {
    *  新口径：
    *    ① socket 非回环 → 一律按 socket 判，转发头完全不看；
    *    ② socket 是回环且来源命中 trustedProxy → 才采信 XFF 的**最后一跳**（反代追加的真实来源）；
-   *    ③ 其余（本机直连 / 进程内直调）→ 算本机。 */
+   *    ③ 其余（本机直连 / 进程内直调）→ 算本机。
+   *  @param {HttpReq | null | undefined} req
+   */
   const requestIsLocal = (req) => {
     const sock = normAddr(req?.socket?.remoteAddress || req?.connection?.remoteAddress || '')
     // 没有 socket 信息 = 进程内直调（测试 / 内部转发），按本机处理。
@@ -117,10 +132,12 @@ export function createHttpKit({ getConfig, log, prefix: PREFIX }) {
    *  默认拒绝比逐条列举安全：将来新增管理路由忘了登记也不会裸奔。
    *  【复审 P1-2】/open/* 是给外部程序（curl / 脚本）用的开放接口，有自己的
    *  `Authorization: Bearer 密钥` 鉴权（bridge.authorized），跨机带正确密钥必须放行——
-   *  它不是浏览器面板的一部分，不该被本机闸拦。 */
+   *  它不是浏览器面板的一部分，不该被本机闸拦。
+   *  @param {HttpReq} req @param {HttpRes} res @param {boolean} [force]
+   */
   const panelBlocked = (req, res, force = false) => {
     let path = ''
-    try { path = new URL(req.url, 'http://x').pathname } catch { return false }
+    try { path = new URL(String(req.url || ''), 'http://x').pathname } catch { return false }
     if (!path.startsWith(PREFIX + '/') && path !== PREFIX) return false
     if (!force && ADMIN_EXEMPT_PREFIXES.some((p) => path.startsWith(p))) return false
     if (!panelNeedsLocal()) return false
@@ -131,7 +148,9 @@ export function createHttpKit({ getConfig, log, prefix: PREFIX }) {
   }
   /** 面板对外主机名（security.publicHostname，反代部署时填面板对外域名；空 = 只有回环算同源）。 */
   const panelPublicHost = () => String(getConfig().security?.publicHostname || '').trim().toLowerCase().replace(/^\[|\]$/g, '').replace(/\.$/, '')
-  /** Origin 主机名是否算「同源」：回环 / localhost / 已配置的面板对外域名。 */
+  /** Origin 主机名是否算「同源」：回环 / localhost / 已配置的面板对外域名。
+   * @param {unknown} hostname
+   */
   const originAllowed = (hostname) => {
     const h = String(hostname || '').toLowerCase().replace(/^\[|\]$/g, '').replace(/\.$/, '')
     if (!h) return false
@@ -149,6 +168,7 @@ export function createHttpKit({ getConfig, log, prefix: PREFIX }) {
    * rebinding 页面发出的 Host 就是 evil.example 本身，进不了白名单；同源面板请求 Host 必然是
    * 127.0.0.1 / localhost / publicHostname 之一。非浏览器客户端（curl/脚本）不受浏览器防护，
    * 但它们也不是 rebinding 载体，且有各自的鉴权层。
+   * @param {unknown} hostRaw
    */
   const hostAllowedForAdmin = (hostRaw) => {
     // 复审 3·小建议：先剥端口再剥方括号。IPv6 回环 Host 是 `[::1]:5099`——
@@ -160,7 +180,9 @@ export function createHttpKit({ getConfig, log, prefix: PREFIX }) {
     const ph = panelPublicHost()
     return Boolean(ph) && h === ph
   }
-  /** Host 校验 + 失败响应。只用于管理面（模块路由的 Host 另有 Host 闸策略）。 */
+  /** Host 校验 + 失败响应。只用于管理面（模块路由的 Host 另有 Host 闸策略）。
+   * @param {HttpReq} req @param {HttpRes} res
+   */
   const adminHostBlocked = (req, res) => {
     const hostHeader = String(req.headers?.host || '')
     if (hostAllowedForAdmin(hostHeader)) return false
@@ -177,7 +199,9 @@ export function createHttpKit({ getConfig, log, prefix: PREFIX }) {
    *    ② 浏览器一定带 `Sec-Fetch-Site`：值不在 {same-origin, same-site, none} → 跨站，拒；
    *    ③ 浏览器跨站 fetch 也一定带 `Origin`：主机名不在同源白名单 → 拒；
    *    ④ 两者都没有 = 非浏览器客户端（curl / 脚本）——不是 CSRF 载体，放行，
-   *       它们的防线是各自的鉴权（管理面 = 本机闸，/open/* = Bearer 密钥）。 */
+   *       它们的防线是各自的鉴权（管理面 = 本机闸，/open/* = Bearer 密钥）。
+   *  @param {HttpReq} req @param {HttpRes} res
+   */
   const csrfBlocked = (req, res) => {
     const site = String(req.headers?.['sec-fetch-site'] || '').trim().toLowerCase()
     if (site && !['same-origin', 'same-site', 'none'].includes(site)) {

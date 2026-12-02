@@ -1,5 +1,31 @@
 // 面板概览聚合：把宿主状态压成一个 /state 响应。
 
+/**
+ * @typedef {{ cost?: { offPeakHolidays?: string[] }, bridge: { dshTools?: unknown, http?: unknown, token?: unknown } }} OverviewConfig
+ * @param {{
+ *   getConfig: () => OverviewConfig,
+ *   version: string,
+ *   apiVersion: string | number,
+ *   homedir: () => string,
+ *   publicConfig: (cfg: OverviewConfig) => unknown,
+ *   qq: { status: () => Promise<unknown> },
+ *   channels: { status: () => unknown },
+ *   outbox: { status: () => unknown },
+ *   hub: { stats: () => unknown, sessions: () => unknown, sessionHealth: () => unknown },
+ *   nextChange: (now: Date, opts: { holidays: string[] }) => { at?: number } | null | undefined,
+ *   isPeak: (now: Date, opts: { holidays: string[] }) => boolean,
+ *   getMind: () => { mind: { feeling: () => { mood: { v: number, label: string }, body: { asleep?: boolean }, emotions: Array<{ name: string }> }, _store: { get: (k: string, d: unknown) => unknown }, budget: { spent: () => unknown }, status: () => { counts: unknown } } } | null | undefined,
+ *   stickers: { library: () => { items: unknown[] } },
+ *   use: (id: string) => { history?: () => unknown[], state?: () => unknown, edgeInstalled?: () => boolean, status?: () => unknown } | null | undefined,
+ *   avatarInfo: () => unknown,
+ *   workspaceDirOf: (cfg: OverviewConfig) => string,
+ *   realWorkspace: (dir: string) => unknown,
+ *   listPersonas: () => unknown,
+ *   mods: { status: () => unknown },
+ *   bridge: { deniedTools: () => unknown[] },
+ *   ctx: { get?: (k: string) => unknown },
+ * }} deps
+ */
 export function createOverview({
   getConfig, version, apiVersion, homedir, publicConfig, qq, channels, outbox, hub,
   nextChange, isPeak, getMind, stickers, use, avatarInfo, workspaceDirOf, realWorkspace,
@@ -27,6 +53,7 @@ export function createOverview({
       })(),
       mood: (() => {
         try {
+          if (!mind) throw new Error('uninitialized')
           const f = mind.mind.feeling()
           return { value: Math.round((f.mood.v + 1) * 50), label: f.body.asleep ? '睡着了' : f.mood.label, reason: f.emotions[0] ? f.emotions[0].name : '', history: [] }
         } catch {
@@ -34,7 +61,7 @@ export function createOverview({
         }
       })(),
       stickers: { count: stickers.library().items.length },
-      diary: { next: '', last: diary?.history()[0] || null },
+      diary: { next: '', last: diary?.history?.()[0] || null },
       qzoneSocial: use('qzone-social')?.state?.() ?? null,
       mind: mind ? { sleep: mind.mind._store.get('sleep.lastReport', null), usage: mind.mind.budget.spent(), counts: mind.mind.status().counts } : null,
       avatar: avatarInfo(),

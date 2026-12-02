@@ -8,19 +8,32 @@
 const OK_TTL = 60_000
 const ERR_TTL = 5_000
 
+/** @param {unknown} v */
 export const normTitle = (v) => String(v ?? '').replace(/[​-‍﻿]/g, '').trim().normalize('NFC')
 
+/**
+ * @param {{
+ *   getConfig: () => { titleFilter?: { enabled?: boolean, title?: string, groups?: unknown[] } },
+ *   onebot: { call: (action: string, params: Record<string, unknown>, opts?: Record<string, unknown>) => Promise<unknown> },
+ *   log?: { debug?: (...a: unknown[]) => void, warn?: (...a: unknown[]) => void } | null,
+ *   now?: () => number,
+ * }} deps
+ */
 export function createTitleFilter({ getConfig, onebot, log, now = Date.now }) {
+  /** @type {Map<string, { title?: string, at: number, error?: boolean }>} */
   const cache = new Map() // `${gid}:${uid}` → { title, at, error }
+  /** @type {Map<string, Promise<string>>} */
   const pending = new Map()
   let blocked = 0
 
   const rule = () => getConfig().titleFilter || {}
+  /** @param {string} gid */
   const applies = (gid) => {
     const r = rule()
     return Boolean(r.enabled && normTitle(r.title) && (r.groups || []).map(String).includes(String(gid)))
   }
 
+  /** @param {string} gid @param {string} uid @param {{ title?: unknown } | null | undefined} [sender] */
   async function titleOf(gid, uid, sender) {
     const key = gid + ':' + uid
     const own = normTitle(sender?.title)
@@ -28,11 +41,13 @@ export function createTitleFilter({ getConfig, onebot, log, now = Date.now }) {
     const hit = cache.get(key)
     if (hit && now() - hit.at < (hit.error ? ERR_TTL : OK_TTL)) {
       if (hit.error) throw new Error('头衔暂时查不到')
-      return hit.title
+      return hit.title || ''
     }
-    if (pending.has(key)) return pending.get(key)
+    const existing = pending.get(key)
+    if (existing) return existing
     const task = Promise.resolve(onebot.call('get_group_member_info', { group_id: Number(gid), user_id: Number(uid), no_cache: true }, { timeoutMs: 5000, retries: 0 }))
-      .then((row) => {
+      .then((raw) => {
+        const row = raw && typeof raw === 'object' ? /** @type {{ title?: unknown }} */ (raw) : null
         const title = normTitle(row?.title)
         if (cache.size > 3000) cache.clear()
         cache.set(key, { title, at: now() })
@@ -44,27 +59,33 @@ export function createTitleFilter({ getConfig, onebot, log, now = Date.now }) {
     return task
   }
 
-  /** 这条群消息 / 戳一戳要不要直接忽略。event 是 OneBot 原始事件。 */
+  /** 这条群消息 / 戳一戳要不要直接忽略。event 是 OneBot 原始事件。
+   * @param {{ group_id?: unknown, user_id?: unknown, sender?: { user_id?: unknown, title?: unknown } } | null | undefined} event
+   */
   async function shouldIgnore(event) {
     const gid = String(event?.group_id || '')
     const uid = String(event?.user_id ?? event?.sender?.user_id ?? '')
     if (!gid || !/^\d+$/.test(uid) || !applies(gid)) return false
     try {
-      const title = await titleOf(gid, uid, event.sender)
+      const title = await titleOf(gid, uid, event?.sender)
       if (!title || title !== normTitle(rule().title)) return false
       blocked++
       log?.debug?.(`群 ${gid}：${uid} 的头衔是「${title}」，按头衔过滤不回`)
       return true
     } catch (error) {
       blocked++
-      log?.warn?.(`群 ${gid}：查不到 ${uid} 的头衔（${error.message}），这条先不回`)
+      log?.warn?.(`群 ${gid}：查不到 ${uid} 的头衔（${error instanceof Error ? error.message : String(error)}），这条先不回`)
       return true
     }
   }
 
-  /** 白名单群里现有的头衔：[{ title, count, members: [{ id, name }] }]，按人数从多到少。面板「拉取头衔」用。 */
+  /** 白名单群里现有的头衔：[{ title, count, members: [{ id, name }] }]，按人数从多到少。面板「拉取头衔」用。
+   * @param {Array<string | number>} groupIds
+   */
   async function titlesIn(groupIds) {
+    /** @type {Map<string, { title: string, count: number, members: Array<{ id: string, name: string, groupId: string }> }>} */
     const byTitle = new Map()
+    /** @type {string[]} */
     const failed = []
     for (const gid of groupIds) {
       let rows

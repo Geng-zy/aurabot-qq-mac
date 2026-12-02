@@ -10,7 +10,28 @@ import { join } from 'node:path'
 import { mimeOf } from '../core/image-info.js'
 import { canUnderstandImages } from '../core/llm.js'
 
+/** @param {unknown} error */
+const errMsg = (error) => (error instanceof Error ? error.message : String(error))
+
+/**
+ * @typedef {{ md5: string, file: string, name?: string, tags?: string[], emojiId?: string, summary?: string }} CaptionStickerItem
+ * @typedef {{ running: boolean, total: number, done: number, ok: number, failed: number, skipped: number, startedAt: number, current: string, last: string, cancel: boolean, all: boolean, message: string }} CaptionJob
+ * @typedef {{ dryRun?: boolean, stickers?: { captionModel?: { provider?: string, model?: string } } }} CaptionConfig
+ * @param {{
+ *   dsh: import('../core/llm.js').DshLlmCtx,
+ *   getConfig: () => CaptionConfig,
+ *   log: { debug: (...a: unknown[]) => void, info: (...a: unknown[]) => void, warn: (...a: unknown[]) => void },
+ *   canSeeImages: typeof import('../core/llm.js').canSeeImages,
+ *   askModel: (dsh: import('../core/llm.js').DshLlmCtx, o: Parameters<typeof import('../core/llm.js').askModel>[1]) => Promise<string>,
+ *   loadLibrary: () => { items: CaptionStickerItem[] },
+ *   saveLibrary: (lib: { items: CaptionStickerItem[] }) => void,
+ *   stickerDir: () => string,
+ *   modifyCustomFace: (emojiId: string, desc: string) => Promise<unknown>,
+ *   DEFAULT_TAGS: string[],
+ * }} deps
+ */
 export function createStickerCaption({ dsh, getConfig, log, canSeeImages, askModel, loadLibrary, saveLibrary, stickerDir, modifyCustomFace, DEFAULT_TAGS }) {
+  /** @type {CaptionJob | null} */
   let captionJob = null
   let disposed = false
   const dir = () => stickerDir()
@@ -20,16 +41,18 @@ export function createStickerCaption({ dsh, getConfig, log, canSeeImages, askMod
     return m && m.provider && m.model ? { provider: m.provider, model: m.model } : null
   }
 
+  /** @param {Buffer} buf @param {string} mime @param {string} [hint] */
   async function caption(buf, mime, hint) {
     try {
       const cfg = getConfig()
       const target = captionModelOf(cfg)
-      const canSee = target ? await canSeeImages(dsh, cfg, target) : await canUnderstandImages(dsh, cfg)
+      const canSee = target ? await canSeeImages(dsh, /** @type {import('../core/llm.js').LlmCfg} */ (cfg), target) : await canUnderstandImages(dsh, /** @type {import('../core/llm.js').LlmCfg} */ (cfg))
       // 模型看不了图就别硬发：会报错，名字也起不出来
       if (canSee === false) {
         log.debug('模型不支持看图，跳过表情起名')
-        return { name: '', tags: [], noVision: true }
+        return { name: '', tags: /** @type {string[]} */ ([]), noVision: true }
       }
+      /** @param {Record<string, unknown>} [extra] */
       const ask = (extra = {}) => askModel(dsh, {
         module: 'stickers',
         cfg,
@@ -55,8 +78,8 @@ export function createStickerCaption({ dsh, getConfig, log, canSeeImages, askMod
       const name = line.replace(/#\s*[^\s#]+/g, '').replace(/[「」"'“”]/g, '').trim().slice(0, 12)
       return { name, tags }
     } catch (error) {
-      log.warn('看图起名失败：', error.message)
-      return { name: '', tags: [] }
+      log.warn('看图起名失败：', errMsg(error))
+      return { name: '', tags: /** @type {string[]} */ ([]) }
     }
   }
 
@@ -89,7 +112,7 @@ export function createStickerCaption({ dsh, getConfig, log, canSeeImages, askMod
     if (disposed) return { ok: false, message: '模块重载了，重新打开面板再试' }
     if (captionJob && captionJob.running) return { ok: false, message: '上一轮还在跑，等它跑完（或者点「停」）', status: captionStatus() }
     const target = captionModelOf(getConfig())
-    const canSee = target ? await canSeeImages(dsh, getConfig(), target) : await canUnderstandImages(dsh, getConfig())
+    const canSee = target ? await canSeeImages(dsh, /** @type {import('../core/llm.js').LlmCfg} */ (getConfig()), target) : await canUnderstandImages(dsh, /** @type {import('../core/llm.js').LlmCfg} */ (getConfig()))
     if (canSee === false) {
       return {
         ok: false,
@@ -102,6 +125,7 @@ export function createStickerCaption({ dsh, getConfig, log, canSeeImages, askMod
     const cap = Math.max(0, Number(limit) || 0)
     if (cap) queue = queue.slice(0, cap)
     if (!queue.length) return { ok: true, total: 0, message: all ? '表情库里还没有表情' : '每张都有名字和标签了（想全部重做就勾「全部重做」）' }
+    /** @type {CaptionJob} */
     const job = { running: true, total: queue.length, done: 0, ok: 0, failed: 0, skipped: 0, startedAt: Date.now(), current: '', last: '', cancel: false, all, message: '' }
     captionJob = job
     log.info(`开始给 ${queue.length} 张表情补名字（${all ? '全部重做' : '只补空缺'}${target ? '，模型 ' + target.provider + '/' + target.model : ''}）`)
@@ -137,7 +161,7 @@ export function createStickerCaption({ dsh, getConfig, log, canSeeImages, askMod
         if (tags.length) cur.tags = tags
         saveLibrary(l)
         if (cur.emojiId && !getConfig().dryRun) {
-          try { await modifyCustomFace(cur.emojiId, cur.name.slice(0, 20)) } catch (error) { log.warn('写回 QQ 备注失败：', error.message) }
+          try { await modifyCustomFace(cur.emojiId, cur.name.slice(0, 20)) } catch (error) { log.warn('写回 QQ 备注失败：', errMsg(error)) }
         }
         job.ok++
         job.last = cur.name
@@ -149,8 +173,8 @@ export function createStickerCaption({ dsh, getConfig, log, canSeeImages, askMod
       log.info(job.message)
     })().catch((error) => {
       job.running = false
-      job.message = '出错了：' + error.message
-      log.warn('批量起名出错：', error.message)
+      job.message = '出错了：' + errMsg(error)
+      log.warn('批量起名出错：', errMsg(error))
     })
     return { ok: true, total: queue.length, started: true, status: captionStatus(), message: `开始给 ${queue.length} 张表情起名字（后台跑，可以关掉面板）` }
   }

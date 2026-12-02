@@ -57,33 +57,40 @@ const VERSION = (() => { try { return String(JSON.parse(readFileSync(join(ROOT, 
 const PREFIX = '/aurabot/api'
 
 /** @typedef {Record<string, unknown>} DynamicRecord */
-/** @typedef {{ info: (...a: unknown[]) => void, warn: (...a: unknown[]) => void, error: (...a: unknown[]) => void, debug: (...a: unknown[]) => void }} CoreLogger */
-/** @typedef {{ boot: () => Promise<unknown>, sync: () => Promise<unknown>, emit: (ev: string, ...args: unknown[]) => void, claim: (e: string, ...a: unknown[]) => unknown, filter: (e: string, v: unknown, ...a: unknown[]) => unknown, filterSync: (e: string, v: unknown, ...a: unknown[]) => unknown, buildTools: (w: unknown) => unknown[], contextFor: (a: unknown) => string, commands: () => unknown[], handle: (p: string, q: unknown, s: unknown) => unknown, dispose: () => void, use: (id: string) => Record<string, (...a: unknown[]) => unknown> | null, generation?: () => number, capabilitiesOf?: (id: string) => string[] }} ModsInstance */
+/** @typedef {import('./core/llm.js').DshLlmCtx & import('./chat/hub.js').HubDsh & Parameters<typeof installPromptVariables>[0] & DynamicRecord} HostDshCtx */
+/** @typedef {import('../types/aurabot-core.d.ts').ConfigObject & import('../types/aurabot-chat.d.ts').HubConfig & import('./host/overview.js').OverviewConfig & { cost?: { offPeakHolidays?: string[] }, bridge: { dshTools?: boolean, http?: boolean, token?: string, allowTargets?: string } & DynamicRecord } & DynamicRecord} HostConfig */
 
 /**
  * Cordis 插件入口：装配配置、渠道、心智核心、聊天中枢、内置/社区模块及按需面板接口。
- * @param {DynamicRecord} ctx
+ * @param {HostDshCtx} ctx
  */
 export function apply(ctx) {
-  const loggerFactory = /** @type {(opts: Record<string, unknown>) => { child: (name: string) => Record<string, unknown> }} */ (/** @type {unknown} */ (createLogger))
-  const logger = loggerFactory({ dsh: ctx })
-  const log = /** @type {CoreLogger} */ (logger.child('core'))
+  const logger = createLogger({ dsh: /** @type {import('../types/aurabot-core.d.ts').DshPluginHost} */ (/** @type {unknown} */ (ctx)) })
+  const log = logger.child('core')
 
   restorePendingOnBoot(backupApi, log)
 
-  let cfg = /** @type {DynamicRecord} */ (loadConfig())
+  let cfg = /** @type {HostConfig} */ (loadConfig())
   if (cfg.ownerQQ && !ownerAuthorizationRevision(cfg)) {
-    try { cfg = /** @type {DynamicRecord} */ (saveConfig(cfg, cfg)) } catch { log.warn('初始化管理员授权记录失败，本次启动使用会话授权') }
+    try { cfg = /** @type {HostConfig} */ (saveConfig(cfg, cfg)) } catch { log.warn('初始化管理员授权记录失败，本次启动使用会话授权') }
   }
 
-  let mind = /** @type {DynamicRecord | null} */ (null)
-  let hub = /** @type {DynamicRecord | null} */ (null)
-  let mods = /** @type {ModsInstance | null} */ (null)
-  let bridge = /** @type {{ refresh: () => void, deniedTools: () => string[], dispose: () => void } | null} */ (null)
-  let backupJob = /** @type {object | null} */ (null)
-  let backupScheduler = /** @type {ReturnType<typeof createBackupScheduler> | null} */ (null)
-  let safety = /** @type {ReturnType<typeof createSafetyAndLifecycle> | null} */ (null)
-  let overview = /** @type {(() => Promise<DynamicRecord>) | null} */ (null)
+  /** @type {ReturnType<typeof createMind>} */
+  let mind = null
+  /** @type {ReturnType<typeof createHub> | null} */
+  let hub = null
+  /** @type {ReturnType<typeof createModules> | null} */
+  let mods = null
+  /** @type {ReturnType<typeof createBridge> | null} */
+  let bridge = null
+  /** @type {{ running?: boolean } | null} */
+  let backupJob = null
+  /** @type {ReturnType<typeof createBackupScheduler> | null} */
+  let backupScheduler = null
+  /** @type {ReturnType<typeof createSafetyAndLifecycle> | null} */
+  let safety = null
+  /** @type {ReturnType<typeof createOverview> | null} */
+  let overview = null
 
   const getConfig = () => cfg
   setSsrpMode(() => {
@@ -92,27 +99,30 @@ export function apply(ctx) {
   })
   registerConfigSecrets(cfg)
 
-  const setConfig = (/** @type {DynamicRecord} */ next) => {
+  const setConfig = (/** @type {unknown} */ next) => {
     const before = cfg
-    cfg = /** @type {DynamicRecord} */ (saveConfig(next, before))
+    cfg = /** @type {HostConfig} */ (saveConfig(/** @type {DynamicRecord} */ (next), before))
     registerConfigSecrets(cfg)
     applyConfigTransitions({
-      before, cfg, channels: /** @type {{ get: (id: string) => unknown }} */ (channelRuntime.channels),
+      before, cfg, channels: channelRuntime.channels,
       qq: channelRuntime.qq, getBridge: () => bridge,
-      getMind: () => /** @type {ReturnType<Parameters<typeof applyConfigTransitions>[0]['getMind']>} */ (mind),
+      getMind: () => mind,
       getMods: () => mods, scheduleBackup: () => backupScheduler?.schedule(), log,
     })
     return cfg
   }
 
   seedPersonas()
-  const usageCfg = /** @type {{ pricing?: object } | undefined} */ (cfg.usage)
+  const usageCfg = /** @type {{ pricing?: DynamicRecord } | undefined} */ (cfg.usage)
   const costCfg = /** @type {{ offPeakHolidays?: string[] } | undefined} */ (cfg.cost)
   initUsage(usageCfg?.pricing, costCfg?.offPeakHolidays)
 
-  const { ownerCall } = installPromptVariables(ctx, { getConfig, getMind: () => mind, getMods: () => mods })
-  const tasksFactory = /** @type {(o: Record<string, unknown>) => { tools: (w: { chat?: unknown }, fn: () => unknown[]) => unknown[], dispose: () => void }} */ (/** @type {unknown} */ (createTasks))
-  const tasks = tasksFactory({ log: logger.child('后台任务') })
+  const { ownerCall } = installPromptVariables(ctx, {
+    getConfig,
+    getMind: () => /** @type {ReturnType<Parameters<typeof installPromptVariables>[1]['getMind']>} */ (/** @type {unknown} */ (mind)),
+    getMods: () => /** @type {ReturnType<Parameters<typeof installPromptVariables>[1]['getMods']>} */ (/** @type {unknown} */ (mods)),
+  })
+  const tasks = createTasks({ log: logger.child('后台任务') })
   const mutes = createMutes()
   const channelRuntime = createHostChannels({
     ctx, getConfig, logger, log, getHub: () => hub, getMods: () => mods,
@@ -121,51 +131,61 @@ export function apply(ctx) {
   const { channels, qq, onebot, outbox, listModels, availableModels } = channelRuntime
   /** @param {string} chatId @param {string} text @param {string} [note] @param {DynamicRecord} [opts] */
   const backgroundText = (chatId, text, note = '通知', opts = {}) => Promise.resolve(
-    typeof hub?.sendBackground === 'function'
-      ? /** @type {(c: string, segs: unknown[], n: string, o: DynamicRecord) => unknown} */ (hub.sendBackground)(chatId, [{ type: 'text', data: { text } }], note, opts)
-      : /** @type {(c: string, t: string, a: unknown, b: unknown, d: unknown, o: DynamicRecord) => unknown} */ (hub?.sendText)?.(chatId, text, undefined, undefined, undefined, opts),
-  )
+    hub
+      ? hub.sendBackground(chatId, [{ type: 'text', data: { text } }], note, opts)
+      : undefined,
+  ).then((res) => /** @type {{ queued?: boolean } | null | undefined} */ (res && typeof res === 'object' ? res : null))
 
-  const use = (/** @type {string} */ id) => mods?.use(id) || null
+  const use = (/** @type {string} */ id) => /** @type {Record<string, (...a: unknown[]) => unknown> | null} */ (mods?.use(id) || null)
   const trashDir = process.env.AURABOT_TRASH_DIR || join(homedir(), '.Trash')
   const groupRoles = createGroupRoles({ onebot, getConfig, log: logger.child('chat') })
   const local = createLocal({ getConfig, log: logger })
   const { stickers, tts } = createMediaProxies(use)
 
-  mind = /** @type {DynamicRecord | null} */ (createMind({
+  mind = createMind({
     dataDir, getConfig, log: logger.child('mind'), trashDir, askModel, ctx,
-    getHub: () => hub, ownerCall, backgroundText, readPersona, savePersona, legacyPlatform: LEGACY_PLATFORM, use,
-  }))
+    getHub: () => /** @type {ReturnType<Parameters<typeof createMind>[0]['getHub']>} */ (/** @type {unknown} */ (hub)),
+    ownerCall, backgroundText, readPersona, savePersona, legacyPlatform: LEGACY_PLATFORM, use,
+  })
 
   const taskRequesters = (/** @type {{ chat?: { kind?: string, userId?: unknown }, sessionId: string }} */ { chat, sessionId }) => {
-    const turnSenders = /** @type {((sid: string) => unknown[]) | undefined} */ (hub?.turnSenders)
-    const senders = turnSenders?.(sessionId) || []
+    const senders = hub?.turnSenders(sessionId) || []
     return senders.length ? senders : chat?.kind === 'private' && chat.userId ? [String(chat.userId)] : []
   }
 
   hub = createHub({
     mind, trashDir, localApi: local, dsh: ctx, getConfig, log: logger.child('chat'), channels, onebot, stickers, tts,
-    buildTools: (/** @type {{ chat?: { kind?: string, userId?: unknown }, sessionId: string }} */ where) => [
-      ...(mods?.buildTools(where) || []),
-      ...tasks.tools({ ...where, chat: where.chat }, () => taskRequesters(where)),
-      ...(mind ? /** @type {{ tools: (ctx: unknown) => unknown[] }} */ (mind).tools({ ...where, ownerTurn: () => Boolean(/** @type {((sid: string) => boolean) | undefined} */ (hub?.turnSendersAllOwner)?.(where.sessionId)) }) : []),
+    buildTools: (where) => [
+      ...(/** @type {import('./chat/mount.js').MountTool[]} */ (mods?.buildTools(where) || [])),
+      ...(/** @type {import('./chat/mount.js').MountTool[]} */ (tasks.tools(where, () => taskRequesters(where)))),
+      ...(mind ? /** @type {import('./chat/mount.js').MountTool[]} */ (mind.tools({ ...where, ownerTurn: () => Boolean(hub?.turnSendersAllOwner(where.sessionId)) })) : []),
     ],
     capabilitiesOf: (/** @type {string} */ id) => (typeof mods?.capabilitiesOf === 'function' ? mods.capabilitiesOf(id) : []),
     contextProviders: [
-      (/** @type {unknown} */ args) => /** @type {{ contextFor?: (a: unknown) => string } | null} */ (mind)?.contextFor?.(args) || '',
-      (/** @type {{ chat: unknown, sessionId: unknown, publicOnly?: boolean }} */ { chat, sessionId, publicOnly }) => (publicOnly ? '' : mods?.contextFor({ chat, sessionId, publicOnly }) || ''),
+      (args) => String(mind?.contextFor(/** @type {Parameters<NonNullable<typeof mind>['contextFor']>[0]} */ (args)) || ''),
+      ({ chat, sessionId, publicOnly }) => (publicOnly ? '' : mods?.contextFor({ chat, sessionId, publicOnly }) || ''),
     ],
-    onActivity: (/** @type {unknown} */ a) => mods?.emit('activity', a),
-    memoryScore: (/** @type {string} */ text) => /** @type {{ mind?: { memory?: { topicScore?: (t: string) => number } } } | null} */ (mind)?.mind?.memory?.topicScore?.(text) ?? 0,
-    onCommand: async (/** @type {{ text: string }} */ msg, /** @type {(n: string) => boolean} */ markSensitive) => {
-      const extraCommands = mods?.commands() || []
+    onActivity: (a) => mods?.emit('activity', a),
+    memoryScore: (text) => mind?.mind?.memory?.topicScore?.(text) ?? 0,
+    onCommand: async (/** @type {import('../types/aurabot-chat.d.ts').InboundMessage} */ msg, /** @type {(n: string) => boolean} */ markSensitive) => {
+      const extraCommands = /** @type {import('./chat/commands.js').ExtraCommand[]} */ (mods?.commands() || [])
       const cmd = parseCommand(msg.text, extraCommands)
       if (!cmd) return null
-      if (cmd.ext) return cmd.ext.sensitive === true && !markSensitive(cmd.name) ? '' : String((await cmd.ext.run(cmd.arg, msg)) ?? '')
-      return runCommand(cmd, msg, { getConfig, setConfig, mutes, hub, mind, qzone: use('diary'), song: use('song'), listModels, defaultModel: () => defaultModel(ctx, { model: {} }), extraCommands })
+      if (cmd.ext) {
+        const ext = /** @type {import('./chat/commands.js').ExtraCommand & { sensitive?: boolean }} */ (cmd.ext)
+        return ext.sensitive === true && !markSensitive(cmd.name) ? '' : String((await ext.run?.(cmd.arg, msg)) ?? '')
+      }
+      return runCommand(cmd, msg, {
+        getConfig, setConfig, mutes,
+        hub: /** @type {NonNullable<typeof hub>} */ (hub),
+        mind,
+        qzone: /** @type {Parameters<typeof runCommand>[2]['qzone']} */ (use('diary')),
+        song: /** @type {Parameters<typeof runCommand>[2]['song']} */ (use('song')),
+        listModels, defaultModel: () => defaultModel(ctx, { model: {} }), extraCommands,
+      })
     },
-    isMuted: (/** @type {string} */ chatId) => mutes.muted(chatId),
-    moodEffects: () => /** @type {{ effects?: () => unknown } | null} */ (mind)?.effects?.() ?? null,
+    isMuted: (chatId) => mutes.muted(chatId),
+    moodEffects: () => mind?.effects?.() ?? { sticker: 1, voice: 1, delay: 1, chatty: 1 },
     availableModels,
     toolsGeneration: () => (mods ? mods.generation?.() || 0 : 0),
     hooks: createHubHooks({ getMods: () => mods, getBridge: () => bridge }),
@@ -173,13 +193,15 @@ export function apply(ctx) {
 
   const knowledge = createKnowledge()
   const webMount = createWebMount({
-    ctx, prefix: PREFIX, getConfig, log, getMods: () => /** @type {{ handle: (p: string, q: unknown, s: unknown) => unknown }} */ (mods),
+    ctx, prefix: PREFIX, getConfig, log, getMods: () => /** @type {NonNullable<typeof mods>} */ (mods),
     getRouteDeps: () => ({
       ...backupApi,
-      getConfig, setConfig, getMind: () => mind, getBackupJob: () => backupJob, setBackupJob: (/** @type {object | null} */ next) => { backupJob = next },
+      getConfig, setConfig, getMind: () => mind, getBackupJob: () => backupJob, setBackupJob: (/** @type {DynamicRecord | null} */ next) => { backupJob = next },
       getPushJob: backupScheduler?.getPushJob, nextPushAt: backupScheduler?.nextAt, doPush: backupScheduler?.doPush, cancelPush: backupScheduler?.cancelPush,
       hub, ctx, onebot, qq, channels, mods, bridge, local, knowledge, log, logger,
-      overview, usageReport, applyPanelSave, mergeFromPanel, clearReasoningCache, clearVisionCache,
+      overview, usageReport, applyPanelSave,
+      mergeFromPanel: (/** @type {import('../types/aurabot-core.d.ts').ConfigObject} */ cur, /** @type {DynamicRecord} */ inc) => /** @type {import('../types/aurabot-core.d.ts').ConfigObject} */ (mergeFromPanel(cur, inc)),
+      clearReasoningCache, clearVisionCache,
       startWatchdog: safety?.startWatchdog, commandList, root: ROOT, version: VERSION, changelogSection, moveWorkspace, workspaceDirOf,
       backgroundText, listProviderModels, listModels, askModel, shortRef, parsePerson, legacyPlatform: LEGACY_PLATFORM,
       readPersona, savePersona, listPersonas, deletePersona, dataDir, trashDir, mimeOf, ensureDir,
@@ -189,22 +211,31 @@ export function apply(ctx) {
     }),
   })
 
-  /** @type {DynamicRecord} */
+  /** @type {Parameters<typeof createModules>[0]['core'] & DynamicRecord} */
   const core = {
-    hub, onebot, channels, platforms: channels, local, groupRoles, mutes, logger, bridge: null, tasks, taskRequesters,
+    hub: /** @type {Parameters<typeof createModules>[0]['core']['hub']} */ (/** @type {unknown} */ (hub)), onebot, channels, platforms: channels, local, groupRoles, mutes, logger, bridge: undefined, tasks, taskRequesters,
     root: ROOT,
-    ask: (/** @type {{ system: string, text: string }} */ opts) => askModel(ctx, { cfg: getConfig(), ...opts }),
+    ask: (/** @type {Record<string, unknown>} */ opts) => askModel(ctx, { cfg: getConfig(), text: String(opts.text || ''), ...opts }),
     listModels, defaultModel: () => defaultModel(ctx, { model: {} }), http: webMount.http,
     media: createMediaAccess({ root: ROOT, use, config: getConfig }),
     herVoice: { tell: (/** @type {DynamicRecord} */ o) => safety?.herVoice.tell(o) },
-    personas: { list: listPersonas, read: readPersona, current: () => currentPersonaText(/** @type {{ current?: unknown }} */ (cfg.persona).current) },
+    personas: { list: listPersonas, read: readPersona, current: () => currentPersonaText(String(/** @type {{ current?: unknown }} */ (cfg.persona).current || '')) },
     getConfig, setConfig,
-    mindFor: (/** @type {string} */ moduleId, /** @type {unknown} */ source) => (mind ? /** @type {{ moduleApi: (m: string, s: unknown) => unknown }} */ (mind).moduleApi(moduleId, source) : null),
+    mindFor: (/** @type {string} */ moduleId, /** @type {string} */ source) => (mind ? /** @type {ReturnType<NonNullable<Parameters<typeof createModules>[0]['core']['mindFor']>>} */ (/** @type {unknown} */ (mind.moduleApi(moduleId, source))) : null),
   }
-  const modulesFactory = /** @type {(o: DynamicRecord) => ModsInstance} */ (/** @type {unknown} */ (createModules))
-  mods = modulesFactory({ ctx, core, getConfig, setConfig, logger, version: VERSION, builtins: [...BUILTINS, ...QQ_FEATURES] })
-  try { qq?.setOutboxBarrier?.((chatId) => /** @type {(id: string) => Promise<unknown>} */ (hub?.whenTurnIdle)?.(chatId)) } catch (err) { log.debug('注入补发闸失败：', err instanceof Error ? err.message : String(err)) }
-  bridge = createBridge({ ctx, getConfig, setConfig, hub, mods, log: logger.child('bridge'), version: VERSION, apiVersion: API_VERSION, overview: () => overview?.() })
+  mods = createModules({
+    ctx: /** @type {Parameters<typeof createModules>[0]['ctx']} */ (ctx),
+    core, getConfig, setConfig, logger, version: VERSION,
+    builtins: /** @type {Parameters<typeof createModules>[0]['builtins']} */ ([...BUILTINS, ...QQ_FEATURES]),
+  })
+  try { qq?.setOutboxBarrier?.((chatId) => /** @type {NonNullable<typeof hub>} */ (hub).whenTurnIdle(chatId)) } catch (err) { log.debug('注入补发闸失败：', err instanceof Error ? err.message : String(err)) }
+  bridge = createBridge({
+    ctx, getConfig, setConfig,
+    hub: /** @type {Parameters<typeof createBridge>[0]['hub']} */ (hub),
+    mods: /** @type {Parameters<typeof createBridge>[0]['mods']} */ (/** @type {unknown} */ (mods)),
+    log: logger.child('bridge'), version: VERSION, apiVersion: API_VERSION,
+    overview: () => /** @type {ReturnType<Parameters<typeof createBridge>[0]['overview']>} */ (overview ? overview() : Promise.resolve({ onebot: { state: 'stopped', login: null }, config: { enabled: false, dryRun: true } })),
+  })
   core.bridge = bridge
   core.modules = mods
 
@@ -215,16 +246,16 @@ export function apply(ctx) {
   core.dangerGuard = safety.dangerGuard
 
   const avatar = createAvatarStore({ dataDir })
-  overview = /** @type {() => Promise<DynamicRecord>} */ (createOverview({
+  overview = createOverview({
     getConfig: () => cfg, version: VERSION, apiVersion: API_VERSION, homedir, publicConfig,
-    qq, channels, outbox, hub, nextChange, isPeak, getMind: () => mind, stickers, use,
+    qq, channels, outbox: /** @type {{ status: () => unknown }} */ (outbox), hub, nextChange, isPeak, getMind: () => mind, stickers, use,
     avatarInfo: avatar.info, workspaceDirOf, realWorkspace, listPersonas, mods, bridge, ctx,
-  }))
+  })
   backupScheduler = createBackupScheduler({
     getConfig, log, alive: () => !safety?.isUnloaded(), getBackupJob: () => backupJob,
     createBackup: backupApi.createBackup, pushBackup,
-    captureMind: () => (mind ? () => /** @type {object} */ (/** @type {{ backupFiles: () => object }} */ (mind).backupFiles()) : null),
-    workspaceDirOf: (/** @type {object} */ c) => workspaceDirOf(/** @type {DynamicRecord} */ (c)), version: VERSION,
+    captureMind: () => (mind ? () => mind.backupFiles() : null),
+    workspaceDirOf: (c) => workspaceDirOf(/** @type {DynamicRecord} */ (c)), version: VERSION,
   })
 
   webMount.mount()

@@ -1,12 +1,14 @@
 import { parseChat } from '../../core/ids.js'
 
 // 通用内容拒收不区分具体某条消息或附件；连续失败时通知管理员，不自动清空历史或重试。
+/** @param {Record<string, unknown>} event */
 export function isInputRejection(event) {
-  const reason = event?.data?.reason
+  const data = /** @type {{ reason?: { kind?: string, error?: { code?: string, message?: string }, failure?: { code?: string, message?: string } } } | undefined} */ (event?.data)
+  const reason = data?.reason
   if (event?.type !== 'turn/end' || reason?.kind !== 'error') return false
   const error = reason.error || reason.failure
-  return ['INVALID_REQUEST', 'PI_AI_ERROR'].includes(error?.code) &&
-    /\bSensitiveContentDetected\b/.test(error.message || '')
+  return Boolean(error?.code && ['INVALID_REQUEST', 'PI_AI_ERROR'].includes(error.code) &&
+    /\bSensitiveContentDetected\b/.test(error.message || ''))
 }
 
 export default {
@@ -15,13 +17,15 @@ export default {
   version: '1.0.0',
   api: 1,
   description: '聊天连续被网关拒绝时提醒管理员，不删除历史或自动重试',
+  /** @param {import('../aurabot.d.ts').Api} api */
   setup(api) {
+    /** @type {WeakMap<import('../aurabot.d.ts').DshSessionHandle, { count: number, alerted: boolean, event?: Record<string, unknown>, seq?: unknown }>} */
     const states = new WeakMap()
     let stopped = false
     let notified = 0
-    const off = api.dsh.on('session/event', (session, event) => {
+    const off = api.dsh.on('session/event', (/** @type {import('../aurabot.d.ts').DshSessionHandle} */ session, /** @type {Record<string, unknown>} */ event) => {
       if (stopped || event?.type !== 'turn/end') return
-      const chatId = api.core.hub.chatOfSession(session.id)
+      const chatId = api.core.hub.chatOfSession?.(session.id) || ''
       const parsed = parseChat(chatId)
       if (!parsed) return
       const old = states.get(session)
@@ -37,7 +41,7 @@ export default {
       api.log.warn(`${chatId} 连续遭遇输入内容拒绝；旧历史可能影响后续请求，需要检查或重开对话。`)
       // 离开 session/event 同步发布边界后再发提醒。
       Promise.resolve().then(async () => {
-        if (stopped || states.get(session) !== state || api.core.hub.chatOfSession(session.id) !== chatId) return
+        if (stopped || states.get(session) !== state || api.core.hub.chatOfSession?.(session.id) !== chatId) return
         const cfg = api.config()
         const owner = String(cfg.platforms?.[parsed.platform]?.ownerQQ || cfg.ownerQQ || '').trim()
         if (!cfg.enabled || !owner) return

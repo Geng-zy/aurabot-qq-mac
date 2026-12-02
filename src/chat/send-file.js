@@ -4,10 +4,29 @@
 import { readFileSync } from 'node:fs'
 import { checkSendableFile, fileLabel, FILE_TIMEOUT_MS, FILE_BASE64_MAX } from './file-policy.js'
 
+/**
+ * @param {{
+ *   isDisposed: () => boolean,
+ *   getConfig: () => import('./file-policy.js').FilePolicyConfig & { enabled?: boolean, dryRun?: boolean, debug?: boolean, files?: { enabled?: boolean, imageByPath?: boolean, relay?: boolean } },
+ *   targetOf: (chatId: string) => unknown,
+ *   channelOf: (chatId: string) => { caps?: { files?: boolean }, sendFile?: (chatId: string, f: { file: string, name: string }, opts?: { timeoutMs?: number }) => Promise<unknown> } | null | undefined,
+ *   definiteFailure: (chatId: string, err: unknown) => boolean,
+ *   cleanOutboundText: typeof import('../security/outbound-clean.js').cleanOutboundText,
+ *   cleaningFor: (chatId: string) => import('../security/outbound-clean.js').CleanOutboundOptions,
+ *   captureStore: import('node:async_hooks').AsyncLocalStorage<unknown[]>,
+ *   fileRelay: { offer: (src: string, label: string) => Promise<string>, revoke: (url: string) => void },
+ *   bump: (metric: 'errors' | 'received' | 'sent' | 'stickers' | 'voice') => void,
+ *   log: { info: (...a: unknown[]) => void, warn: (...a: unknown[]) => void },
+ *   workspaceDirOf: (cfg: import('./file-policy.js').FilePolicyConfig) => string,
+ * }} deps
+ */
 export function createFileSender({
   isDisposed, getConfig, targetOf, channelOf, definiteFailure,
   cleanOutboundText, cleaningFor, captureStore, fileRelay, bump, log, workspaceDirOf,
 }) {
+  /** @param {unknown} err */
+  const errMsg = (err) => (err instanceof Error ? err.message : String(err))
+  /** @param {string} chatId @param {unknown} file @param {unknown} [name] */
   return async function sendFile(chatId, file, name) {
     if (isDisposed()) return null
     const cfg = getConfig()
@@ -30,6 +49,7 @@ export function createFileSender({
     const srcLabel = external ? (src.startsWith('base64://') ? 'base64' : '外部地址') : size < 1024 ? size + ' B' : Math.round(size / 1024) + ' KB'
     // 「按路径直发」关着（默认）：网关在 Docker 里读不到本机路径，不先按路径试一次。
     const byPath = external || cfg.files?.imageByPath !== false
+    /** @type {unknown} */
     let first = null
     if (byPath) {
       try {
@@ -43,13 +63,13 @@ export function createFileSender({
         // 只有明确失败时才回落：超时或断线可能已经发出，再发会重复。
         if (external || !definiteFailure(chatId, error)) {
           bump('errors')
-          log.warn(`${chatId}：发文件「${label}」失败${definiteFailure(chatId, error) ? '' : '，发送结果不确定，不再重发'}：`, error.message)
-          throw new Error(`发文件失败：${error.message}`)
+          log.warn(`${chatId}：发文件「${label}」失败${definiteFailure(chatId, error) ? '' : '，发送结果不确定，不再重发'}：`, errMsg(error))
+          throw new Error(`发文件失败：${errMsg(error)}`)
         }
         first = error
       }
     }
-    const firstWhy = first?.message || '网关读不到本机路径（「按路径直发」关着）'
+    const firstWhy = (first ? errMsg(first) : '') || '网关读不到本机路径（「按路径直发」关着）'
     const viaRelay = size > Math.min(FILE_BASE64_MAX, maxBytes)
     if (viaRelay && cfg.files?.relay === false) {
       bump('errors')
@@ -67,8 +87,8 @@ export function createFileSender({
     } catch (error2) {
       if (isDisposed()) return null
       bump('errors')
-      log.warn(`${chatId}：发文件「${label}」失败：`, error2.message || firstWhy)
-      throw new Error(`发文件失败：${error2.message || firstWhy}`)
+      log.warn(`${chatId}：发文件「${label}」失败：`, errMsg(error2) || firstWhy)
+      throw new Error(`发文件失败：${errMsg(error2) || firstWhy}`)
     } finally {
       if (url) fileRelay.revoke(url)
     }

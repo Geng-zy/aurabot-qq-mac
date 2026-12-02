@@ -6,21 +6,27 @@
 // 是面板 /backup/cloud/status 的返回字段，不能改（docs/REFACTOR-PLAN.md §1.1 第 4 条）。
 
 /**
+ * @typedef {{ backup?: { remote?: { enabled?: boolean, time?: string, provider?: string, webdav?: { configOnly?: boolean } } } }} BackupScheduleConfig
+ * @typedef {{ running: boolean, pack?: boolean, ok?: boolean, cancelled?: boolean, error?: string, result?: { message?: string }, at: number }} PushJobState
  * @param {object} d
- * @param {() => object} d.getConfig
- * @param {object} d.log
+ * @param {() => BackupScheduleConfig} d.getConfig
+ * @param {{ info: (...a: unknown[]) => void, error: (...a: unknown[]) => void }} d.log
  * @param {() => boolean} d.alive 插件是否还在（unload 之后不再排下一轮）
- * @param {() => object|null} d.getBackupJob 打包任务的当前状态（和推送互斥用）
- * @param {Function} d.createBackup 打包
- * @param {Function} d.pushBackup 推送
- * @param {() => (() => object)|null} d.captureMind 打包时附带心智核心数据
- * @param {(cfg: object) => string} d.workspaceDirOf
+ * @param {() => { running?: boolean } | null} d.getBackupJob 打包任务的当前状态（和推送互斥用）
+ * @param {(opts: { version: string, workspaceDir: string, captureMind: (() => Iterable<[string, Buffer]>) | null, configOnly: boolean }) => Promise<{ name: string, files: number }>} d.createBackup 打包
+ * @param {(remote: Record<string, unknown>, opts: { version: string, sourceName: string, signal: AbortSignal }) => Promise<{ message?: string }>} d.pushBackup 推送
+ * @param {() => (() => Iterable<[string, Buffer]>) | null} d.captureMind 打包时附带心智核心数据
+ * @param {(cfg: BackupScheduleConfig) => string} d.workspaceDirOf
  * @param {string} d.version
  */
 export function createBackupScheduler({ getConfig, log, alive, getBackupJob, createBackup, pushBackup, captureMind, workspaceDirOf, version }) {
+  /** @type {PushJobState | null} */
   let pushJob = null // { running, ok, error, result, at, cancelled? }
+  /** @type {AbortController | null} */
   let pushCtl = null // 当前这轮推送的 AbortController，取消时中止在途的 PUT/DELETE
+  /** @type {ReturnType<typeof setTimeout> | null} */
   let pushTimer = null
+  /** @type {number | null} */
   let pushDueAt = null
 
   const nextAt = () => (pushDueAt === null ? null : new Date(pushDueAt).toISOString())
@@ -36,6 +42,7 @@ export function createBackupScheduler({ getConfig, log, alive, getBackupJob, cre
     return { ok: true, message: '已请求取消，正在停下' }
   }
 
+  /** @param {boolean} [pack] */
   const doPush = async (pack) => {
     if (pushJob?.running) return { ok: false, message: '上一次推送还没跑完' }
     if (getBackupJob()?.running) return { ok: false, message: '正在打包，等这轮打包完再推' }
@@ -55,16 +62,18 @@ export function createBackupScheduler({ getConfig, log, alive, getBackupJob, cre
       pushJob = { running: false, ok: true, result: r, at: Date.now() }
       log.info(`云备份推送完成：${r.message}`)
     } catch (error) {
-      const cancelled = Boolean(error?.cancelled || signal.aborted)
-      pushJob = { running: false, ok: false, cancelled, error: cancelled ? '已取消' : error.message, at: Date.now() }
+      const errObj = /** @type {{ cancelled?: unknown } | null | undefined} */ (error && typeof error === 'object' ? error : null)
+      const cancelled = Boolean(errObj?.cancelled || signal.aborted)
+      const msg = error instanceof Error ? error.message : String(error)
+      pushJob = { running: false, ok: false, cancelled, error: cancelled ? '已取消' : msg, at: Date.now() }
       if (cancelled) log.info('云备份推送已取消')
-      else log.error('云备份推送失败：', error.message)
+      else log.error('云备份推送失败：', msg)
     } finally {
       pushCtl = null
       schedule() // 打包+推送耗时不定，跑完重排到下一天
     }
     return pushJob.ok
-      ? { ok: true, message: pushJob.result.message || '备份已推送' }
+      ? { ok: true, message: pushJob.result?.message || '备份已推送' }
       : { ok: false, message: '推送失败：' + pushJob.error }
   }
 

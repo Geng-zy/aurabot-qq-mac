@@ -6,16 +6,18 @@ import { createPlatformChannels } from '../channels/registry.js'
 import { modelReasoning, modelVision } from '../core/llm.js'
 
 /** @typedef {Record<string, unknown>} DynamicRecord */
+/** @typedef {ReturnType<typeof import('../chat/hub.js').createHub>} HostHub */
+/** @typedef {ReturnType<typeof import('../core/modules.js').createModules>} HostMods */
 
 /**
  * 创建并接线多平台渠道管理器、兼容 onebot 表面与模型能力缓存。
  * @param {object} deps
- * @param {DynamicRecord} deps.ctx
- * @param {() => DynamicRecord} deps.getConfig
- * @param {{ child: (name: string) => unknown }} deps.logger
- * @param {{ info: (...a: unknown[]) => void, warn: (...a: unknown[]) => void, debug: (...a: unknown[]) => void, error: (...a: unknown[]) => void }} deps.log
- * @param {() => DynamicRecord | null} deps.getHub
- * @param {() => { emit: (ev: string, ...args: unknown[]) => void } | null} deps.getMods
+ * @param {import('../core/llm.js').DshLlmCtx & DynamicRecord} deps.ctx
+ * @param {() => import('../../types/aurabot-core.d.ts').ConfigObject & DynamicRecord} deps.getConfig
+ * @param {import('../../types/aurabot-core.d.ts').LoggerFactory} deps.logger
+ * @param {import('../../types/aurabot-core.d.ts').Logger} deps.log
+ * @param {() => HostHub | null} deps.getHub
+ * @param {() => HostMods | null} deps.getMods
  * @param {() => { handleReply: (chatId: string, userId: string, text: string) => boolean } | null} deps.getDangerGuard
  * @param {() => { handleReply: (chatId: string, userId: string, text: string) => boolean } | null} deps.getApprovalRelay
  */
@@ -29,19 +31,16 @@ export function createHostChannels({
   getDangerGuard,
   getApprovalRelay,
 }) {
-  const managerFactory = /** @type {(opts: Record<string, unknown>) => DynamicRecord} */ (createChannelManager)
-  const channels = managerFactory({ log: logger.child('platforms') })
-  const addChannel = /** @type {(ch: unknown) => void} */ (channels.add)
+  const channels = createChannelManager({ log: logger.child('platforms') })
   for (const channel of createPlatformChannels({
     getConfig,
     log: logger,
-    canReplayDelivery: (/** @type {unknown} */ item) => /** @type {{ canReplayDelivery?: (x: unknown) => boolean } | null} */ (getHub())?.canReplayDelivery?.(item) === true,
+    canReplayDelivery: (item) => getHub()?.canReplayDelivery?.(/** @type {Parameters<HostHub['canReplayDelivery']>[0]} */ (item)) === true,
   })) {
-    addChannel(channel)
+    channels.add(channel)
   }
 
-  const getChannel = /** @type {(id: string) => Record<string, unknown>} */ (channels.get)
-  const qq = /** @type {{ call: (a: string, p?: unknown, o?: unknown) => Promise<unknown>, state: () => string, start: () => void, stop: () => void, restart: () => void, resetInbox: () => void, resetAccount: () => void, outbox: unknown, setOutboxBarrier?: (fn: (chatId: string) => Promise<unknown>) => void }} */ (getChannel('qq'))
+  const qq = /** @type {{ call: (a: string, p?: unknown, o?: unknown) => Promise<Record<string, unknown> | null | undefined>, state: () => string, ready: () => boolean, status: () => Promise<Record<string, unknown>>, start: () => void, stop: () => void, restart: () => void, resetInbox: () => void, resetAccount: () => void, outbox: unknown, setOutboxBarrier?: (fn: (chatId: string) => Promise<unknown>) => void }} */ (/** @type {unknown} */ (channels.get('qq')))
   /** @type {Map<string, Promise<void>>} */
   const inboundChains = new Map()
   const onebot = {
@@ -53,8 +52,7 @@ export function createHostChannels({
     restart: () => qq.restart(),
   }
 
-  const subscribe = /** @type {(fn: (e: DynamicRecord) => void) => void} */ (channels.on)
-  subscribe((e) => {
+  channels.on((e) => {
     const mods = getMods()
     if (e.type === 'state') {
       mods?.emit('platform/state', { platform: e.platform, state: e.state })
@@ -66,13 +64,14 @@ export function createHostChannels({
       if (e.platform === 'qq') mods?.emit('onebot', e.event)
       return
     }
-    const hub = /** @type {{ onMessage: (m: DynamicRecord) => Promise<void>, onPoke: (p: unknown) => Promise<void>, onNotice: (n: unknown) => Promise<void>, onDelivered: (e: unknown) => void } | null} */ (getHub())
+    const hub = getHub()
     if (!hub) return
     if (e.type === 'message') {
-      const msg = /** @type {DynamicRecord & { chatId: string, kind?: string, recovered?: boolean, userId: string, raw?: { message?: { type?: string, data?: { text?: unknown } }[] } }} */ (e.msg)
+      const msg = /** @type {Parameters<HostHub['onMessage']>[0] | null | undefined} */ (/** @type {unknown} */ (e.msg))
+      if (!msg) return
       const dangerGuard = getDangerGuard()
       if (dangerGuard && msg.kind === 'private' && !msg.recovered) {
-        const raw = msg.raw
+        const raw = /** @type {{ message?: Array<{ type?: string, data?: { text?: unknown } }> } | undefined} */ (msg.raw)
         const text = Array.isArray(raw?.message)
           ? raw.message.filter((seg) => seg && seg.type === 'text').map((seg) => String(seg.data?.text || '')).join('')
           : ''
@@ -93,11 +92,11 @@ export function createHostChannels({
       tail.catch(() => {})
       inboundChains.set(key, tail)
     } else if (e.type === 'poke') {
-      hub.onPoke(e.poke).catch((err) => log.error('处理戳一戳出错：', err instanceof Error ? err.message : String(err)))
+      hub.onPoke(/** @type {Parameters<HostHub['onPoke']>[0]} */ (e.poke)).catch((err) => log.error('处理戳一戳出错：', err instanceof Error ? err.message : String(err)))
     } else if (e.type === 'notice') {
-      hub.onNotice(e.notice).catch((err) => log.debug('处理通知出错：', err instanceof Error ? err.message : String(err)))
+      hub.onNotice(/** @type {Parameters<HostHub['onNotice']>[0]} */ (e.notice)).catch((err) => log.debug('处理通知出错：', err instanceof Error ? err.message : String(err)))
     } else if (e.type === 'delivered') {
-      hub.onDelivered(e)
+      hub.onDelivered(/** @type {Parameters<HostHub['onDelivered']>[0]} */ (/** @type {unknown} */ (e)))
     }
   })
 
@@ -145,21 +144,23 @@ export function createHostChannels({
  * @param {(id: string) => Record<string, (...a: unknown[]) => unknown> | null} use
  */
 export function createMediaProxies(use) {
+  /** @type {Parameters<typeof import('../chat/hub.js').createHub>[0]['stickers']} */
   const stickers = {
-    match: (/** @type {unknown} */ q) => use('stickers')?.match?.(q) ?? null,
-    segmentFor: (/** @type {unknown} */ it) => use('stickers')?.segmentFor?.(it) ?? null,
-    markUsed: (/** @type {unknown} */ md5) => use('stickers')?.markUsed?.(md5),
-    pickForReply: (/** @type {unknown} */ t) => use('stickers')?.pickForReply?.(t) ?? null,
-    collect: async (/** @type {unknown} */ s, /** @type {unknown} */ chatId) => (
-      use('stickers')?.collect ? use('stickers')?.collect(s, chatId) : { ok: false, reason: '表情包模块关着' }
+    match: (/** @type {unknown} */ q) => /** @type {import('../chat/send-sticker.js').StickerSendItem | null} */ (use('stickers')?.match?.(q) ?? null),
+    segmentFor: (/** @type {import('../chat/send-sticker.js').StickerSendItem} */ it) => /** @type {{ type: string, data: Record<string, unknown> } | null} */ (use('stickers')?.segmentFor?.(it) ?? null),
+    markUsed: (/** @type {string} */ md5) => { use('stickers')?.markUsed?.(md5) },
+    pickForReply: (/** @type {string} */ t) => /** @type {{ id: string, md5: string, text?: string } | null} */ (use('stickers')?.pickForReply?.(t) ?? null),
+    collect: async (/** @type {unknown} */ s, /** @type {string} */ chatId) => /** @type {{ ok: boolean, reason?: string }} */ (
+      use('stickers')?.collect ? await use('stickers')?.collect(s, chatId) : { ok: false, reason: '表情包模块关着' }
     ),
-    library: () => use('stickers')?.library?.() ?? { items: [] },
+    library: () => /** @type {{ items: Array<Record<string, unknown>> }} */ (use('stickers')?.library?.() ?? { items: [] }),
   }
   const tts = {
-    speak: async (/** @type {string} */ text) => {
+    /** @param {string} text @returns {Promise<{ engine: string, file: string }>} */
+    speak: async (text) => {
       const v = use('voice')
       if (!v?.speak) throw new Error('语音模块关着')
-      return v.speak(text)
+      return /** @type {{ engine: string, file: string }} */ (await v.speak(text))
     },
   }
   return { stickers, tts }
@@ -168,21 +169,22 @@ export function createMediaProxies(use) {
 /**
  * 构造消息中枢扩展钩子表（隔离对 mods / bridge 的延迟读取）。
  * @param {object} deps
- * @param {() => { claim: (e: string, ...a: unknown[]) => unknown, filter: (e: string, v: unknown, ...a: unknown[]) => unknown, filterSync: (e: string, v: unknown, ...a: unknown[]) => unknown, emit: (e: string, ...a: unknown[]) => void } | null} deps.getMods
+ * @param {() => HostMods | null} deps.getMods
  * @param {() => { deniedTools: () => string[] } | null} deps.getBridge
+ * @returns {import('../chat/hub.js').HubHooks}
  */
 export function createHubHooks({ getMods, getBridge }) {
   return {
-    message: (/** @type {unknown} */ msg) => getMods()?.claim('message', msg),
-    reply: (/** @type {unknown} */ text, /** @type {unknown} */ info) => getMods()?.filter('reply', text, info),
+    message: async (/** @type {Parameters<NonNullable<import('../chat/hub.js').HubHooks['message']>>[0]} */ msg) => Boolean(await getMods()?.claim('message', msg)),
+    reply: (/** @type {string} */ text, /** @type {Record<string, unknown>} */ info) => /** @type {Promise<string | null | undefined>} */ (Promise.resolve(getMods()?.filter('reply', text, info))),
     secrets: () => [],
     deniedTools: () => getBridge()?.deniedTools() || [],
-    groupDecide: (/** @type {unknown} */ decision, /** @type {unknown} */ info) => getMods()?.filter('group/decide', decision, info),
+    groupDecide: (/** @type {Record<string, unknown>} */ decision, /** @type {Record<string, unknown>} */ info) => /** @type {Promise<Record<string, unknown> | null | undefined>} */ (Promise.resolve(getMods()?.filter('group/decide', decision, info))),
     prompt: (/** @type {unknown} */ content, /** @type {unknown} */ info) => getMods()?.filter('prompt', content, info),
-    items: (/** @type {unknown} */ items, /** @type {unknown} */ info) => getMods()?.filter('reply/items', items, info),
-    send: (/** @type {unknown} */ message, /** @type {unknown} */ info) => getMods()?.filter('send', message, info),
-    model: (/** @type {unknown} */ sel, /** @type {unknown} */ chat) => getMods()?.filterSync('model', sel, chat),
-    poke: (/** @type {unknown} */ ev) => getMods()?.claim('poke', ev),
-    journal: (/** @type {unknown} */ row) => getMods()?.emit('chat/log', row),
+    items: (/** @type {import('../chat/reply.js').ReplyItem[]} */ items, /** @type {{ chatId: string, text: string, userText: string }} */ info) => /** @type {Promise<import('../chat/reply.js').ReplyItem[] | null | undefined>} */ (Promise.resolve(getMods()?.filter('reply/items', items, info))),
+    send: (/** @type {import('../chat/send-segments.js').OutboundSegment[]} */ message, /** @type {{ chatId: string, note: string, force: boolean }} */ info) => /** @type {Promise<import('../chat/send-segments.js').OutboundSegment[] | null | undefined>} */ (Promise.resolve(getMods()?.filter('send', message, info))),
+    model: (/** @type {import('../chat/model-target.js').TargetSel | null} */ sel, /** @type {unknown} */ chat) => /** @type {{ provider: string, model: string, reasoningEffort?: string } | null | undefined} */ (getMods()?.filterSync('model', sel, chat)),
+    poke: async (/** @type {Parameters<NonNullable<import('../chat/hub.js').HubHooks['poke']>>[0]} */ ev) => Boolean(await getMods()?.claim('poke', ev)),
+    journal: (/** @type {Parameters<NonNullable<import('../chat/hub.js').HubHooks['journal']>>[0]} */ row) => getMods()?.emit('chat/log', row),
   }
 }

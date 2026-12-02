@@ -1,28 +1,41 @@
 // 审批 / 提问上报的「文案与工作区定位」：把 DSH 里卡住的事写成她能用自己话说出去的 facts。
 // 从 src/host.js 拆出（2026-11-30 R3 第十四刀）：纯查表 + 拼字符串，外加 10 秒节流。
 
+/**
+ * @param {{
+ *   ctx: { get?: (k: string) => { list?: () => Array<{ path?: unknown, sessionIds?: unknown[] }> } | undefined, workspaceRegistry?: { list?: () => Array<{ path?: unknown, sessionIds?: unknown[] }> } | null },
+ *   herVoice: { tell: (o: { facts: string, fallback: string }) => Promise<unknown> },
+ *   hub: unknown,
+ * }} deps
+ */
 export function createNoticeComposer({ ctx, herVoice, hub }) {
   function workspaceList() {
     try {
-      const reg = ctx.get?.('workspaceRegistry') ?? ctx.workspaceRegistry
+      const reg = /** @type {{ list?: () => Array<{ path?: unknown, sessionIds?: unknown[] }> } | null | undefined} */ (ctx.get?.('workspaceRegistry') ?? ctx.workspaceRegistry)
       return reg?.list?.() || []
     } catch { return [] }
   }
+  /** @param {unknown} sessionId */
   function workspaceOfSession(sessionId) {
     const sid = String(sessionId || '')
     if (!sid) return ''
     const hit = workspaceList().find((w) => (w?.sessionIds || []).some((x) => String(x) === sid))
     return hit ? String(hit.path || '') : ''
   }
+  /** @param {unknown} t */
   const clock = (t) => {
     const d = new Date(Number(t) || Date.now())
+    /** @param {number} n */
     const p = (n) => String(n).padStart(2, '0')
     return `${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`
   }
   // 上一次说这类事的时间：10 秒内不再说，连着进来几批时不刷屏（没说出去的留在队列里重试）
   let lastNoticeAt = 0
-  /** 把攒下来的几件事交给她，用她自己的话说（facts 只给她看，不原样发出去）。 */
+  /** 把攒下来的几件事交给她，用她自己的话说（facts 只给她看，不原样发出去）。
+   * @param {unknown} items
+   */
   async function noticeCompose(items) {
+    /** @type {Array<{ kind?: string, title?: unknown, sessionId?: unknown, at?: unknown, tool?: unknown, reason?: unknown, questions?: Array<{ question?: unknown }> }>} */
     const list = Array.isArray(items) ? items : []
     if (!list.length || !hub) return false
     if (Date.now() - lastNoticeAt < 10000) return false

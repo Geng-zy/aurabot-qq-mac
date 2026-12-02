@@ -19,16 +19,16 @@ import { currentPersonaText } from '../persona/personas.js'
  * 装配危险命令/审批护栏、会话事件订阅、看门狗及卸载清理副作用。
  * @param {object} deps
  * @param {DynamicRecord} deps.ctx
- * @param {{ child: (name: string) => Record<string, unknown> }} deps.logger
- * @param {{ info: (...a: unknown[]) => void, warn: (...a: unknown[]) => void, debug: (...a: unknown[]) => void }} deps.log
+ * @param {import('../../types/aurabot-core.d.ts').LoggerFactory} deps.logger
+ * @param {import('../../types/aurabot-core.d.ts').Logger} deps.log
  * @param {() => DynamicRecord} deps.getConfig
- * @param {(next: DynamicRecord) => DynamicRecord} deps.setConfig
- * @param {DynamicRecord} deps.hub
- * @param {DynamicRecord} deps.channels
+ * @param {(next: unknown) => DynamicRecord} deps.setConfig
+ * @param {ReturnType<typeof import('../chat/hub.js').createHub>} deps.hub
+ * @param {ReturnType<typeof import('../channels/manager.js').createChannelManager>} deps.channels
  * @param {{ dispose: () => void }} deps.tasks
- * @param {{ boot: () => Promise<unknown>, dispose: () => void }} deps.mods
+ * @param {ReturnType<typeof import('../core/modules.js').createModules>} deps.mods
  * @param {{ refresh: () => void, dispose: () => void }} deps.bridge
- * @param {DynamicRecord | null} deps.mind
+ * @param {ReturnType<typeof import('./mind.js').createMind>} deps.mind
  * @param {() => string} deps.ownerCall
  * @param {(chatId: string, text: string, note?: string, opts?: DynamicRecord) => Promise<unknown>} deps.backgroundText
  * @param {() => { dispose: () => void }} deps.getBackupScheduler
@@ -116,14 +116,14 @@ export function createSafetyAndLifecycle({
   effectFn(() => {
     /** @type {(() => void) | undefined} */
     let off
-    try { off = onFn.call(ctx, 'approval/request', (request, next) => approvalRelay.onRequest(request, next)) } catch (err) { log.debug('挂审批应答失败：', err instanceof Error ? err.message : String(err)) }
+    try { off = onFn.call(ctx, 'approval/request', (request, next) => approvalRelay.onRequest(/** @type {Parameters<typeof approvalRelay.onRequest>[0]} */ (request), /** @type {Parameters<typeof approvalRelay.onRequest>[1]} */ (next))) } catch (err) { log.debug('挂审批应答失败：', err instanceof Error ? err.message : String(err)) }
     return () => { try { if (typeof off === 'function') off() } catch {} }
   }, 'aurabot: QQ 审批')
 
   effectFn(() => {
     /** @type {(() => void) | undefined} */
     let off
-    try { off = onFn.call(ctx, 'tools/pre-execute', (exec, next) => dangerGuard.preExecute(exec, next)) } catch (err) { log.debug('挂危险命令确认失败：', err instanceof Error ? err.message : String(err)) }
+    try { off = onFn.call(ctx, 'tools/pre-execute', (exec, next) => dangerGuard.preExecute(/** @type {Parameters<typeof dangerGuard.preExecute>[0]} */ (exec), /** @type {Parameters<typeof dangerGuard.preExecute>[1]} */ (next))) } catch (err) { log.debug('挂危险命令确认失败：', err instanceof Error ? err.message : String(err)) }
     return () => { try { if (typeof off === 'function') off() } catch {} }
   }, 'aurabot: 危险命令确认')
 
@@ -166,9 +166,9 @@ export function createSafetyAndLifecycle({
       } catch (err) {
         log.warn('会话事件处理出错：', err instanceof Error ? err.message : String(err))
       }
-      if (event?.type === 'approval/asked') notifyApproval(session, event)
+      if (event?.type === 'approval/asked') notifyApproval(/** @type {import('./notice-handlers.js').NoticeSession | null | undefined} */ (session), event)
       if (event?.type === 'approval/decided') { try { noticeRelay.cancel(String(event.data?.id || '')) } catch {} }
-      if (event && (event.type === 'tool/call' || event.type === 'tool/result')) noticeQuestion(session, event)
+      if (event && (event.type === 'tool/call' || event.type === 'tool/result')) noticeQuestion(/** @type {import('./notice-handlers.js').NoticeSession | null | undefined} */ (session), event)
     })
     return () => { try { if (typeof off === 'function') off() } catch {} }
   }, 'aurabot: 盯会话')

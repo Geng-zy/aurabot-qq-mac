@@ -5,10 +5,30 @@ import { splitSpeakable } from './tags.js'
 import { audioDurationSec } from './voice-file.js'
 import { FILE_TIMEOUT_MS } from './file-policy.js'
 
+/**
+ * @param {{
+ *   cleanOutboundText: typeof import('../security/outbound-clean.js').cleanOutboundText,
+ *   cleaningFor: (chatId: string) => import('../security/outbound-clean.js').CleanOutboundOptions,
+ *   channelOf: (chatId: string) => { caps?: { voice?: boolean } } | null | undefined,
+ *   getConfig: () => { enabled?: boolean, dryRun?: boolean, voice: { emojiSeparate?: boolean }, local?: { ffmpegPath?: string } },
+ *   audienceRevision: (chatId: string) => string,
+ *   outputScope: import('node:async_hooks').AsyncLocalStorage<{ chatId?: string, checkedText?: Set<string> }>,
+ *   mind?: { checkOutgoingPrivacy?: (chatId: string, text: string) => Promise<boolean> } | null,
+ *   tts: { speak: (text: string) => Promise<{ engine: string, file: string }> },
+ *   sendText: (chatId: string, text: string, replyId?: unknown, missed?: string[], userId?: unknown, opts?: Record<string, unknown>) => Promise<unknown>,
+ *   sendSegments: (chatId: string, segs: Array<{ type: string, data: Record<string, unknown> }>, note: string, opts?: Record<string, unknown>) => Promise<unknown>,
+ *   log: { warn: (...a: unknown[]) => void, debug: (...a: unknown[]) => void },
+ *   failStore: import('node:async_hooks').AsyncLocalStorage<string[]>,
+ *   definiteFailure: (chatId: string, err: unknown) => boolean,
+ * }} deps
+ */
 export function createVoiceSender({
   cleanOutboundText, cleaningFor, channelOf, getConfig, audienceRevision, outputScope,
   mind, tts, sendText, sendSegments, log, failStore, definiteFailure,
 }) {
+  /** @param {unknown} err */
+  const errMsg = (err) => (err instanceof Error ? err.message : String(err))
+  /** @param {string} chatId @param {string} text @param {unknown} [replyId] @param {unknown} [userId] @param {{ isCurrent?: () => boolean } & Record<string, unknown>} [opts] */
   return async function sendVoice(chatId, text, replyId, userId, opts = {}) {
     text = cleanOutboundText(text, cleaningFor(chatId))
     if (!text.trim()) return false
@@ -31,7 +51,7 @@ export function createVoiceSender({
       b64 = readFileSync(voice.file).toString('base64')
       voiceDuration = audioDurationSec(voice.file, getConfig)
     } catch (error) {
-      log.warn('语音没合成出来，改发文字：', error.message)
+      log.warn('语音没合成出来，改发文字：', errMsg(error))
       await sendText(chatId, text, replyId, undefined, userId, opts)
       return false
     }
@@ -45,7 +65,7 @@ export function createVoiceSender({
             const sent = await sendText(chatId, extras, undefined, undefined, undefined, { ...opts, quiet: true })
             log.debug(sent ? `语音后面补发了一条表情：${chatId}` : '表情没补发出去（不影响语音条）')
           } catch (error) {
-            log.debug('表情没补发出去：', error.message)
+            log.debug('表情没补发出去：', errMsg(error))
           }
         }
         return true
@@ -56,11 +76,11 @@ export function createVoiceSender({
       return false
     } catch (error) {
       if (definiteFailure(chatId, error)) {
-        log.warn('语音没发出去，改发文字：', error.message)
+        log.warn('语音没发出去，改发文字：', errMsg(error))
         await sendText(chatId, text, replyId, undefined, userId, opts)
       } else {
-        log.warn('语音发送结果不确定，不再改发文字：', error.message)
-        failStore.getStore()?.push(error.message)
+        log.warn('语音发送结果不确定，不再改发文字：', errMsg(error))
+        failStore.getStore()?.push(errMsg(error))
       }
       return false
     }

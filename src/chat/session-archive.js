@@ -3,34 +3,36 @@
 
 /**
  * 构建会话归档与重置工具。
+ * @typedef {{ sessionId?: string, sessions?: Record<string, string> }} ArchiveChatEntry
+ * @typedef {{ seq: number, type?: string, ignorable?: boolean }} ObservedEvent
  * @param {{
- *   optionalService: (name: string) => any,
- *   log: { info: (...a: any[]) => void, debug: (...a: any[]) => void },
- *   map: () => { chats: Record<string, any> },
- *   saveMap: (m: { chats: Record<string, any> }) => void,
+ *   optionalService: (name: string) => Record<string, unknown> | null | undefined,
+ *   log: { info: (...a: unknown[]) => void, debug: (...a: unknown[]) => void },
+ *   map: () => { chats: Record<string, ArchiveChatEntry> },
+ *   saveMap: (m: { chats: Record<string, ArchiveChatEntry> }) => void,
  *   encodeForHandoff: (chatId: string) => void,
  *   sessionKey: (id: string) => string,
  *   sessionToChat: Map<string, string>,
- *   turnState: Map<string, any>,
+ *   turnState: Map<string, unknown>,
  *   stopTyping: (key: string) => void,
  *   clearSlowNotices: (key?: string) => void,
- *   outputSources: Map<string, any>,
- *   release: (chatId: string, token?: any) => void,
+ *   outputSources: Map<string, unknown>,
+ *   release: (chatId: string, token?: number) => void,
  * }} deps
  */
 export function createSessionArchive({
   optionalService, log, map, saveMap, encodeForHandoff, sessionKey,
   sessionToChat, turnState, stopTyping, clearSlowNotices, outputSources, release,
 }) {
-  /** 一个聊天记着的所有会话（正式 + 调试，去重）。 @param {any} e */
-  const sessionsOf = (e) => [...new Set([e.sessionId, ...Object.values(e.sessions || {})].filter(Boolean))]
+  /** 一个聊天记着的所有会话（正式 + 调试，去重）。 @param {ArchiveChatEntry} e @returns {string[]} */
+  const sessionsOf = (e) => [...new Set([e.sessionId, ...Object.values(e.sessions || {})].filter(/** @return {x is string} */ (x) => typeof x === 'string' && x.length > 0))]
 
-  /** @param {string} sessionId */
+  /** @param {string} sessionId @returns {Promise<'archived' | 'retained'>} */
   async function archiveOwnedSession(sessionId) {
-    const reg = optionalService('workspaceRegistry')
+    const reg = /** @type {{ archiveSession?: (id: string) => Promise<{ ok?: boolean, message?: string } | boolean | null | undefined>, archivedSessionIds?: string[] } | null | undefined} */ (optionalService('workspaceRegistry'))
     if (typeof reg?.archiveSession !== 'function') throw new Error('宿主没有归档会话的能力')
     if ((reg.archivedSessionIds || []).includes(sessionId)) return 'archived'
-    const query = optionalService('sessionQuery')
+    const query = /** @type {{ observeSession?: (id: string, opts?: Record<string, unknown>) => Promise<{ inheritedEventCount?: number, events: ObservedEvent[], [Symbol.dispose]?: () => void }> } | null | undefined} */ (optionalService('sessionQuery'))
     // DSH 的归档可以触发工作树清理。读取公开的会话快照，保留有自行创建工作树记录的会话。
     if (typeof query?.observeSession === 'function') {
       let observation
@@ -47,7 +49,7 @@ export function createSessionArchive({
       return 'retained'
     }
     const result = await reg.archiveSession(sessionId)
-    if (result === false || result?.ok === false) throw new Error(result?.message || '归档会话失败')
+    if (result === false || (typeof result === 'object' && result?.ok === false)) throw new Error((typeof result === 'object' && result?.message) || '归档会话失败')
     return 'archived'
   }
 

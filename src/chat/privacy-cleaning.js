@@ -3,24 +3,29 @@
 
 /**
  * 构建隐私隔离与出站清洗辅助工具。
+ * @typedef {import('../security/leak-guard.js').PromptCaptureStore & { chatId?: string, publicOnly?: boolean }} PromptSources
+ * @typedef {{ chatId?: string, sources?: PromptSources, allowPromptEcho?: boolean, blocked?: boolean }} OutputScopeStore
+ * @typedef {{ sessionId?: string, mode?: string, lastInput?: number, lastAt?: number, privacyBlocked?: Record<string, unknown> }} PrivacyChatEntry
+ * @typedef {{ contextEntryId?: string, inputRejected?: boolean }} PrivacyGroupRow
+ * @typedef {{ lastInputMessageId?: string, prevInputMessageId?: string, lastText?: string, prevText?: string }} PrivacyTurnState
  * @param {{
- *   getConfig: () => any,
- *   getMind: () => any,
- *   parseChat: (chatId: string) => any,
- *   isOwner: (cfg: any, userId: string, chatId?: string) => boolean,
- *   currentPromptSources: () => any,
- *   outputScope: import('node:async_hooks').AsyncLocalStorage<any>,
- *   outputSources: Map<string, any>,
+ *   getConfig: () => Record<string, unknown>,
+ *   getMind: () => { audienceRevision?: () => string, protectedText?: (chatId: string) => Iterable<string>, sharedText?: (chatId: string) => string[], restrictedShareText?: (chatId: string) => string[] } | null | undefined,
+ *   parseChat: (chatId: string) => { kind?: string, id?: string } | null | undefined,
+ *   isOwner: (cfg: Record<string, unknown>, userId: string, chatId?: string) => boolean,
+ *   currentPromptSources: () => PromptSources | null | undefined,
+ *   outputScope: import('node:async_hooks').AsyncLocalStorage<OutputScopeStore>,
+ *   outputSources: Map<string, PromptSources>,
  *   normalizeForMatch: (text: string) => { chars: string[] },
- *   log: { warn: (...a: any[]) => void, debug: (...a: any[]) => void },
- *   hooks: any,
- *   map: () => { chats: Record<string, any> },
- *   saveMap: (m: { chats: Record<string, any> }) => void,
- *   sessionKey: (id: any) => string,
+ *   log: { warn: (...a: unknown[]) => void, debug: (...a: unknown[]) => void },
+ *   hooks?: { secrets?: (o: { chatId: string }) => string[] } | null,
+ *   map: () => { chats: Record<string, PrivacyChatEntry> },
+ *   saveMap: (m: { chats: Record<string, PrivacyChatEntry> }) => void,
+ *   sessionKey: (id: unknown) => string,
  *   chatOfSession: (sessionId: string) => string,
- *   groupBuf: Map<string, any[]>,
+ *   groupBuf: Map<string, PrivacyGroupRow[]>,
  *   groupKey: (chatId: string) => string,
- *   turnState: Map<string, any>,
+ *   turnState: Map<string, PrivacyTurnState>,
  * }} deps
  */
 export function createPrivacyCleaning({
@@ -31,23 +36,28 @@ export function createPrivacyCleaning({
   /** @param {string} chatId */
   function audienceRevision(chatId) {
     const target = parseChat(chatId)
-    if (!target || (target.kind === 'private' && isOwner(getConfig(), target.id, chatId))) return ''
+    if (!target || (target.kind === 'private' && isOwner(getConfig(), String(target.id || ''), chatId))) return ''
     return getMind()?.audienceRevision?.() || ''
   }
 
-  /** @param {string} chatId */
+  /** @param {string} chatId @returns {{ chatId: string, system: Map<string, string>, context: string, memory: string[], userText: string, publicOnly?: boolean }} */
   function sourcesFor(chatId) {
-    if (!outputSources.has(chatId)) outputSources.set(chatId, { chatId, system: new Map(), context: '', memory: [], userText: '' })
-    return outputSources.get(chatId)
+    let entry = outputSources.get(chatId)
+    if (!entry) {
+      entry = { chatId, system: new Map(), context: '', memory: [], userText: '' }
+      outputSources.set(chatId, entry)
+    }
+    return { chatId: entry.chatId || chatId, system: entry.system, context: entry.context || '', memory: entry.memory || [], userText: entry.userText || '', ...(entry.publicOnly !== undefined ? { publicOnly: entry.publicOnly } : {}) }
   }
 
   /** @param {string} chatId */
   function cleaningFor(chatId) {
     const mind = getMind()
     const active = currentPromptSources()
-    const sources = outputScope.getStore()?.chatId === chatId ? outputScope.getStore().sources : active || outputSources.get(chatId)
+    const store = outputScope.getStore()
+    const sources = store?.chatId === chatId ? store.sources : active || outputSources.get(chatId)
     const target = parseChat(chatId)
-    const ownerPrivate = target?.kind === 'private' && isOwner(getConfig(), target.id, chatId)
+    const ownerPrivate = Boolean(target?.kind === 'private' && isOwner(getConfig(), String(target.id || ''), chatId))
     /** @type {Set<string> | undefined} */
     let protectedGrams
     /** @type {Set<string> | undefined} */
@@ -86,7 +96,7 @@ export function createPrivacyCleaning({
         const scope = outputScope.getStore()
         if (scope?.chatId === chatId) scope.blocked = true
       },
-      allowPromptEcho: outputScope.getStore()?.chatId === chatId && outputScope.getStore().allowPromptEcho,
+      allowPromptEcho: store?.chatId === chatId && Boolean(store.allowPromptEcho),
       promptSources: [...(sources?.system.size ? sources.system.values() : hooks?.secrets?.({ chatId }) || []), sources?.context || '', ...(sources?.memory || [])],
       userText: sources?.userText || '',
       ownerPrivate,
@@ -94,7 +104,7 @@ export function createPrivacyCleaning({
     }
   }
 
-  /** 记下这个会话最近一次请求的输入量和时间（换新会话用）。 @param {string} chatId @param {string} key @param {any} usage */
+  /** 记下这个会话最近一次请求的输入量和时间（换新会话用）。 @param {string} chatId @param {string} key @param {{ inputTokens?: number, cacheReadTokens?: number, cacheWriteTokens?: number } | null | undefined} usage */
   function noteUsage(chatId, key, usage) {
     try {
       const u = usage || {}
@@ -111,8 +121,8 @@ export function createPrivacyCleaning({
     }
   }
 
-  /** @param {string} chatId @param {string} key */
-  function blockSessionPrivacy(chatId, key) {
+  /** @param {string} chatId @param {string} [key] */
+  function blockSessionPrivacy(chatId, key = '') {
     const sessions = map()
     const entry = sessions.chats[chatId]
     if (!entry || (key && sessionKey(entry.sessionId) !== key)) return
@@ -121,20 +131,20 @@ export function createPrivacyCleaning({
     saveMap(sessions)
   }
 
-  /** 停止把整轮被网关拒收的群消息重新带入后续上下文；后面新来的消息正常保留。 @param {string} sessionId @param {any[]} events */
+  /** 停止把整轮被网关拒收的群消息重新带入后续上下文；后面新来的消息正常保留。 @param {string} sessionId @param {Array<{ data?: { id?: unknown, source?: { contextEntryIds?: unknown[] } } }>} events */
   function discardRejectedInputs(sessionId, events) {
     const chatId = chatOfSession(sessionId)
     if (!chatId) return
     const ids = new Set(events.flatMap((e) => e.data?.source?.contextEntryIds || []).map(String))
     if (parseChat(chatId)?.kind === 'group') {
       for (const row of groupBuf.get(groupKey(chatId)) || []) {
-        if (ids.has(row.contextEntryId)) row.inputRejected = true
+        if (row.contextEntryId && ids.has(row.contextEntryId)) row.inputRejected = true
       }
     }
     const st = turnState.get(sessionKey(sessionId))
     const messageIds = new Set(events.map((e) => e.data?.id).filter(Boolean))
-    if (st && messageIds.has(st.lastInputMessageId)) st.lastText = ''
-    if (st && messageIds.has(st.prevInputMessageId)) st.prevText = ''
+    if (st && st.lastInputMessageId && messageIds.has(st.lastInputMessageId)) st.lastText = ''
+    if (st && st.prevInputMessageId && messageIds.has(st.prevInputMessageId)) st.prevText = ''
   }
 
   return {
