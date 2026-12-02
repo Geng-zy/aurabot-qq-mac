@@ -18,3 +18,18 @@ export function ok(extra = {}) {
 export function fail(message, extra = {}) {
   return { ok: false, message: String(message ?? ''), ...extra }
 }
+
+/**
+ * 为必须启用心智核心的面板接口统一注入已就绪的 `mind` 实例；未启用时返回 `MIND_OFF`。
+ * @template {{}} TMind
+ * @template TReq
+ * @param {(path: string, handler: (req?: TReq) => Promise<unknown> | unknown) => void} route
+ * @param {() => TMind | null | undefined} getMind
+ * @returns {(path: string, handler: (mind: TMind, req: TReq) => Promise<unknown> | unknown) => void}
+ */
+export function createMindRoute(route, getMind) {
+  return (path, handler) => route(path, (req) => {
+    const mind = getMind()
+    return mind ? handler(mind, /** @type {TReq} */ (req)) : MIND_OFF
+  })
+}
