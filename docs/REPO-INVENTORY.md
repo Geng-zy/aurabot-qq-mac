@@ -4,11 +4,11 @@
 事实（行数、依赖、被依赖、测试引用）来自 `git ls-files` + 源码解析；结论来自 `docs/repo-audit/*.json`。
 口径见 [REFACTOR-PLAN.md](REFACTOR-PLAN.md)；宿主兼容判定见 [HOST-COMPAT.md](HOST-COMPAT.md)。
 
-纳入清单的文件：**1012**（受版本控制 + 未提交的新文件）；其中自有代码（src / client/src / 脚本）**467**。
+纳入清单的文件：**1014**（受版本控制 + 未提交的新文件）；其中自有代码（src / client/src / 脚本）**469**。
 
 | 结论 | 文件数 |
 |---|---|
-| 保留 | 714 |
+| 保留 | 716 |
 | 待审 | 214 |
 | 保留·生成物 | 40 |
 | 保留·补文档 | 37 |
@@ -555,7 +555,9 @@
 | `src/core/clock.js` | source | core | 246 | 5 | 0 | 保留 | core-time | 246 行；时区/作息区间/日期键/年龄等纯时间函数，0 内部依赖；被 mind（作息、生日、睡觉）、mind-adapter（场景时段）与配置归一化（hhmm）使用；原路径 src/mind/clock.js 保留一行兼容出口；test/offpeak.test.js、mind 系用例覆盖。 |
 | `src/core/community.js` | source | core | 296 | 2 | 1 | 保留 | core-modules | 296 行（1.6.37 已执行：内联 ZIP 解析搬进 core/zip.js 的 readZipStrict，328 → 296）；严格校验与报错文案保留，test/community.test.js 16/16。 |
 | `src/core/config-defaults.js` | source | core | 262 | 2 | 3 | 保留 | core-config | 261 行；纯数据（DEFAULTS 表），被 src/core/config-normalize.js 与 config.js re-export；`test/macos.test.js:161/176`、`test/browser-panel.test.js:18`、`test/security-panel.test.js` 直接断言表里的默认值。 |
-| `src/core/config-normalize.js` | source | core | 438 | 1 | 3 | 保留 | core-config | 430 行；normalize + deepMerge + 小工具（isObj/bool/num/qq/list/hhmm/dateKey/headerLines/bodyText/normalizeNotice）；被 src/core/config.js 调用（loadConfig/saveConfig 各 1 处），另有 12 个测试文件直接 import normalize；与 1.6.38 的实现逐输入比对：10 组样例输出完全一致。 |
+| `src/core/config-normalize-chat.js` | source | core | 153 | 1 | 0 | 保留 | core-config | 134 行（Phase 1-C2 从 config-normalize.js 拆出，// @ts-check 零 any）；归一化群聊策略、过滤/合并、chat、心智与旧记忆迁移、云备份、内置模块、扩展与桥接设置；内部依赖 2 个（group-policy.js、member-filter.js）。 |
+| `src/core/config-normalize-media.js` | source | core | 256 | 1 | 0 | 保留 | core-config | 191 行（Phase 1-C2 从 config-normalize.js 拆出，// @ts-check 零 any）；归一化语音/TTS/ASR、表情、日记、空间互动、本地模型/ffmpeg、生图与翻唱设置；内部依赖 1 个（qzone-audience.js）。 |
+| `src/core/config-normalize.js` | source | core | 212 | 1 | 3 | 保留 | core-config | 195 行（Phase 1-C2 拆出 chat/media 子模块并启用 // @ts-check）；保留 isObj、deepMerge、normalizePlatformsAndAllow 与核心/安全/浏览器/文件归一化编排，委托 config-normalize-chat.js 与 config-normalize-media.js；由 config.js、test/wording.test.js、test/browser-panel.test.js、test/security-panel.test.js、test/platform-config.test.js 覆盖。 |
 | `src/core/config.js` | source | core | 178 | 66 | 62 | 保留 | core-base | 177 行（1.6.39 已执行：DEFAULTS → config-defaults.js 261 行、normalize/deepMerge → config-normalize.js 430 行，本文件只留读写门面并 re-export）；被 60 个文件引用，接口 DEFAULTS/normalize 保持不变。 |
 | `src/core/delivery-text.js` | source | core | 20 | 3 | 0 | 保留 | core-bridge | 20 行；投递结果 → 给管理员的一句话（describeDelivery），纯函数；被 core/bridge 与 chat/reply（re-export）使用，替掉 core→chat/reply 的反向依赖；test/e2e.test.js 的回执断言覆盖文案。 |
 | `src/core/group-policy.js` | source | core | 145 | 3 | 0 | 保留 | core-policy | 145 行；群聊插话/冷却/白名单判定与 DEFAULT_GROUP_POLICY，0 内部依赖；被 config-defaults（默认值）与 config-normalize（归一化）直接引用，chat 侧经兼容出口使用；test/features.test.js、test/e2e.test.js 覆盖群聊策略。 |

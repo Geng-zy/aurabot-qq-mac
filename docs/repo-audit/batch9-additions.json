@@ -11,6 +11,20 @@
     "area": "core",
     "owner": "core-config",
     "verdict": "keep",
-    "evidence": "430 行；normalize + deepMerge + 小工具（isObj/bool/num/qq/list/hhmm/dateKey/headerLines/bodyText/normalizeNotice）；被 src/core/config.js 调用（loadConfig/saveConfig 各 1 处），另有 12 个测试文件直接 import normalize；与 1.6.38 的实现逐输入比对：10 组样例输出完全一致。"
+    "evidence": "195 行（Phase 1-C2 拆出 chat/media 子模块并启用 // @ts-check）；保留 isObj、deepMerge、normalizePlatformsAndAllow 与核心/安全/浏览器/文件归一化编排，委托 config-normalize-chat.js 与 config-normalize-media.js；由 config.js、test/wording.test.js、test/browser-panel.test.js、test/security-panel.test.js、test/platform-config.test.js 覆盖。"
+  },
+  {
+    "path": "src/core/config-normalize-chat.js",
+    "area": "core",
+    "owner": "core-config",
+    "verdict": "keep",
+    "evidence": "134 行（Phase 1-C2 从 config-normalize.js 拆出，// @ts-check 零 any）；归一化群聊策略、过滤/合并、chat、心智与旧记忆迁移、云备份、内置模块、扩展与桥接设置；内部依赖 2 个（group-policy.js、member-filter.js）。"
+  },
+  {
+    "path": "src/core/config-normalize-media.js",
+    "area": "core",
+    "owner": "core-config",
+    "verdict": "keep",
+    "evidence": "191 行（Phase 1-C2 从 config-normalize.js 拆出，// @ts-check 零 any）；归一化语音/TTS/ASR、表情、日记、空间互动、本地模型/ffmpeg、生图与翻唱设置；内部依赖 1 个（qzone-audience.js）。"
   }
 ]
