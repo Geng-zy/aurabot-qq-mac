@@ -4,11 +4,11 @@
 事实（行数、依赖、被依赖、测试引用）来自 `git ls-files` + 源码解析；结论来自 `docs/repo-audit/*.json`。
 口径见 [REFACTOR-PLAN.md](REFACTOR-PLAN.md)；宿主兼容判定见 [HOST-COMPAT.md](HOST-COMPAT.md)。
 
-纳入清单的文件：**1016**（受版本控制 + 未提交的新文件）；其中自有代码（src / client/src / 脚本）**471**。
+纳入清单的文件：**1021**（受版本控制 + 未提交的新文件）；其中自有代码（src / client/src / 脚本）**472**。
 
 | 结论 | 文件数 |
 |---|---|
-| 保留 | 718 |
+| 保留 | 723 |
 | 待审 | 214 |
 | 保留·生成物 | 40 |
 | 保留·补文档 | 37 |
@@ -495,7 +495,8 @@
 | `src/chat/mount.js` | source | chat | 153 | 1 | 2 | 保留 | chat-session | 167 行：会话挂载与卸载（mount/unmount）—— 建工具作用域、权限门、慢工具提示、注销 disposer、忘掉预设。2026-11-30 R3 第四刀：调试会话的创建与开场白搬到 chat/mount-debug.js（45 行）。 |
 | `src/chat/notify-events.js` | source | chat | 64 | 1 | 0 | 保留 | chat-ingest | 62 行；唯一 importer src/chat/hub.js（L1290）；内部依赖 0、注入依赖 13 个；0 个直接测试，经 test/e2e.test.js 的戳一戳/通知路径间接覆盖；docs/SESSION-HANDOFF.md:421 记『通知/戳一戳』。L14-16 重写了 src/chat/access.js:7-19 的 owner 与白名单解析（重复实现之一）。 |
 | `src/chat/on-delivered.js` | source | chat | 23 | 1 | 0 | 保留 | chat-output | 23 行；唯一 importer src/chat/hub.js（L387）；内部依赖 0、注入依赖 8 个；0 个直接测试；test/hub-lifecycle.test.js:115 的假网关返回 message_id，回执路径经 sendSegments→onDelivered 执行，未单独断言；docs/SESSION-HANDOFF.md:429 记『回执记账』。 |
-| `src/chat/on-message.js` | source | chat | 356 | 2 | 1 | 保留 | chat-ingest | 307 行：一条入站消息的主流程（self/dispose 守卫、头衔过滤、白名单、私聊来源记录、群缓冲、语音转写、管理员命令、开关/静音/厌恶、挂载钩子、群聊接话决策、文本归一）。2026-11-30 R3 第五刀：「偷表情」整块搬到 chat/sticker-collect.js。剩余可拆点是群聊接话决策（约 100 行，与 26 个局部量耦合），留待后续。 |
+| `src/chat/on-message-gate.js` | source | chat | 225 | 1 | 0 | 保留 | chat-ingest | 225 行（Phase 1-C2 从 on-message.js 拆出，// @ts-check 零 any）；负责管理员斜杠命令执行、开关/静音/厌恶/扩展预门禁、群聊插话/必回决策（含语音等待与钩子覆盖）及心智休眠门禁，仅被 src/chat/on-message.js 引入。 |
+| `src/chat/on-message.js` | source | chat | 218 | 2 | 1 | 保留 | chat-ingest | 218 行（Phase 1-C2 拆出 on-message-gate.js 并启用 // @ts-check）；保留 selfEchoEntry、looksLikeSystemCard 与 createOnMessageHandler 入站缓冲/媒体与语音感知/消息拼装入队，受 test/group-context-safety.test.js、test/hub-lifecycle.test.js、test/e2e.test.js 覆盖。 |
 | `src/chat/outbound-clean.js` | source | chat | 2 | 1 | 0 | 保留 | chat-output | 390 行：出站文本清洗 —— stripMarkdown / stripModelArtifacts / stripToolText / cleanOutboundText / cleanOutboundSegments / capOutboundText（1500 字上限），以及工具调用范围识别（codeRanges、balancedSpans、parseJsonLoose、rangeExempt）与提示词泄漏判定（leak-guard 的四个入口）。从 chat/reply.js 拆出。 |
 | `src/chat/output-guard.js` | source | chat | 90 | 4 | 1 | 保留 | chat-output | 90 行；importer 3（src/chat/hub.js L16、src/chat/reply.js:14、test/chat-final-reply.test.js）；内部依赖 0；test/chat-final-reply.test.js 与 test/output-guard.test.js 直接覆盖 guardReply/extractReply/codeFences；docs/SESSION-HANDOFF.md 记录提示词标记约定。 |
 | `src/chat/owner-intake.js` | source | chat | 100 | 1 | 0 | 保留 | chat-hub | 100 行、1 个内部依赖（// @ts-check）；从 src/chat/hub.js 拆出的外部已鉴权管理员消息摄入模块（receiveOwnerMessage），由 test/module-chat-api.test.js 覆盖。 |
@@ -1041,4 +1042,8 @@
 | `THIRD-PARTY-NOTICES.md` | config | root | 64 | 0 | 0 | 保留 | repo | 64 行；覆盖 assets/dafeiyu.jpg（上游 CC BY-NC-SA 4.0，L7）、外置桌宠、Mieksido/surfcore MIT（注明移植代码已删除）、BAAI bge-small-zh-v1.5（L49）、onnxruntime-web 1.31.1（L56）；与 models/ 随包的 LICENSE / ThirdPartyNotices.txt 对应 |
 | `tsconfig.client.json` | config | root | — | 0 | 0 | 保留 | tooling-typecheck | Phase 1-C1 前端严格 TS 配置（strict/noImplicitAny/noUncheckedIndexedAccess）；被 package.json 的 typecheck 脚本（tsc -p tsconfig.client.json --noEmit）执行，不进发布 files[] |
 | `tsconfig.json` | config | root | — | 0 | 0 | 保留 | tooling | 仓库 TypeScript 静态类型检查配置（strict + @ts-check 渐进覆盖后端及全部前端 TSX），由 npm run typecheck 使用，不进入 npm 发布包。 |
+| `types/aurabot-channels.d.ts` | type-def | types | — | 0 | 0 | 保留 | tooling | 63 行；Phase 1-C2 channels 领域共享 TypeScript 契约声明（Channel、ChannelEvent、ChannelCaps），与 src/channels/index.js 契约对齐，供通道模块引用。 |
+| `types/aurabot-chat.d.ts` | type-def | types | — | 2 | 0 | 保留 | tooling | 109 行；Phase 1-C2 chat 领域共享 TypeScript 契约声明（InboundMessage、GroupContextEntry、OnMessageDeps），被 src/chat/on-message.js 与 src/chat/on-message-gate.js 引用，仅作编译期检查不进发布包。 |
+| `types/aurabot-core.d.ts` | type-def | types | — | 0 | 0 | 保留 | tooling | 108 行；Phase 1-C2 core/security/persona/integration 领域共享 TypeScript 契约声明（ConfigObject、Logger、AccessLevel），供 src/core/*.js 与 src/security/*.js 类型检查引用。 |
+| `types/aurabot-mind.d.ts` | type-def | types | — | 0 | 0 | 保留 | tooling | 41 行；Phase 1-C2 mind/mind-adapter 领域共享 TypeScript 契约声明（MindCreateOptions、MindStoreHandle），供 src/mind/*.js 与 src/mind-adapter/*.js 引用。 |
 | `types/dsh-host.d.ts` | type-def | types | — | 0 | 0 | 保留 | tooling | DSH 宿主运行期注入模块（react、@deepseek-ai/dsh-client-ui-primitives）与 Cordis 上下文契约的类型声明，仅作编译期检查，不进发布包。 |
