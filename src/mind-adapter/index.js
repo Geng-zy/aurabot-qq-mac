@@ -40,6 +40,7 @@ import { createInner } from './inner.js'
 import { createEncoding } from './encoding.js'
 import { createReminders } from './reminders.js'
 import { createReminderTools } from './reminder-tools.js'
+import { createCrossIdentity } from './cross-identity.js'
 import { createBody } from './body.js'
 import { createLifecycle } from './lifecycle.js'
 import { createFeel } from './feel.js'
@@ -231,7 +232,12 @@ export function createMindAdapter(opts) {
   })
   const { noteChatActivity, canThink, innerTick, runAction, reserveActionModel, actionBudget } = inner
 
-  turnContext = createTurnContext({ mind, windowOf, parseChat, personIn, noteChatActivity, syncOwner, speakersOf, debug, isClosed: () => closed, isOwnerChat, chatEffort })
+  const crossIdentity = createCrossIdentity({ mind, mem, now, parsePerson, privateChatOf })
+
+  turnContext = createTurnContext({
+    mind, windowOf, parseChat, personIn, noteChatActivity, syncOwner, speakersOf, debug, isClosed: () => closed,
+    isOwnerChat, chatEffort, takeHandoverContext: (a) => crossIdentity.takeHandoverContext(a),
+  })
 
 
   // ---------- 忘掉一个人（面板「关系」页） ----------
@@ -344,5 +350,5 @@ export function createMindAdapter(opts) {
     /** @param {string} chatId */
     restrictedShareText: (chatId) => mem.restrictedShareText(windowOf(chatId)),
     /** 她现在怎么叫管理员（她自己改过就用她的，没改过用管理员设定的）。 */
-    ownerCall: () => mind.self.ownerCall(), ownerChat, checkPromises, reminderTools, changeSelf, inferTraits, dislikes, ignoreChance, groupInterest, reactWish, forgetPerson, restorePerson, interjectCap, wakeWords, missOwner, importLegacySocial }
+    ownerCall: () => mind.self.ownerCall(), ownerChat, checkPromises, reminderTools, crossIdentity, changeSelf, inferTraits, dislikes, ignoreChance, groupInterest, reactWish, forgetPerson, restorePerson, interjectCap, wakeWords, missOwner, importLegacySocial }
 }

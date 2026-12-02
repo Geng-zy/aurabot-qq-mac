@@ -91,6 +91,42 @@ export function createPeople({ store, canon, sameMap, isOwner, setOwnerId, memor
     log.info(`${other} 和 ${main} 连成了同一个人`)
     return { ok: true, main }
   }
+  /**
+   * 解除非主 ID 的跨平台关联（不拆离核心主 ID，且在单一事务内更新 person.same 与 people 行）。
+   * @param {string} otherId
+   */
+  function unlinkPerson(otherId) {
+    const other = String(otherId || '').trim()
+    if (!other) return { ok: false, message: 'id 是空的' }
+    let main = ''
+    /** @type {string | null} */
+    let rejectMsg = null
+    store.tx(() => {
+      const map = sameMap()
+      if (!(other in map)) {
+        rejectMsg = isOwner(other) ? '核心管理员主账号不能直接解绑' : '这个账号目前没有关联到其他身份上'
+        return
+      }
+      main = map[other]
+      delete map[other]
+      store.set('person.same', map)
+      const b = store.prep('SELECT json FROM people WHERE id = ?').get(main)
+      if (b) {
+        const pb = /** @type {MindPerson} */ (JSON.parse(String(b.json || '{}')))
+        pb.ids = (pb.ids || []).filter((x) => x !== other)
+        store.prep('INSERT INTO people (id, json) VALUES (?, ?) ON CONFLICT(id) DO UPDATE SET json = excluded.json').run(main, JSON.stringify({ ...pb, id: main }))
+      }
+      if (!store.prep('SELECT id FROM people WHERE id = ?').get(other)) {
+        const standalone = /** @type {MindPerson} */ ({ id: other, name: '', aliases: [], firstSeen: now(), lastSeen: 0 })
+        store.prep('INSERT INTO people (id, json) VALUES (?, ?)').run(other, JSON.stringify(standalone))
+      }
+    })
+    if (rejectMsg) return { ok: false, message: rejectMsg }
+    memory.touchAudience()
+    log.info(`已解绑 ${other}（原属 ${main}）`)
+    return { ok: true, other, main }
+  }
+
   /** 这个人连着哪些 id（含主 id）。 @param {unknown} id */
   function idsOf(id) {
     const main = canon(id)
@@ -98,5 +134,5 @@ export function createPeople({ store, canon, sameMap, isOwner, setOwnerId, memor
   }
 
 
-  return { person, notePerson, listPeople, savePerson, linkPerson, idsOf }
+  return { person, notePerson, listPeople, savePerson, linkPerson, unlinkPerson, idsOf }
 }

@@ -13,10 +13,13 @@ import { MIND_OFF, createMindRoute } from '../panel/route-kit.js'
  *     identity: () => { exclusive?: unknown, sexualDesire?: unknown, name?: string, timezone?: string },
  *     motivation: { closeWant: (id: string, reason: string) => boolean },
  *     relations: {
- *       list: () => unknown[],
+ *       list: () => Array<{ id: string } & Record<string, unknown>>,
  *       groups: () => Array<{ id: unknown } & Record<string, unknown>>,
  *       edit: (id: string, patch?: Record<string, unknown>) => unknown,
  *     },
+ *     linkPerson: (otherId: string, mainId: string) => { ok: boolean, main?: string, message?: string },
+ *     unlinkPerson: (otherId: string) => { ok: boolean, other?: string, main?: string, message?: string },
+ *     idsOf: (id: unknown) => string[],
  *     memory: {
  *       followups: () => unknown[],
  *       closeFollowup: (id: string, by: string) => boolean,
@@ -35,6 +38,11 @@ import { MIND_OFF, createMindRoute } from '../panel/route-kit.js'
  *   runAction: (id: string) => Promise<{ ok?: boolean, summary?: string } | null | undefined>,
  *   forgetPerson: (id: string, mode: string, opts: { clear: boolean }) => { ok?: boolean } & Record<string, unknown>,
  *   restorePerson: (id: unknown) => Promise<unknown> | unknown,
+ *   crossIdentity?: {
+ *     issueBindCode: (o: { personId: string, ownerApproved?: boolean, ttlMs?: number }) => { ok: boolean, code?: string, expiresAt?: number, message?: string },
+ *     redeemBindCode: (o: { code: string, redeemerPersonId: string }) => { ok: boolean, main?: string, message?: string },
+ *     memoryInherit: (id: string) => Record<string, unknown>,
+ *   },
  * }} MindPeopleAdapter
  */
 
@@ -122,7 +130,7 @@ export function registerMindPeopleRoutes({
     const { exclusive, sexualDesire } = mind.mind.identity()
     return {
       ok: true,
-      list: mind.mind.relations.list(),
+      list: mind.mind.relations.list().map((p) => ({ ...p, ids: mind.mind.idsOf(p.id) })),
       groups: mind.mind.relations.groups().map((g) => ({ ...g, name: hub?.groupNames?.get?.(String(g.id)) || '' })),
       exclusive,
       passionEnabled: sexualDesire,
@@ -163,5 +171,34 @@ export function registerMindPeopleRoutes({
     const patch = b.patch && typeof b.patch === 'object' ? /** @type {Record<string, unknown>} */ (b.patch) : {}
     const g = mind.mind.relations.edit(String(b.id), patch)
     return { ok: true, person: g, message: '改好了' }
+  })
+
+  mroute('/mind/people/link', async (mind, req) => {
+    const b = await readBody(req)
+    const other = parsePerson(b.otherId)
+    const main = parsePerson(b.mainId)
+    if (!other || !main) return { ok: false, message: '请提供有效的双方身份（如 telegram:123 与 qq:456）' }
+    const res = mind.mind.linkPerson(`${other.platform}:${other.id}`, `${main.platform}:${main.id}`)
+    return res.ok ? { ...res, message: `已将 ${other.platform}:${other.id} 关联到 ${res.main}` } : res
+  })
+
+  mroute('/mind/people/unlink', async (mind, req) => {
+    const b = await readBody(req)
+    const p = parsePerson(b.id)
+    if (!p) return { ok: false, message: '请提供要解绑的身份 id' }
+    const res = mind.mind.unlinkPerson(`${p.platform}:${p.id}`)
+    return res.ok ? { ...res, message: `已解除 ${p.platform}:${p.id} 的跨平台关联` } : res
+  })
+
+  mroute('/mind/people/bind-code', async (mind, req) => {
+    const b = await readBody(req)
+    if (!mind.crossIdentity) return { ok: false, message: '跨平台绑定服务未就绪' }
+    return mind.crossIdentity.issueBindCode({ personId: String(b.personId || ''), ownerApproved: true })
+  })
+
+  mroute('/mind/people/bind-redeem', async (mind, req) => {
+    const b = await readBody(req)
+    if (!mind.crossIdentity) return { ok: false, message: '跨平台绑定服务未就绪' }
+    return mind.crossIdentity.redeemBindCode({ code: String(b.code || ''), redeemerPersonId: String(b.otherId || '') })
   })
 }

@@ -29,6 +29,10 @@ export const POST_ONLY = new Set([
   '/local/test',
   // 心智
   '/mind/permission/decide',
+  '/mind/people/link',
+  '/mind/people/unlink',
+  '/mind/people/bind-code',
+  '/mind/people/bind-redeem',
   // 模型（拿草稿配置试连通性）
   '/model/ping',
   '/provider-models',

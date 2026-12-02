@@ -1,10 +1,70 @@
 import React, { useEffect, useState } from 'react'
-import { errMsg, type ApiResponse, type AurabotConfig, type DraftSetter, type LocalScriptItem, type LocalStatusResponse } from '../types'
+import { errMsg } from '../types'
+import type {
+  ApiResponse, AurabotConfig, DraftSetter, FfmpegStatusResponse, LocalScriptItem, LocalStatusResponse,
+} from '../types'
 import { clipboard, get, post } from '../lib/api'
 import { cx, type ToastFn } from '../lib/format'
 import { Btn, Card, Row } from '../components/Primitives'
 import { Empty, ErrorBlock, Skeleton } from '../components/StateViews'
 import { notify, useField } from '../components/FormKit'
+
+const SOURCE_LABELS: Record<string, string> = {
+  config: '配置路径',
+  managed: '托管目录（~/Aurabot/bin）',
+  path: '系统 PATH',
+  homebrew: 'Homebrew',
+  'usr-local': '/usr/local',
+  missing: '未找到',
+}
+
+function ManagedFfmpegCard({ draft, setDraft, toast }: { draft: AurabotConfig; setDraft: DraftSetter; toast: ToastFn }) {
+  const f = useField(draft, setDraft)
+  const [ff, setFf] = useState<FfmpegStatusResponse | null>(null)
+  const [installing, setInstalling] = useState(false)
+  const load = () => get<FfmpegStatusResponse>('/local/ffmpeg/status').then((r) => {
+    if (r && r.ok !== false) setFf(r)
+  }).catch(() => {})
+  useEffect(() => { void load() }, [draft.local?.ffmpegPath])
+  const install = async () => {
+    setInstalling(true)
+    try {
+      const r = await post<{ status?: FfmpegStatusResponse }>('/local/ffmpeg/install', {})
+      notify(toast, r)
+      if (r.status) setFf(r.status)
+      else await load()
+    } catch (e: unknown) {
+      toast(errMsg(e), 'err')
+    } finally {
+      setInstalling(false)
+    }
+  }
+  return (
+    <Card
+      id="local-ffmpeg"
+      title="FFmpeg 工具管理（Apple Silicon macOS）"
+      desc="视频抽帧理解、音轨转码、表情包缩放与翻唱混音共用，按「配置 → ~/Aurabot/bin/ffmpeg → PATH → Homebrew」顺序自动探测。"
+      right={<span className={cx('ab-badge', ff?.found ? 'on' : '')}>{ff?.found ? '已就绪' : '缺失'}</span>}
+    >
+      <Row label="探测状态">
+        <div className="ab-flex">
+          <span className={cx('ab-small', ff?.found ? 'ab-ok-text' : 'ab-muted')}>
+            {ff ? `${SOURCE_LABELS[ff.source || 'missing'] || ff.source}${ff.path ? ` · ${ff.path}` : ''}` : '正在探测…'}
+          </span>
+          <Btn
+            small={true}
+            kind={ff?.found ? undefined : 'primary'}
+            disabled={installing || ff?.supported === false}
+            onClick={install}
+          >
+            {installing ? '校验安装中…' : ff?.source === 'managed' ? '检查与修复' : '一键安装（SHA256 校验）'}
+          </Btn>
+        </div>
+      </Row>
+      <Row label="ffmpeg 路径" hint="留空时优先使用托管目录 ~/Aurabot/bin/ffmpeg 与系统探测">{f.text('local.ffmpegPath', { placeholder: '/opt/homebrew/bin/ffmpeg' })}</Row>
+    </Card>
+  )
+}
 
 export function LocalApi({ draft, setDraft, toast, slot }: { draft: AurabotConfig; setDraft: DraftSetter; toast: ToastFn; slot?: string }) {
   const f = useField(draft, setDraft)
@@ -30,13 +90,15 @@ export function LocalApi({ draft, setDraft, toast, slot }: { draft: AurabotConfi
   return (
     <div className="ab-grid">
       {slot === 'video' ? <Card title="本地视频脚本" desc="生成视频需要可用的本机服务和接入脚本。" /> : slot ? null : (
-        <Card title="本地接口" desc="想用自己电脑上的模型或服务（GPT-SoVITS 语音、SD WebUI / ComfyUI 画图、自己训练的 so-vits-svc 音色、本地语音识别……）？在这里生成一个脚本模板，照注释改，或者点「复制给 DSH」粘给 DSH，让它帮你改。脚本放在插件数据目录的 local 文件夹里，插件升级不会覆盖；改完保存就生效，不用重启。每一项要打开开关才会用，出错时语音和识别会自动退回内置方式。">
-          <div className="ab-flex">
-            <code className="ab-small ab-code-path">{st ? st.dir : '…'}</code>
-            <Btn small={true} onClick={() => post('/local/open').then((r) => toast(r.message))}>打开文件夹</Btn>
-          </div>
-          <Row label="ffmpeg 路径" hint="语音转换与图片处理共用，留空时自动查找">{f.text('local.ffmpegPath', { placeholder: '/opt/homebrew/bin/ffmpeg' })}</Row>
-        </Card>
+        <>
+          <ManagedFfmpegCard draft={draft} setDraft={setDraft} toast={toast} />
+          <Card title="本地接口" desc="想用自己电脑上的模型或服务（GPT-SoVITS 语音、SD WebUI / ComfyUI 画图、自己训练的 so-vits-svc 音色、本地语音识别……）？在这里生成一个脚本模板，照注释改，或者点「复制给 DSH」粘给 DSH，让它帮你改。脚本放在插件数据目录的 local 文件夹里，插件升级不会覆盖；改完保存就生效，不用重启。每一项要打开开关才会用，出错时语音和识别会自动退回内置方式。">
+            <div className="ab-flex">
+              <code className="ab-small ab-code-path">{st ? st.dir : '…'}</code>
+              <Btn small={true} onClick={() => post('/local/open').then((r) => toast(r.message))}>打开文件夹</Btn>
+            </div>
+          </Card>
+        </>
       )}
       {!st ? <Skeleton kind="row" rows={3} label="正在读本地接口" />
         : items.length === 0 ? <Empty icon="🧰" title="还没有本地脚本" text="语音、生图、翻唱换声、语音识别都能换成自己电脑上的模型：在这一页生成带示例的脚本，放进数据目录 local/ 后立刻生效。" />

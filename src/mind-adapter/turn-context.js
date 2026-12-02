@@ -12,10 +12,11 @@
  *   isClosed: () => boolean,
  *   isOwnerChat: (chatId: string) => boolean,
  *   chatEffort: (text: string, appraisal: import('../mind/conversation.js').AppraisalResult | null, owner?: boolean) => string,
+ *   takeHandoverContext?: (args: { chatId: string, personId: string }) => string,
  * }} deps
  */
-export function createTurnContext({ mind, windowOf, parseChat, personIn, noteChatActivity, syncOwner, speakersOf, debug, isClosed, isOwnerChat, chatEffort }) {
-  /** @type {Map<string, { text: string, recalled: string[], plan: import('../mind/conversation.js').SpeechPlan }>} */
+export function createTurnContext({ mind, windowOf, parseChat, personIn, noteChatActivity, syncOwner, speakersOf, debug, isClosed, isOwnerChat, chatEffort, takeHandoverContext }) {
+  /** @type {Map<string, { text: string, recalled: string[], plan: import('../mind/conversation.js').SpeechPlan, handover?: string }>} */
   const working = new Map() // chatId → { text, at }
   /** @type {Map<string, object>} */
   const preparing = new Map()
@@ -44,7 +45,11 @@ export function createTurnContext({ mind, windowOf, parseChat, personIn, noteCha
         observations: observations?.map(({ speaker, text: lineText }) => ({ speaker: personIn(chatId, speaker), text: lineText })),
       })
       if (!turn || !isCurrent()) return null
-      working.set(chatId, { text: turn.memory.text, recalled: turn.memory.recalled, plan: turn.plan })
+      const parsed = /** @type {{ kind?: string } | null} */ (parseChat(chatId))
+      const handover = parsed?.kind === 'private' && senders[0] && !wasDebug && takeHandoverContext
+        ? takeHandoverContext({ chatId, personId: senders[0] })
+        : ''
+      working.set(chatId, { text: turn.memory.text, recalled: turn.memory.recalled, plan: turn.plan, ...(handover ? { handover } : {}) })
       return { ...turn.plan, thinking: chatEffort(text, turn.appraisal, isOwnerChat(chatId)) }
     } finally {
       if (preparing.get(chatId) === ticket) preparing.delete(chatId)

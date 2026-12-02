@@ -1,15 +1,15 @@
 import React, { useEffect, useMemo, useState } from 'react'
-import { errMsg, get, post } from '../lib/api'
+import { clipboard, errMsg, get, post } from '../lib/api'
 import { PANEL_CACHE } from '../lib/cache'
 import { useConfirm } from '../lib/confirmBus'
 import { cx, mindDay, timeAgo, type ToastFn } from '../lib/format'
 import { navIcon } from '../lib/navData'
 import type {
-  ApiResponse, GoFn, MindFollowupsResponse, MindForgottenPerson, MindGraphNode,
-  MindPeopleGraphResponse, MindPeopleResponse, MindPerson, MindPersonFollowup,
+  ApiResponse, GoFn, MindBindCodeResponse, MindFollowupsResponse, MindForgottenPerson,
+  MindGraphNode, MindPeopleGraphResponse, MindPeopleResponse, MindPerson, MindPersonFollowup,
   MindTextTag,
 } from '../types'
-import { Btn, Card, Seg } from '../components/Primitives'
+import { Btn, Card, Row, Seg, Select } from '../components/Primitives'
 import { Empty, ErrorBlock, Skeleton } from '../components/StateViews'
 import { notify } from '../components/FormKit'
 
@@ -227,7 +227,43 @@ export function MindPeople({ toast, go }: { toast: ToastFn; go?: GoFn }) {
 
   const list = d?.list || []
   const needle = q.trim().toLowerCase()
-  const shown = list.filter((p) => !needle || [p.name, p.id, ...(p.aliases || []), p.typeLabel, p.tom?.note].join(' ').toLowerCase().includes(needle)).slice(0, 300)
+  const shown = list.filter((p) => !needle || [p.name, p.id, ...(p.ids || []), ...(p.aliases || []), p.typeLabel, p.tom?.note].join(' ').toLowerCase().includes(needle)).slice(0, 300)
+  const [linkMain, setLinkMain] = useState('')
+  const [linkOther, setLinkOther] = useState('')
+  const [bindCode, setBindCode] = useState<MindBindCodeResponse | null>(null)
+  const [crossBusy, setCrossBusy] = useState(false)
+
+  const linkAccounts = async () => {
+    const mainId = linkMain || list[0]?.id || ''
+    const otherId = linkOther.trim()
+    if (!mainId || !otherId) { toast('请填好主身份和要关联的跨平台账号（如 telegram:123）', 'err'); return }
+    setCrossBusy(true)
+    try {
+      const r = await post('/mind/people/link', { mainId, otherId })
+      notify(toast, r)
+      if (r.ok) { setLinkOther(''); load() }
+    } finally { setCrossBusy(false) }
+  }
+
+  const issueCode = async () => {
+    const personId = linkMain || list[0]?.id || ''
+    if (!personId) { toast('请先选择主身份', 'err'); return }
+    setCrossBusy(true)
+    try {
+      const r = await post<MindBindCodeResponse>('/mind/people/bind-code', { personId })
+      if (r.ok) { setBindCode(r); toast('已生成 10 分钟一次性绑定码', 'ok') }
+      else toast(r.message || '生成绑定码失败', 'err')
+    } finally { setCrossBusy(false) }
+  }
+
+  const unlinkAlias = async (aliasId: string) => {
+    setCrossBusy(true)
+    try {
+      const r = await post('/mind/people/unlink', { id: aliasId })
+      notify(toast, r)
+      if (r.ok) load()
+    } finally { setCrossBusy(false) }
+  }
   const edit = async (id: string, patch: Record<string, unknown>) => {
     const r = await post('/mind/people/edit', { id, patch })
     notify(toast, r, '已保存')
@@ -278,6 +314,9 @@ export function MindPeople({ toast, go }: { toast: ToastFn; go?: GoFn }) {
             <div className="ab-person-meta">
               {p.typeLabel ? <span className="ab-person-tag">{p.typeLabel}</span> : null}
               <span>{p.id.replace(/^qq:/, 'QQ ')}</span>
+              {(p.ids || []).filter((alt) => alt !== p.id).map((alt) => (
+                <span key={alt} className="ab-person-tag">{alt}</span>
+              ))}
               {r.lastContact ? <span>{timeAgo(r.lastContact) + '联系过'}</span> : p.lastSeen ? <span>{mindDay(p.lastSeen) + ' 来过'}</span> : null}
               {r.n ? <span>{'聊过 ' + r.n + ' 段'}</span> : null}
               {pending.length ? <span>{'惦记着 ' + pending.length + ' 件事'}</span> : null}
@@ -307,6 +346,17 @@ export function MindPeople({ toast, go }: { toast: ToastFn; go?: GoFn }) {
                   <div className="ab-person-field" key={label}><dt>{label}</dt><dd>{value}</dd></div>
                 ))}
               </dl>
+            ) : null}
+            {(p.ids || []).filter((alt) => alt !== p.id).length ? (
+              <div className="ab-person-field">
+                <b>已关联跨平台账号</b>
+                {(p.ids || []).filter((alt) => alt !== p.id).map((alt) => (
+                  <div key={alt} className="ab-person-follow">
+                    <span>{alt}</span>
+                    <Btn small={true} kind="ghost" disabled={crossBusy} onClick={() => unlinkAlias(alt)}>解绑</Btn>
+                  </div>
+                ))}
+              </div>
             ) : null}
             {pending.length ? (
               <div className="ab-person-field">
@@ -369,6 +419,40 @@ export function MindPeople({ toast, go }: { toast: ToastFn; go?: GoFn }) {
           <Seg value={view} options={[{ value: 'list', label: '列表' }, { value: 'map', label: '星图' }]} onChange={switchView} />
         </div>
       </Card>
+      {list.length ? (
+        <Card id="people-cross-platform" fold="people-cross-platform" title="跨平台身份关联与交接" desc="把同一位好友或管理员的 QQ、Telegram 等平台账号并成同一个人：共享关系与记忆，首次跨平台私聊时自动带出熟悉背景。">
+          <Row label="主身份">
+            <Select
+              width={260}
+              value={linkMain || list[0]?.id || ''}
+              options={list.map((p) => ({ value: p.id, label: `${p.name || p.id}（${p.id}）` }))}
+              onChange={(v) => setLinkMain(v)}
+            />
+          </Row>
+          <Row label="手动关联账号" hint="输入另一平台的完整 ID（如 telegram:123456）并入主身份">
+            <div className="ab-flex">
+              <input
+                className="ab-input"
+                value={linkOther}
+                placeholder="例如 telegram:123456"
+                onChange={(e) => setLinkOther(e.target.value)}
+              />
+              <Btn small={true} kind="primary" disabled={crossBusy} onClick={linkAccounts}>关联</Btn>
+            </div>
+          </Row>
+          <Row label="高熵绑定码" hint="生成 10 分钟一次性随机绑定码，防止暴力猜解与非授权接管">
+            <div className="ab-flex">
+              <Btn small={true} disabled={crossBusy} onClick={issueCode}>生成绑定码</Btn>
+              {bindCode?.code ? (
+                <>
+                  <code className="ab-small">{bindCode.code}</code>
+                  <Btn small={true} kind="ghost" onClick={() => { void clipboard(bindCode.code || '').then(() => toast('绑定码已复制', 'ok')) }}>复制</Btn>
+                </>
+              ) : null}
+            </div>
+          </Row>
+        </Card>
+      ) : null}
       {view === 'map' ? <Card><StarMap onPick={pick} q={q.trim()} /></Card>
         : !d ? <Skeleton kind="row" rows={6} label="正在读关系" />
         : !shown.length ? (

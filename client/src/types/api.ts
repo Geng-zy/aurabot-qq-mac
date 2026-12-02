@@ -647,3 +647,13 @@ export interface PersonaGetResponse {
   persona?: PersonaItem
   draft?: { body: string; at?: number } | null
 }
+
+export interface FfmpegStatusResponse {
+  found?: boolean
+  path?: string
+  source?: 'config' | 'managed' | 'path' | 'homebrew' | 'usr-local' | 'missing' | string
+  managedPath?: string
+  supported?: boolean
+  platform?: string
+  arch?: string
+}

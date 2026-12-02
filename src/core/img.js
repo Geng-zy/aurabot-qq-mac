@@ -5,16 +5,19 @@ import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { mimeOf } from './image-info.js'
+import { probeFfmpegStatus } from './tools-managed.js'
 
-/** ffmpeg 在哪：配置里填的 > PATH 里的 > Homebrew 等常见安装位置（从程序坞打开的 DSH，PATH 里通常没有 Homebrew）。找不到返回 ''。 */
-export function findFfmpeg(configured = '', { pathEnv = process.env.PATH || '', exists = existsSync } = {}) {
-  const cands = []
-  const own = String(configured || '').trim()
-  if (own) cands.push(own)
-  for (const d of String(pathEnv).split(':')) if (d && d.trim()) cands.push(join(d.trim(), 'ffmpeg'))
-  cands.push('/opt/homebrew/bin/ffmpeg', '/usr/local/bin/ffmpeg')
-  for (const c of cands) { try { if (exists(c)) return c } catch {} }
-  return ''
+/** ffmpeg 在哪：配置里填的 > ~/Aurabot/bin/ffmpeg（托管） > PATH > Homebrew > /usr/local。找不到返回 ''。
+ * @param {string} [configured]
+ * @param {{ pathEnv?: string, exists?: (p: string) => boolean, managedPath?: string }} [opts]
+ */
+export function findFfmpeg(configured = '', opts = {}) {
+  return probeFfmpegStatus({
+    configuredPath: configured,
+    pathEnv: opts.pathEnv,
+    exists: opts.exists,
+    managedPath: opts.managedPath,
+  }).path
 }
 
 /**

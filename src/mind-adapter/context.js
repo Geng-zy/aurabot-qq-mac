@@ -14,7 +14,7 @@
  *   debug: () => boolean,
  *   isFoodTopic: (text: unknown) => boolean,
  *   elsewhere: (chat: { chatId: string, kind?: string, userId?: string }) => string,
- *   getTurnContext: () => { workingOf: (chatId: string) => { text?: string, recalled: string[], plan?: import('../mind/conversation.js').SpeechPlan | null } | null | undefined } | null,
+ *   getTurnContext: () => { workingOf: (chatId: string) => { text?: string, recalled: string[], plan?: import('../mind/conversation.js').SpeechPlan | null, handover?: string } | null | undefined } | null,
  *   getInner: () => { doing: () => { id: string, label: string, at: number } | null },
  *   getRelationContext: () => (chat: { chatId: string, kind?: string, userId?: string } | null | undefined) => string,
  *   getPendingShares: () => () => string,
@@ -107,6 +107,7 @@ export function createContextAssembly({ mind, mem, windowOf, keywords, dayKey, p
       }
       const plan = mind.conversation.describeSpeechPlan(wm?.plan)
       if (plan) parts.push(plan)
+      if (wm?.handover) parts.push(wm.handover)
       // 近况也按当前会话的记忆权限取。
       const away = args.chat ? elsewhere(args.chat) : ''
       if (away) parts.push(away)

@@ -96,5 +96,47 @@
     "owner": "test-mind",
     "verdict": "keep",
     "evidence": "Phase 2-A 任务 2 新增：set_reminder / close_reminder 时间校验、到点投递、查询取消与跨人/跨群越权隔离测试。"
+  },
+  {
+    "path": "src/core/qr.js",
+    "area": "core",
+    "owner": "core-auth",
+    "verdict": "keep",
+    "evidence": "Phase 2-A 任务 3 新增：统一二维码扫码会话状态机（创建、并发去重轮询、TTL 过期、取消与清理），供 P2-B 多平台扫码复用，受 test/qr.test.js 覆盖。"
+  },
+  {
+    "path": "src/core/tools-managed.js",
+    "area": "core",
+    "owner": "core-media",
+    "verdict": "keep",
+    "evidence": "Phase 2-A 任务 3 新增：Apple Silicon macOS 专用 FFmpeg 探测链（config → ~/Aurabot/bin/ffmpeg → PATH → Homebrew → /usr/local）与 SHA256 校验原子安装，受 test/tools-managed.test.js 覆盖。"
+  },
+  {
+    "path": "src/mind-adapter/cross-identity.js",
+    "area": "mind-adapter",
+    "owner": "mind-adapter",
+    "verdict": "keep",
+    "evidence": "Phase 2-A 任务 3 新增：高熵防暴力破解绑定码签发/核销、防管理员越权守卫、首次跨平台私聊交接摘要与人格记忆继承服务，受 test/cross-identity.test.js 覆盖。"
+  },
+  {
+    "path": "test/cross-identity.test.js",
+    "area": "test",
+    "owner": "test-mind",
+    "verdict": "keep",
+    "evidence": "Phase 2-A 任务 3 新增：unlinkPerson、高熵绑定码、防暴力破解与防管理员越权、handover 与 memoryInherit 单元测试。"
+  },
+  {
+    "path": "test/qr.test.js",
+    "area": "test",
+    "owner": "test-core",
+    "verdict": "keep",
+    "evidence": "Phase 2-A 任务 3 新增：qr.js 会话状态机、并发去重、超时过期与清理测试。"
+  },
+  {
+    "path": "test/tools-managed.test.js",
+    "area": "test",
+    "owner": "test-core",
+    "verdict": "keep",
+    "evidence": "Phase 2-A 任务 3 新增：probeFfmpegStatus 优先级链与 Apple Silicon 专用 SHA256 原子安装离线 Mock 测试。"
   }
 ]

@@ -453,6 +453,8 @@ window.__ModuleLoader__.load({
       song: [["song-effects", "翻唱效果", "混音 伴唱 人声 特征检索"], ["song-netease", "网易云音乐", "Cookie MUSIC_U 登录 版权"]],
       video: [["video-backend", "生视频后端", "MiniMax 海螺 自定义 HTTP 本地脚本 确认 扩写 自检"], ["video-understand", "视频理解管线", "字幕 ASR VLM 抽帧 缓存"]],
       security: [["security-remote", "远端管理", "反代 可信代理 主机名 外部访问"], ["security-download", "SSRF 防护", "内网 下载 安全策略"]],
+      local: [["local-ffmpeg", "FFmpeg 工具管理", "Apple Silicon 托管 安装 下载 探测"]],
+      persona: [["people-cross-platform", "跨平台身份关联", "QQ Telegram 合并 绑定码 解绑 交接"]],
       backup: [["backup-cloud", "云备份", "WebDAV Gitee 自动 定时"], ["backup-restore", "从备份恢复", "导入 换电脑 还原"]],
       modules: [["modules-simulate", "模拟测试", "扩展模块 接线 工具调试"], ["modules-create", "新建一个模块", "自定义 模板 插件"]]
     };
@@ -3245,6 +3247,59 @@ window.__ModuleLoader__.load({
 
     // client/src/pages/LocalApi.tsx
     var import_react19 = __toESM(require("react"), 1);
+    var SOURCE_LABELS = {
+      config: "配置路径",
+      managed: "托管目录（~/Aurabot/bin）",
+      path: "系统 PATH",
+      homebrew: "Homebrew",
+      "usr-local": "/usr/local",
+      missing: "未找到"
+    };
+    function ManagedFfmpegCard({ draft, setDraft, toast }) {
+      const f = useField(draft, setDraft);
+      const [ff, setFf] = (0, import_react19.useState)(null);
+      const [installing, setInstalling] = (0, import_react19.useState)(false);
+      const load = () => get("/local/ffmpeg/status").then((r) => {
+        if (r && r.ok !== false) setFf(r);
+      }).catch(() => {
+      });
+      (0, import_react19.useEffect)(() => {
+        void load();
+      }, [draft.local?.ffmpegPath]);
+      const install = async () => {
+        setInstalling(true);
+        try {
+          const r = await post("/local/ffmpeg/install", {});
+          notify(toast, r);
+          if (r.status) setFf(r.status);
+          else await load();
+        } catch (e) {
+          toast(errMsg(e), "err");
+        } finally {
+          setInstalling(false);
+        }
+      };
+      return /* @__PURE__ */ import_react19.default.createElement(
+        Card,
+        {
+          id: "local-ffmpeg",
+          title: "FFmpeg 工具管理（Apple Silicon macOS）",
+          desc: "视频抽帧理解、音轨转码、表情包缩放与翻唱混音共用，按「配置 → ~/Aurabot/bin/ffmpeg → PATH → Homebrew」顺序自动探测。",
+          right: /* @__PURE__ */ import_react19.default.createElement("span", { className: cx("ab-badge", ff?.found ? "on" : "") }, ff?.found ? "已就绪" : "缺失")
+        },
+        /* @__PURE__ */ import_react19.default.createElement(Row, { label: "探测状态" }, /* @__PURE__ */ import_react19.default.createElement("div", { className: "ab-flex" }, /* @__PURE__ */ import_react19.default.createElement("span", { className: cx("ab-small", ff?.found ? "ab-ok-text" : "ab-muted") }, ff ? `${SOURCE_LABELS[ff.source || "missing"] || ff.source}${ff.path ? ` · ${ff.path}` : ""}` : "正在探测…"), /* @__PURE__ */ import_react19.default.createElement(
+          Btn,
+          {
+            small: true,
+            kind: ff?.found ? void 0 : "primary",
+            disabled: installing || ff?.supported === false,
+            onClick: install
+          },
+          installing ? "校验安装中…" : ff?.source === "managed" ? "检查与修复" : "一键安装（SHA256 校验）"
+        ))),
+        /* @__PURE__ */ import_react19.default.createElement(Row, { label: "ffmpeg 路径", hint: "留空时优先使用托管目录 ~/Aurabot/bin/ffmpeg 与系统探测" }, f.text("local.ffmpegPath", { placeholder: "/opt/homebrew/bin/ffmpeg" }))
+      );
+    }
     function LocalApi({ draft, setDraft, toast, slot }) {
       const f = useField(draft, setDraft);
       const [st, setSt] = (0, import_react19.useState)(null);
@@ -3278,7 +3333,7 @@ window.__ModuleLoader__.load({
       };
       if (loadErr) return /* @__PURE__ */ import_react19.default.createElement("div", { className: "ab-grid" }, /* @__PURE__ */ import_react19.default.createElement(ErrorBlock, { title: "读不到本地接口状态", message: loadErr, hint: "脚本放在数据目录 local/，改完即生效。", onRetry: load }));
       const items = st ? (st.list || []).filter((x) => !slot || x.slot === slot) : [];
-      return /* @__PURE__ */ import_react19.default.createElement("div", { className: "ab-grid" }, slot === "video" ? /* @__PURE__ */ import_react19.default.createElement(Card, { title: "本地视频脚本", desc: "生成视频需要可用的本机服务和接入脚本。" }) : slot ? null : /* @__PURE__ */ import_react19.default.createElement(Card, { title: "本地接口", desc: "想用自己电脑上的模型或服务（GPT-SoVITS 语音、SD WebUI / ComfyUI 画图、自己训练的 so-vits-svc 音色、本地语音识别……）？在这里生成一个脚本模板，照注释改，或者点「复制给 DSH」粘给 DSH，让它帮你改。脚本放在插件数据目录的 local 文件夹里，插件升级不会覆盖；改完保存就生效，不用重启。每一项要打开开关才会用，出错时语音和识别会自动退回内置方式。" }, /* @__PURE__ */ import_react19.default.createElement("div", { className: "ab-flex" }, /* @__PURE__ */ import_react19.default.createElement("code", { className: "ab-small ab-code-path" }, st ? st.dir : "…"), /* @__PURE__ */ import_react19.default.createElement(Btn, { small: true, onClick: () => post("/local/open").then((r) => toast(r.message)) }, "打开文件夹")), /* @__PURE__ */ import_react19.default.createElement(Row, { label: "ffmpeg 路径", hint: "语音转换与图片处理共用，留空时自动查找" }, f.text("local.ffmpegPath", { placeholder: "/opt/homebrew/bin/ffmpeg" }))), !st ? /* @__PURE__ */ import_react19.default.createElement(Skeleton, { kind: "row", rows: 3, label: "正在读本地接口" }) : items.length === 0 ? /* @__PURE__ */ import_react19.default.createElement(Empty, { icon: "🧰", title: "还没有本地脚本", text: "语音、生图、翻唱换声、语音识别都能换成自己电脑上的模型：在这一页生成带示例的脚本，放进数据目录 local/ 后立刻生效。" }) : items.map((x) => /* @__PURE__ */ import_react19.default.createElement(Card, { key: x.slot, title: x.title + "（" + x.file + "）", right: f.sw("local." + x.slot) }, /* @__PURE__ */ import_react19.default.createElement("div", { className: "ab-flex ab-mb-2" }, /* @__PURE__ */ import_react19.default.createElement("span", { className: cx("ab-small", x.active ? "ab-ok-text" : "ab-muted") }, x.active ? "● 正在由本地脚本接管" : !x.exists ? "还没有这个脚本" : x.exists && !x.approved ? "脚本还没确认（不会执行）" : !x.enabled ? "脚本已经有了，开关没开（用内置方式）" : "用内置方式"), x.last ? /* @__PURE__ */ import_react19.default.createElement("span", { className: cx("ab-small", x.last.ok ? "ab-ok-text" : "ab-err-text") }, " · 上次" + (x.last.ok ? "成功，" + (x.last.message || "") : "出错：" + (x.last.message || ""))) : null), /* @__PURE__ */ import_react19.default.createElement("div", { className: "ab-flex" }, x.exists ? x.approved ? null : /* @__PURE__ */ import_react19.default.createElement(Btn, { small: true, kind: "primary", disabled: !!busy, onClick: () => act("/local/trust", x.slot, "t") }, "确认这个脚本") : /* @__PURE__ */ import_react19.default.createElement(Btn, { small: true, kind: "primary", disabled: !!busy, onClick: () => act("/local/template", x.slot, "t") }, "生成模板"), /* @__PURE__ */ import_react19.default.createElement(Btn, { small: true, onClick: () => {
+      return /* @__PURE__ */ import_react19.default.createElement("div", { className: "ab-grid" }, slot === "video" ? /* @__PURE__ */ import_react19.default.createElement(Card, { title: "本地视频脚本", desc: "生成视频需要可用的本机服务和接入脚本。" }) : slot ? null : /* @__PURE__ */ import_react19.default.createElement(import_react19.default.Fragment, null, /* @__PURE__ */ import_react19.default.createElement(ManagedFfmpegCard, { draft, setDraft, toast }), /* @__PURE__ */ import_react19.default.createElement(Card, { title: "本地接口", desc: "想用自己电脑上的模型或服务（GPT-SoVITS 语音、SD WebUI / ComfyUI 画图、自己训练的 so-vits-svc 音色、本地语音识别……）？在这里生成一个脚本模板，照注释改，或者点「复制给 DSH」粘给 DSH，让它帮你改。脚本放在插件数据目录的 local 文件夹里，插件升级不会覆盖；改完保存就生效，不用重启。每一项要打开开关才会用，出错时语音和识别会自动退回内置方式。" }, /* @__PURE__ */ import_react19.default.createElement("div", { className: "ab-flex" }, /* @__PURE__ */ import_react19.default.createElement("code", { className: "ab-small ab-code-path" }, st ? st.dir : "…"), /* @__PURE__ */ import_react19.default.createElement(Btn, { small: true, onClick: () => post("/local/open").then((r) => toast(r.message)) }, "打开文件夹")))), !st ? /* @__PURE__ */ import_react19.default.createElement(Skeleton, { kind: "row", rows: 3, label: "正在读本地接口" }) : items.length === 0 ? /* @__PURE__ */ import_react19.default.createElement(Empty, { icon: "🧰", title: "还没有本地脚本", text: "语音、生图、翻唱换声、语音识别都能换成自己电脑上的模型：在这一页生成带示例的脚本，放进数据目录 local/ 后立刻生效。" }) : items.map((x) => /* @__PURE__ */ import_react19.default.createElement(Card, { key: x.slot, title: x.title + "（" + x.file + "）", right: f.sw("local." + x.slot) }, /* @__PURE__ */ import_react19.default.createElement("div", { className: "ab-flex ab-mb-2" }, /* @__PURE__ */ import_react19.default.createElement("span", { className: cx("ab-small", x.active ? "ab-ok-text" : "ab-muted") }, x.active ? "● 正在由本地脚本接管" : !x.exists ? "还没有这个脚本" : x.exists && !x.approved ? "脚本还没确认（不会执行）" : !x.enabled ? "脚本已经有了，开关没开（用内置方式）" : "用内置方式"), x.last ? /* @__PURE__ */ import_react19.default.createElement("span", { className: cx("ab-small", x.last.ok ? "ab-ok-text" : "ab-err-text") }, " · 上次" + (x.last.ok ? "成功，" + (x.last.message || "") : "出错：" + (x.last.message || ""))) : null), /* @__PURE__ */ import_react19.default.createElement("div", { className: "ab-flex" }, x.exists ? x.approved ? null : /* @__PURE__ */ import_react19.default.createElement(Btn, { small: true, kind: "primary", disabled: !!busy, onClick: () => act("/local/trust", x.slot, "t") }, "确认这个脚本") : /* @__PURE__ */ import_react19.default.createElement(Btn, { small: true, kind: "primary", disabled: !!busy, onClick: () => act("/local/template", x.slot, "t") }, "生成模板"), /* @__PURE__ */ import_react19.default.createElement(Btn, { small: true, onClick: () => {
         void clipboard(x.prompt || "").then(() => toast("修改提示词复制好了，粘给 DSH，再把【】里那句换成你的情况", "ok"), () => toast("复制失败，手动选中复制吧", "err"));
       } }, "复制给 DSH"), x.exists && (x.slot === "tts" || x.slot === "image") ? /* @__PURE__ */ import_react19.default.createElement(Btn, { small: true, disabled: !!busy, onClick: () => act("/local/test", x.slot, "x") }, busy === x.slot + "x" ? "正在试…" : "试一下") : null), x.slot === "video" ? /* @__PURE__ */ import_react19.default.createElement(Row, { label: "最多等多久", hint: "生视频很慢，超过这个时间算失败" }, f.num("local.videoTimeoutMin", { min: 1 }), /* @__PURE__ */ import_react19.default.createElement("span", { className: "ab-muted" }, "分钟")) : null, x.slot === "image" && img ? /* @__PURE__ */ import_react19.default.createElement("img", { className: "ab-img-preview ab-mt-3", src: "data:image/png;base64," + img, alt: "本地生图脚本测试" }) : null)));
     }
@@ -3968,7 +4023,57 @@ window.__ModuleLoader__.load({
       };
       const list = d?.list || [];
       const needle = q.trim().toLowerCase();
-      const shown = list.filter((p) => !needle || [p.name, p.id, ...p.aliases || [], p.typeLabel, p.tom?.note].join(" ").toLowerCase().includes(needle)).slice(0, 300);
+      const shown = list.filter((p) => !needle || [p.name, p.id, ...p.ids || [], ...p.aliases || [], p.typeLabel, p.tom?.note].join(" ").toLowerCase().includes(needle)).slice(0, 300);
+      const [linkMain, setLinkMain] = (0, import_react25.useState)("");
+      const [linkOther, setLinkOther] = (0, import_react25.useState)("");
+      const [bindCode, setBindCode] = (0, import_react25.useState)(null);
+      const [crossBusy, setCrossBusy] = (0, import_react25.useState)(false);
+      const linkAccounts = async () => {
+        const mainId = linkMain || list[0]?.id || "";
+        const otherId = linkOther.trim();
+        if (!mainId || !otherId) {
+          toast("请填好主身份和要关联的跨平台账号（如 telegram:123）", "err");
+          return;
+        }
+        setCrossBusy(true);
+        try {
+          const r = await post("/mind/people/link", { mainId, otherId });
+          notify(toast, r);
+          if (r.ok) {
+            setLinkOther("");
+            load();
+          }
+        } finally {
+          setCrossBusy(false);
+        }
+      };
+      const issueCode = async () => {
+        const personId = linkMain || list[0]?.id || "";
+        if (!personId) {
+          toast("请先选择主身份", "err");
+          return;
+        }
+        setCrossBusy(true);
+        try {
+          const r = await post("/mind/people/bind-code", { personId });
+          if (r.ok) {
+            setBindCode(r);
+            toast("已生成 10 分钟一次性绑定码", "ok");
+          } else toast(r.message || "生成绑定码失败", "err");
+        } finally {
+          setCrossBusy(false);
+        }
+      };
+      const unlinkAlias = async (aliasId) => {
+        setCrossBusy(true);
+        try {
+          const r = await post("/mind/people/unlink", { id: aliasId });
+          notify(toast, r);
+          if (r.ok) load();
+        } finally {
+          setCrossBusy(false);
+        }
+      };
       const edit = async (id, patch) => {
         const r = await post("/mind/people/edit", { id, patch });
         notify(toast, r, "已保存");
@@ -4006,10 +4111,10 @@ window.__ModuleLoader__.load({
           ["激情", showPassion && (change ? "最近一段变化 " + (points > 0 ? "+" : "") + points + " 分 · " + timeAgo(change.at) : "整理管理员私聊时，按对话中明确表现出来的吸引变化更新。")],
           ["其他印象", [(r.rivalry ?? 0) >= 0.3 && "有点暗暗较劲", (r.flirts || []).length >= 3 && "最近老撩她、纠缠她"].filter(Boolean).join(" · ")]
         ].filter((pair) => Boolean(pair[1]));
-        return /* @__PURE__ */ import_react25.default.createElement("article", { key: p.id, id, tabIndex: -1, className: cx("ab-person", p.owner && "owner", isOpen && "expanded") }, /* @__PURE__ */ import_react25.default.createElement("header", { className: "ab-person-head" }, /* @__PURE__ */ import_react25.default.createElement("span", { className: "ab-person-mark", "aria-hidden": true }, p.name ? Array.from(String(p.name).trim())[0] || navIcon("mind") : navIcon("mind")), /* @__PURE__ */ import_react25.default.createElement("div", { className: "ab-person-id" }, /* @__PURE__ */ import_react25.default.createElement("h2", null, name), /* @__PURE__ */ import_react25.default.createElement("div", { className: "ab-person-meta" }, p.typeLabel ? /* @__PURE__ */ import_react25.default.createElement("span", { className: "ab-person-tag" }, p.typeLabel) : null, /* @__PURE__ */ import_react25.default.createElement("span", null, p.id.replace(/^qq:/, "QQ ")), r.lastContact ? /* @__PURE__ */ import_react25.default.createElement("span", null, timeAgo(r.lastContact) + "联系过") : p.lastSeen ? /* @__PURE__ */ import_react25.default.createElement("span", null, mindDay(p.lastSeen) + " 来过") : null, r.n ? /* @__PURE__ */ import_react25.default.createElement("span", null, "聊过 " + r.n + " 段") : null, pending.length ? /* @__PURE__ */ import_react25.default.createElement("span", null, "惦记着 " + pending.length + " 件事") : null, p.noMemory ? /* @__PURE__ */ import_react25.default.createElement("span", null, "已停止记录") : null))), /* @__PURE__ */ import_react25.default.createElement("dl", { className: "ab-person-scores", "aria-label": "关系指标（满分 100）" }, scoreFields.map(([label, score]) => {
+        return /* @__PURE__ */ import_react25.default.createElement("article", { key: p.id, id, tabIndex: -1, className: cx("ab-person", p.owner && "owner", isOpen && "expanded") }, /* @__PURE__ */ import_react25.default.createElement("header", { className: "ab-person-head" }, /* @__PURE__ */ import_react25.default.createElement("span", { className: "ab-person-mark", "aria-hidden": true }, p.name ? Array.from(String(p.name).trim())[0] || navIcon("mind") : navIcon("mind")), /* @__PURE__ */ import_react25.default.createElement("div", { className: "ab-person-id" }, /* @__PURE__ */ import_react25.default.createElement("h2", null, name), /* @__PURE__ */ import_react25.default.createElement("div", { className: "ab-person-meta" }, p.typeLabel ? /* @__PURE__ */ import_react25.default.createElement("span", { className: "ab-person-tag" }, p.typeLabel) : null, /* @__PURE__ */ import_react25.default.createElement("span", null, p.id.replace(/^qq:/, "QQ ")), (p.ids || []).filter((alt) => alt !== p.id).map((alt) => /* @__PURE__ */ import_react25.default.createElement("span", { key: alt, className: "ab-person-tag" }, alt)), r.lastContact ? /* @__PURE__ */ import_react25.default.createElement("span", null, timeAgo(r.lastContact) + "联系过") : p.lastSeen ? /* @__PURE__ */ import_react25.default.createElement("span", null, mindDay(p.lastSeen) + " 来过") : null, r.n ? /* @__PURE__ */ import_react25.default.createElement("span", null, "聊过 " + r.n + " 段") : null, pending.length ? /* @__PURE__ */ import_react25.default.createElement("span", null, "惦记着 " + pending.length + " 件事") : null, p.noMemory ? /* @__PURE__ */ import_react25.default.createElement("span", null, "已停止记录") : null))), /* @__PURE__ */ import_react25.default.createElement("dl", { className: "ab-person-scores", "aria-label": "关系指标（满分 100）" }, scoreFields.map(([label, score]) => {
           const value = Math.round(Math.max(0, Math.min(1, Number(score) || 0)) * 100);
           return /* @__PURE__ */ import_react25.default.createElement("div", { key: label }, /* @__PURE__ */ import_react25.default.createElement("dt", null, label), /* @__PURE__ */ import_react25.default.createElement("dd", null, value), /* @__PURE__ */ import_react25.default.createElement("span", { className: "track", "aria-hidden": true }, /* @__PURE__ */ import_react25.default.createElement("i", { style: { width: value + "%" } })));
-        })), r.debt ? /* @__PURE__ */ import_react25.default.createElement("div", { className: "ab-person-meta" }, "人情 · " + (r.debt > 0 ? "她欠 " + r.debt : "对方欠 " + -r.debt)) : null, t.note && !editing ? /* @__PURE__ */ import_react25.default.createElement("p", { className: "ab-person-note" }, t.note) : null, isOpen ? /* @__PURE__ */ import_react25.default.createElement("div", { id: detailId, className: "ab-person-details" }, detailFields.length ? /* @__PURE__ */ import_react25.default.createElement("dl", { className: "ab-person-fields" }, detailFields.map(([label, value]) => /* @__PURE__ */ import_react25.default.createElement("div", { className: "ab-person-field", key: label }, /* @__PURE__ */ import_react25.default.createElement("dt", null, label), /* @__PURE__ */ import_react25.default.createElement("dd", null, value)))) : null, pending.length ? /* @__PURE__ */ import_react25.default.createElement("div", { className: "ab-person-field" }, /* @__PURE__ */ import_react25.default.createElement("b", null, "惦记着的事"), pending.map((f) => /* @__PURE__ */ import_react25.default.createElement("div", { className: "ab-person-follow", key: f.id }, /* @__PURE__ */ import_react25.default.createElement("span", null, f.gist + (f.asks ? "（问过 " + f.asks + " 次）" : f.nextAt > Date.now() ? "（" + mindDay(f.nextAt).slice(0, 10) + " 以后会问）" : "（下次聊天时会问）")), /* @__PURE__ */ import_react25.default.createElement(Btn, { small: true, kind: "ghost", onClick: () => stopAsking(f) }, "不用问了")))) : null, editing && impression ? /* @__PURE__ */ import_react25.default.createElement("div", { className: "ab-person-edit" }, /* @__PURE__ */ import_react25.default.createElement("label", { htmlFor: id + "-impression" }, "对这个人的印象"), /* @__PURE__ */ import_react25.default.createElement("textarea", { id: id + "-impression", className: "ab-textarea", rows: 4, autoFocus: true, value: impression.text, onChange: (e) => setImpression({ id: p.id, text: e.target.value }) }), /* @__PURE__ */ import_react25.default.createElement("div", { className: "ab-person-actions" }, /* @__PURE__ */ import_react25.default.createElement(Btn, { small: true, kind: "ghost", onClick: () => setImpression(null) }, "取消"), /* @__PURE__ */ import_react25.default.createElement(Btn, { small: true, kind: "primary", onClick: async () => {
+        })), r.debt ? /* @__PURE__ */ import_react25.default.createElement("div", { className: "ab-person-meta" }, "人情 · " + (r.debt > 0 ? "她欠 " + r.debt : "对方欠 " + -r.debt)) : null, t.note && !editing ? /* @__PURE__ */ import_react25.default.createElement("p", { className: "ab-person-note" }, t.note) : null, isOpen ? /* @__PURE__ */ import_react25.default.createElement("div", { id: detailId, className: "ab-person-details" }, detailFields.length ? /* @__PURE__ */ import_react25.default.createElement("dl", { className: "ab-person-fields" }, detailFields.map(([label, value]) => /* @__PURE__ */ import_react25.default.createElement("div", { className: "ab-person-field", key: label }, /* @__PURE__ */ import_react25.default.createElement("dt", null, label), /* @__PURE__ */ import_react25.default.createElement("dd", null, value)))) : null, (p.ids || []).filter((alt) => alt !== p.id).length ? /* @__PURE__ */ import_react25.default.createElement("div", { className: "ab-person-field" }, /* @__PURE__ */ import_react25.default.createElement("b", null, "已关联跨平台账号"), (p.ids || []).filter((alt) => alt !== p.id).map((alt) => /* @__PURE__ */ import_react25.default.createElement("div", { key: alt, className: "ab-person-follow" }, /* @__PURE__ */ import_react25.default.createElement("span", null, alt), /* @__PURE__ */ import_react25.default.createElement(Btn, { small: true, kind: "ghost", disabled: crossBusy, onClick: () => unlinkAlias(alt) }, "解绑")))) : null, pending.length ? /* @__PURE__ */ import_react25.default.createElement("div", { className: "ab-person-field" }, /* @__PURE__ */ import_react25.default.createElement("b", null, "惦记着的事"), pending.map((f) => /* @__PURE__ */ import_react25.default.createElement("div", { className: "ab-person-follow", key: f.id }, /* @__PURE__ */ import_react25.default.createElement("span", null, f.gist + (f.asks ? "（问过 " + f.asks + " 次）" : f.nextAt > Date.now() ? "（" + mindDay(f.nextAt).slice(0, 10) + " 以后会问）" : "（下次聊天时会问）")), /* @__PURE__ */ import_react25.default.createElement(Btn, { small: true, kind: "ghost", onClick: () => stopAsking(f) }, "不用问了")))) : null, editing && impression ? /* @__PURE__ */ import_react25.default.createElement("div", { className: "ab-person-edit" }, /* @__PURE__ */ import_react25.default.createElement("label", { htmlFor: id + "-impression" }, "对这个人的印象"), /* @__PURE__ */ import_react25.default.createElement("textarea", { id: id + "-impression", className: "ab-textarea", rows: 4, autoFocus: true, value: impression.text, onChange: (e) => setImpression({ id: p.id, text: e.target.value }) }), /* @__PURE__ */ import_react25.default.createElement("div", { className: "ab-person-actions" }, /* @__PURE__ */ import_react25.default.createElement(Btn, { small: true, kind: "ghost", onClick: () => setImpression(null) }, "取消"), /* @__PURE__ */ import_react25.default.createElement(Btn, { small: true, kind: "primary", onClick: async () => {
           if (await edit(p.id, { note: impression.text })) setImpression((current2) => current2?.id === p.id ? null : current2);
         } }, "保存印象"))) : null) : null, /* @__PURE__ */ import_react25.default.createElement("footer", { className: "ab-person-actions" }, isOpen && (r.knots || []).length ? /* @__PURE__ */ import_react25.default.createElement(Btn, { small: true, kind: "ghost", onClick: async () => {
           if (!await confirm.ask("把她对这个人的心结都清掉？", { confirmLabel: "清掉" })) return;
@@ -4023,7 +4128,25 @@ window.__ModuleLoader__.load({
           setImpression((current2) => current2?.id === p.id ? current2 : { id: p.id, text: t.note || "" });
         } }, "写印象"), /* @__PURE__ */ import_react25.default.createElement(Btn, { small: true, expanded: isOpen, controls: isOpen ? detailId : void 0, onClick: () => setOpen(isOpen ? "" : p.id) }, isOpen ? "收起" : "详细")));
       };
-      return /* @__PURE__ */ import_react25.default.createElement("div", { className: "ab-people" }, /* @__PURE__ */ import_react25.default.createElement(Card, { desc: d && (d.exclusive ? "「专一」已开启，亲密、激情和承诺只对管理员。" : "「专一」已关闭，她也可能慢慢喜欢上别人。") }, /* @__PURE__ */ import_react25.default.createElement("div", { className: "ab-people-tools" }, /* @__PURE__ */ import_react25.default.createElement("label", { className: "ab-people-search" }, navIcon("find"), /* @__PURE__ */ import_react25.default.createElement("input", { className: "ab-input", type: "search", "aria-label": "查找人物", placeholder: "查找姓名、账号或关系", value: q, onChange: (e) => setQ(e.target.value) })), /* @__PURE__ */ import_react25.default.createElement(Seg, { value: view, options: [{ value: "list", label: "列表" }, { value: "map", label: "星图" }], onChange: switchView }))), view === "map" ? /* @__PURE__ */ import_react25.default.createElement(Card, null, /* @__PURE__ */ import_react25.default.createElement(StarMap, { onPick: pick, q: q.trim() })) : !d ? /* @__PURE__ */ import_react25.default.createElement(Skeleton, { kind: "row", rows: 6, label: "正在读关系" }) : !shown.length ? /* @__PURE__ */ import_react25.default.createElement(Card, null, needle ? /* @__PURE__ */ import_react25.default.createElement(Empty, { icon: "🔍", title: "没有匹配的人", text: "换个名字或 QQ 号试试；也可以切到「星图」按亲近度找。", action: "清空搜索", onAction: () => setQ("") }) : /* @__PURE__ */ import_react25.default.createElement(Empty, { icon: "👥", title: "还没认识谁", text: "她收到消息后会自己记下这个人；也可以先把管理员 QQ 号填进「白名单与权限」。", action: "去白名单", onAction: () => go && go("access") })) : /* @__PURE__ */ import_react25.default.createElement("div", { className: "ab-people-grid" }, shown.map(personCard)), gone.length ? /* @__PURE__ */ import_react25.default.createElement(Card, { fold: "people-recovery", title: "恢复区", desc: "忘掉的人可以在 30 天内恢复。" }, /* @__PURE__ */ import_react25.default.createElement("div", { className: "ab-list" }, gone.map((g) => /* @__PURE__ */ import_react25.default.createElement("div", { key: g.id, className: "ab-li" }, /* @__PURE__ */ import_react25.default.createElement("div", { className: "meta" }, "保留到 " + mindDay(g.until).slice(0, 10)), /* @__PURE__ */ import_react25.default.createElement("div", { className: "body" }, /* @__PURE__ */ import_react25.default.createElement("b", null, g.name || "未命名"), /* @__PURE__ */ import_react25.default.createElement("div", { className: "ab-muted ab-small" }, [g.id.replace(/^qq:/, "QQ "), g.episodes + " 件事、" + g.perception + " 句原话", g.keepPerson && "已停止记录"].filter(Boolean).join(" · "))), /* @__PURE__ */ import_react25.default.createElement(Btn, { small: true, onClick: () => restorePerson(g) }, "放回来"))))) : null, d?.groups?.length ? /* @__PURE__ */ import_react25.default.createElement(Card, { fold: "people-groups", title: "她对群的了解" }, /* @__PURE__ */ import_react25.default.createElement("div", { className: "ab-people-groups" }, d.groups.map((g) => /* @__PURE__ */ import_react25.default.createElement("article", { key: g.id, className: "ab-people-group" }, /* @__PURE__ */ import_react25.default.createElement("b", null, g.name || "群"), /* @__PURE__ */ import_react25.default.createElement("div", { className: "ab-person-meta" }, g.id + (g.at ? " · " + timeAgo(g.at) : "")), /* @__PURE__ */ import_react25.default.createElement("p", null, [...g.style || [], ...(g.rules || []).map((x) => "规矩：" + x), g.note].filter(Boolean).join("；") || "还没摸清楚"))))) : null, confirm.node);
+      return /* @__PURE__ */ import_react25.default.createElement("div", { className: "ab-people" }, /* @__PURE__ */ import_react25.default.createElement(Card, { desc: d && (d.exclusive ? "「专一」已开启，亲密、激情和承诺只对管理员。" : "「专一」已关闭，她也可能慢慢喜欢上别人。") }, /* @__PURE__ */ import_react25.default.createElement("div", { className: "ab-people-tools" }, /* @__PURE__ */ import_react25.default.createElement("label", { className: "ab-people-search" }, navIcon("find"), /* @__PURE__ */ import_react25.default.createElement("input", { className: "ab-input", type: "search", "aria-label": "查找人物", placeholder: "查找姓名、账号或关系", value: q, onChange: (e) => setQ(e.target.value) })), /* @__PURE__ */ import_react25.default.createElement(Seg, { value: view, options: [{ value: "list", label: "列表" }, { value: "map", label: "星图" }], onChange: switchView }))), list.length ? /* @__PURE__ */ import_react25.default.createElement(Card, { id: "people-cross-platform", fold: "people-cross-platform", title: "跨平台身份关联与交接", desc: "把同一位好友或管理员的 QQ、Telegram 等平台账号并成同一个人：共享关系与记忆，首次跨平台私聊时自动带出熟悉背景。" }, /* @__PURE__ */ import_react25.default.createElement(Row, { label: "主身份" }, /* @__PURE__ */ import_react25.default.createElement(
+        Select,
+        {
+          width: 260,
+          value: linkMain || list[0]?.id || "",
+          options: list.map((p) => ({ value: p.id, label: `${p.name || p.id}（${p.id}）` })),
+          onChange: (v) => setLinkMain(v)
+        }
+      )), /* @__PURE__ */ import_react25.default.createElement(Row, { label: "手动关联账号", hint: "输入另一平台的完整 ID（如 telegram:123456）并入主身份" }, /* @__PURE__ */ import_react25.default.createElement("div", { className: "ab-flex" }, /* @__PURE__ */ import_react25.default.createElement(
+        "input",
+        {
+          className: "ab-input",
+          value: linkOther,
+          placeholder: "例如 telegram:123456",
+          onChange: (e) => setLinkOther(e.target.value)
+        }
+      ), /* @__PURE__ */ import_react25.default.createElement(Btn, { small: true, kind: "primary", disabled: crossBusy, onClick: linkAccounts }, "关联"))), /* @__PURE__ */ import_react25.default.createElement(Row, { label: "高熵绑定码", hint: "生成 10 分钟一次性随机绑定码，防止暴力猜解与非授权接管" }, /* @__PURE__ */ import_react25.default.createElement("div", { className: "ab-flex" }, /* @__PURE__ */ import_react25.default.createElement(Btn, { small: true, disabled: crossBusy, onClick: issueCode }, "生成绑定码"), bindCode?.code ? /* @__PURE__ */ import_react25.default.createElement(import_react25.default.Fragment, null, /* @__PURE__ */ import_react25.default.createElement("code", { className: "ab-small" }, bindCode.code), /* @__PURE__ */ import_react25.default.createElement(Btn, { small: true, kind: "ghost", onClick: () => {
+        void clipboard(bindCode.code || "").then(() => toast("绑定码已复制", "ok"));
+      } }, "复制")) : null))) : null, view === "map" ? /* @__PURE__ */ import_react25.default.createElement(Card, null, /* @__PURE__ */ import_react25.default.createElement(StarMap, { onPick: pick, q: q.trim() })) : !d ? /* @__PURE__ */ import_react25.default.createElement(Skeleton, { kind: "row", rows: 6, label: "正在读关系" }) : !shown.length ? /* @__PURE__ */ import_react25.default.createElement(Card, null, needle ? /* @__PURE__ */ import_react25.default.createElement(Empty, { icon: "🔍", title: "没有匹配的人", text: "换个名字或 QQ 号试试；也可以切到「星图」按亲近度找。", action: "清空搜索", onAction: () => setQ("") }) : /* @__PURE__ */ import_react25.default.createElement(Empty, { icon: "👥", title: "还没认识谁", text: "她收到消息后会自己记下这个人；也可以先把管理员 QQ 号填进「白名单与权限」。", action: "去白名单", onAction: () => go && go("access") })) : /* @__PURE__ */ import_react25.default.createElement("div", { className: "ab-people-grid" }, shown.map(personCard)), gone.length ? /* @__PURE__ */ import_react25.default.createElement(Card, { fold: "people-recovery", title: "恢复区", desc: "忘掉的人可以在 30 天内恢复。" }, /* @__PURE__ */ import_react25.default.createElement("div", { className: "ab-list" }, gone.map((g) => /* @__PURE__ */ import_react25.default.createElement("div", { key: g.id, className: "ab-li" }, /* @__PURE__ */ import_react25.default.createElement("div", { className: "meta" }, "保留到 " + mindDay(g.until).slice(0, 10)), /* @__PURE__ */ import_react25.default.createElement("div", { className: "body" }, /* @__PURE__ */ import_react25.default.createElement("b", null, g.name || "未命名"), /* @__PURE__ */ import_react25.default.createElement("div", { className: "ab-muted ab-small" }, [g.id.replace(/^qq:/, "QQ "), g.episodes + " 件事、" + g.perception + " 句原话", g.keepPerson && "已停止记录"].filter(Boolean).join(" · "))), /* @__PURE__ */ import_react25.default.createElement(Btn, { small: true, onClick: () => restorePerson(g) }, "放回来"))))) : null, d?.groups?.length ? /* @__PURE__ */ import_react25.default.createElement(Card, { fold: "people-groups", title: "她对群的了解" }, /* @__PURE__ */ import_react25.default.createElement("div", { className: "ab-people-groups" }, d.groups.map((g) => /* @__PURE__ */ import_react25.default.createElement("article", { key: g.id, className: "ab-people-group" }, /* @__PURE__ */ import_react25.default.createElement("b", null, g.name || "群"), /* @__PURE__ */ import_react25.default.createElement("div", { className: "ab-person-meta" }, g.id + (g.at ? " · " + timeAgo(g.at) : "")), /* @__PURE__ */ import_react25.default.createElement("p", null, [...g.style || [], ...(g.rules || []).map((x) => "规矩：" + x), g.note].filter(Boolean).join("；") || "还没摸清楚"))))) : null, confirm.node);
     }
 
     // client/src/pages/MindSettings.tsx

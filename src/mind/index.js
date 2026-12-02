@@ -146,6 +146,8 @@ export function createMind(opts) {
   const savePerson = (...a) => peopleOf().savePerson(...a)
   /** @type {MindPeopleApi['linkPerson']} */
   const linkPerson = (...a) => peopleOf().linkPerson(...a)
+  /** @type {MindPeopleApi['unlinkPerson']} */
+  const unlinkPerson = (...a) => peopleOf().unlinkPerson(...a)
   /** @type {MindPeopleApi['idsOf']} */
   const idsOf = (...a) => peopleOf().idsOf(...a)
 
@@ -366,7 +368,7 @@ export function createMind(opts) {
     // 身份
     identity, setOwner, isOwner, isPrivateHistoryWindow, wakeWords,
     // 同一个人在不同平台的 id；窗口是私聊还是群
-    canon, linkPerson, idsOf, place,
+    canon, linkPerson, unlinkPerson, idsOf, place,
     // 人格卡与版本
     personaCard, publicPersona, setPersonaCard, restorePersona, addVersion, listVersions, getVersion, deleteVersion, deleteVersions, pinVersion,
     // 人

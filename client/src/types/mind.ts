@@ -435,6 +435,13 @@ export interface MindPerson {
   impression?: string
   note?: string
   followups?: MindPersonFollowup[]
+  ids?: string[]
+}
+
+export interface MindBindCodeResponse {
+  code?: string
+  targetPersonId?: string
+  expiresAt?: number
 }
 
 export interface MindGroupUnderstanding {

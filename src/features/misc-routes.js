@@ -4,6 +4,7 @@
 
 import { existsSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { installManagedFfmpeg, probeFfmpegStatus } from '../core/tools-managed.js'
 
 // 群头衔过滤源和面板调试对话。
 
@@ -145,6 +146,18 @@ export function registerLocalRoutes({ route, readBody, getConfig, setConfig, loc
     } catch (error) {
       return { ok: false, message: '出错了：' + errMsg(error) }
     }
+  })
+
+  route('/local/ffmpeg/status', async () => ({
+    ok: true,
+    ...probeFfmpegStatus({ configuredPath: String(getConfig().local?.ffmpegPath || '') }),
+  }))
+
+  route('/local/ffmpeg/install', async (req) => {
+    const httpReq = /** @type {{ method?: string } | undefined} */ (req)
+    if (httpReq?.method !== 'POST') return { ok: false, message: '安装 ffmpeg 需要 POST 请求' }
+    const res = await installManagedFfmpeg()
+    return { ...res, status: probeFfmpegStatus({ configuredPath: String(getConfig().local?.ffmpegPath || '') }) }
   })
 }
 // 贴表情面板：内置常用 emoji + QQ 网关表情目录（取不到就只用内置）。
