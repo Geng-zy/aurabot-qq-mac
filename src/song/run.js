@@ -4,6 +4,13 @@
 import { spawn } from 'node:child_process'
 import { basename } from 'node:path'
 
+/**
+ * 执行外部命令。
+ * @param {string} cmd
+ * @param {string[]} args
+ * @param {{ cwd?: string, env?: Record<string, string | undefined>, log?: { warn?: (...a: unknown[]) => void }, onLine?: (line: string) => void, timeoutMs?: number, signal?: AbortSignal, acceptedExitCodes?: number[] }} [opts]
+ * @returns {Promise<string>}
+ */
 export function run(cmd, args, { cwd, env, log, onLine, timeoutMs = 30 * 60_000, signal, acceptedExitCodes = [0] } = {}) {
   return new Promise((resolve, reject) => {
     signal?.throwIfAborted()

@@ -57,7 +57,12 @@ export function parseName(file) {
   return { title, artists, names: [...names].map(norm).filter((n) => n.length >= 2) }
 }
 
-/** 按点歌的文字找本地原唱；skip 里是试过不行（比如没有人声）的文件。找不到返回 null。 */
+/**
+ * 按点歌的文字找本地原唱；skip 里是试过不行（比如没有人声）的文件。找不到返回 null。
+ * @param {string} query
+ * @param {{ dir?: string, skip?: string[] }} [opts]
+ * @returns {{ path: string, title: string, artists: string, artistHit: boolean } | null}
+ */
 export function findLocalSong(query, { dir = MUSIC_DIR, skip = [] } = {}) {
   const q = norm(query)
   if (q.length < 2) return null

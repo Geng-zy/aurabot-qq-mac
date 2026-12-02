@@ -64,7 +64,12 @@ async function post(path, data, cookie, signal) {
   return j
 }
 
-/** 搜歌：[{id, name, artists, durationSec, vip}] */
+/**
+ * 搜歌：[{id, name, artists, durationSec, vip}]
+ * @param {string} keyword
+ * @param {{ cookie?: string, limit?: number, signal?: AbortSignal }} [opts]
+ * @returns {Promise<Array<{ id: string | number, name: string, alias: string, artists: string, durationSec: number, vip: boolean }>>}
+ */
 export async function searchSongs(keyword, { cookie, limit = 5, signal } = {}) {
   const j = await post('/cloudsearch/pc', { s: String(keyword), type: 1, limit, offset: 0 }, cookie, signal)
   return (j.result?.songs || []).map((s) => ({
@@ -77,7 +82,12 @@ export async function searchSongs(keyword, { cookie, limit = 5, signal } = {}) {
   }))
 }
 
-/** 拿下载地址：{url, trial}。拿不到返回 url=''。trial = 只给了试听片段（没登录或不是会员）。 */
+/**
+ * 拿下载地址：{url, trial}。拿不到返回 url=''。trial = 只给了试听片段（没登录或不是会员）。
+ * @param {string | number} id
+ * @param {{ cookie?: string, signal?: AbortSignal }} [opts]
+ * @returns {Promise<{ url: string, trial: boolean, type: string }>}
+ */
 export async function songUrl(id, { cookie, signal } = {}) {
   const j = await post('/song/enhance/player/url/v1', { ids: `[${id}]`, level: 'exhigh', encodeType: 'mp3' }, cookie, signal)
   const d = (j.data || [])[0] || {}

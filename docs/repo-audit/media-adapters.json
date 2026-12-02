@@ -466,7 +466,14 @@
     "area": "song",
     "owner": "song",
     "verdict": "keep",
-    "evidence": "406 行；5 个内部依赖（song-utils、separator-env、voice-library、run、pipeline、netease/local_music、core/store）；1 处 import（song/studio.js）；被 test/song.test.js（点歌前置检查、取消、失败提示）覆盖。职责：做一首歌的全流程——找歌（网易云/本地）、下载与缓存、分离、RVC 换声、变调、混音、截成语音条、失败提示节流；队列 queue/current 与 failNoticed/profileJob 也归它（只服务于做歌）。status/P/cfg/say 由 studio 注入。B60 从 studio.js 抽出。"
+    "evidence": "210 行（Phase 1-C2 拆出 session-ops.js 并修复 failNoticed Map 初始化缺陷，启用 // @ts-check）；职责：排队 queue/current/history、cache 决策、buildProfile 与失败提示节流；1 处 import（song/studio.js），被 test/song.test.js 覆盖。"
+  },
+  {
+    "path": "src/song/session-ops.js",
+    "area": "song",
+    "owner": "song",
+    "verdict": "keep",
+    "evidence": "224 行（Phase 1-C2 从 session.js 拆出，// @ts-check 零 any）；职责：找歌下载、人声分离、RVC 换声、混音、裁剪淡入淡出、缓存 key 与语音条变声原语，已纳入 modules/song files 清单；内部依赖 song/pipeline、run、voice-library、separator-env、song-utils、core/net。"
   },
   {
     "path": "src/song/song-utils.js",
