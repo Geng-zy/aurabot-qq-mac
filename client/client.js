@@ -3959,6 +3959,12 @@ window.__ModuleLoader__.load({
       const [follows, setFollows] = (0, import_react25.useState)([]);
       const [impression, setImpression] = (0, import_react25.useState)(null);
       const [loadErr, setLoadErr] = (0, import_react25.useState)("");
+      const [linkMain, setLinkMain] = (0, import_react25.useState)("");
+      const [linkOther, setLinkOther] = (0, import_react25.useState)("");
+      const [bindCode, setBindCode] = (0, import_react25.useState)(null);
+      const [redeemCode, setRedeemCode] = (0, import_react25.useState)("");
+      const [redeemOther, setRedeemOther] = (0, import_react25.useState)("");
+      const [crossBusy, setCrossBusy] = (0, import_react25.useState)(false);
       const confirm = useConfirm();
       const load = () => {
         void get("/mind/people").then((r) => {
@@ -4024,10 +4030,6 @@ window.__ModuleLoader__.load({
       const list = d?.list || [];
       const needle = q.trim().toLowerCase();
       const shown = list.filter((p) => !needle || [p.name, p.id, ...p.ids || [], ...p.aliases || [], p.typeLabel, p.tom?.note].join(" ").toLowerCase().includes(needle)).slice(0, 300);
-      const [linkMain, setLinkMain] = (0, import_react25.useState)("");
-      const [linkOther, setLinkOther] = (0, import_react25.useState)("");
-      const [bindCode, setBindCode] = (0, import_react25.useState)(null);
-      const [crossBusy, setCrossBusy] = (0, import_react25.useState)(false);
       const linkAccounts = async () => {
         const mainId = linkMain || list[0]?.id || "";
         const otherId = linkOther.trim();
@@ -4060,6 +4062,27 @@ window.__ModuleLoader__.load({
             setBindCode(r);
             toast("已生成 10 分钟一次性绑定码", "ok");
           } else toast(r.message || "生成绑定码失败", "err");
+        } finally {
+          setCrossBusy(false);
+        }
+      };
+      const redeemCodeAction = async () => {
+        const code = redeemCode.trim();
+        const otherId = redeemOther.trim();
+        if (!code || !otherId) {
+          toast("请填好绑定码与待绑定平台账号（如 telegram:123）", "err");
+          return;
+        }
+        setCrossBusy(true);
+        try {
+          const r = await post("/mind/people/bind-redeem", { code, otherId });
+          notify(toast, r);
+          if (r.ok) {
+            setRedeemCode("");
+            setRedeemOther("");
+            setBindCode(null);
+            load();
+          }
         } finally {
           setCrossBusy(false);
         }
@@ -4146,7 +4169,23 @@ window.__ModuleLoader__.load({
         }
       ), /* @__PURE__ */ import_react25.default.createElement(Btn, { small: true, kind: "primary", disabled: crossBusy, onClick: linkAccounts }, "关联"))), /* @__PURE__ */ import_react25.default.createElement(Row, { label: "高熵绑定码", hint: "生成 10 分钟一次性随机绑定码，防止暴力猜解与非授权接管" }, /* @__PURE__ */ import_react25.default.createElement("div", { className: "ab-flex" }, /* @__PURE__ */ import_react25.default.createElement(Btn, { small: true, disabled: crossBusy, onClick: issueCode }, "生成绑定码"), bindCode?.code ? /* @__PURE__ */ import_react25.default.createElement(import_react25.default.Fragment, null, /* @__PURE__ */ import_react25.default.createElement("code", { className: "ab-small" }, bindCode.code), /* @__PURE__ */ import_react25.default.createElement(Btn, { small: true, kind: "ghost", onClick: () => {
         void clipboard(bindCode.code || "").then(() => toast("绑定码已复制", "ok"));
-      } }, "复制")) : null))) : null, view === "map" ? /* @__PURE__ */ import_react25.default.createElement(Card, null, /* @__PURE__ */ import_react25.default.createElement(StarMap, { onPick: pick, q: q.trim() })) : !d ? /* @__PURE__ */ import_react25.default.createElement(Skeleton, { kind: "row", rows: 6, label: "正在读关系" }) : !shown.length ? /* @__PURE__ */ import_react25.default.createElement(Card, null, needle ? /* @__PURE__ */ import_react25.default.createElement(Empty, { icon: "🔍", title: "没有匹配的人", text: "换个名字或 QQ 号试试；也可以切到「星图」按亲近度找。", action: "清空搜索", onAction: () => setQ("") }) : /* @__PURE__ */ import_react25.default.createElement(Empty, { icon: "👥", title: "还没认识谁", text: "她收到消息后会自己记下这个人；也可以先把管理员 QQ 号填进「白名单与权限」。", action: "去白名单", onAction: () => go && go("access") })) : /* @__PURE__ */ import_react25.default.createElement("div", { className: "ab-people-grid" }, shown.map(personCard)), gone.length ? /* @__PURE__ */ import_react25.default.createElement(Card, { fold: "people-recovery", title: "恢复区", desc: "忘掉的人可以在 30 天内恢复。" }, /* @__PURE__ */ import_react25.default.createElement("div", { className: "ab-list" }, gone.map((g) => /* @__PURE__ */ import_react25.default.createElement("div", { key: g.id, className: "ab-li" }, /* @__PURE__ */ import_react25.default.createElement("div", { className: "meta" }, "保留到 " + mindDay(g.until).slice(0, 10)), /* @__PURE__ */ import_react25.default.createElement("div", { className: "body" }, /* @__PURE__ */ import_react25.default.createElement("b", null, g.name || "未命名"), /* @__PURE__ */ import_react25.default.createElement("div", { className: "ab-muted ab-small" }, [g.id.replace(/^qq:/, "QQ "), g.episodes + " 件事、" + g.perception + " 句原话", g.keepPerson && "已停止记录"].filter(Boolean).join(" · "))), /* @__PURE__ */ import_react25.default.createElement(Btn, { small: true, onClick: () => restorePerson(g) }, "放回来"))))) : null, d?.groups?.length ? /* @__PURE__ */ import_react25.default.createElement(Card, { fold: "people-groups", title: "她对群的了解" }, /* @__PURE__ */ import_react25.default.createElement("div", { className: "ab-people-groups" }, d.groups.map((g) => /* @__PURE__ */ import_react25.default.createElement("article", { key: g.id, className: "ab-people-group" }, /* @__PURE__ */ import_react25.default.createElement("b", null, g.name || "群"), /* @__PURE__ */ import_react25.default.createElement("div", { className: "ab-person-meta" }, g.id + (g.at ? " · " + timeAgo(g.at) : "")), /* @__PURE__ */ import_react25.default.createElement("p", null, [...g.style || [], ...(g.rules || []).map((x) => "规矩：" + x), g.note].filter(Boolean).join("；") || "还没摸清楚"))))) : null, confirm.node);
+      } }, "复制")) : null)), /* @__PURE__ */ import_react25.default.createElement(Row, { label: "核销绑定码", hint: "输入另一平台的待绑定账号与一次性绑定码完成安全合流" }, /* @__PURE__ */ import_react25.default.createElement("div", { className: "ab-flex" }, /* @__PURE__ */ import_react25.default.createElement(
+        "input",
+        {
+          className: "ab-input sm",
+          value: redeemOther,
+          placeholder: "如 telegram:123456",
+          onChange: (e) => setRedeemOther(e.target.value)
+        }
+      ), /* @__PURE__ */ import_react25.default.createElement(
+        "input",
+        {
+          className: "ab-input sm",
+          value: redeemCode,
+          placeholder: "输入绑定码",
+          onChange: (e) => setRedeemCode(e.target.value)
+        }
+      ), /* @__PURE__ */ import_react25.default.createElement(Btn, { small: true, disabled: crossBusy, onClick: redeemCodeAction }, "核销并关联")))) : null, view === "map" ? /* @__PURE__ */ import_react25.default.createElement(Card, null, /* @__PURE__ */ import_react25.default.createElement(StarMap, { onPick: pick, q: q.trim() })) : !d ? /* @__PURE__ */ import_react25.default.createElement(Skeleton, { kind: "row", rows: 6, label: "正在读关系" }) : !shown.length ? /* @__PURE__ */ import_react25.default.createElement(Card, null, needle ? /* @__PURE__ */ import_react25.default.createElement(Empty, { icon: "🔍", title: "没有匹配的人", text: "换个名字或 QQ 号试试；也可以切到「星图」按亲近度找。", action: "清空搜索", onAction: () => setQ("") }) : /* @__PURE__ */ import_react25.default.createElement(Empty, { icon: "👥", title: "还没认识谁", text: "她收到消息后会自己记下这个人；也可以先把管理员 QQ 号填进「白名单与权限」。", action: "去白名单", onAction: () => go && go("access") })) : /* @__PURE__ */ import_react25.default.createElement("div", { className: "ab-people-grid" }, shown.map(personCard)), gone.length ? /* @__PURE__ */ import_react25.default.createElement(Card, { fold: "people-recovery", title: "恢复区", desc: "忘掉的人可以在 30 天内恢复。" }, /* @__PURE__ */ import_react25.default.createElement("div", { className: "ab-list" }, gone.map((g) => /* @__PURE__ */ import_react25.default.createElement("div", { key: g.id, className: "ab-li" }, /* @__PURE__ */ import_react25.default.createElement("div", { className: "meta" }, "保留到 " + mindDay(g.until).slice(0, 10)), /* @__PURE__ */ import_react25.default.createElement("div", { className: "body" }, /* @__PURE__ */ import_react25.default.createElement("b", null, g.name || "未命名"), /* @__PURE__ */ import_react25.default.createElement("div", { className: "ab-muted ab-small" }, [g.id.replace(/^qq:/, "QQ "), g.episodes + " 件事、" + g.perception + " 句原话", g.keepPerson && "已停止记录"].filter(Boolean).join(" · "))), /* @__PURE__ */ import_react25.default.createElement(Btn, { small: true, onClick: () => restorePerson(g) }, "放回来"))))) : null, d?.groups?.length ? /* @__PURE__ */ import_react25.default.createElement(Card, { fold: "people-groups", title: "她对群的了解" }, /* @__PURE__ */ import_react25.default.createElement("div", { className: "ab-people-groups" }, d.groups.map((g) => /* @__PURE__ */ import_react25.default.createElement("article", { key: g.id, className: "ab-people-group" }, /* @__PURE__ */ import_react25.default.createElement("b", null, g.name || "群"), /* @__PURE__ */ import_react25.default.createElement("div", { className: "ab-person-meta" }, g.id + (g.at ? " · " + timeAgo(g.at) : "")), /* @__PURE__ */ import_react25.default.createElement("p", null, [...g.style || [], ...(g.rules || []).map((x) => "规矩：" + x), g.note].filter(Boolean).join("；") || "还没摸清楚"))))) : null, confirm.node);
     }
 
     // client/src/pages/MindSettings.tsx
@@ -6098,8 +6137,8 @@ window.__ModuleLoader__.load({
             options: METHOD_OPTS,
             onChange: (val) => setDraft(setPath(draft, "video.custom.createMethod", String(val)))
           }
-        ), f.secret("video.custom.apiKey"))), /* @__PURE__ */ import_react35.default.createElement(Row, { label: "创建请求头", hint: "一行一个 Header；可用 {{apiKey}} 占位符" }, f.area("video.custom.createHeaders", { rows: 2, placeholder: "Authorization: Bearer {{apiKey}}" })), /* @__PURE__ */ import_react35.default.createElement(Row, { label: "创建请求体", hint: "JSON 模板；{prompt} 会自动转义" }, f.area("video.custom.createBody", { rows: 3, placeholder: '{"prompt":{prompt},"seconds":{seconds}}' })), /* @__PURE__ */ import_react35.default.createElement(Row, { label: "轮询 URL", hint: "支持 {taskId}；与 taskIdPath、videoUrlPath 配合完成异步轮询" }, f.text("video.custom.pollUrl", { placeholder: "https://api.example.com/v1/videos/{taskId}" })), /* @__PURE__ */ import_react35.default.createElement(Row, { label: "JSON 取值路径", hint: "taskId / status / videoUrl（点分路径）" }, /* @__PURE__ */ import_react35.default.createElement("div", { className: "ab-flex" }, f.text("video.custom.taskIdPath", { size: "sm", placeholder: "task_id" }), f.text("video.custom.statusPath", { size: "sm", placeholder: "status" }), f.text("video.custom.videoUrlPath", { size: "sm", placeholder: "video_url" })))) : null,
-        /* @__PURE__ */ import_react35.default.createElement(Row, { label: "生成前确认门控", hint: "开启后在聊天触发远程/高耗时生成前需明确回复「确认」或在此放行，防止误扣费" }, f.sw("video.confirmBeforeGenerate")),
+        ), f.secret("video.custom.apiKey"))), /* @__PURE__ */ import_react35.default.createElement(Row, { label: "创建请求头", hint: "一行一个 Header；可用 {{apiKey}} 占位符" }, f.area("video.custom.createHeaders", { rows: 2, placeholder: "Authorization: Bearer {{apiKey}}" })), /* @__PURE__ */ import_react35.default.createElement(Row, { label: "创建请求体", hint: "JSON 模板；{prompt} 会自动转义" }, f.area("video.custom.createBody", { rows: 3, placeholder: '{"prompt":{prompt},"seconds":{seconds}}' })), /* @__PURE__ */ import_react35.default.createElement(Row, { label: "轮询 URL", hint: "支持 {taskId}；与 taskIdPath、videoUrlPath 配合完成异步轮询" }, f.text("video.custom.pollUrl", { placeholder: "https://api.example.com/v1/videos/{taskId}" })), /* @__PURE__ */ import_react35.default.createElement(Row, { label: "JSON 取值路径", hint: "taskId / status / videoUrl（点分路径）" }, /* @__PURE__ */ import_react35.default.createElement("div", { className: "ab-flex" }, f.text("video.custom.taskIdPath", { size: "sm", placeholder: "task_id" }), f.text("video.custom.statusPath", { size: "sm", placeholder: "status" }), f.text("video.custom.videoUrlPath", { size: "sm", placeholder: "video_url" }))), /* @__PURE__ */ import_react35.default.createElement("details", { className: "ab-param-details ab-mt-2" }, /* @__PURE__ */ import_react35.default.createElement("summary", null, "轮询与状态判定高级参数"), /* @__PURE__ */ import_react35.default.createElement("div", { className: "ab-grid ab-mt-2" }, /* @__PURE__ */ import_react35.default.createElement(Row, { label: "轮询请求头", hint: "留空则沿用创建请求头；支持 {{apiKey}} 占位符" }, f.area("video.custom.pollHeaders", { rows: 2, placeholder: "Authorization: Bearer {{apiKey}}" })), /* @__PURE__ */ import_react35.default.createElement(Row, { label: "成功/失败状态值", hint: "逗号分隔的状态匹配词（不区分大小写）" }, /* @__PURE__ */ import_react35.default.createElement("div", { className: "ab-flex" }, f.text("video.custom.successValues", { placeholder: "Success,success,completed,succeeded,done" }), f.text("video.custom.failValues", { placeholder: "Fail,fail,failed,error,cancelled" }))), /* @__PURE__ */ import_react35.default.createElement(Row, { label: "轮询间隔与超时（毫秒）", hint: "起始退避间隔 500–30000 ms；最长等待 10000–1800000 ms" }, /* @__PURE__ */ import_react35.default.createElement("div", { className: "ab-flex" }, f.num("video.custom.pollIntervalMs", { min: 500, max: 3e4, step: 500 }), f.num("video.custom.maxPollMs", { min: 1e4, max: 18e5, step: 1e4 })))))) : null,
+        /* @__PURE__ */ import_react35.default.createElement(Row, { label: "生成前确认门控", hint: "开启后在聊天触发远程计费后端生成前需明确回复「确认」或在此放行，防止误扣费（local 本地脚本直接运行）" }, f.sw("video.confirmBeforeGenerate")),
         /* @__PURE__ */ import_react35.default.createElement(Row, { label: "自动提示词扩写", hint: "用模型把简短想法润色成带镜头语言的分镜描述，失败自动退回原句" }, f.sw("video.expandPrompt")),
         /* @__PURE__ */ import_react35.default.createElement(Row, { label: "生成后 4 帧自检", hint: "调用可复用视频理解模块抽取 4 个时间点，交给 VLM 检查画面质量" }, f.sw("video.selfCheck")),
         /* @__PURE__ */ import_react35.default.createElement(Row, { label: "连通性校验" }, /* @__PURE__ */ import_react35.default.createElement(Btn, { small: true, kind: "primary", disabled: Boolean(busy), onClick: runTest }, busy === "test" ? "正在检查…" : "测试连通性"), testResult ? /* @__PURE__ */ import_react35.default.createElement("span", { role: "status", "aria-live": "polite", className: cx("ab-small", testResult.ok ? "ab-ok-text" : "ab-err-text") }, testResult.message) : null)
@@ -6184,7 +6223,7 @@ window.__ModuleLoader__.load({
           className: "ab-input",
           type: "search",
           value: query,
-          placeholder: "搜音色名、描述或 voice_type…",
+          placeholder: "搜音色名或 ID",
           onChange: (e) => setQuery(e.target.value)
         }
       )), /* @__PURE__ */ import_react36.default.createElement(
@@ -6215,7 +6254,12 @@ window.__ModuleLoader__.load({
           }
         },
         "试听所选"
-      )) : /* @__PURE__ */ import_react36.default.createElement("div", { className: "ab-small ab-muted" }, "没有匹配的预置音色，可在上方输入框手填自定义 ID。"))), /* @__PURE__ */ import_react36.default.createElement(Row, { label: "语速倍率" }, f.range("voice.doubao.speedRatio", 0.5, 2, 0.1, (v) => v.toFixed(1) + "x")));
+      )) : /* @__PURE__ */ import_react36.default.createElement("div", { className: "ab-small ab-muted" }, "没有匹配的预置音色，可在上方输入框手填自定义 ID。"))), /* @__PURE__ */ import_react36.default.createElement(Row, { label: "语速倍率" }, f.range("voice.doubao.speedRatio", 0.5, 2, 0.1, (v) => v.toFixed(1) + "x")), /* @__PURE__ */ import_react36.default.createElement("details", { className: "ab-param-details ab-mt-2" }, /* @__PURE__ */ import_react36.default.createElement("summary", null, "更多豆包参数（资源 ID / 编码 / 音量 / 音调）"), /* @__PURE__ */ import_react36.default.createElement("div", { className: "ab-grid ab-mt-2" }, /* @__PURE__ */ import_react36.default.createElement(Row, { label: "覆盖 Resource ID", hint: "留空按模型代次自动选择 seed-tts-2.0 / seed-tts-1.0；声音复刻可填 seed-icl-2.0" }, f.text("voice.doubao.resourceId", { placeholder: "自动匹配，留空即可" })), /* @__PURE__ */ import_react36.default.createElement(Row, { label: "音频编码格式" }, f.select("voice.doubao.encoding", [
+        { value: "mp3", label: "mp3" },
+        { value: "wav", label: "wav" },
+        { value: "ogg_opus", label: "ogg_opus" },
+        { value: "pcm", label: "pcm" }
+      ], { width: 160 })), /* @__PURE__ */ import_react36.default.createElement(Row, { label: "音量倍率" }, f.range("voice.doubao.volumeRatio", 0.1, 3, 0.1, (v) => v.toFixed(1) + "x")), /* @__PURE__ */ import_react36.default.createElement(Row, { label: "音调倍率" }, f.range("voice.doubao.pitchRatio", 0.1, 3, 0.1, (v) => v.toFixed(1) + "x")))));
     }
     function FishSection({ draft, setDraft, toast }) {
       const f = useField(draft, setDraft);
@@ -6255,7 +6299,16 @@ window.__ModuleLoader__.load({
           placeholder: secretPlaceholder(draft.voice.fish?.keysSet, { savedText: "已保存多 Key 池（留空保持不变，填入则整体替换）", fallback: "每行一把 API Key…" }),
           onChange: (e) => setDraft(setPath(draft, "voice.fish.keys", e.target.value))
         }
-      )), /* @__PURE__ */ import_react36.default.createElement(Row, { label: "账户额度与 Key 池" }, /* @__PURE__ */ import_react36.default.createElement("div", { className: "ab-note" }, /* @__PURE__ */ import_react36.default.createElement("div", { className: "ab-flex" }, /* @__PURE__ */ import_react36.default.createElement("span", { className: "ab-small" }, bal?.ok ? `可用额度：${bal.credit ?? "未知"}` : bal?.hasKey ? bal.note || "暂时连不上余额接口" : "尚未配置 Fish Audio API Key"), pool ? /* @__PURE__ */ import_react36.default.createElement("span", { className: "ab-upill" }, `Key 池 ${pool.available}/${pool.total} 可用${pool.cooling ? `（${pool.cooling} 冷却中）` : ""}`) : null, /* @__PURE__ */ import_react36.default.createElement(Btn, { small: true, disabled: busy, onClick: refresh }, busy ? "查询中…" : "刷新余额")), pool?.items?.length ? /* @__PURE__ */ import_react36.default.createElement("div", { className: "ab-flex ab-mt-2" }, pool.items.map((item) => /* @__PURE__ */ import_react36.default.createElement("span", { key: item.mask, className: "ab-upill" }, `${item.mask}${item.cooling ? " · 冷却" : item.failures ? ` · 失败${item.failures}` : " · 健康"}`))) : null)));
+      )), /* @__PURE__ */ import_react36.default.createElement(Row, { label: "账户额度与 Key 池" }, /* @__PURE__ */ import_react36.default.createElement("div", { className: "ab-note" }, /* @__PURE__ */ import_react36.default.createElement("div", { className: "ab-flex" }, /* @__PURE__ */ import_react36.default.createElement("span", { className: "ab-small" }, bal?.ok ? `可用额度：${bal.credit ?? "未知"}` : bal?.hasKey ? bal.note || "暂时连不上余额接口" : "尚未配置 Fish Audio API Key"), pool ? /* @__PURE__ */ import_react36.default.createElement("span", { className: "ab-upill" }, `Key 池 ${pool.available}/${pool.total} 可用${pool.cooling ? `（${pool.cooling} 冷却中）` : ""}`) : null, /* @__PURE__ */ import_react36.default.createElement(Btn, { small: true, disabled: busy, onClick: refresh }, busy ? "查询中…" : "刷新余额")), pool?.items?.length ? /* @__PURE__ */ import_react36.default.createElement("div", { className: "ab-flex ab-mt-2" }, pool.items.map((item) => /* @__PURE__ */ import_react36.default.createElement("span", { key: item.mask, className: "ab-upill" }, `${item.mask}${item.cooling ? " · 冷却" : item.failures ? ` · 失败${item.failures}` : " · 健康"}`))) : null)), /* @__PURE__ */ import_react36.default.createElement("details", { className: "ab-param-details ab-mt-2" }, /* @__PURE__ */ import_react36.default.createElement("summary", null, "更多 Fish 参数（单 Key 备选 / 账户 ID / 采样格式）"), /* @__PURE__ */ import_react36.default.createElement("div", { className: "ab-grid ab-mt-2" }, /* @__PURE__ */ import_react36.default.createElement(Row, { label: "单 API Key（备选）", hint: "如仅用单把 Key 可填这里；会与上方多 Key 池合并调度" }, f.secret("voice.fish.apiKey", { size: "wide" })), /* @__PURE__ */ import_react36.default.createElement(Row, { label: "账户 User ID", hint: "用于查询 API 额度（默认 self）" }, f.text("voice.fish.userId", { placeholder: "self" })), /* @__PURE__ */ import_react36.default.createElement(Row, { label: "音频格式与采样率" }, /* @__PURE__ */ import_react36.default.createElement("div", { className: "ab-flex" }, f.select("voice.fish.format", [
+        { value: "mp3", label: "mp3" },
+        { value: "wav", label: "wav" },
+        { value: "opus", label: "opus" }
+      ], { width: 120 }), f.select("voice.fish.sampleRate", [
+        { value: 24e3, label: "24000 Hz" },
+        { value: 32e3, label: "32000 Hz" },
+        { value: 44100, label: "44100 Hz" },
+        { value: 16e3, label: "16000 Hz" }
+      ], { width: 140 }))))));
     }
     function VoiceSongModel({ draft, setDraft }) {
       const [s, setS] = (0, import_react36.useState)(null);
@@ -6372,12 +6425,12 @@ window.__ModuleLoader__.load({
         /* @__PURE__ */ import_react36.default.createElement(Row, { key: "m", label: "请求方式" }, f.select("voice.http.method", [{ value: "GET", label: "GET" }, { value: "POST", label: "POST" }], { width: 140 })),
         /* @__PURE__ */ import_react36.default.createElement(Row, { key: "h", label: "请求头", hint: "一行一个。多个头就多写几行" }, f.area("voice.http.headers", { size: "wide", rows: 2, placeholder: "Authorization: Bearer;你的token" })),
         String((draft.voice.http || {}).method || "GET").toUpperCase() !== "GET" ? /* @__PURE__ */ import_react36.default.createElement(Row, { key: "b", label: "请求体", hint: "{text} 换成要念的话（自动转义），{reqid} 换成每次不同的随机串" }, f.area("voice.http.body", { size: "wide", rows: 6, placeholder: '{"app":{"appid":"你的appid","token":"随便填","cluster":"volcano_tts"},"user":{"uid":"aurabot"},"audio":{"voice_type":"zh_female_wanwanxiaohe_moon_bigtts","encoding":"mp3"},"request":{"reqid":"{reqid}","text":"{text}"}}' })) : null
-      ] : null, /* @__PURE__ */ import_react36.default.createElement(Row, { label: "短回复变语音的概率" }, f.percent("voice.autoChance")), /* @__PURE__ */ import_react36.default.createElement(Row, { label: "多短算短回复" }, f.range("voice.autoMaxChars", 10, 200, 5, (v) => v + " 字")), /* @__PURE__ */ import_react36.default.createElement(Row, { label: "表情和语音分开发", hint: "语音条里的表情 / emoji 不念出来，语音发完再单独补一条文字发出去（没有表情就不补）；关掉 = 表情直接丢掉，不补发" }, f.sw("voice.emojiSeparate")), /* @__PURE__ */ import_react36.default.createElement(Row, { label: "试听", hint: "用这一页现在的设置试听（没保存也行；本地接口不会把这里顶掉）" }, /* @__PURE__ */ import_react36.default.createElement("input", { className: "ab-input", value: txt, onChange: (e) => setTxt(e.target.value) }), /* @__PURE__ */ import_react36.default.createElement(Btn, { small: true, onClick: async () => {
+      ] : null, /* @__PURE__ */ import_react36.default.createElement(Row, { label: "短回复变语音的概率" }, f.percent("voice.autoChance")), /* @__PURE__ */ import_react36.default.createElement(Row, { label: "多短算短回复" }, f.range("voice.autoMaxChars", 10, 200, 5, (v) => v + " 字")), /* @__PURE__ */ import_react36.default.createElement(Row, { label: "表情和语音分开发", hint: "语音条里的表情 / emoji 不念出来，语音发完再单独补一条文字发出去（没有表情就不补）；关掉 = 表情直接丢掉，不补发" }, f.sw("voice.emojiSeparate")), /* @__PURE__ */ import_react36.default.createElement(Row, { label: "试听", hint: "用这一页现在的设置试听（没保存也行；本地接口不会把这里顶掉）" }, /* @__PURE__ */ import_react36.default.createElement("div", { className: "ab-flex" }, /* @__PURE__ */ import_react36.default.createElement("input", { className: "ab-input", value: txt, onChange: (e) => setTxt(e.target.value) }), /* @__PURE__ */ import_react36.default.createElement(Btn, { small: true, onClick: async () => {
         setSrc("");
         const r = await post("/voice/test", { text: txt, voice: draft.voice });
         if (r.ok) setSrc("data:" + (r.mime || "audio/mpeg") + ";base64," + (r.data || ""));
         else toast(r.message);
-      } }, "生成"), src ? /* @__PURE__ */ import_react36.default.createElement("audio", { key: src, className: "ab-audio-ctl", src, controls: true, autoPlay: true }) : null)), /* @__PURE__ */ import_react36.default.createElement(VoiceSongModel, { draft, setDraft }));
+      } }, "生成")), src ? /* @__PURE__ */ import_react36.default.createElement("audio", { key: src, className: "ab-audio-ctl", src, controls: true, autoPlay: true }) : null)), /* @__PURE__ */ import_react36.default.createElement(VoiceSongModel, { draft, setDraft }));
     }
 
     // client/src/lib/tabContent.ts

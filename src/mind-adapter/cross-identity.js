@@ -154,6 +154,40 @@ export function createCrossIdentity({ mind, mem, now, parsePerson, privateChatOf
   }
 
   /**
+   * 判定同主体跨平台私聊交接是否允许读取指定经历：严格继承 needsRecompute / secret / audienceOnly / publicSource / provenance 隔离。
+   * @param {ReturnType<typeof mem.row>} ep
+   * @param {string} targetWindow
+   * @param {string[]} linkedWindows
+   * @param {boolean} targetIsOwnPrivate
+   * @param {Set<string>} [path]
+   * @returns {boolean}
+   */
+  function canInheritEpisode(ep, targetWindow, linkedWindows, targetIsOwnPrivate, path = new Set()) {
+    if (!ep || ep.data.needsRecompute || ep.data.shareRevoked) return false
+    if (!targetWindow || mem.visibleForAudience(ep, targetWindow)) return true
+    if (!targetIsOwnPrivate) return false
+    if (path.has(ep.id)) return false
+    const { data } = ep
+    if (data.privateOnly || data.secret || data.audienceOnly || data.publicSource) return false
+    if ((data.kind === 'dream' && !Array.isArray(data.from)) || (!ep.window && data.kind === 'belief' && data.speaker === 'self')) return false
+    const epWin = String(ep.window || '')
+    if (!linkedWindows.includes(epWin)) return false
+    const sources = [
+      ...(Array.isArray(data.audienceShares) ? data.audienceShares.map(String) : []),
+      ...(Array.isArray(data.derivedFrom) ? data.derivedFrom.map(String) : []),
+      ...(Array.isArray(data.from) ? data.from.map(String) : []),
+      ...(Array.isArray(data.promptSources) ? data.promptSources.map(String) : []),
+      data.outdated?.by ? String(data.outdated.by) : '',
+      data.rewrittenWith ? String(data.rewrittenWith) : '',
+    ].filter(Boolean)
+    if (!sources.length) return true
+    path.add(ep.id)
+    const ok = sources.every((sid) => canInheritEpisode(mem.row(sid), targetWindow, linkedWindows, targetIsOwnPrivate, path))
+    path.delete(ep.id)
+    return ok
+  }
+
+  /**
    * 人格记忆继承视图：汇聚跨平台关联身份、关系评价与目标窗口可见记忆摘要。
    * @param {string} personId
    * @param {{ targetWindow?: string, limit?: number }} [opts]
@@ -178,11 +212,7 @@ export function createCrossIdentity({ mind, mem, now, parsePerson, privateChatOf
         || linkedIds.some((id) => whoList.includes(id))
         || linkedWindows.includes(epWin)
       if (!involves) continue
-      if (targetWindow) {
-        const visible = mem.visibleForAudience(ep, targetWindow)
-        const samePersonPrivate = targetIsOwnPrivate && !ep.data.privateOnly && !ep.data.shareRevoked && linkedWindows.includes(epWin)
-        if (!visible && !samePersonPrivate) continue
-      }
+      if (!canInheritEpisode(ep, targetWindow, linkedWindows, targetIsOwnPrivate)) continue
       memories.push({ id: ep.id, gist: ep.gist, at: ep.at })
     }
     return {

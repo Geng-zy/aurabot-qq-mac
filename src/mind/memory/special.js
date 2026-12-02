@@ -61,6 +61,12 @@ export function createSpecial({ store, now, deps, DAY, visibleIn, visibleForReca
       .all(at - 24 * 60 * 60000, at).map((r) => /** @type {MindEpisode} */ ({ ...r, data: JSON.parse(String(r.json || '{}')) })).filter(eligible).slice(0, 5)
   }
 
+  /** 按到期时间升序返回全部未完成、未投递的定时提醒（避免最近 200 条列表截断导致遗漏）。 @returns {MindEpisode[]} */
+  function pendingReminders() {
+    return store.prep("SELECT * FROM episodes WHERE kind = 'intention' AND status = 'live' AND json_extract(json, '$.done') IS NULL AND json_extract(json, '$.nudged') IS NULL AND json_extract(json, '$.reminderUncertain') IS NULL AND json_extract(json, '$.due') > 0 ORDER BY json_extract(json, '$.due'), id")
+      .all().map((r) => /** @type {MindEpisode} */ ({ ...r, data: JSON.parse(String(r.json || '{}')) }))
+  }
+
   /** @param {string} id @param {string} status */
   function setReminderDelivery(id, status) {
     return store.tx(() => {
@@ -79,5 +85,5 @@ export function createSpecial({ store, now, deps, DAY, visibleIn, visibleForReca
     })
   }
 
-  return { specialDays, dueNow, setReminderDelivery }
+  return { specialDays, dueNow, pendingReminders, setReminderDelivery }
 }

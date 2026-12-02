@@ -19,15 +19,21 @@
 ```text
 上一个发布             v1.7.50（终验版本；1.6.31–1.6.49 共 19 个批发布都在 docs/ACCEPTANCE-LOG.md）
 package.json           1.7.50
-当前分支               ag-optimize（已完成 P0 + Phase 1-A/1-B/1-B2 + Phase 1-C1 + Phase 1-C2：全仓前后端 100% 严格 checkJs/TS 零 any、Node 24 原生下载器、深模块重构与依赖门禁）
+当前分支               ag-optimize（已完成 P0 + Phase 1-A/1-B/1-B2 + Phase 1-C1/1-C2 + Phase 2-A 新功能 Clean-Room 交付）
 类型检查               npm run typecheck → 0 errors（前后端全量 strict + checkJs: true + noImplicitAny: true，零 any/压制）
-架构依赖检查           npm run arch:check → 0 violations（463 modules, 1303 dependencies, 0 circular）
-语法检查               614 个文件通过
-oxlint                 0 errors / 0 warnings（oxlint src client/src scripts，451 files）
-全仓清单               1021 行，472 自有代码文件 0 待审（docs/REPO-INVENTORY.md）
+架构依赖检查           npm run arch:check → 0 violations（477 modules, 1364 dependencies, 0 circular）
+语法检查               633 个文件通过
+oxlint                 0 errors / 0 warnings（oxlint src client/src scripts，464 files）
+全仓清单               详见 docs/REPO-INVENTORY.md（npm run inventory → 0 待审）
 终验脚本               node scripts/verify-release.mjs（清单 0 待审 + 48 个版本哈希 + 版本一致）
 Mac mini               装的是 1.7.50；每批实机证据见 ACCEPTANCE-LOG
 ```
+
+### 0.1.2 Phase 2-A Clean-Room 功能增量
+
+- **可复用视频理解与多后端生视频**：新增 `src/modules/video-understand/`（三级管线：字幕直读 → 音轨 ASR → FFmpeg 抽帧 VLM、内容哈希缓存与体积/时长限制）与 `src/modules/video/{confirm,providers,index}.js`（支持 `local` / `MiniMax Hailuo` / 通用自定义异步 HTTP、防自确认与发起人校验的远程计费确认门控、可选提示词扩写、4 帧 VLM 自检、`generate_video`/`qq_generate_video` 双别名与 `Video.tsx` 面板）。
+- **多引擎语音与显式提醒**：新增 `src/voice/key-pool.js`（轮询调度、连续失败冷却与脱敏）、`src/voice/doubao.js`（Seed-TTS 1.0/2.0 自动匹配与预置音色）、`src/voice/fish.js`（多 Key 池与额度查询）、升级 `Voice.tsx`；新增 `src/mind-adapter/reminder-tools.js`（`set_reminder` / `close_reminder`，复用 `mind.memory` 与严格私聊白名单隔离，SQL 全量查询未到期提醒）。
+- **跨平台身份管理、二维码基座与 Apple Silicon FFmpeg 托管**：`src/mind/people.js` 新增事务级 `unlinkPerson`（同步清理未归一旧别名），`src/mind-adapter/cross-identity.js` 与 `MindPeople.tsx` 新增高熵 10 分钟绑定码（防爆破/防接管）、核销入口及严格遵守 `secret`/`audienceOnly`/`provenance` 隔离的初次跨平台交接上下文；新增 `src/core/qr.js`、与 `src/core/tools-managed.js`（`darwin/arm64` 专有、SHA-256 校验、流式上限下载、零 shell 原子安装与 `LocalApi.tsx` 卡片）。
 
 ### 0.1.1 Phase 1-C1 / 1-C2 结构与类型指标（相对于 `5185aa0`）
 

@@ -1,5 +1,7 @@
 // 通用多 Key 轮询与冷却池：支持轮询调度、连续失败指数冷却退避、健康状态查询与密钥脱敏。
 
+import { redact } from '../core/redact.js'
+
 const DEFAULT_COOLDOWN_MS = 60_000
 const MAX_COOLDOWN_MS = 15 * 60_000
 const DEFAULT_FAIL_THRESHOLD = 2
@@ -32,6 +34,7 @@ export function maskKey(key) {
   const s = String(key || '').trim()
   if (!s) return ''
   if (s.length <= 6) return s[0] + '***'
+  if (s.length <= 10) return `${s.slice(0, 2)}***`
   return `${s.slice(0, 4)}***${s.slice(-4)}`
 }
 
@@ -84,7 +87,7 @@ export function createKeyPool({ keys, cooldownMs = DEFAULT_COOLDOWN_MS, maxCoold
     const slot = slots.find((s) => s.key === key)
     if (!slot) return
     slot.failures += 1
-    slot.lastError = error ? String(error instanceof Error ? error.message : error).slice(0, 120) : ''
+    slot.lastError = error ? redact(String(error instanceof Error ? error.message : error)).slice(0, 120) : ''
     if (slot.failures >= Math.max(1, failThreshold)) {
       const exp = slot.failures - Math.max(1, failThreshold)
       const wait = Math.min(maxCooldownMs, cooldownMs * (2 ** Math.min(exp, 6)))

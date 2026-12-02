@@ -2,7 +2,7 @@
 // 内置体积 / 时长 / 帧数 / 超时护栏，并以内容哈希缓存分析结果，失败时优雅降级。
 
 import { createHash } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { createReadStream, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { asrConfigured, transcribeAudio } from '../../voice/asr.js'
 import { visionModelOf } from '../../core/llm.js'
@@ -17,6 +17,21 @@ const MIN_MEANINGFUL_TEXT = 8
 
 /** @param {unknown} error */
 const errMsg = (error) => (error instanceof Error ? error.message : String(error))
+
+/**
+ * 流式计算视频文件 SHA-256 摘要，避免大文件同步一次性读入阻塞事件循环。
+ * @param {string} filePath
+ * @returns {Promise<string>}
+ */
+function hashFileSha256(filePath) {
+  return new Promise((resolve, reject) => {
+    const hash = createHash('sha256')
+    const stream = createReadStream(filePath)
+    stream.on('data', (chunk) => hash.update(chunk))
+    stream.on('end', () => resolve(hash.digest('hex')))
+    stream.on('error', reject)
+  })
+}
 
 /** @param {string} text @returns {boolean} */
 const hasMeaningfulText = (text) => text.replace(/\s+/g, '').length >= MIN_MEANINGFUL_TEXT
@@ -175,7 +190,7 @@ export function createVideoUnderstandPipeline(deps) {
 
     let fileHash = ''
     try {
-      fileHash = createHash('sha256').update(readFileSync(filePath)).digest('hex')
+      fileHash = await hashFileSha256(filePath)
     } catch (error) {
       return { ok: false, source: 'none', summary: '', cached: false, error: `读取视频内容失败：${errMsg(error)}` }
     }

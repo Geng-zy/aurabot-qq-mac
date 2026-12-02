@@ -124,20 +124,27 @@ export async function fishBalance(c = {}, opts = {}) {
   const fetchImpl = opts.fetchImpl || globalThis.fetch
   try {
     await checkPublic(base)
-    const key = pool.nextKey()
-    const r = await fetchImpl(`${base}/wallet/${userId}/api-credit`, {
-      method: 'GET',
-      headers: { authorization: `Bearer ${key}` },
-      signal: AbortSignal.timeout(12_000),
-      redirect: 'error',
+    const credit = await withPooledKey(pool, async (key) => {
+      let r
+      try {
+        r = await fetchImpl(`${base}/wallet/${userId}/api-credit`, {
+          method: 'GET',
+          headers: { authorization: `Bearer ${key}` },
+          signal: AbortSignal.timeout(12_000),
+          redirect: 'error',
+        })
+      } catch (error) {
+        throw Object.assign(new Error(`连不上余额接口：${errMsg(error)}`), { status: 503, retryable: true })
+      }
+      if (!r.ok) {
+        throw Object.assign(new Error(`查询额度失败（HTTP ${r.status}）`), {
+          status: r.status,
+          retryable: [401, 402, 403, 429, 500, 502, 503].includes(r.status),
+        })
+      }
+      const data = /** @type {Record<string, unknown>} */ (await r.json().catch(() => ({})))
+      return data.credit ?? data.balance ?? null
     })
-    if (!r.ok) {
-      pool.markFailure(key, `HTTP ${r.status}`)
-      return { ok: false, hasKey: true, credit: null, poolStatus: pool.status(), note: `查询额度失败（HTTP ${r.status}）` }
-    }
-    const data = /** @type {Record<string, unknown>} */ (await r.json().catch(() => ({})))
-    pool.markSuccess(key)
-    const credit = data.credit ?? data.balance ?? null
     return { ok: true, hasKey: true, credit, poolStatus: pool.status(), note: '' }
   } catch (error) {
     return { ok: false, hasKey: true, credit: null, poolStatus: pool.status(), note: errMsg(error) }

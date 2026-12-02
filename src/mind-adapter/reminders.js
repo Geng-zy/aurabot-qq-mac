@@ -1,5 +1,33 @@
 // 约定提醒：到点后像闹钟一样叫她起来，用自己的话在私聊里提醒对方。
 /**
+ * 统一的私聊提醒权限判定，供闹钟投递与显式提醒工具复用。
+ * @param {{
+ *   isClosed: () => boolean,
+ *   cfg: ({ enabled?: boolean, dryRun?: boolean } & Record<string, unknown>) | null | undefined,
+ *   debug?: boolean,
+ *   ignoreDryRun?: boolean,
+ *   notRemembered: (id: unknown) => boolean,
+ *   refOfChat: (chatId: string) => string,
+ *   isOwnerChat: (chatId: string) => boolean,
+ *   checkAllowed: (cfg: Record<string, unknown>, target: { kind: string, chatId: string, userId: string }) => { allowed: boolean },
+ *   target: { chatId: string, userId: string } | null | undefined,
+ * }} ctx
+ * @returns {boolean}
+ */
+export function isReminderTargetAllowed({ isClosed, cfg, debug = false, ignoreDryRun = false, notRemembered, refOfChat, isOwnerChat, checkAllowed, target }) {
+  const c = cfg || {}
+  return Boolean(
+    !isClosed()
+    && !debug
+    && c.enabled !== false
+    && (ignoreDryRun || !c.dryRun)
+    && target
+    && !notRemembered(refOfChat(target.chatId))
+    && (isOwnerChat(target.chatId) || checkAllowed(c, { kind: 'private', ...target }).allowed),
+  )
+}
+
+/**
  * @param {{
  *   mind: ReturnType<typeof import('../mind/index.js').createMind>,
  *   mem: ReturnType<typeof import('../mind/index.js').createMind>['memory'],
@@ -41,9 +69,16 @@ export function createReminders({ mind, mem, opts, log, now, isClosed, debug, ow
   }
   /** @param {{ chatId: string, userId: string } | null} target @returns {target is { chatId: string, userId: string }} */
   function canRemind(target) {
-    const cfg = opts.getConfig() || {}
-    return Boolean(!isClosed() && !debug() && cfg.enabled !== false && !cfg.dryRun && target &&
-      !notRemembered(refOfChat(target.chatId)) && (isOwnerChat(target.chatId) || checkAllowed(cfg, { kind: 'private', ...target }).allowed))
+    return isReminderTargetAllowed({
+      isClosed,
+      cfg: opts.getConfig(),
+      debug: debug(),
+      notRemembered,
+      refOfChat,
+      isOwnerChat,
+      checkAllowed,
+      target,
+    })
   }
   /** @param {import('../../types/aurabot-mind.d.ts').MindEpisode} e @param {string} chatId */
   async function reminderText(e, chatId) {

@@ -165,4 +165,22 @@ test('配置归一化与 publicConfig 保护 doubao 与 fish 密钥，且 tts �
   assert.equal(pub.voice.fish.keys, '')
   assert.equal(pub.voice.fish.keysSet, true)
   assert.equal(typeof textToSpeech, 'function')
+
+  // 短密钥不能在 7-10 字符区段完整泄露前后位；lastError 应被脱敏
+  assert.equal(maskKey('12345678'), '12***')
+  const p = createKeyPool({ keys: 'sk-1234567890abcdef' })
+  p.markFailure('sk-1234567890abcdef', 'bad auth sk-1234567890abcdef')
+  assert.equal(p.status().items[0].lastError.includes('1234567890abcdef'), false)
+
+  // fishBalance 也通过 key 池在 429 时自动故障转移到下一把可用 Key
+  const failover = await fishBalance({ keys: 'fish-bad-bal\nfish-ok-bal', userId: 'self' }, {
+    checkPublicUrl: async () => {},
+    fetchImpl: async (_u, init = {}) => {
+      const auth = String(/** @type {Record<string, string>} */ (init.headers || {}).authorization || '')
+      if (auth.includes('fish-bad-bal')) return new Response('rate', { status: 429 })
+      return new Response(JSON.stringify({ credit: '9.90' }), { status: 200 })
+    },
+  })
+  assert.equal(failover.ok, true)
+  assert.equal(failover.credit, '9.90')
 })

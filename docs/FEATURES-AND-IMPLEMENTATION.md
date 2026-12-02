@@ -31,16 +31,17 @@
 | 能力 | 主流程与接口 |
 | --- | --- |
 | QQ 语音识别 | 接收语音段后使用 QQ 转文字、DSH `speechToText` 或按配置使用本地脚本、HTTP ASR。需要解码的音频转成模型需要的格式。识别结果带语音标记与发言人进入会话，识别失败仍保留有一条语音的提示。 |
-| 语音合成与变声 | 模型可用 `<voice>` 选中要说的段落。TTS 支持 Edge、macOS 系统语音、可配置的 HTTP 接口和本地引擎。本地脚本可覆盖合成，RVC 音色可用于语音变声。语音按 QQ 客户端要求单独发送。 |
+| 语音合成与变声 | 模型可用 `<voice>` 选中要说的段落。TTS 支持 Edge、火山豆包 v3（Seed-TTS 1.0/2.0 自动匹配、预置音色检索与 NDJSON 拼装）、Fish Audio（多 Key 轮询冷却与额度查询）、Breeze、macOS 系统语音、可配置的 HTTP 接口和本地引擎。本地脚本可覆盖合成，RVC 音色可用于语音变声。语音按 QQ 客户端要求单独发送。 |
 | 图片理解与表情 | 收到的图片先下载、分类和限制大小，再通过 DSH 附件接口传给有视觉能力的模型。确认模型只支持文字时以说明代替附图。表情库支持自动或按需收藏、起名、改名、加标签、上传和导入。QQ 黄脸和收藏表情使用各自的消息段。 |
 | 绘画与参考图 | 在聊天里直接说想画的内容，由模型调用 `qq_draw_image`。管理员私聊默认可用，其他私聊和群聊从聊天白名单里额外勾选开放生图。参考图可以来自当前聊天最近收到的图、当前引用或允许访问的画作。画成后返回当前会话并登记画作，可选择把成品附件回给模型。 |
 | 生图服务 | 支持 OpenAI 兼容接口、自定义 HTTP 接口、实验性订阅接法、自定义本地脚本和内置本地 MFLUX。内置本地部署使用 Qwen Image 2.1，需要 Apple 芯片和 macOS 26 或更新版本。形象图可导入，画自己时结合形象描述和后端所支持的参考图。 |
 | 翻唱 | 聊天工具或 `/sing` 提交任务。搜索并取得音源后，按设置裁切、分离伴奏与人声、用导入音色做 RVC 转换并混音，最后作为语音条发回。面板支持装环境、导入音色、调整处理参数和查看进度。 |
 | 后台任务 | 生图和翻唱共享任务记录与状态工具。状态包括排队、进行中、正在发送、已发送、已取消、未完成、发送未确认和重启前未完成。取消要求当前会话的发起者确认，正在发送的任务以真实回执为准。 |
-| 本地视频 | 配置本地 `video` 脚本后，可从聊天工具启动并把结果发回。具体生成能力由脚本提供。 |
+| 视频生成与理解 | 多后端视频生成（local 本地脚本、MiniMax Hailuo、通用自定义异步 HTTP）统一挂接 `generate_video` / `qq_generate_video`，远程后端默认走发起人聊天确认或面板放行防误扣费，可选提示词扩写；可复用视频理解模块 `video-understand` 提供三级管线（字幕直读 → 音轨 ASR → FFmpeg 抽帧 VLM）及生成后 4 帧自检与内容哈希缓存。 |
+| 显式提醒与跨平台身份 | 心智适配层提供 `set_reminder` / `close_reminder` 工具，基于 `mind.memory` 与私聊白名单隔离设定/关闭定时提醒；支持人工合并与 10 分钟高熵绑定码（单次消费、防爆破锁定、防接管）关联跨平台账号，安全事务解绑非主身份及首次私聊上下文交接；核心 `qr.js` 与 `tools-managed.js` 分别提供二维码会话与 Apple Silicon macOS 的 SHA-256 校验 FFmpeg 托管安装。 |
 | QQ 空间 | 日记可手动触发、预览、定时或按自主行动配置发布，使用当前可公开材料和时间情绪上下文。可按面板选择可见范围，归档内容、图片和评论。空间互动模块查新评论并按设置处理与好友动态的互动。 |
 
-实现入口。 [语音模块](../src/channels/qq/features/voice/index.js) · [语音收发](../src/chat/hub.js) · [表情库](../src/modules/stickers/index.js) · [生图模块](../src/modules/imagegen/index.js) · [本地生图](../src/features/local-image.js) · [翻唱管线](../src/song/pipeline.js) · [任务记录](../src/core/tasks.js) · [视频模块](../src/modules/video/index.js) · [空间日记](../src/channels/qq/features/diary/index.js) · [空间互动](../src/channels/qq/features/qzone-social/social.js)
+实现入口。 [语音模块](../src/channels/qq/features/voice/index.js) · [豆包与 Fish TTS](../src/voice/doubao.js) · [多 Key 池](../src/voice/key-pool.js) · [表情库](../src/modules/stickers/index.js) · [生图模块](../src/modules/imagegen/index.js) · [本地生图](../src/features/local-image.js) · [翻唱管线](../src/song/pipeline.js) · [任务记录](../src/core/tasks.js) · [视频模块](../src/modules/video/index.js) · [视频理解](../src/modules/video-understand/index.js) · [显式提醒](../src/mind-adapter/reminder-tools.js) · [跨平台身份](../src/mind-adapter/cross-identity.js) · [FFmpeg 管理](../src/core/tools-managed.js) · [空间日记](../src/channels/qq/features/diary/index.js) · [空间互动](../src/channels/qq/features/qzone-social/social.js)
 
 参考图、尺寸和多图的支持由实际生图服务决定。内置本地生图对输出边长有限制，订阅接法目前只接受文字生图并使用自动尺寸。选择网络服务会把所需文字和参考图发给服务提供方。试运行用于防止发送 QQ 消息，实际模型调用、画作保存及可能的服务用量仍会发生。 [生图调度](../src/features/imagegen.js) · [订阅接口](../src/features/codex-image.js) · [试运行与画作登记](../src/modules/imagegen/index.js)
 

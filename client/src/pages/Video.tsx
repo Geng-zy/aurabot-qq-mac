@@ -171,10 +171,30 @@ export function Video({ draft, setDraft, toast }: { draft: AurabotConfig; setDra
                 {f.text('video.custom.videoUrlPath', { size: 'sm', placeholder: 'video_url' })}
               </div>
             </Row>
+            <details className="ab-param-details ab-mt-2">
+              <summary>轮询与状态判定高级参数</summary>
+              <div className="ab-grid ab-mt-2">
+                <Row label="轮询请求头" hint="留空则沿用创建请求头；支持 {{apiKey}} 占位符">
+                  {f.area('video.custom.pollHeaders', { rows: 2, placeholder: 'Authorization: Bearer {{apiKey}}' })}
+                </Row>
+                <Row label="成功/失败状态值" hint="逗号分隔的状态匹配词（不区分大小写）">
+                  <div className="ab-flex">
+                    {f.text('video.custom.successValues', { placeholder: 'Success,success,completed,succeeded,done' })}
+                    {f.text('video.custom.failValues', { placeholder: 'Fail,fail,failed,error,cancelled' })}
+                  </div>
+                </Row>
+                <Row label="轮询间隔与超时（毫秒）" hint="起始退避间隔 500–30000 ms；最长等待 10000–1800000 ms">
+                  <div className="ab-flex">
+                    {f.num('video.custom.pollIntervalMs', { min: 500, max: 30000, step: 500 })}
+                    {f.num('video.custom.maxPollMs', { min: 10000, max: 1800000, step: 10000 })}
+                  </div>
+                </Row>
+              </div>
+            </details>
           </>
         ) : null}
 
-        <Row label="生成前确认门控" hint="开启后在聊天触发远程/高耗时生成前需明确回复「确认」或在此放行，防止误扣费">
+        <Row label="生成前确认门控" hint="开启后在聊天触发远程计费后端生成前需明确回复「确认」或在此放行，防止误扣费（local 本地脚本直接运行）">
           {f.sw('video.confirmBeforeGenerate')}
         </Row>
         <Row label="自动提示词扩写" hint="用模型把简短想法润色成带镜头语言的分镜描述，失败自动退回原句">

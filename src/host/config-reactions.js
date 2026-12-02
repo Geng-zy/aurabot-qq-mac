@@ -3,6 +3,7 @@
 
 import { registerSecret } from '../core/redact.js'
 import { ownerAuthorizationRevision } from '../core/config.js'
+import { parseKeyList } from '../voice/key-pool.js'
 
 /** @typedef {Record<string, unknown>} DynamicRecord */
 
@@ -43,10 +44,17 @@ export function registerConfigSecrets(cfg) {
   const backup = /** @type {{ remote?: { token?: string, webdav?: { password?: string } } } | undefined} */ (cfg.backup)
   registerSecret(backup?.remote?.token)
   registerSecret(backup?.remote?.webdav?.password)
-  const voice = /** @type {{ asrApi?: { apiKey?: string }, breeze?: { key?: string, password?: string } } | undefined} */ (cfg.voice)
+  const voice = /** @type {{ asrApi?: { apiKey?: string }, breeze?: { key?: string, password?: string }, doubao?: { apiKey?: string, accessToken?: string }, fish?: { apiKey?: string, keys?: unknown } } | undefined} */ (cfg.voice)
   registerSecret(voice?.asrApi?.apiKey)
   registerSecret(voice?.breeze?.key)
   registerSecret(voice?.breeze?.password)
+  registerSecret(voice?.doubao?.apiKey)
+  registerSecret(voice?.doubao?.accessToken)
+  registerSecret(voice?.fish?.apiKey)
+  for (const k of parseKeyList(voice?.fish?.keys)) registerSecret(k)
+  const video = /** @type {{ minimax?: { apiKey?: string }, custom?: { apiKey?: string } } | undefined} */ (cfg.video)
+  registerSecret(video?.minimax?.apiKey)
+  registerSecret(video?.custom?.apiKey)
 }
 
 /**

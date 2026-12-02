@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { defineTool, str } from '../../tools/tools.js'
+import { isOwner } from '../../core/access.js'
 import { ownerOrFree, freeWill } from '../../chat/access.js'
 import { createVideoConfirmGate } from './confirm.js'
 import { createVideoProviders, expandVideoPrompt } from './providers.js'
@@ -75,7 +76,7 @@ export default {
     }
 
     /** @param {VideoCfg} vc @param {string} p */
-    const requiresConfirm = (vc, p) => (typeof vc.confirmBeforeGenerate === 'boolean' ? vc.confirmBeforeGenerate : p !== 'local')
+    const requiresConfirm = (vc, p) => p !== 'local' && vc.confirmBeforeGenerate !== false
 
     // 平台发不了文件/视频时不接任务：避免生成十几分钟后才发现发不出去。
     /** @param {import('../aurabot.d.ts').Chat} [chat] */
@@ -146,10 +147,16 @@ export default {
       }
     }
 
-    // 用户回复「确认生成」/「取消生成」放行待确认的生视频请求
+    // 用户回复「确认生成」/「取消生成」放行待确认的生视频请求（校验发起者与管理员权限）
+    const isAuthorizedOwner = (/** @type {unknown} */ uid, /** @type {unknown} */ chatId) => (
+      (typeof api.isOwner === 'function' ? Boolean(api.isOwner(/** @type {string | number} */ (uid))) : false)
+      || isOwner(api.config(), uid, chatId)
+    )
     api.on?.('message', async (/** @type {{ chatId?: string, userId?: string, text?: string }} */ msg) => {
       if (!msg?.chatId || !msg.text) return
-      const decision = confirmGate.consumeReply(String(msg.chatId), String(msg.userId || ''), String(msg.text))
+      const decision = confirmGate.consumeReply(String(msg.chatId), String(msg.userId || ''), String(msg.text), {
+        isOwner: (uid, cid) => isAuthorizedOwner(uid, cid),
+      })
       if (!decision) return
       if (decision.action === 'cancel') {
         await hub.sendText?.(decision.item.chatId, '好的，这次视频生成已经取消。').catch(() => {})
@@ -187,11 +194,22 @@ export default {
       const body = /** @type {Record<string, unknown>} */ (await api.core.http?.body?.(req).catch(() => ({})) || {})
       const rawDraft = body.video && typeof body.video === 'object' ? /** @type {VideoCfg} */ (body.video) : null
       const current = videoCfg()
+      const normEndpoint = (/** @type {unknown} */ u) => String(u || '').trim().replace(/\/+$/, '')
+      const mmChanged = normEndpoint(rawDraft?.minimax?.baseUrl ?? current.minimax?.baseUrl) !== normEndpoint(current.minimax?.baseUrl || 'https://api.minimax.io')
+      const cuChanged = normEndpoint(rawDraft?.custom?.createUrl ?? current.custom?.createUrl) !== normEndpoint(current.custom?.createUrl)
       const effective = rawDraft ? {
         ...current,
         ...rawDraft,
-        minimax: { ...current.minimax, ...rawDraft.minimax, apiKey: String(rawDraft.minimax?.apiKey || current.minimax?.apiKey || '').trim() },
-        custom: { ...current.custom, ...rawDraft.custom, apiKey: String(rawDraft.custom?.apiKey || current.custom?.apiKey || '').trim() },
+        minimax: {
+          ...current.minimax,
+          ...rawDraft.minimax,
+          apiKey: String(rawDraft.minimax?.apiKey || (mmChanged ? '' : current.minimax?.apiKey) || '').trim(),
+        },
+        custom: {
+          ...current.custom,
+          ...rawDraft.custom,
+          apiKey: String(rawDraft.custom?.apiKey || (cuChanged ? '' : current.custom?.apiKey) || '').trim(),
+        },
       } : current
       const p = String(effective.provider || 'local')
       if (p === 'local') {
@@ -238,11 +256,11 @@ export default {
           prompt: str('视频内容描述'),
           seconds: str('可选：时长（秒，远程一般为 6 或 10）'),
           expand: str('可选：是否扩写提示词（true/false）'),
-          confirmId: str('可选：已有待确认单号时直接放行'),
         },
         required: ['prompt'],
-        execute: async ({ prompt, seconds, expand, confirmId }) => {
-          if (!ownerOrFree(api.config(), hub.turnSendersAllOwner?.(sessionId))) return { ok: false, message: '只有管理员能让我生成视频' }
+        execute: async ({ prompt, seconds, expand }) => {
+          const allOwnerTurn = Boolean(hub.turnSendersAllOwner?.(sessionId))
+          if (!ownerOrFree(api.config(), allOwnerTurn)) return { ok: false, message: '只有管理员能让我生成视频' }
           const text = String(prompt || '').trim()
           if (!text) return { ok: false, message: '要生成什么内容？' }
           if (!isCurrent()) return { ok: false, message: '生视频模块已关闭' }
@@ -254,16 +272,20 @@ export default {
           const secNum = Number(seconds) || undefined
           const expandFlag = expand === true || expand === 'true'
           if (requiresConfirm(vc, p)) {
-            const cId = String(confirmId || '').trim()
-            if (cId) {
-              const matched = confirmGate.confirmById(cId, { chatId: chat.chatId, userId: String(chat.userId || '') })
-              if (!matched) return { ok: false, message: '确认单号无效或已过期，请重新发起请求。' }
-              generate(chat.chatId, { prompt: matched.prompt, seconds: matched.seconds, expand: matched.expand }).catch(() => {})
-              return { ok: true, message: '已确认并开始生成，做好后会自动发到这里。' }
+            const turnList = typeof hub.turnSenders === 'function'
+              ? [...new Set((hub.turnSenders(sessionId) || []).map(String).filter(Boolean))]
+              : []
+            if (chat.kind === 'group' && turnList.length > 1) {
+              return { ok: false, message: '这一轮有多位成员同时发言，无法唯一绑定计费确认人，请单独发起请求' }
+            }
+            const senderId = turnList[0] || (chat.kind !== 'group' ? String(chat.userId || '').trim() : '')
+            if (!senderId) {
+              return { ok: false, message: '无法识别本轮发起人身份，已拒绝创建远程计费确认单' }
             }
             const item = confirmGate.create({
               chatId: chat.chatId,
-              userId: String(chat.userId || ''),
+              userId: senderId,
+              ownerOnly: !freeWill(api.config()),
               prompt: text,
               seconds: secNum,
               expand: expandFlag,
@@ -272,8 +294,7 @@ export default {
             return {
               ok: true,
               needsConfirm: true,
-              confirmId: item.id,
-              message: `本次使用「${p}」生成视频前需要确认（5 分钟内有效）。请让对方在聊天中直接回复「确认」或「确认生成」，回复「取消」可放弃（单号 ${item.id}）。`,
+              message: `本次使用「${p}」生成视频前需要确认（5 分钟内有效）。请让发起人在聊天中直接回复「确认」或「确认生成」，回复「取消」可放弃（单号 ${item.id}）。`,
             }
           }
 

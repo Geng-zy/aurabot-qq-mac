@@ -133,3 +133,28 @@ test('越权隔离：禁止跨人/跨群设置提醒、禁止未授权目标且�
   const over = await otherTools.set_reminder.execute({ text: '第11条', at: '+40m' })
   assert.equal(over.ok, false)
 })
+
+test('pendingReminderRows 通过 SQL 全量查询未到期提醒，不被 200 条普通 intention 截断', async (t) => {
+  const { a } = makeAdapter()
+  t.after(() => a.close())
+
+  const ownerChat = { chatId: 'private:1', kind: 'private', userId: '1' }
+  const ownerTools = Object.fromEntries(a.reminderTools({ chat: ownerChat, ownerTurn: true }).map((x) => [x.name, x]))
+  const rem = await ownerTools.set_reminder.execute({ text: '别忘了跨季体检', at: '+60m' })
+  assert.equal(rem.ok, true)
+
+  // 写入 210 条晚于该提醒的已完成/无 due 普通 intention，验证列表仍可稳定查出旧的待触发提醒
+  for (let i = 0; i < 210; i++) {
+    a.mind.memory.insert({
+      at: T0 + 1000 + i,
+      window: 'qq:private:1',
+      gist: `已完成打算 ${i}`,
+      kind: 'intention',
+      about: 'qq:1',
+      extra: { done: 1 },
+    })
+  }
+  const listed = await ownerTools.close_reminder.execute({ list: true })
+  assert.equal(listed.ok, true)
+  assert.ok(listed.items.some((it) => it.id === rem.id))
+})

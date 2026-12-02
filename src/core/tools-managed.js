@@ -3,11 +3,15 @@
 // 安全要求：仅支持 darwin/arm64；下载经公网重定向 SSRF 护栏与严格 SHA256 校验；零 shell 注入、原子替换 0o755。
 
 import { createHash, randomUUID } from 'node:crypto'
-import { execFileSync } from 'node:child_process'
-import { chmodSync, existsSync, mkdirSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
+import { execFile } from 'node:child_process'
+import { existsSync } from 'node:fs'
+import { chmod, mkdir, rename, unlink, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
-import { fetchGuarded } from './net.js'
+import { promisify } from 'node:util'
+import { fetchGuarded, readResponseBytes } from './net.js'
+
+const execFileAsync = promisify(execFile)
 
 export const MANAGED_FFMPEG_DIR_NAME = 'bin'
 export const DEFAULT_APPLE_SILICON_FFMPEG_URL = 'https://ffmpeg.martin-riedl.de/redirect/latest/macos/arm64/snapshot/ffmpeg.zip'
@@ -115,17 +119,19 @@ export async function installManagedFfmpeg({
     }
 
     const res = await fetchGuardedImpl(downloadUrl, { timeoutMs })
-    if (!res.ok) return { ok: false, path: '', message: `下载 ffmpeg 失败（HTTP ${res.status}）` }
-    const raw = Buffer.from(await res.arrayBuffer())
+    if (!res.ok) {
+      await res.body?.cancel().catch(() => {})
+      return { ok: false, path: '', message: `下载 ffmpeg 失败（HTTP ${res.status}）` }
+    }
+    const raw = await readResponseBytes(res, MAX_FFMPEG_ARCHIVE_BYTES, '下载文件体积超过上限（200 MB）')
     if (!raw.length) return { ok: false, path: '', message: '下载到的 ffmpeg 文件为空' }
-    if (raw.length > MAX_FFMPEG_ARCHIVE_BYTES) return { ok: false, path: '', message: '下载文件体积超过上限（200 MB）' }
 
     const actualSha = createHash('sha256').update(raw).digest('hex').toLowerCase()
     if (actualSha !== wantSha) {
       return { ok: false, path: '', message: `SHA256 校验未通过（期望 ${wantSha.slice(0, 12)}…，实际 ${actualSha.slice(0, 12)}…），已中止安装` }
     }
 
-    mkdirSync(targetDir, { recursive: true })
+    await mkdir(targetDir, { recursive: true })
     const isZip = raw.length >= 4 && raw[0] === 0x50 && raw[1] === 0x4b && raw[2] === 0x03 && raw[3] === 0x04
     const stageZip = isZip ? join(targetDir, `.ffmpeg-${randomUUID().slice(0, 8)}.zip`) : ''
     const stageBin = join(targetDir, `.ffmpeg-${randomUUID().slice(0, 8)}.stage`)
@@ -134,17 +140,21 @@ export async function installManagedFfmpeg({
     try {
       let binaryBuf = raw
       if (isZip) {
-        writeFileSync(stageZip, raw)
-        binaryBuf = execFileSync('/usr/bin/unzip', ['-p', stageZip, 'ffmpeg'], { maxBuffer: MAX_FFMPEG_ARCHIVE_BYTES })
+        await writeFile(stageZip, raw)
+        const { stdout } = await execFileAsync('/usr/bin/unzip', ['-p', stageZip, 'ffmpeg'], {
+          encoding: 'buffer',
+          maxBuffer: MAX_FFMPEG_ARCHIVE_BYTES,
+        })
+        binaryBuf = Buffer.isBuffer(stdout) ? stdout : Buffer.from(String(stdout || ''))
         if (!binaryBuf.length) throw new Error('压缩包中未找到 ffmpeg 可执行文件')
       }
-      writeFileSync(stageBin, binaryBuf)
-      chmodSync(stageBin, 0o755)
+      await writeFile(stageBin, binaryBuf)
+      await chmod(stageBin, 0o755)
 
-      const checker = verifyBinary || ((binPath) => {
+      const checker = verifyBinary || (async (binPath) => {
         try {
-          const out = execFileSync(binPath, ['-version'], { encoding: 'utf8', timeout: 8000 })
-          const first = String(out || '').split(/\r?\n/)[0] || ''
+          const { stdout } = await execFileAsync(binPath, ['-version'], { encoding: 'utf8', timeout: 8000 })
+          const first = String(stdout || '').split(/\r?\n/)[0] || ''
           return first.toLowerCase().includes('ffmpeg')
             ? { ok: true, version: first.slice(0, 80) }
             : { ok: false, message: '可执行文件输出异常' }
@@ -153,17 +163,17 @@ export async function installManagedFfmpeg({
         }
       })
 
-      const check = checker(stageBin)
+      const check = await Promise.resolve(checker(stageBin))
       if (!check.ok) {
         return { ok: false, path: '', message: `安装前自检未通过：${check.message || '二进制无法执行'}` }
       }
 
-      renameSync(stageBin, dest)
-      chmodSync(dest, 0o755)
+      await rename(stageBin, dest)
+      await chmod(dest, 0o755)
       return { ok: true, path: dest, sha256: actualSha, version: check.version || '', message: `ffmpeg 已安装到 ${dest}` }
     } finally {
-      if (stageZip && existsSync(stageZip)) { try { unlinkSync(stageZip) } catch {} }
-      if (existsSync(stageBin)) { try { unlinkSync(stageBin) } catch {} }
+      if (stageZip) await unlink(stageZip).catch(() => {})
+      await unlink(stageBin).catch(() => {})
     }
   } catch (error) {
     return { ok: false, path: '', message: `安装 ffmpeg 失败：${errMsg(error)}` }

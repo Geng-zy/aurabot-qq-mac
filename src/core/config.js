@@ -195,6 +195,36 @@ export function mergeFromPanel(current, incoming) {
     const endpoint = (v) => String((isObj(v) ? v.url : undefined) || 'https://api.breeze.blue').trim().replace(/\/+$/, '')
     if (nextBz && endpoint(curVoice?.breeze) !== endpoint(nextBz) && !String(incVoice.breeze.key || '').trim()) nextBz.key = ''
   }
+  // 豆包 / Fish / 生视频密钥均跟实际请求端点绑定：切换接口地址时不继承旧 Key。
+  if (incVoice && isObj(incVoice.doubao)) {
+    const nextDb = nextVoice && isObj(nextVoice.doubao) ? nextVoice.doubao : null
+    const dbUrl = (/** @type {unknown} */ v) => String((isObj(v) ? v.url : undefined) || 'https://openspeech.bytedance.com/api/v3/tts/unidirectional').trim().replace(/\/+$/, '')
+    if (nextDb && dbUrl(curVoice?.doubao) !== dbUrl(nextDb)) {
+      if (!String(incVoice.doubao.apiKey || '').trim()) nextDb.apiKey = ''
+      if (!String(incVoice.doubao.accessToken || '').trim()) nextDb.accessToken = ''
+    }
+  }
+  if (incVoice && isObj(incVoice.fish)) {
+    const nextFish = nextVoice && isObj(nextVoice.fish) ? nextVoice.fish : null
+    const fishUrl = (/** @type {unknown} */ v) => String((isObj(v) ? v.url : undefined) || 'https://api.fish.audio').trim().replace(/\/+$/, '')
+    if (nextFish && fishUrl(curVoice?.fish) !== fishUrl(nextFish)) {
+      if (!String(incVoice.fish.apiKey || '').trim()) nextFish.apiKey = ''
+      if (!String(incVoice.fish.keys || '').trim()) nextFish.keys = ''
+    }
+  }
+  const incVideo = isObj(inc.video) ? inc.video : null
+  const curVideo = isObj(current.video) ? current.video : null
+  const nextVideo = isObj(next.video) ? next.video : null
+  if (incVideo && isObj(incVideo.minimax)) {
+    const nextMm = nextVideo && isObj(nextVideo.minimax) ? nextVideo.minimax : null
+    const mmUrl = (/** @type {unknown} */ v) => String((isObj(v) ? v.baseUrl : undefined) || 'https://api.minimax.io').trim().replace(/\/+$/, '')
+    if (nextMm && mmUrl(curVideo?.minimax) !== mmUrl(nextMm) && !String(incVideo.minimax.apiKey || '').trim()) nextMm.apiKey = ''
+  }
+  if (incVideo && isObj(incVideo.custom)) {
+    const nextCu = nextVideo && isObj(nextVideo.custom) ? nextVideo.custom : null
+    const cuUrl = (/** @type {unknown} */ v) => String((isObj(v) ? v.createUrl : undefined) || '').trim().replace(/\/+$/, '')
+    if (nextCu && cuUrl(curVideo?.custom) !== cuUrl(nextCu) && !String(incVideo.custom.apiKey || '').trim()) nextCu.apiKey = ''
+  }
   // 联动密钥只由插件生成，面板不能改
   const nextBridge = isObj(next.bridge) ? next.bridge : (next.bridge = {})
   const curBridge = isObj(current.bridge) ? current.bridge : null

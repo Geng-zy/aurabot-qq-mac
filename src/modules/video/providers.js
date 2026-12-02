@@ -1,10 +1,11 @@
 // 多后端视频生成：MiniMax Hailuo（v1/video_generation 异步流程）与通用自定义异步 HTTP（create → poll → download）。
 // 强制执行公网 URL / 重定向 SSRF 校验、指数退避轮询、超时中止与文件大小限制。
 
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
-import { assertPublicUrl, fetchGuarded, withTimeoutSignal } from '../../core/net.js'
+import { setTimeout as delay } from 'node:timers/promises'
+import { assertPublicUrl, fetchGuarded, parseHeaderText, readResponseBytes, withTimeoutSignal } from '../../core/net.js'
 import { dotted } from '../../features/imagegen-template.js'
 
 const MAX_VIDEO_BYTES = 120 * 1024 * 1024
@@ -15,37 +16,21 @@ const errMsg = (error) => (error instanceof Error ? error.message : String(error
 
 /** @param {number} ms @param {AbortSignal} [signal] */
 function defaultPause(ms, signal) {
-  return new Promise((resolve, reject) => {
-    if (signal?.aborted) return reject(new Error('操作已取消'))
-    const timer = setTimeout(() => {
-      signal?.removeEventListener('abort', onAbort)
-      resolve(undefined)
-    }, Math.max(0, ms))
-    const onAbort = () => {
-      clearTimeout(timer)
-      reject(new Error('操作已取消'))
-    }
-    signal?.addEventListener('abort', onAbort, { once: true })
-  })
+  return delay(Math.max(0, ms), undefined, signal ? { signal } : undefined)
 }
 
 /**
- * 解析按行分隔的请求头文本，支持 `{{apiKey}}` 占位符替换（且不把私钥写进日志）。
+ * 解析按行分隔的请求头文本，支持 `{{apiKey}}` 占位符替换（复用 core/net.parseHeaderText）。
  * @param {unknown} raw
  * @param {string} apiKey
  * @returns {Record<string, string>}
  */
 function parseHeaders(raw, apiKey) {
-  /** @type {Record<string, string>} */
-  const out = {}
-  const text = String(raw || '').trim()
-  if (!text) return out
-  for (const line of text.split(/\r?\n/)) {
-    const idx = line.indexOf(':')
-    if (idx <= 0) continue
-    const k = line.slice(0, idx).trim()
-    const v = line.slice(idx + 1).trim().replaceAll('{{apiKey}}', apiKey).replaceAll('{apiKey}', apiKey)
-    if (k && !/[\r\n]/.test(k) && !/[\r\n]/.test(v)) out[k] = v
+  const out = parseHeaderText(raw)
+  for (const [k, v] of Object.entries(out)) {
+    const resolved = v.replaceAll('{{apiKey}}', apiKey).replaceAll('{apiKey}', apiKey)
+    if (!/[\r\n]/.test(resolved)) out[k] = resolved
+    else delete out[k]
   }
   return out
 }
@@ -118,13 +103,15 @@ export function createVideoProviders({
   /** @param {string} url @param {AbortSignal} signal @param {number} maxBytes */
   async function downloadVideoFile(url, signal, maxBytes = MAX_VIDEO_BYTES) {
     const r = await fetchGuardedImpl(url, { timeoutMs: 120_000, signal })
-    if (!r.ok) throw new Error(`下载生成视频失败：HTTP ${r.status}`)
-    const buf = Buffer.from(await r.arrayBuffer())
+    if (!r.ok) {
+      await r.body?.cancel().catch(() => {})
+      throw new Error(`下载生成视频失败：HTTP ${r.status}`)
+    }
+    const buf = await readResponseBytes(r, maxBytes, '生成的视频体积超过上限')
     if (!buf.length) throw new Error('下载到的视频文件为空')
-    if (buf.length > maxBytes) throw new Error('生成的视频体积超过上限')
-    mkdirSync(outDir, { recursive: true })
+    await mkdir(outDir, { recursive: true })
     const file = join(outDir, `video-${Date.now()}-${randomUUID().slice(0, 8)}.mp4`)
-    writeFileSync(file, buf)
+    await writeFile(file, buf)
     return file
   }
 

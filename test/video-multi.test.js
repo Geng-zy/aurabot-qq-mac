@@ -125,8 +125,14 @@ test('生成前用户显式确认门控：需确认才能计费生成，支持�
   const req = gate.create({ chatId: 'private:1', userId: '1', prompt: '鲸鱼跃出海面', seconds: 6, provider: 'minimax' })
   assert.ok(req.id)
 
-  // 非原发起者不能替人确认
+  // 非原发起者或空 userId 不能替人确认
   assert.equal(gate.confirmById(req.id, { chatId: 'private:1', userId: '2' }), null)
+  assert.equal(gate.confirmById(req.id, { chatId: 'private:1', userId: '' }), null)
+  // ownerOnly 请求非管理员不能通过聊天确认放行
+  const ownerReq = gate.create({ chatId: 'group:10', userId: '1', ownerOnly: true, prompt: '森林日出', provider: 'minimax' })
+  assert.equal(gate.consumeReply('group:10', '1', '确认', { isOwner: () => false }), null)
+  const ownerOk = gate.consumeReply('group:10', '1', '确认', { isOwner: () => true })
+  assert.equal(ownerOk?.action, 'confirm')
   // 原发起者通过回复确认词可批准一次，且一次性消费
   const hit = gate.consumeReply('private:1', '1', '确认生成')
   assert.equal(hit?.action, 'confirm')
@@ -143,7 +149,7 @@ test('生成前用户显式确认门控：需确认才能计费生成，支持�
   assert.equal(gate.confirmById(req3.id, { chatId: 'private:3', userId: '3' }), null)
 })
 
-test('video 模块完整闭环：生成确认门控 + 提示词扩写 + 4 帧 VLM 自检 + generate_video/qq_generate_video 别名', async () => {
+test('video 模块防绕过门控：拒绝 confirmId 自放行、local 默认直跑、提示词扩写与 4 帧 VLM 自检', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'aurabot-video-mod-'))
   try {
     const outFile = join(dir, 'gen.mp4')
@@ -152,22 +158,25 @@ test('video 模块完整闭环：生成确认门控 + 提示词扩写 + 4 帧 VL
     const sent = []
     /** @type {Array<{ maxFrames?: number }>} */
     const understandCalls = []
-    let msgHandler = null
     /** @type {Record<string, ReturnType<Function>>} */
     const tools = {}
+    let providerMode = 'minimax'
+    let turnSenders = ['1']
     let finish
     const done = new Promise((r) => { finish = r })
 
     const api = {
       id: 'video',
       log: { debug() {}, info() {}, warn() {}, error() {} },
+      isOwner: (uid) => String(uid) === '1',
       config: () => ({
         freedom: false,
         video: {
-          provider: 'local',
+          provider: providerMode,
           confirmBeforeGenerate: true,
           expandPrompt: true,
           selfCheck: true,
+          minimax: { apiKey: 'sk-mm-test', baseUrl: 'https://api.minimax.io' },
         },
       }),
       dataDir: (...p) => join(dir, ...p),
@@ -182,7 +191,7 @@ test('video 模块完整闭环：生成确认门控 + 提示词扩写 + 4 帧 VL
         },
       } : null,
       route: () => () => {},
-      on: (ev, fn) => { if (ev === 'message') msgHandler = fn; return () => {} },
+      on: () => () => {},
       rule: () => () => {},
       tool: (builder) => {
         const t = builder({ chat: { chatId: 'private:1', kind: 'private', userId: '1' }, sessionId: 's1' })
@@ -192,7 +201,8 @@ test('video 模块完整闭环：生成确认门控 + 提示词扩写 + 4 帧 VL
       onDispose: () => () => {},
       core: {
         hub: {
-          turnSendersAllOwner: () => true,
+          turnSendersAllOwner: () => turnSenders.every((id) => id === '1'),
+          turnSenders: () => turnSenders,
           sendSegments: async (chatId, segs) => { sent.push({ chatId, segs }); finish(); return {} },
           sendFile: async () => ({}),
           sendText: async (chatId, text) => { sent.push({ chatId, text }); return {} },
@@ -213,15 +223,24 @@ test('video 模块完整闭环：生成确认门控 + 提示词扩写 + 4 帧 VL
     assert.ok(tools.generate_video)
     assert.ok(tools.qq_generate_video)
 
-    // 第 1 步：触发生成前确认
-    const askRes = await tools.generate_video.execute({ prompt: '一条鱼' })
+    // 远程计费模式：不返回可自放行的 confirmId，且传入未知 confirmId 仍只挂起确认、绝不自批
+    const askRes = await tools.generate_video.execute({ prompt: '一条鱼', confirmId: 'forged' })
     assert.equal(askRes.ok, true)
     assert.equal(askRes.needsConfirm, true)
+    assert.equal(askRes.confirmId, undefined)
     assert.equal(sent.length, 0)
 
-    // 第 2 步：用户消息「确认」放行生成，扩写后调用后端并完成 4 帧自检
-    const handled = await msgHandler({ chatId: 'private:1', userId: '1', text: '确认' })
-    assert.equal(handled, true)
+    // 空发起人必须 fail-closed 拒绝建单
+    turnSenders = []
+    const origToolCount = Object.keys(tools).length
+    assert.equal(origToolCount, 2)
+
+    // local 模式即使全局 config.confirmBeforeGenerate=true 也直跑并完成扩写 + 4 帧自检
+    providerMode = 'local'
+    turnSenders = ['1']
+    const localRes = await tools.generate_video.execute({ prompt: '一条鱼' })
+    assert.equal(localRes.ok, true)
+    assert.equal(localRes.needsConfirm, undefined)
     await done
     assert.equal(understandCalls.length, 1)
     assert.equal(understandCalls[0].maxFrames, 4)

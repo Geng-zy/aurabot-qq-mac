@@ -122,3 +122,38 @@ test('首次跨平台私聊交接摘要（handover）与人格记忆继承（mem
   const ctxSecond = a.contextFor({ chat: { chatId: 'telegram:private:100', kind: 'private', userId: '100' } })
   assert.doesNotMatch(ctxSecond, /跨平台初次交接/)
 })
+
+test('unlinkPerson 清理未归一旧前缀别名，且 memoryInherit 严格遵守 secret / audienceOnly 隔离', async (t) => {
+  const { a } = makeAdapter()
+  t.after(() => a.close())
+
+  a.mind.notePerson('qq:2', { name: '小北' })
+  a.mind.linkPerson('3', 'qq:2')
+  const linked = a.mind.person('qq:2')
+  assert.ok(linked?.ids?.includes('3'))
+  const unlinked = a.mind.unlinkPerson('qq:3')
+  assert.equal(unlinked.ok, true)
+  const after = a.mind.person('qq:2')
+  assert.equal((after?.ids || []).some((id) => id === '3' || id === 'qq:3'), false)
+
+  // secret / audienceOnly 经历不能通过跨平台同主体私聊交接泄漏
+  a.mind.linkPerson('telegram:100', 'qq:2')
+  a.mind.memory.insert({
+    at: T0,
+    window: 'qq:private:2',
+    gist: '高度私密的保密约定',
+    kind: 'fact',
+    about: 'qq:2',
+    extra: { secret: true },
+  })
+  a.mind.memory.insert({
+    at: T0 + 1,
+    window: 'qq:private:2',
+    gist: '仅当前会话可见的观众约束',
+    kind: 'fact',
+    about: 'qq:2',
+    extra: { audienceOnly: true },
+  })
+  const view = a.crossIdentity.memoryInherit('telegram:100', { targetWindow: 'telegram:private:100' })
+  assert.equal(view.memories.some((m) => m.gist.includes('保密约定') || m.gist.includes('观众约束')), false)
+})

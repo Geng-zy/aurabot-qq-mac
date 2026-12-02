@@ -3,6 +3,7 @@
 
 import { dayKey, zonedToEpoch } from '../core/clock.js'
 import { defineTool, int, str } from '../tools/tools.js'
+import { isReminderTargetAllowed } from './reminders.js'
 
 const MIN_LEAD_MS = 10_000
 const MAX_LEAD_MS = 365 * 86_400_000
@@ -102,6 +103,7 @@ export function createReminderTools({
 }) {
   /** @returns {MindEpisode[]} */
   function pendingReminderRows() {
+    if (typeof mem.pendingReminders === 'function') return mem.pendingReminders()
     const rows = mem.list({ kind: 'intention', status: 'live', limit: 200 })
     /** @type {MindEpisode[]} */
     const out = []
@@ -133,9 +135,16 @@ export function createReminderTools({
     if (!where || where.kind !== 'private') {
       return { ok: false, message: '定时提醒仅支持投递到已授权私聊会话，不支持群聊或系统会话' }
     }
-    const cfg = opts.getConfig() || {}
-    const allowed = !isClosed() && cfg.enabled !== false && !notRemembered(refOfChat(targetWindow))
-      && (isOwnerChat(targetWindow) || checkAllowed(cfg, { kind: 'private', chatId: targetWindow, userId: where.id }).allowed)
+    const allowed = isReminderTargetAllowed({
+      isClosed,
+      cfg: opts.getConfig(),
+      ignoreDryRun: true,
+      notRemembered,
+      refOfChat,
+      isOwnerChat,
+      checkAllowed,
+      target: { chatId: targetWindow, userId: where.id },
+    })
     if (!allowed) {
       return { ok: false, message: '目标会话未开启白名单权限或已停用记忆，无法设定提醒' }
     }

@@ -171,6 +171,12 @@ export function MindPeople({ toast, go }: { toast: ToastFn; go?: GoFn }) {
   const [follows, setFollows] = useState<MindPersonFollowup[]>([])
   const [impression, setImpression] = useState<{ id: string; text: string } | null>(null)
   const [loadErr, setLoadErr] = useState('')
+  const [linkMain, setLinkMain] = useState('')
+  const [linkOther, setLinkOther] = useState('')
+  const [bindCode, setBindCode] = useState<MindBindCodeResponse | null>(null)
+  const [redeemCode, setRedeemCode] = useState('')
+  const [redeemOther, setRedeemOther] = useState('')
+  const [crossBusy, setCrossBusy] = useState(false)
   const confirm = useConfirm()
 
   const load = () => {
@@ -228,10 +234,6 @@ export function MindPeople({ toast, go }: { toast: ToastFn; go?: GoFn }) {
   const list = d?.list || []
   const needle = q.trim().toLowerCase()
   const shown = list.filter((p) => !needle || [p.name, p.id, ...(p.ids || []), ...(p.aliases || []), p.typeLabel, p.tom?.note].join(' ').toLowerCase().includes(needle)).slice(0, 300)
-  const [linkMain, setLinkMain] = useState('')
-  const [linkOther, setLinkOther] = useState('')
-  const [bindCode, setBindCode] = useState<MindBindCodeResponse | null>(null)
-  const [crossBusy, setCrossBusy] = useState(false)
 
   const linkAccounts = async () => {
     const mainId = linkMain || list[0]?.id || ''
@@ -253,6 +255,18 @@ export function MindPeople({ toast, go }: { toast: ToastFn; go?: GoFn }) {
       const r = await post<MindBindCodeResponse>('/mind/people/bind-code', { personId })
       if (r.ok) { setBindCode(r); toast('已生成 10 分钟一次性绑定码', 'ok') }
       else toast(r.message || '生成绑定码失败', 'err')
+    } finally { setCrossBusy(false) }
+  }
+
+  const redeemCodeAction = async () => {
+    const code = redeemCode.trim()
+    const otherId = redeemOther.trim()
+    if (!code || !otherId) { toast('请填好绑定码与待绑定平台账号（如 telegram:123）', 'err'); return }
+    setCrossBusy(true)
+    try {
+      const r = await post('/mind/people/bind-redeem', { code, otherId })
+      notify(toast, r)
+      if (r.ok) { setRedeemCode(''); setRedeemOther(''); setBindCode(null); load() }
     } finally { setCrossBusy(false) }
   }
 
@@ -449,6 +463,23 @@ export function MindPeople({ toast, go }: { toast: ToastFn; go?: GoFn }) {
                   <Btn small={true} kind="ghost" onClick={() => { void clipboard(bindCode.code || '').then(() => toast('绑定码已复制', 'ok')) }}>复制</Btn>
                 </>
               ) : null}
+            </div>
+          </Row>
+          <Row label="核销绑定码" hint="输入另一平台的待绑定账号与一次性绑定码完成安全合流">
+            <div className="ab-flex">
+              <input
+                className="ab-input sm"
+                value={redeemOther}
+                placeholder="如 telegram:123456"
+                onChange={(e) => setRedeemOther(e.target.value)}
+              />
+              <input
+                className="ab-input sm"
+                value={redeemCode}
+                placeholder="输入绑定码"
+                onChange={(e) => setRedeemCode(e.target.value)}
+              />
+              <Btn small={true} disabled={crossBusy} onClick={redeemCodeAction}>核销并关联</Btn>
             </div>
           </Row>
         </Card>

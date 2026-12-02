@@ -110,7 +110,7 @@ function DoubaoSection({ draft, setDraft, toast, onPreview }: { draft: AurabotCo
                 className="ab-input"
                 type="search"
                 value={query}
-                placeholder="搜音色名、描述或 voice_type…"
+                placeholder="搜音色名或 ID"
                 onChange={(e) => setQuery(e.target.value)}
               />
             </search>
@@ -145,6 +145,24 @@ function DoubaoSection({ draft, setDraft, toast, onPreview }: { draft: AurabotCo
         </div>
       </Row>
       <Row label="语速倍率">{f.range('voice.doubao.speedRatio', 0.5, 2.0, 0.1, (v) => v.toFixed(1) + 'x')}</Row>
+      <details className="ab-param-details ab-mt-2">
+        <summary>更多豆包参数（资源 ID / 编码 / 音量 / 音调）</summary>
+        <div className="ab-grid ab-mt-2">
+          <Row label="覆盖 Resource ID" hint="留空按模型代次自动选择 seed-tts-2.0 / seed-tts-1.0；声音复刻可填 seed-icl-2.0">
+            {f.text('voice.doubao.resourceId', { placeholder: '自动匹配，留空即可' })}
+          </Row>
+          <Row label="音频编码格式">
+            {f.select('voice.doubao.encoding', [
+              { value: 'mp3', label: 'mp3' },
+              { value: 'wav', label: 'wav' },
+              { value: 'ogg_opus', label: 'ogg_opus' },
+              { value: 'pcm', label: 'pcm' },
+            ], { width: 160 })}
+          </Row>
+          <Row label="音量倍率">{f.range('voice.doubao.volumeRatio', 0.1, 3.0, 0.1, (v) => v.toFixed(1) + 'x')}</Row>
+          <Row label="音调倍率">{f.range('voice.doubao.pitchRatio', 0.1, 3.0, 0.1, (v) => v.toFixed(1) + 'x')}</Row>
+        </div>
+      </details>
     </div>
   )
 }
@@ -221,6 +239,32 @@ function FishSection({ draft, setDraft, toast }: { draft: AurabotConfig; setDraf
           ) : null}
         </div>
       </Row>
+      <details className="ab-param-details ab-mt-2">
+        <summary>更多 Fish 参数（单 Key 备选 / 账户 ID / 采样格式）</summary>
+        <div className="ab-grid ab-mt-2">
+          <Row label="单 API Key（备选）" hint="如仅用单把 Key 可填这里；会与上方多 Key 池合并调度">
+            {f.secret('voice.fish.apiKey', { size: 'wide' })}
+          </Row>
+          <Row label="账户 User ID" hint="用于查询 API 额度（默认 self）">
+            {f.text('voice.fish.userId', { placeholder: 'self' })}
+          </Row>
+          <Row label="音频格式与采样率">
+            <div className="ab-flex">
+              {f.select('voice.fish.format', [
+                { value: 'mp3', label: 'mp3' },
+                { value: 'wav', label: 'wav' },
+                { value: 'opus', label: 'opus' },
+              ], { width: 120 })}
+              {f.select('voice.fish.sampleRate', [
+                { value: 24000, label: '24000 Hz' },
+                { value: 32000, label: '32000 Hz' },
+                { value: 44100, label: '44100 Hz' },
+                { value: 16000, label: '16000 Hz' },
+              ], { width: 140 })}
+            </div>
+          </Row>
+        </div>
+      </details>
     </div>
   )
 }
@@ -375,13 +419,15 @@ export function Voice({ st, draft, setDraft, toast, reload }: { st: PanelState; 
         <Row label="多短算短回复">{f.range('voice.autoMaxChars', 10, 200, 5, (v) => v + ' 字')}</Row>
         <Row label="表情和语音分开发" hint="语音条里的表情 / emoji 不念出来，语音发完再单独补一条文字发出去（没有表情就不补）；关掉 = 表情直接丢掉，不补发">{f.sw('voice.emojiSeparate')}</Row>
         <Row label="试听" hint="用这一页现在的设置试听（没保存也行；本地接口不会把这里顶掉）">
-          <input className="ab-input" value={txt} onChange={(e) => setTxt(e.target.value)} />
-          <Btn small={true} onClick={async () => {
-            setSrc('')
-            const r = await post<VoiceTestResponse>('/voice/test', { text: txt, voice: draft.voice })
-            if (r.ok) setSrc('data:' + (r.mime || 'audio/mpeg') + ';base64,' + (r.data || ''))
-            else toast(r.message)
-          }}>生成</Btn>
+          <div className="ab-flex">
+            <input className="ab-input" value={txt} onChange={(e) => setTxt(e.target.value)} />
+            <Btn small={true} onClick={async () => {
+              setSrc('')
+              const r = await post<VoiceTestResponse>('/voice/test', { text: txt, voice: draft.voice })
+              if (r.ok) setSrc('data:' + (r.mime || 'audio/mpeg') + ';base64,' + (r.data || ''))
+              else toast(r.message)
+            }}>生成</Btn>
+          </div>
           {src ? <audio key={src} className="ab-audio-ctl" src={src} controls={true} autoPlay={true} /> : null}
         </Row>
       </Card>

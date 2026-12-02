@@ -88,14 +88,14 @@
     "area": "test",
     "owner": "test-voice",
     "verdict": "keep",
-    "evidence": "Phase 2-A 任务 2 新增：key-pool 冷却切换、豆包 TTS 1.0/2.0 与 Fish Audio 合成/余额/密钥脱敏测试。"
+    "evidence": "Phase 2-A 任务 2 新增测试（test/voice-engines.test.js）：验证 src/voice/key-pool.js、src/voice/doubao.js 与 src/voice/fish.js 的冷却切换、合成、余额与密钥脱敏。"
   },
   {
     "path": "test/reminders-tools.test.js",
     "area": "test",
     "owner": "test-mind",
     "verdict": "keep",
-    "evidence": "Phase 2-A 任务 2 新增：set_reminder / close_reminder 时间校验、到点投递、查询取消与跨人/跨群越权隔离测试。"
+    "evidence": "Phase 2-A 任务 2 新增测试（test/reminders-tools.test.js）：验证 src/mind-adapter/reminder-tools.js 的时间校验、到点投递、查询取消与跨人/跨群越权隔离。"
   },
   {
     "path": "src/core/qr.js",
@@ -123,20 +123,20 @@
     "area": "test",
     "owner": "test-mind",
     "verdict": "keep",
-    "evidence": "Phase 2-A 任务 3 新增：unlinkPerson、高熵绑定码、防暴力破解与防管理员越权、handover 与 memoryInherit 单元测试。"
+    "evidence": "Phase 2-A 任务 3 新增测试（test/cross-identity.test.js）：验证 src/mind/people.js（unlinkPerson）与 src/mind-adapter/cross-identity.js 的高熵绑定码、防爆破、handover 与 memoryInherit。"
   },
   {
     "path": "test/qr.test.js",
     "area": "test",
     "owner": "test-core",
     "verdict": "keep",
-    "evidence": "Phase 2-A 任务 3 新增：qr.js 会话状态机、并发去重、超时过期与清理测试。"
+    "evidence": "Phase 2-A 任务 3 新增：src/core/qr.js 会话状态机、并发去重、超时过期与清理测试。"
   },
   {
     "path": "test/tools-managed.test.js",
     "area": "test",
     "owner": "test-core",
     "verdict": "keep",
-    "evidence": "Phase 2-A 任务 3 新增：probeFfmpegStatus 优先级链与 Apple Silicon 专用 SHA256 原子安装离线 Mock 测试。"
+    "evidence": "Phase 2-A 任务 3 新增测试（test/tools-managed.test.js）：验证 src/core/tools-managed.js 的 probeFfmpegStatus 优先级链与 Apple Silicon SHA256 原子安装。"
   }
 ]

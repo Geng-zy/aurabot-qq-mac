@@ -7,22 +7,9 @@
 // 保存与「零采样 WAV 判失败」仍在 tts.js，由调用方把 saveAudio 传进来。
 
 import { randomUUID } from 'node:crypto'
+import { parseHeaderText } from '../core/net.js'
 
-/** 请求头文本 → 对象。一行一个「Key: Value」，空行和 # 开头的行忽略。 @param {unknown} raw */
-export function parseHeaderText(raw) {
-  /** @type {Record<string, string>} */
-  const out = {}
-  for (const line of String(raw || '').split(/\r?\n/)) {
-    const s = line.trim()
-    if (!s || s.startsWith('#')) continue
-    const i = s.indexOf(':')
-    if (i <= 0) continue
-    const k = s.slice(0, i).trim()
-    const v = s.slice(i + 1).trim()
-    if (k && v) out[k] = v
-  }
-  return out
-}
+export { parseHeaderText }
 
 /** 云厂商把音频塞在 JSON 里（base64），这里把常见的几种字段扒出来。 @param {unknown} obj @returns {string} */
 export function pickAudioFromJson(obj) {

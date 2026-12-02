@@ -12299,5 +12299,75 @@
         "dhash": "3317332b0f69690f"
       }
     ]
+  },
+  "/video/status": {
+    "ok": true,
+    "provider": "minimax",
+    "active": true,
+    "running": false,
+    "understandReady": true,
+    "pending": [
+      {
+        "id": "a1b2c3d4",
+        "chatId": "qq:private:1040937291",
+        "prompt": "阳光穿透海面照在游过珊瑚礁的蓝色小鱼身上",
+        "seconds": 6,
+        "provider": "minimax",
+        "createdAt": 1795850000000,
+        "expiresAt": 1795850300000
+      }
+    ],
+    "lastJob": {
+      "provider": "minimax",
+      "prompt": "夜晚城市雨景",
+      "ok": true,
+      "at": 1795848000000,
+      "selfCheck": {
+        "ok": true,
+        "source": "vlm",
+        "summary": "4帧连贯清晰，雨夜霓虹与倒影主体明确，无黑屏或畸变。"
+      }
+    }
+  },
+  "/video/understand/status": {
+    "ok": true,
+    "ffmpegReady": true,
+    "entries": 4,
+    "maxEntries": 64,
+    "cacheBytes": 12840
+  },
+  "/voice/doubao-voices": {
+    "ok": true,
+    "voices": [
+      { "id": "zh_female_vv_uranus_bigtts", "name": "Vivi 2.0", "version": "2.0", "resourceId": "seed-tts-2.0", "gender": "female", "desc": "温和自然女声（通用推荐）" },
+      { "id": "zh_female_xiaohe_uranus_bigtts", "name": "小何 2.0", "version": "2.0", "resourceId": "seed-tts-2.0", "gender": "female", "desc": "清脆利落助手女声" },
+      { "id": "zh_male_m191_uranus_bigtts", "name": "云舟 2.0", "version": "2.0", "resourceId": "seed-tts-2.0", "gender": "male", "desc": "成熟稳重男声" },
+      { "id": "zh_female_tianmeiyuexuan_moon_bigtts", "name": "甜美悦萱 1.0", "version": "1.0", "resourceId": "seed-tts-1.0", "gender": "female", "desc": "甜美明亮 1.0 音色" }
+    ]
+  },
+  "/voice/fish-balance": {
+    "ok": true,
+    "hasKey": true,
+    "credit": "28.40",
+    "note": "",
+    "poolStatus": {
+      "total": 2,
+      "available": 2,
+      "cooling": 0,
+      "items": [
+        { "mask": "fa_1***89ab", "failures": 0, "cooling": false, "cooldownRemainingMs": 0, "lastError": "" },
+        { "mask": "fa_2***cdef", "failures": 0, "cooling": false, "cooldownRemainingMs": 0, "lastError": "" }
+      ]
+    }
+  },
+  "/local/ffmpeg/status": {
+    "ok": true,
+    "found": true,
+    "path": "/opt/homebrew/bin/ffmpeg",
+    "source": "homebrew",
+    "managedPath": "/Users/demo/Aurabot/bin/ffmpeg",
+    "supported": true,
+    "platform": "darwin",
+    "arch": "arm64"
   }
 }

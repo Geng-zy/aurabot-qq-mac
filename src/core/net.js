@@ -193,6 +193,60 @@ export async function segmentBytes(seg, onebot, o = {}) {
 }
 
 /**
+ * 请求头文本 → 对象。一行一个「Key: Value」，忽略空行、# 注释与含 CRLF 注入风险的条目。
+ * @param {unknown} raw
+ * @returns {Record<string, string>}
+ */
+export function parseHeaderText(raw) {
+  /** @type {Record<string, string>} */
+  const out = {}
+  for (const line of String(raw || '').split(/\r?\n/)) {
+    const s = line.trim()
+    if (!s || s.startsWith('#')) continue
+    const i = s.indexOf(':')
+    if (i <= 0) continue
+    const k = s.slice(0, i).trim()
+    const v = s.slice(i + 1).trim()
+    if (k && v && !/[\r\n]/.test(k) && !/[\r\n]/.test(v)) out[k] = v
+  }
+  return out
+}
+
+/**
+ * 流式读取并校验响应字节上限，先检查 Content-Length，再边读边计数防内存耗尽。
+ * @param {Response} r
+ * @param {number} maxBytes
+ * @param {string} [tooBigMsg]
+ * @returns {Promise<Buffer>}
+ */
+export async function readResponseBytes(r, maxBytes, tooBigMsg = '太大了') {
+  const len = Number(r.headers.get('content-length') || 0)
+  if (len > maxBytes) {
+    await r.body?.cancel().catch(() => {})
+    throw new Error(tooBigMsg)
+  }
+  if (!r.body) {
+    const ab = await r.arrayBuffer()
+    if (ab.byteLength > maxBytes) throw new Error(tooBigMsg)
+    return Buffer.from(ab)
+  }
+  const reader = r.body.getReader()
+  const chunks = []
+  let total = 0
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) break
+    total += value.length
+    if (total > maxBytes) {
+      await reader.cancel().catch(() => {})
+      throw new Error(tooBigMsg)
+    }
+    chunks.push(Buffer.from(value))
+  }
+  return Buffer.concat(chunks)
+}
+
+/**
  * @param {string} src http(s) 地址 / base64://… / file:// / 本地绝对路径
  * @param {{ maxBytes?: number, timeoutMs?: number, allowLocal?: boolean, fetchImpl?: typeof fetch, signal?: AbortSignal }} [o]
  */
@@ -212,26 +266,7 @@ export async function fetchImage(src, o = {}) {
       await r.body?.cancel().catch(() => {})
       throw new Error(`HTTP ${r.status}`)
     }
-    const len = Number(r.headers.get('content-length') || 0)
-    if (len > maxBytes) {
-      await r.body?.cancel().catch(() => {})
-      throw new Error('太大了')
-    }
-    if (!r.body) throw new Error('没有下载内容')
-    const reader = r.body.getReader()
-    const chunks = []
-    let total = 0
-    for (;;) {
-      const { done, value } = await reader.read()
-      if (done) break
-      total += value.length
-      if (total > maxBytes) {
-        await reader.cancel().catch(() => {})
-        throw new Error('太大了')
-      }
-      chunks.push(Buffer.from(value))
-    }
-    return Buffer.concat(chunks)
+    return readResponseBytes(r, maxBytes, '太大了')
   }
   // 本地文件：只在调用方明确允许时读（QQ 网关在本机，给的可能是本地缓存路径）
   if (o.allowLocal !== false) {
