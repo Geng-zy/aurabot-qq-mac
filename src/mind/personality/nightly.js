@@ -7,15 +7,39 @@
 
 const DAY = 86400000
 
+/**
+ * @typedef {import('./index.js').PersonalityState} PersonalityState
+ * @typedef {import('./index.js').TraitObservation} TraitObservation
+ * @param {{
+ *   load: () => PersonalityState,
+ *   save: (s: PersonalityState) => void,
+ *   now: () => number,
+ *   P: (k: string) => unknown,
+ *   setting: (k: string) => unknown,
+ *   TRAIT: Map<string, { label: string }>,
+ *   TRAIT_IDS: string[],
+ *   bandOf: (v: number) => number,
+ *   r2: (x: number) => number,
+ *   clamp: (x: unknown, lo?: number, hi?: number) => number,
+ *   deps: { isOwner: (id: string) => boolean, goals?: () => Array<{ trait?: string, dir?: number }>, addVersion: (kind: string, data: Record<string, unknown>, meta: { by?: string, reason?: string }) => number },
+ *   log: import('../../../types/aurabot-mind.d.ts').MindLog,
+ *   habitsNightly: (s: PersonalityState, at: number, win: number, need: number) => Array<{ id: string, on: boolean }>,
+ *   saveHabitsVersion: (s: PersonalityState, reason: string, by?: string) => void,
+ *   alert: (s: PersonalityState, id: string, text: string) => void,
+ * }} deps
+ */
 export function createNightly({ load, save, now, P, setting, TRAIT, TRAIT_IDS, bandOf, r2, clamp, deps, log, habitsNightly, saveHabitsVersion, alert }) {
   /**
    * 一项特质今晚的证据。反应好的算 1，没反应算 0.5，被冷落或责怪的反过来算 0.5（这么做不讨喜，往反方向推）。
    * 只算上次走过一步之后的新证据（「和现在的她比」：走过一步，「平时」就变了）。
+   * @param {TraitObservation[]} observations
    */
   function tally(observations) {
+    /** @type {{ [1]: { days: Set<string>, w: number, owner: number }, [-1]: { days: Set<string>, w: number, owner: number } }} */
     const ev = { 1: { days: new Set(), w: 0, owner: 0 }, [-1]: { days: new Set(), w: 0, owner: 0 } }
     for (const o of observations) {
-      const dir = o.react === 'bad' ? -o.d : o.d
+      /** @type {1 | -1} */
+      const dir = o.react === 'bad' ? (o.d === 1 ? -1 : 1) : o.d
       const w = o.react === 'good' ? 1 : 0.5
       const e = ev[dir]
       e.days.add(o.day)
@@ -25,9 +49,10 @@ export function createNightly({ load, save, now, P, setting, TRAIT, TRAIT_IDS, b
     return ev
   }
 
+  /** @param {number} cur @param {number} base @param {TraitObservation[]} observations @param {{ need: number, cap: number, pull: number, stepSize: number, goal: number }} rules */
   function movement(cur, base, observations, { need, cap, pull, stepSize, goal }) {
     const ev = tally(observations)
-    const dir = [1, -1].find((d) => ev[d].days.size >= need && ev[d].w > ev[-d].w * 1.5)
+    const dir = /** @type {(1 | -1)[]} */ ([1, -1]).find((d) => ev[d].days.size >= need && ev[d].w > ev[d === 1 ? -1 : 1].w * 1.5)
     if (!dir) return null
     const share = ev[dir].owner / ev[dir].w
     const dev = cur - base
@@ -60,9 +85,10 @@ export function createNightly({ load, save, now, P, setting, TRAIT, TRAIT_IDS, b
       s.shadow = null
       delete s.shadowProgress
     }
-    const progress = shadow ? s.shadowProgress : s
-    const target = shadow ? s.shadow : s.cur
-    const goals = (deps.goals?.() || []).filter((g) => TRAIT.has(g.trait) && g.dir)
+    const progress = shadow ? /** @type {NonNullable<PersonalityState['shadowProgress']>} */ (s.shadowProgress) : s
+    const target = shadow ? /** @type {Record<string, number>} */ (s.shadow) : s.cur
+    const goals = (deps.goals?.() || []).filter((g) => g.trait && TRAIT.has(g.trait) && g.dir)
+    /** @type {Array<{ id: string, from: number, to: number, dir: number, why: string, band: number, crossed: boolean }>} */
     const steps = []
     for (const id of TRAIT_IDS) {
       const since = Math.max(at - win, progress.consumed[id] || 0)
@@ -84,8 +110,8 @@ export function createNightly({ load, save, now, P, setting, TRAIT, TRAIT_IDS, b
           progress.run[id] = { dir, n: run }
           const why = `${days} 天里有这样的表现${share > 0 ? `（管理员占 ${Math.round(share * 100)}%）` : ''}`
           steps.push({ id, from: cur, to: next, dir, why, band: bandOf(next), crossed: bandOf(next) !== bandOf(cur) })
-          if (!shadow && run >= 3) alert(s, id, `「${TRAIT.get(id).label}」连着 ${run} 步往${dir > 0 ? '高' : '低'}走`)
-          if (!shadow && (bandOf(next) === 1 || bandOf(next) === 7)) alert(s, id, `「${TRAIT.get(id).label}」走到了${bandOf(next) === 7 ? '最高' : '最低'}一档`)
+          if (!shadow && run >= 3) alert(s, id, `「${TRAIT.get(id)?.label || id}」连着 ${run} 步往${dir > 0 ? '高' : '低'}走`)
+          if (!shadow && (bandOf(next) === 1 || bandOf(next) === 7)) alert(s, id, `「${TRAIT.get(id)?.label || id}」走到了${bandOf(next) === 7 ? '最高' : '最低'}一档`)
         }
         continue
       }
@@ -102,7 +128,7 @@ export function createNightly({ load, save, now, P, setting, TRAIT, TRAIT_IDS, b
     if (steps.length) {
       deps.addVersion('traits', { base: s.base, cur: s.cur, shadow: s.shadow }, {
         by: 'sleep',
-        reason: (shadow ? '（影子模式，没生效）' : '') + steps.map((x) => `${TRAIT.get(x.id).label} ${x.from}→${x.to}（${x.why}）`).join('；'),
+        reason: (shadow ? '（影子模式，没生效）' : '') + steps.map((x) => `${TRAIT.get(x.id)?.label || x.id} ${x.from}→${x.to}（${x.why}）`).join('；'),
       })
       log.info(`性格${shadow ? '（影子）' : ''}走了 ${steps.length} 步：`, steps.map((x) => `${x.id} ${x.from}→${x.to}`).join(', '))
     }

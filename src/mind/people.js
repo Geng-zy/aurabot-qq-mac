@@ -1,17 +1,34 @@
 // 认识的人：people 表的读写、名字与曾用名、以及「这两个 id 是同一个人」的合并。
 // 从 mind/index.js 抽出来：那边是心智各层的装配，这一支只碰 people 表与 id 归一表。
 
+/**
+ * @typedef {import('../../types/aurabot-mind.d.ts').MindStoreHandle} MindStoreHandle
+ * @typedef {import('../../types/aurabot-mind.d.ts').MindPerson} MindPerson
+ * @typedef {import('../../types/aurabot-mind.d.ts').MindLog} MindLog
+ * @param {{
+ *   store: MindStoreHandle,
+ *   canon: (id: unknown) => string,
+ *   sameMap: () => Record<string, string>,
+ *   isOwner: (id: unknown) => boolean,
+ *   setOwnerId: (id: string) => void,
+ *   memory: { touchAudience: () => void },
+ *   log: MindLog,
+ *   now: () => number,
+ * }} deps
+ */
 export function createPeople({ store, canon, sameMap, isOwner, setOwnerId, memory, log, now }) {
+  /** @param {unknown} id @returns {MindPerson | null} */
   function person(id) {
     const row = store.prep('SELECT json FROM people WHERE id = ?').get(canon(id))
-    return row ? JSON.parse(row.json) : null
+    return row ? JSON.parse(String(row.json || 'null')) : null
   }
-  /** 记下或更新一个人：名字变了会留下曾用名。 */
+  /** 记下或更新一个人：名字变了会留下曾用名。 @param {unknown} id @param {{ name?: string }} [opts] */
   function notePerson(id, { name } = {}) {
     const key = canon(id)
     const p = person(key) || { id: key, name: '', aliases: [], firstSeen: now(), lastSeen: 0 }
     const n = String(name || '').trim()
     if (n && n !== p.name) {
+      p.aliases ||= []
       if (p.name && !p.aliases.includes(p.name)) p.aliases.push(p.name)
       p.name = n
     }
@@ -19,9 +36,11 @@ export function createPeople({ store, canon, sameMap, isOwner, setOwnerId, memor
     store.prep('INSERT INTO people (id, json) VALUES (?, ?) ON CONFLICT(id) DO UPDATE SET json = excluded.json').run(key, JSON.stringify(p))
     return p
   }
+  /** @returns {MindPerson[]} */
   function listPeople() {
-    return store.prep('SELECT json FROM people').all().map((r) => JSON.parse(r.json))
+    return store.prep('SELECT json FROM people').all().map((r) => JSON.parse(String(r.json || '{}')))
   }
+  /** @param {MindPerson} p */
   function savePerson(p) {
     const id = canon(p.id)
     store.prep('INSERT INTO people (id, json) VALUES (?, ?) ON CONFLICT(id) DO UPDATE SET json = excluded.json').run(id, JSON.stringify({ ...p, id }))
@@ -31,6 +50,8 @@ export function createPeople({ store, canon, sameMap, isOwner, setOwnerId, memor
    * 「这两个 id 是同一个人」（比如管理员的 QQ 和微信）：other 并进 main。
    * 名字留作曾用名，关系以 main 的为准（main 还没有就用 other 的），原话和经历里的 id 都改成 main。
    * 以后 other 发来的消息都算 main 的。
+   * @param {string} otherId
+   * @param {string} mainId
    */
   function linkPerson(otherId, mainId) {
     const other = String(otherId || '').trim()
@@ -47,10 +68,10 @@ export function createPeople({ store, canon, sameMap, isOwner, setOwnerId, memor
       store.set('person.same', map)
       const a = store.prep('SELECT json FROM people WHERE id = ?').get(from)
       const b = store.prep('SELECT json FROM people WHERE id = ?').get(main)
-      const pa = a ? JSON.parse(a.json) : null
-      const pb = b ? JSON.parse(b.json) : { id: main, name: pa?.name || '', aliases: [], firstSeen: pa?.firstSeen || now(), lastSeen: 0 }
+      const pa = a ? /** @type {MindPerson} */ (JSON.parse(String(a.json || '{}'))) : null
+      const pb = b ? /** @type {MindPerson} */ (JSON.parse(String(b.json || '{}'))) : /** @type {MindPerson} */ ({ id: main, name: pa?.name || '', aliases: [], firstSeen: pa?.firstSeen || now(), lastSeen: 0 })
       if (pa) {
-        const names = [pa.name, ...(pa.aliases || [])].filter((n) => n && n !== pb.name && !(pb.aliases || []).includes(n))
+        const names = [pa.name || '', ...(pa.aliases || [])].filter((n) => n && n !== pb.name && !(pb.aliases || []).includes(n))
         pb.aliases = [...(pb.aliases || []), ...names]
         pb.firstSeen = Math.min(pb.firstSeen || Infinity, pa.firstSeen || Infinity)
         pb.lastSeen = Math.max(pb.lastSeen || 0, pa.lastSeen || 0)
@@ -70,7 +91,7 @@ export function createPeople({ store, canon, sameMap, isOwner, setOwnerId, memor
     log.info(`${other} 和 ${main} 连成了同一个人`)
     return { ok: true, main }
   }
-  /** 这个人连着哪些 id（含主 id）。 */
+  /** 这个人连着哪些 id（含主 id）。 @param {unknown} id */
   function idsOf(id) {
     const main = canon(id)
     return [main, ...Object.entries(sameMap()).filter(([, v]) => v === main).map(([k]) => k)]

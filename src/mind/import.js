@@ -1,22 +1,32 @@
 // 批量导入：把旧数据 / 别的系统搬过来 —— 整批一个事务、同一个 tag 只导一次、重复 id 自动跳过。
 // 从 mind/index.js 抽出来：那边是心智各层的装配与对外接口，本文件只碰库与几个小工具。
 
-export function createImport({ store, person, savePerson: _savePerson, now, log = { debug() {}, info() {}, warn() {} } }) {
+/**
+ * @typedef {import('../../types/aurabot-mind.d.ts').MindPerson & { imported?: Record<string, unknown> }} ImportPersonRecord
+ * @param {{
+ *   store: import('../../types/aurabot-mind.d.ts').MindStoreHandle,
+ *   person: (id: string) => ImportPersonRecord | null,
+ *   savePerson?: (p: ImportPersonRecord) => void,
+ *   now: () => number,
+ *   log?: import('../../types/aurabot-mind.d.ts').MindLog,
+ * }} deps
+ */
+export function createImport({ store, person, savePerson: _savePerson, now, log = { debug() {}, info() {}, warn() {}, error() {} } }) {
   /**
    * 一次性导入一批数据，整批在一个事务里，失败整体回滚。
    * 同一个 tag 只导一次（再调直接返回上次的结果）；每条都有稳定 id，重复的自动跳过。
    * @param {string} tag 这批数据的名字，例如 'aurabot-legacy-v1'
    * @param {{
    *   perception?: Array<{ window: string, who: string, dir?: 'in'|'out', name?: string, text: string, at: number, msgId: string }>,
-   *   episodes?: Array<{ id: string, at: number, window?: string, gist: string, detail?: string, strength?: number, stability?: number, lastRecall?: number, status?: string, data?: object }>,
-   *   people?: Array<{ id: string, name?: string, data?: object }>,
+   *   episodes?: Array<{ id: string, at: number, window?: string, gist: string, detail?: string, strength?: number, stability?: number, lastRecall?: number, status?: string, data?: Record<string, unknown> }>,
+   *   people?: Array<{ id: string, name?: string, data?: Record<string, unknown> }>,
    *   vectors?: Array<{ id: string, model: string, vec: number[], textHash?: string }>,
-   *   notes?: Record<string, any>,
-   * }} bundle
+   *   notes?: Record<string, unknown>,
+   * }} [bundle]
    */
   function importBatch(tag, bundle = {}) {
     const doneKey = 'import.' + tag
-    const done = store.get(doneKey)
+    const done = store.get(doneKey, /** @type {{ at: number, counts: Record<string, number> } | null} */ (null))
     if (done) return { ...done, skipped: true }
     const counts = store.tx(() => {
       const c = { perception: 0, episodes: 0, people: 0, vectors: 0, notes: 0 }
@@ -37,10 +47,11 @@ export function createImport({ store, person, savePerson: _savePerson, now, log 
       for (const p of bundle.people || []) {
         if (!p.id) continue
         const key = String(p.id)
+        /** @type {ImportPersonRecord} */
         const cur = person(key) || { id: key, name: '', aliases: [], firstSeen: now(), lastSeen: 0 }
         const n = String(p.name || '').trim()
         if (n && !cur.name) cur.name = n
-        else if (n && n !== cur.name && !cur.aliases.includes(n)) cur.aliases.push(n)
+        else if (n && n !== cur.name && !(cur.aliases ||= []).includes(n)) cur.aliases.push(n)
         cur.imported = { ...(typeof cur.imported === 'object' && cur.imported ? cur.imported : null), [tag]: p.data || {} }
         store.prep('INSERT INTO people (id, json) VALUES (?, ?) ON CONFLICT(id) DO UPDATE SET json = excluded.json').run(key, JSON.stringify(cur))
         c.people++
@@ -63,23 +74,25 @@ export function createImport({ store, person, savePerson: _savePerson, now, log 
     log.info(`导入 ${tag}：`, JSON.stringify(counts.counts))
     return counts
   }
-  /** 导入时存下、后面阶段还要用的原始资料（相处经验、说话方式、心情记录等）。 */
+  /** 导入时存下、后面阶段还要用的原始资料（相处经验、说话方式、心情记录等）。 @param {string} tag @param {string} key */
   function imported(tag, key) {
     return store.get(`imported.${tag}.${key}`, null)
   }
+  /** @param {string} tag */
   function importDone(tag) {
     return store.get('import.' + tag, null)
   }
-  /** 取一条向量（按 episodes.id）。 */
+  /** 取一条向量（按 episodes.id）。 @param {unknown} id */
   function vectorOf(id) {
-    const r = store.prep('SELECT model, dim, text_hash, vec FROM vectors WHERE id = ?').get(String(id))
+    const r = /** @type {{ model: string, dim: number, text_hash: string | null, vec: Uint8Array } | undefined} */ (store.prep('SELECT model, dim, text_hash, vec FROM vectors WHERE id = ?').get(String(id)))
     if (!r) return null
     const b = r.vec
     return { model: r.model, dim: r.dim, textHash: r.text_hash, vec: Array.from(new Float32Array(b.buffer, b.byteOffset, r.dim)) }
   }
+  /** @param {unknown} id */
   function episode(id) {
-    const r = store.prep('SELECT * FROM episodes WHERE id = ?').get(String(id))
-    return r ? { ...r, data: JSON.parse(r.json) } : null
+    const r = /** @type {({ json: string } & Record<string, unknown>) | undefined} */ (store.prep('SELECT * FROM episodes WHERE id = ?').get(String(id)))
+    return r ? { ...r, data: /** @type {Record<string, unknown>} */ (JSON.parse(r.json)) } : null
   }
 
 

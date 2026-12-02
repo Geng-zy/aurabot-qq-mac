@@ -2,9 +2,27 @@
 import { estimateTokens } from '../core/tokens.js'
 import { inRange, minuteOfDay, parseRange } from '../core/clock.js'
 
+/**
+ * @typedef {{ at: number, reason: string, kind: string }} OutreachPending
+ * @typedef {{ pending: OutreachPending | null, day: string, count: number, log: OutreachPending[] }} OutreachState
+ * @param {{
+ *   mind: ReturnType<typeof import('../mind/index.js').createMind>,
+ *   opts: {
+ *     getConfig?: () => { enabled?: boolean, dryRun?: boolean } | null | undefined,
+ *     reachOut?: (o: { chatId: string, userId: string, note: string }) => Promise<boolean | { tokens?: number, delivered?: boolean } | void>,
+ *   },
+ *   ownerOf: () => string,
+ *   ownerChat: () => string,
+ *   parseChat: (chatId: string) => { id: string, kind: string, platform?: string } | null,
+ *   now: () => number,
+ *   debug: () => boolean,
+ *   isClosed: () => boolean,
+ * }} deps
+ */
 export function createOutreach({ mind, opts, ownerOf, ownerChat, parseChat, now, debug, isClosed }) {
   const SHARE_TTL = 2 * 86400000
-  const sharesOf = () => { const v = mind._store.get('shares', []); return Array.isArray(v) ? v : [] }
+  /** @returns {Array<{ at: number, shown: number, text: string, url?: string, hint?: string, by?: string }>} */
+  const sharesOf = () => { const v = mind._store.get('shares', /** @type {Array<{ at: number, shown: number, text: string, url?: string, hint?: string }>} */ ([])); return Array.isArray(v) ? v : [] }
 
   /** 和管理员私聊时想起来的「之前想给他看的」：每条最多想起两次，两天后就算了。 */
   function pendingShares() {
@@ -14,24 +32,26 @@ export function createOutreach({ mind, opts, ownerOf, ownerChat, parseChat, now,
     return '（你之前刷到、想给他看的：' + list.slice(0, 4).map((x) => x.text + (x.url ? ' ' + x.url : '') + (x.hint ? `（${x.hint}）` : '')).join('；') + '。聊到合适的时候可以提，不提也行。）'
   }
 
+  /** @returns {OutreachState} */
   function outreachState() {
-    return mind._store.get('outreach', { pending: null, day: '', count: 0, log: [] })
+    return mind._store.get('outreach', /** @type {OutreachState} */ ({ pending: null, day: '', count: 0, log: [] }))
   }
 
   let lastOwnerAt = 0
   let reachingOwner = false
+  /** @param {unknown} at */
   function noteContact(at) { lastOwnerAt = Math.max(lastOwnerAt, Number(at) || 0) }
   const lastContact = () => lastOwnerAt
 
-  /** 能不能找：勿扰时段、每天上限、上次找你还没回就不追着发。 */
+  /** 能不能找：勿扰时段、每天上限、上次找你还没回就不追着发。 @returns {true | string} */
   function canReachOwner() {
     if (!ownerOf() || typeof opts.reachOut !== 'function') return '没有管理员'
-    if (opts.getConfig()?.enabled === false || opts.getConfig()?.dryRun || debug()) return '当前模式暂停主动联系'
+    if (opts.getConfig?.()?.enabled === false || opts.getConfig?.()?.dryRun || debug()) return '当前模式暂停主动联系'
     if (reachingOwner) return '正在准备上一条主动消息'
     const o = outreachState()
     if (o.pending) return '上次找你还没回'
     const tz = mind.identity().timezone
-    const quiet = parseRange(mind.setting('motivation.quietHours'))
+    const quiet = parseRange(String(mind.setting('motivation.quietHours') || ''))
     if (quiet && inRange(minuteOfDay(now(), tz), quiet)) return '勿扰时段'
     const cap = Number(mind.setting('motivation.dailyOutreachCap')) || 0
     if (cap && o.day === mind.today() && o.count >= cap) return '今天找够了'
@@ -39,12 +59,15 @@ export function createOutreach({ mind, opts, ownerOf, ownerChat, parseChat, now,
     return true
   }
 
-  /** 让她主动找你：给她一句由头，话由她自己说（不想说可以不说）。 */
+  /** 让她主动找你：给她一句由头，话由她自己说（不想说可以不说）。
+   * @param {unknown} reason
+   * @param {{ kind?: string }} [arg]
+   */
   async function reachOwner(reason, { kind = 'miss' } = {}) {
     const chatId = ownerChat()
     if (!chatId || typeof opts.reachOut !== 'function') return { ok: false, summary: '没有可用的管理员私聊' }
     if (reachingOwner) return { ok: false, summary: '正在准备上一条主动消息' }
-    if (opts.getConfig()?.enabled === false || opts.getConfig()?.dryRun || debug()) return { ok: false, summary: '当前模式暂停主动联系' }
+    if (opts.getConfig?.()?.enabled === false || opts.getConfig?.()?.dryRun || debug()) return { ok: false, summary: '当前模式暂停主动联系' }
     const ok = canReachOwner()
     if (ok !== true && kind !== 'permission') return { ok: false, summary: ok }
     const why = String(reason || '想你了').slice(0, 200)
@@ -57,10 +80,12 @@ export function createOutreach({ mind, opts, ownerOf, ownerChat, parseChat, now,
     const startedAt = now()
     reachingOwner = true
     try {
-      const receipt = await opts.reachOut({ chatId, userId: parseChat(chatId).id, note })
+      const target = parseChat(chatId)
+      const receipt = await opts.reachOut({ chatId, userId: target?.id || '', note })
       if (isClosed()) return { ok: false, summary: '主动联系已停止' }
-      if (receipt?.tokens || receipt?.delivered || receipt === true) budget?.(receipt.tokens || estimate)
-      if (receipt !== true && receipt?.delivered !== true) return { ok: false, summary: '没有确认发出主动消息' }
+      const receiptObj = receipt && typeof receipt === 'object' ? receipt : null
+      if (receiptObj?.tokens || receiptObj?.delivered || receipt === true) budget?.(receiptObj?.tokens || estimate)
+      if (receipt !== true && receiptObj?.delivered !== true) return { ok: false, summary: '没有确认发出主动消息' }
       const o = outreachState()
       const at = now()
       if (o.day === mind.today()) o.count++
@@ -70,7 +95,8 @@ export function createOutreach({ mind, opts, ownerOf, ownerChat, parseChat, now,
       mind._store.set('outreach', o)
       return { ok: true, summary: why, outcome: 0.5 }
     } catch (error) {
-      return { ok: false, summary: error.code === 'BUDGET' ? '今天的后台模型预算不足' : '主动消息未发出', deferred: error.code === 'BUDGET' }
+      const code = error && typeof error === 'object' && 'code' in error ? error.code : ''
+      return { ok: false, summary: code === 'BUDGET' ? '今天的后台模型预算不足' : '主动消息未发出', deferred: code === 'BUDGET' }
     } finally {
       if (!isClosed()) budget?.()
       reachingOwner = false

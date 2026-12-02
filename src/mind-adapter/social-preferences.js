@@ -1,15 +1,30 @@
 // 关系上下文、群聊接话意愿、贴表情意愿、叫醒词。
+/**
+ * @param {{
+ *   mind: ReturnType<typeof import('../mind/index.js').createMind>,
+ *   mem: ReturnType<typeof import('../mind/index.js').createMind>['memory'],
+ *   isOwnerChat: (chatId: string) => boolean,
+ *   shortId: (id: unknown) => string,
+ *   speakersOf: Map<string, string[]>,
+ *   windowOf: (chatId: string) => string,
+ *   personIn: (chatId: string, userId: string) => string,
+ *   effects: () => { sticker?: number, voice?: number, delay?: number, chatty?: number } | null,
+ *   debug: () => boolean,
+ * }} deps
+ */
 export function createSocialPreferences({ mind, mem, isOwnerChat, shortId, speakersOf, windowOf, personIn, effects, debug }) {
+  /** @param {{ chatId: string, kind: string, userId: string } | null | undefined} chat */
   function relationContext(chat) {
     if (!chat || chat.kind === 'system') return ''
     try {
       const group = chat.kind === 'group'
       const people = group ? speakersOf.get(windowOf(chat.chatId)) || [] : [personIn(chat.chatId, chat.userId)].filter(Boolean)
+      /** @param {string} pid */
       const nameOf = (pid) => (mind.isOwner(pid) ? (isOwnerChat(chat.chatId) ? mind.self.ownerCall() : '管理员') : mind.person(pid)?.name || shortId(pid))
       const parts = []
       const here = windowOf(chat.chatId)
       const rel = mind.relations.prompt(people, { nameOf, window: here, privateDetails: isOwnerChat(here),
-        canSee: (source) => mem.sourceVisible(source, here) })
+        canSee: (source) => mem.sourceVisible(Number(source), here) })
       if (rel) parts.push(rel)
       const scene = mind.personality.sceneText({ group, withOwner: people.some((p) => mind.isOwner(p)) })
       if (scene) parts.push(scene)
@@ -21,6 +36,7 @@ export function createSocialPreferences({ mind, mem, isOwnerChat, shortId, speak
      }
   }
 
+  /** @param {string} userId @param {string} chatId */
   function dislikes(userId, chatId) {
     try { return mind.relations.dislikes(personIn(chatId, userId)) } catch { return false }
   }
@@ -28,6 +44,7 @@ export function createSocialPreferences({ mind, mem, isOwnerChat, shortId, speak
     return Number(mind.setting('relations.ignoreDisliked')) || 0
   }
 
+  /** @param {{ chatId?: string, texts?: string[], speakers?: string[] }} [opts] */
   function groupInterest({ chatId = '', texts = [], speakers = [] } = {}) {
     try {
       const scale = Number(mind.setting('relations.interjectScale'))
@@ -50,7 +67,8 @@ export function createSocialPreferences({ mind, mem, isOwnerChat, shortId, speak
     }
   }
 
-  function reactWish({ chatId, userId, text = '' } = {}) {
+  /** @param {{ chatId?: string, userId?: string, text?: string }} [opts] */
+  function reactWish({ chatId = '', userId = '', text = '' } = {}) {
     if (debug()) return null
     try {
       const body = mind.body.state()
@@ -81,6 +99,7 @@ export function createSocialPreferences({ mind, mem, isOwnerChat, shortId, speak
   function interjectCap() {
     return Number(mind.setting('relations.interjectCapPerHour')) || 0
   }
+  /** @param {string[]} [extra] */
   function wakeWords(extra = []) {
     return mind.wakeWords(extra)
   }

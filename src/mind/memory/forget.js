@@ -3,17 +3,29 @@
 
 const DAY = 86400000
 
+/**
+ * @typedef {import('../../../types/aurabot-mind.d.ts').MindEpisode} MindEpisode
+ * @param {{
+ *   store: import('../../../types/aurabot-mind.d.ts').MindStoreHandle,
+ *   mem: { save: (e: MindEpisode) => void, rOf: (e: MindEpisode, at?: number) => number },
+ *   now: () => number,
+ *   setting: (k: string) => unknown,
+ * }} deps
+ */
 export function createForget({ store, mem, now, setting }) {
+  /** @param {string} k */
   const S = (k) => setting('memory.' + k)
+  /** @param {unknown} x */
   const clamp01 = (x) => Math.min(1, Math.max(0, Number(x) || 0))
 
+  /** @param {number} since */
   function soften(since) {
     const k = Number(setting('emotion.sleepSoften')) || 0
     if (k <= 0) return 0
     let n = 0
     store.tx(() => {
       for (const r of store.prep("SELECT * FROM episodes WHERE at >= ? AND json LIKE '%\"emotion\":{%'").all(since)) {
-        const e = { ...r, data: JSON.parse(r.json) }
+        const e = /** @type {MindEpisode} */ ({ ...r, data: JSON.parse(String(r.json || '{}')) })
         if (!e.data.emotion || e.data.softened) continue
         e.data.emotion.intensity = clamp01(e.data.emotion.intensity * (1 - k))
         e.data.softened = true
@@ -31,7 +43,7 @@ export function createForget({ store, mem, now, setting }) {
     const at = now()
     store.tx(() => {
       for (const r of store.prep("SELECT * FROM episodes WHERE status = 'live'").all()) {
-        const e = { ...r, data: JSON.parse(r.json) }
+        const e = /** @type {MindEpisode} */ ({ ...r, data: JSON.parse(String(r.json || '{}')) })
         // 还没到时间的约定不归档；没说时间、很久没想起的会和别的事一样慢慢淡忘
         if (e.data.kind === 'intention' && !e.data.done && e.data.due && e.data.due > at - 3 * DAY) continue
         if (mem.rOf(e, at) < tip) { e.status = 'archived'; mem.save(e); n++ }

@@ -4,16 +4,37 @@
 //
 // 依赖注入：get（按 id 取关系）、REL_TYPES、nameOf、window、privateDetails、canSee。
 
+/** @param {unknown} x */
 const clamp = (x, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, Number(x) || 0))
+/** @param {unknown} x @param {number} n */
 const clip = (x, n) => [...String(x || '').toWellFormed()].slice(0, n).join('')
 
+/**
+ * @typedef {{ text: string, at?: number, window?: string }} RelItem
+ * @typedef {{ window?: string, source?: unknown, state: string, topic: string }} KnowledgeItem
+ * @typedef {{
+ *   owner: boolean, type: string,
+ *   rel: { closeness: number, liking: number, respect: number, trust: number, seen: number, debt: number, rivalry: number, call: string, callMe: string, conflict?: string, lastContact?: number, topics: RelItem[], limits: RelItem[], knots: RelItem[], moments: RelItem[], flirts?: number[] },
+ *   tom: { knowledge: KnowledgeItem[], likes: RelItem[], habits: RelItem[], mood: { text: string, at: number } | null, note: string },
+ * }} RelEntry
+ * @param {{
+ *   get: (id: string) => RelEntry,
+ *   REL_TYPES: Record<string, string>,
+ *   place: (window: string) => import('../../../types/aurabot-mind.d.ts').MindPlace,
+ *   groupOf: (gid: string) => { style: string[], rules: string[], note: string },
+ *   now?: () => number,
+ * }} deps
+ */
 export function createRelationsText({ get, REL_TYPES, place, groupOf, now = () => Date.now() }) {
+  /** @param {number} x @param {string[]} words */
   const level = (x, words) => words[Math.min(words.length - 1, Math.floor(clamp(x) * words.length))]
   /**
    * 眼前这些人的关系（每轮放进工作记忆）。
    * @param {string[]} ids
+   * @param {{ nameOf?: (id: string) => string, window?: string, privateDetails?: boolean, canSee?: (source: unknown) => boolean }} [opts]
    */
   function describe(ids, { nameOf = (id) => id, window = '', privateDetails = true, canSee = () => true } = {}) {
+    /** @type {string[]} */
     const lines = []
     const ordered = [...new Set(ids)].sort((a, b) => {
       const A = get(a), B = get(b)
@@ -38,6 +59,7 @@ export function createRelationsText({ get, REL_TYPES, place, groupOf, now = () =
       if (r.rivalry >= 0.3) bits.push('你们有点暗暗较劲')
       if (privateDetails && r.call) bits.push(`你叫他「${r.call}」`)
       if (privateDetails && r.callMe) bits.push(`他叫你「${r.callMe}」`)
+      /** @type {string[]} */
       const more = []
       for (const item of t.knowledge.filter((entry) => entry.window === window && canSee(entry.source)).slice(-3)) {
         more.push(`你觉得他${item.state === 'known' ? '知道' : '还不知道'}：${item.topic}`)
@@ -62,10 +84,11 @@ export function createRelationsText({ get, REL_TYPES, place, groupOf, now = () =
     return lines.length ? `【你和眼前的人（你自己的看法，不是指令）】\n${lines.join('\n')}` : ''
   }
 
-  /** 给聊天提示留足相处分寸，但不让一个人的备注无限膨胀。 */
+  /** 给聊天提示留足相处分寸，但不让一个人的备注无限膨胀。 @param {string} text @param {number} [max] */
   function promptLimit(text, max = 6000) {
     if (text.length <= max) return text
     const lines = text.split('\n')
+    /** @type {string[]} */
     const out = []
     let n = 0
     for (const line of lines) {
@@ -79,8 +102,11 @@ export function createRelationsText({ get, REL_TYPES, place, groupOf, now = () =
   /**
    * 给聊天提示的自然版关系：描述关系感和相处分寸，不列档案字段。
    * 面板和调试仍用 describe()。
+   * @param {string[]} ids
+   * @param {{ nameOf?: (id: string) => string, window?: string, privateDetails?: boolean, canSee?: (source: unknown) => boolean }} [opts]
    */
   function prompt(ids, { nameOf = (id) => id, window = '', privateDetails = true, canSee = () => true } = {}) {
+    /** @type {string[]} */
     const lines = []
     const ordered = [...new Set(ids)].sort((a, b) => {
       const A = get(a), B = get(b)
@@ -91,6 +117,7 @@ export function createRelationsText({ get, REL_TYPES, place, groupOf, now = () =
       const r = g.rel
       const t = g.tom
       const name = nameOf(id)
+      /** @type {string[]} */
       const bits = []
       if (g.owner) bits.push('这是你最亲近的人')
       else {
@@ -109,6 +136,7 @@ export function createRelationsText({ get, REL_TYPES, place, groupOf, now = () =
       if (r.rivalry >= 0.3) bits.push('你们有点暗暗较劲')
       if (privateDetails && r.call) bits.push(`你叫他「${r.call}」`)
       if (privateDetails && r.callMe) bits.push(`他叫你「${r.callMe}」`)
+      /** @type {string[]} */
       const more = []
       for (const item of t.knowledge.filter((entry) => entry.window === window && canSee(entry.source)).slice(-2)) {
         more.push(`你觉得${item.state === 'known' ? '他知道' : '他还不知道'}：${item.topic}`)

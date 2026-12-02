@@ -5,11 +5,14 @@ import { Worker } from 'node:worker_threads'
 
 const REQUIRED = ['model_int8.onnx', 'vocab.txt', 'onnxruntime/ort.wasm.bundle.min.mjs', 'onnxruntime/ort-wasm-simd-threaded.wasm']
 
+/** @param {string} assetsDir */
 export function createEmbedder(assetsDir) {
+  /** @type {Worker | undefined} */
   let worker
   let nextId = 0
   let failed = ''
   let closed = false
+  /** @type {Map<number, { resolve: (vec: number[]) => void, reject: (err: Error) => void }>} */
   const pending = new Map()
 
   function probe() {
@@ -18,6 +21,7 @@ export function createEmbedder(assetsDir) {
     return REQUIRED.every((file) => existsSync(join(assetsDir, file))) ? '' : '插件包缺少离线向量模型或运行时'
   }
 
+  /** @param {Error} error */
   function fail(error) {
     if (!closed) failed = '离线向量加载或运行失败：' + error.message
     for (const request of pending.values()) request.reject(error)
@@ -26,7 +30,7 @@ export function createEmbedder(assetsDir) {
 
   function openWorker() {
     const thread = new Worker(new URL('./local-embedding-worker.js', import.meta.url), { workerData: { assetsDir }, execArgv: [] })
-    thread.on('message', ({ id, vector, error }) => {
+    thread.on('message', (/** @type {{ id: number, vector: number[], error?: string }} */ { id, vector, error }) => {
       const request = pending.get(id)
       if (!request) return
       pending.delete(id)
@@ -36,24 +40,25 @@ export function createEmbedder(assetsDir) {
         request.reject(new Error(failed))
       } else request.resolve(vector)
     })
-    thread.on('error', fail)
+    thread.on('error', (error) => fail(error instanceof Error ? error : new Error(String(error))))
     thread.on('exit', (code) => { if (!closed) fail(new Error('向量线程已退出（' + code + '）')) })
     return thread
   }
 
+  /** @param {unknown} text @param {{ query?: boolean }} [opts] @returns {Promise<number[]>} */
   async function embed(text, { query = false } = {}) {
     const problem = probe()
     if (problem) throw new Error(problem)
-    worker ??= openWorker()
-    worker.ref()
+    const activeWorker = (worker ??= openWorker())
+    activeWorker.ref()
     return new Promise((resolve, reject) => {
       const id = ++nextId
       pending.set(id, { resolve, reject })
-      try { worker.postMessage({ id, text: String(text || '').slice(0, 2000), query }) }
+      try { activeWorker.postMessage({ id, text: String(text || '').slice(0, 2000), query }) }
       catch (error) {
         pending.delete(id)
-        if (!pending.size) worker.unref()
-        reject(error)
+        if (!pending.size) activeWorker.unref()
+        reject(error instanceof Error ? error : new Error(String(error)))
       }
     })
   }

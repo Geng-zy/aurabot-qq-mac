@@ -1,8 +1,29 @@
 // 投喂和 <feel> 感受：喂了什么、收走感受标记、写进情绪和经历。
 
+/**
+ * @param {{
+ *   mind: ReturnType<typeof import('../mind/index.js').createMind>,
+ *   mem: ReturnType<typeof import('../mind/index.js').createMind>['memory'],
+ *   now: () => number,
+ *   debug: () => boolean,
+ *   syncOwner: () => void,
+ *   windowOf: (chatId: string) => string,
+ *   parseChat: (chatId: string) => { kind: string, platform?: string } | null,
+ *   personIn: (chatId: string, userId: string) => string,
+ *   notRemembered: (id: unknown) => boolean,
+ *   refOfChat: (chatId: string) => string,
+ *   isOwnerChat: (chatId: string) => boolean,
+ *   shortId: (id: unknown) => string,
+ *   naturalFoodOffer: (rows: Array<{ dir?: string, who?: string, text: string, at: number }>, who: string) => { food: string, at: number } | null,
+ *   parsePerson: (id: string, platform?: string) => { platform: string, id: string } | null,
+ *   LEGACY_PLATFORM: string,
+ * }} deps
+ */
 export function createFeel({ mind, mem, now, debug, syncOwner, windowOf, parseChat, personIn, notRemembered, refOfChat, isOwnerChat, shortId, naturalFoodOffer: naturalFoodOfferFn, parsePerson, LEGACY_PLATFORM }) {
   const naturalFoodOffer = naturalFoodOfferFn
+  /** @type {{ by: string, food: string, at: number } | null} */
   let lastFeed = null
+  /** @param {unknown} food @param {string} [giver] @param {string} [chatId] */
   function feed(food, giver = '', chatId = '') {
     syncOwner()
     const what = [...String(food || '').trim()].slice(0, 40).join('').trim() || '好吃的'
@@ -10,7 +31,7 @@ export function createFeel({ mind, mem, now, debug, syncOwner, windowOf, parseCh
     // 同一个人两分钟内喂同一样东西只算一次（/投喂 之后她在回复里又说了一遍）
     if (lastFeed && lastFeed.by === by && lastFeed.food === what && now() - lastFeed.at < 120000) return { ok: true, food: what, duplicate: true, message: '刚喂过了' }
     lastFeed = { by, food: what, at: now() }
-    const owner = by && mind.isOwner(by)
+    const owner = Boolean(by && mind.isOwner(by))
     const r = mind.body.feed(what, by)
     mind.motivation.satisfyWants('eat')
     if (notRemembered(by)) return { ok: true, food: what, before: r.before, after: r.after, message: '她收下了' }
@@ -22,27 +43,35 @@ export function createFeel({ mind, mem, now, debug, syncOwner, windowOf, parseCh
     ], { window: chatId ? windowOf(chatId) : '', source: 'feed' })
     if (by) {
       const p = mind.person(by)
-      if (p) { p.fedCount = (p.fedCount || 0) + 1; mind._store.prep('UPDATE people SET json = ? WHERE id = ?').run(JSON.stringify(p), by) }
+      if (p) { p.fedCount = (Number(p.fedCount) || 0) + 1; mind._store.prep('UPDATE people SET json = ? WHERE id = ?').run(JSON.stringify(p), by) }
     }
     return { ok: true, food: what, before: r.before, after: r.after, message: r.before < 0.3 ? `喂了${what}（她本来不太饿，也收下了）` : `喂了${what}，她不饿了` }
   }
 
   // ---------- 她的感受：回复里的 <feel>，发出去之前收走 ----------
+  /** @param {string} window @param {string} giver */
   function latestFoodOffer(window, giver) {
-    return naturalFoodOffer(mind.history(window, { since: now() - 3 * 60000, limit: 20 }), mind.canon(giver))
+    const rows = mind.history(window, { since: now() - 3 * 60000, limit: 20 })
+      .map((r) => ({ dir: String(r.dir || ''), who: String(r.who || ''), text: String(r.text || ''), at: Number(r.at) }))
+    return naturalFoodOffer(rows, mind.canon(giver))
   }
 
+  /** @param {{ at: number }} offer */
   function fedSince(offer) {
     return (mind.body.state({ persist: false }).lastMeal?.at ?? -Infinity) >= offer.at
   }
 
+  /** @param {string} chatId @param {{ food?: string, giver?: string, at?: number }} arg */
   function confirmReplyFeed(chatId, { food, giver, at }) {
-    if (debug() || !giver || !food || !Number.isFinite(at) || notRemembered(giver) || fedSince({ at })) return
+    if (debug() || !giver || !food || at === undefined || !Number.isFinite(at) || notRemembered(giver) || fedSince({ at })) return
     feed(food, giver, chatId)
   }
 
   /**
    * 从她的回复里收走 <feel>…</feel>（别人看不到），记下情绪；里面说有人给她吃的就算投喂。
+   * @param {string} chatId
+   * @param {unknown} text
+   * @param {{ senders?: string[], deferFeed?: (pending: { food: string, giver: string, at: number }) => void }} [opts]
    * @returns {string} 去掉 <feel> 后的回复
    */
   function feel(chatId, text, { senders = [], deferFeed } = {}) {
@@ -59,15 +88,16 @@ export function createFeel({ mind, mem, now, debug, syncOwner, windowOf, parseCh
       let j
       try { j = JSON.parse(b[1].trim()) } catch { continue }
       const list = Array.isArray(j) ? j : Array.isArray(j?.e) ? j.e : []
+      /** @param {unknown} w */
       const asId = (w) => {
         const v = String(w ?? '').trim()
         if (!v || v === 'self' || v === '自己') return ''
         const target = parsePerson(v, where.platform)
-        if (target?.platform !== where.platform || (where.platform === LEGACY_PLATFORM && !/^\d{1,15}$/.test(target.id))) return ''
+        if (!target || target.platform !== where.platform || (where.platform === LEGACY_PLATFORM && !/^\d{1,15}$/.test(target.id))) return ''
         return personIn(window, v)
       }
-      const feelings = list.map((x) => ({ name: x?.n ?? x?.name, intensity: x?.i ?? x?.intensity, target: mind.canon(asId(x?.who)), why: x?.why, importance: x?.imp, reg: x?.reg, src: x?.src }))
-      mind.emotion.feel(feelings.filter((item) => !notRemembered(item.target)), { window, source: 'reply' })
+      const feelings = list.map((/** @type {Record<string, unknown>} */ x) => ({ name: String(x?.n ?? x?.name ?? ''), intensity: Number(x?.i ?? x?.intensity ?? 0), target: mind.canon(asId(x?.who)), why: x?.why ? String(x.why) : undefined, importance: x?.imp !== undefined ? Number(x.imp) : undefined, reg: x?.reg ? String(x.reg) : undefined, src: x?.src ? String(x.src) : undefined }))
+      mind.emotion.feel(feelings.filter((/** @type {{ target: string }} */ item) => !notRemembered(item.target)), { window, source: 'reply' })
       // 投喂只认这一轮真的在跟她说话的人
       const fed = j && !Array.isArray(j) ? j.fed : null
       if (fed && fed.food) {

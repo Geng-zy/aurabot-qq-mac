@@ -3,7 +3,8 @@
 // 来源写研究出处；没有研究可依的写「经验值」并说明理由（见设计文档「默认值从哪里来」）。
 // 这里只放通用默认值，不针对任何一个角色。
 
-/** @typedef {{ key: string, group: string, label: string, def: any, min?: number, max?: number, step?: number, unit?: string, options?: Array<{value:any,label:string}>, source: string, hint: string, advanced?: boolean, ownerOnly?: boolean }} Param */
+/** @typedef {string | number | boolean | null} ParamValue */
+/** @typedef {{ key: string, group: string, label: string, def: ParamValue, min?: number, max?: number, step?: number, unit?: string, options?: Array<{value: ParamValue, label: string}>, source: string, hint: string, advanced?: boolean, ownerOnly?: boolean }} Param */
 
 export const GROUPS = [
   { id: 'identity', label: '身份' },
@@ -173,11 +174,12 @@ PARAMS.push(
 
 const byKey = new Map(PARAMS.map((p) => [p.key, p]))
 
+/** @param {string} key */
 export function paramOf(key) {
   return byKey.get(key)
 }
 
-/** 默认值表（扁平 key → 值） */
+/** 默认值表（扁平 key → 值） @returns {Record<string, ParamValue>} */
 export function defaults() {
   return Object.fromEntries(PARAMS.map((p) => [p.key, p.def]))
 }
@@ -186,9 +188,11 @@ const DEFAULT_SETTINGS = Object.freeze(defaults())
 
 /**
  * 把用户设置和默认值合起来，并按范围夹紧；未知的键丢掉。
- * @param {Record<string, any>} saved
+ * @param {Record<string, unknown>} [saved]
+ * @returns {Record<string, ParamValue>}
  */
 export function resolveSettings(saved = {}) {
+  /** @type {Record<string, ParamValue>} */
   const out = { ...DEFAULT_SETTINGS }
   for (const [key, value] of Object.entries(saved || {})) {
     const p = byKey.get(key)
@@ -197,12 +201,15 @@ export function resolveSettings(saved = {}) {
   }
   // 旧版只有一个「日常聊天」档位：保留用户当时的选择，分别作为管理员/其他人起点。
   if (saved?.['models.effort.casual'] !== undefined) {
-    if (saved['models.effort.casualOwner'] === undefined) out['models.effort.casualOwner'] = clampParam(byKey.get('models.effort.casualOwner'), saved['models.effort.casual'])
-    if (saved['models.effort.casualOther'] === undefined) out['models.effort.casualOther'] = clampParam(byKey.get('models.effort.casualOther'), saved['models.effort.casual'])
+    const ownerParam = byKey.get('models.effort.casualOwner')
+    const otherParam = byKey.get('models.effort.casualOther')
+    if (saved['models.effort.casualOwner'] === undefined && ownerParam) out['models.effort.casualOwner'] = clampParam(ownerParam, saved['models.effort.casual'])
+    if (saved['models.effort.casualOther'] === undefined && otherParam) out['models.effort.casualOther'] = clampParam(otherParam, saved['models.effort.casual'])
   }
   return out
 }
 
+/** @param {Param} p @param {unknown} value @returns {ParamValue} */
 export function clampParam(p, value) {
   if (value === null) return null
   if (typeof p.def === 'boolean') return Boolean(value)
@@ -213,6 +220,6 @@ export function clampParam(p, value) {
     const hi = p.max ?? Infinity
     return Math.min(hi, Math.max(lo, n))
   }
-  if (p.options) return p.options.some((o) => o.value === value) ? value : p.def
+  if (p.options) return p.options.some((o) => o.value === value) ? /** @type {ParamValue} */ (value) : p.def
   return String(value)
 }

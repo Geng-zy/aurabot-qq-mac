@@ -1,6 +1,18 @@
 // 给她看的「此刻」：现在几点、今天哪天、库里各有多少条、完整性问题。
 // 从 mind/index.js 抽出来：这一支只读时钟、设置与计数，不写任何东西。
 
+/**
+ * @param {{
+ *   store: import('../../types/aurabot-mind.d.ts').MindStoreHandle,
+ *   now: () => number,
+ *   tz: () => string,
+ *   dayKey: (t: number, tz: string) => string,
+ *   describeNow: (t: number, tz: string) => string,
+ *   identity: () => Record<string, unknown>,
+ *   getMemory: () => { counts: () => unknown },
+ *   getRecovered: () => unknown,
+ * }} deps
+ */
 export function createStatus({ store, now, tz, dayKey, describeNow, identity, getMemory, getRecovered }) {
   function nowText() {
     return describeNow(now(), tz())
@@ -16,11 +28,11 @@ export function createStatus({ store, now, tz, dayKey, describeNow, identity, ge
       now: nowText(),
       today: today(),
       counts: {
-        perception: store.prep('SELECT COUNT(*) AS n FROM perception').get().n,
-        episodes: store.prep("SELECT COUNT(*) AS n FROM episodes WHERE status = 'live'").get().n,
-        people: store.prep('SELECT COUNT(*) AS n FROM people').get().n,
-        versions: store.prep('SELECT COUNT(*) AS n FROM versions').get().n,
-        vectors: store.prep('SELECT COUNT(*) AS n FROM vectors').get().n,
+        perception: Number(store.prep('SELECT COUNT(*) AS n FROM perception').get()?.n || 0),
+        episodes: Number(store.prep("SELECT COUNT(*) AS n FROM episodes WHERE status = 'live'").get()?.n || 0),
+        people: Number(store.prep('SELECT COUNT(*) AS n FROM people').get()?.n || 0),
+        versions: Number(store.prep('SELECT COUNT(*) AS n FROM versions').get()?.n || 0),
+        vectors: Number(store.prep('SELECT COUNT(*) AS n FROM vectors').get()?.n || 0),
         memory: getMemory().counts(),
       },
       integrity: store.check(),

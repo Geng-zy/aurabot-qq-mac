@@ -1,5 +1,20 @@
 // 别的聊天里刚发生的事，以及把旧记忆模块的人物印象并进关系。
+/**
+ * @param {{
+ *   mind: ReturnType<typeof import('../mind/index.js').createMind>,
+ *   mem: ReturnType<typeof import('../mind/index.js').createMind>['memory'],
+ *   opts: { groupName?: (id: string, platform?: string) => string },
+ *   now: () => number,
+ *   windowOf: (chatId: string) => string,
+ *   refOfChat: (chatId: string) => string,
+ *   dayKey: (t: number, tz: string) => string,
+ *   shortTime: (t: number, tz: string) => string,
+ *   LEGACY_TAG: string,
+ *   log: import('../../types/aurabot-mind.d.ts').MindLog,
+ * }} deps
+ */
 export function createSocial({ mind, mem, opts, now, windowOf, refOfChat, dayKey, shortTime, LEGACY_TAG, log }) {
+  /** @param {{ chatId: string }} chat */
   function elsewhere(chat) {
     const mins = Number(mind.setting('attention.elsewhereMinutes')) || 0
     const per = Number(mind.setting('attention.elsewhereLines')) || 0
@@ -7,16 +22,19 @@ export function createSocial({ mind, mem, opts, now, windowOf, refOfChat, dayKey
     const here = windowOf(chat.chatId)
     const rows = mind._store.prep("SELECT id, window, at, gist, json FROM episodes WHERE at >= ? AND status = 'live' AND window != ? AND (substr(window, instr(window, ':') + 1) LIKE 'group:%' OR substr(window, instr(window, ':') + 1) LIKE 'private:%') ORDER BY at DESC LIMIT 100")
       .all(now() - mins * 60000, here)
+    /** @type {Map<string, Array<{ at: number, gist: string }>>} */
     const byWindow = new Map()
     for (const r of rows) {
-      const entry = { ...r, data: JSON.parse(r.json) }
+      const entry = /** @type {import('../../types/aurabot-mind.d.ts').MindEpisode} */ ({ ...r, data: JSON.parse(String(r.json || '{}')) })
       if (!(mem.visibleForAudience ? mem.visibleForAudience(entry, here) : mem.visibleIn(entry, here))) continue
-      if (!byWindow.has(r.window)) { if (byWindow.size >= 4) continue; byWindow.set(r.window, []) }
-      const list = byWindow.get(r.window)
-      if (list.length < per) list.push(r)
+      const win = String(r.window || '')
+      if (!byWindow.has(win)) { if (byWindow.size >= 4) continue; byWindow.set(win, []) }
+      const list = byWindow.get(win)
+      if (list && list.length < per) list.push({ at: Number(r.at), gist: String(r.gist || '') })
     }
     if (!byWindow.size) return ''
     const tz = mind.identity().timezone
+    /** @type {string[]} */
     const blocks = []
     let total = 0
     for (const [w, list] of byWindow) {
@@ -35,11 +53,13 @@ export function createSocial({ mind, mem, opts, now, windowOf, refOfChat, dayKey
     if (mind._store.get('relations.legacyImported')) return 0
     if (!mind.importDone(LEGACY_TAG)) return 0
     let n = 0
-    const notes = (k) => mind.imported(LEGACY_TAG, k) || {}
-    const insights = notes('insights')
-    const styles = notes('styles')
+    /** @param {string} k @returns {Record<string, unknown>} */
+    const notes = (k) => /** @type {Record<string, unknown>} */ (mind.imported(LEGACY_TAG, k) || {})
+    const insights = /** @type {Record<string, Array<{ text?: string }>>} */ (notes('insights'))
+    const styles = /** @type {Record<string, string[]> & { self?: string[] }} */ (notes('styles'))
     for (const p of mind.listPeople()) {
-      const old = p.imported?.[LEGACY_TAG]
+      const oldMap = /** @type {Record<string, { profile?: string, style?: string }> | undefined} */ (p.imported)
+      const old = oldMap?.[LEGACY_TAG]
       const qq = String(p.id).replace(/^qq:/, '')
       const ins = (insights['qq:' + qq] || []).map((x) => x?.text).filter(Boolean).slice(0, 6)
       const sty = (styles['qq:' + qq] || []).slice(0, 4)
@@ -48,7 +68,7 @@ export function createSocial({ mind, mem, opts, now, windowOf, refOfChat, dayKey
       const g = mind.relations.get(p.id)
       if (!g.tom.note) { mind.relations.edit(p.id, { note: text.slice(0, 200) }); n++ }
     }
-    const chats = notes('chats')
+    const chats = /** @type {Record<string, { vibe?: string, topics?: string, impression?: string }>} */ (notes('chats'))
     for (const [chatId, imp] of Object.entries(chats)) {
       const m = String(chatId).match(/^group:(\d+)$/)
       if (!m) continue

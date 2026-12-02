@@ -1,9 +1,19 @@
 // 给心智核心注册她自己能做的事：找管理员、自己吃点东西。
 import { wantsMeal, wantsOwnerChat } from '../mind/index.js'
 
+/**
+ * @param {{
+ *   mind: ReturnType<typeof import('../mind/index.js').createMind>,
+ *   now: () => number,
+ *   canReachOwner: () => true | string,
+ *   actionBudget: () => true | string,
+ *   reachOwner: (reason?: string) => Promise<{ ok: boolean, summary?: string, outcome?: number, deferred?: boolean }>,
+ *   handleBodyEvent: (ev: { kind: string, at: number }) => Promise<unknown>,
+ * }} deps
+ */
 export function registerOffers({ mind, now, canReachOwner, actionBudget, reachOwner, handleBodyEvent }) {
   mind.motivation.offer({
-    id: 'reach_owner', label: '找管理员说话', by: 'mind',
+    id: 'reach_owner', label: '找管理员说话',
     needs: { companion: 1, intimacy: 0.6, care: 0.3 }, effort: 0.1, delayHours: 0.2, cooldownMinutes: 90, payoff: 0.7, record: true,
     matchWant: (text) => {
       const call = mind.self.ownerCall()
@@ -13,7 +23,10 @@ export function registerOffers({ mind, now, canReachOwner, actionBudget, reachOw
       const status = canReachOwner()
       return status === true ? actionBudget() : status
     },
-    run: ({ wants = [] } = {}) => reachOwner(wants[0] || '想他了'),
+    run: (ctx) => {
+      const wants = Array.isArray(ctx?.wants) ? ctx.wants : []
+      return reachOwner(String(wants[0] || '想他了'))
+    },
   })
   mind.motivation.offer({
     id: 'eat', label: '吃点东西（虚拟）', needs: { body: 0.9 }, matchWant: wantsMeal, record: true,

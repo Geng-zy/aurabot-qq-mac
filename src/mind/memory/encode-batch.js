@@ -1,15 +1,44 @@
 // 把一段聊天交给模型整理成经历并提交。
 const DAY = 86400000
 
+/**
+ * @typedef {{ window: string, after: number, through: number, batch?: number, retried?: boolean }} RecoveryTask
+ * @typedef {{ id: number, at: number, who: string, dir: string, text: string, json?: string }} PerceptionRow
+ * @typedef {{ episodes?: Array<{ gist?: unknown, detail?: unknown, sources?: unknown[], type?: string, yearly?: unknown, about?: unknown, speaker?: unknown, emotion?: { name?: unknown, intensity?: unknown, valence?: unknown } | null, due?: unknown, importance?: number, who?: unknown[], secret?: boolean, publicQuote?: unknown }> } & Record<string, unknown>} EncodedParsed
+ * @param {{
+ *   store: import('../../../types/aurabot-mind.d.ts').MindStoreHandle,
+ *   now: () => number,
+ *   S: (k: string) => unknown,
+ *   deps: { tz: () => string, identity: () => { name: string }, person: (id: unknown) => { name?: string } | null | undefined },
+ *   log: import('../../../types/aurabot-mind.d.ts').MindLog,
+ *   cursorOf: (w: string) => number,
+ *   sourceDay: (lines: PerceptionRow[]) => string,
+ *   publicQuote: (ep: Record<string, unknown>, src: PerceptionRow[], window: string) => string,
+ *   insert: (o: import('../../../types/aurabot-mind.d.ts').MindInsertInput) => string,
+ *   ask: (scene: string, system: string, text: string, maxTokens?: number) => Promise<string>,
+ *   parseJson: (text: unknown) => Record<string, unknown> | null,
+ *   anchorDates: (text: string, day: string) => string,
+ *   parseBirthday: (v: unknown) => { month: number, day: number } | null,
+ *   zonedToEpoch: (v: unknown, tz: string) => number | null,
+ *   dayKey: (t: number, tz: string) => string,
+ *   shortTime: (t: number, tz: string) => string,
+ *   clamp01: (x: unknown) => number,
+ *   embedEpisodes: (ids: string[]) => Promise<number>,
+ *   encodeSystem: (name: string) => string,
+ *   getEncodeExtra: () => ((w: string) => string),
+ *   getOnEncoded: () => ((o: { window: string, rows: PerceptionRow[], parsed: EncodedParsed, evidence: Array<Record<string, unknown>> }) => void) | null | undefined,
+ * }} deps
+ */
 export function createEncodeBatch({ store, now, S, deps, log, cursorOf, sourceDay, publicQuote, insert, ask, parseJson, anchorDates, parseBirthday, zonedToEpoch, dayKey, shortTime, clamp01, embedEpisodes, encodeSystem, getEncodeExtra, getOnEncoded }) {
+  /** @param {string} window @param {{ force?: boolean, recovery?: RecoveryTask | null, through?: number }} [opts] */
   async function encodeBatch(window, { force = false, recovery = null, through = Number.MAX_SAFE_INTEGER } = {}) {
     const tz = deps.tz()
     const cursor = recovery ? recovery.after : cursorOf(window)
     const batch = recovery ? recovery.batch || 30 : Number(S('encodeBatch')) || 60
     const select = store.prep('SELECT id, at, who, dir, text, json FROM perception WHERE window = ? AND id > ? AND id <= ? ORDER BY id LIMIT ?')
-    const rows = select.all(window, cursor, through, batch)
+    const rows = /** @type {PerceptionRow[]} */ (select.all(window, cursor, through, batch))
     if (!rows.length) {
-      if (recovery) store.set('encode.recovery', store.get('encode.recovery', []).slice(1))
+      if (recovery) store.set('encode.recovery', store.get('encode.recovery', /** @type {RecoveryTask[]} */ ([])).slice(1))
       return { encoded: 0 }
     }
     const last = rows[rows.length - 1]
@@ -18,23 +47,26 @@ export function createEncodeBatch({ store, now, S, deps, log, cursorOf, sourceDa
     const waitedTooLong = now() - rows[0].at >= (Number(S('encodeMaxWaitMinutes')) || 30) * 60000
     if (!force && !idle && !waitedTooLong && rows.length < batch) return { encoded: 0, waiting: true }
     const name = deps.identity().name
+    /** @param {number} t */
     const fmt = (t) => dayKey(t, tz) + ' ' + shortTime(t, tz).slice(6)
+    /** @type {Map<number, { name?: string, audienceShares?: string[] }>} */
     const rowJson = new Map()
     const lines = rows.map((r, i) => {
-      const j = JSON.parse(r.json || '{}')
+      const j = /** @type {{ name?: string, audienceShares?: string[] }} */ (JSON.parse(r.json || '{}'))
       rowJson.set(r.id, j)
       const who = r.dir === 'out' ? 'self' : r.who
       const nick = r.dir === 'out' ? '你' : (j.name || deps.person(r.who)?.name || r.who)
       return `${i + 1}. ${fmt(r.at)} [${who}] ${nick}：${String(r.text).replace(/\s+/g, ' ').slice(0, 300)}`
     })
+    /** @type {EncodedParsed | null} */
     let parsed
     try {
       let extra = ''
       if (!recovery) try { extra = String(getEncodeExtra()(window) || '') } catch {}
       const system = encodeSystem(name) + (extra ? '\n\n' + extra + '\n这几项和 episodes 放在同一个 JSON 对象里。' : '')
-      parsed = parseJson(await ask('record', system, `聊天：${window}\n${lines.join('\n')}`, extra ? 2500 : 1500))
+      parsed = /** @type {EncodedParsed | null} */ (parseJson(await ask('record', system, `聊天：${window}\n${lines.join('\n')}`, extra ? 2500 : 1500)))
     } catch (error) {
-      if (error.code === 'BUDGET') return { encoded: 0, budget: true }
+      if (error && typeof error === 'object' && 'code' in error && error.code === 'BUDGET') return { encoded: 0, budget: true }
       throw error
     }
     // 等模型时原话可能被删除、合并身份或修改，提交前检查同一批原话仍然有效。
@@ -43,13 +75,13 @@ export function createEncodeBatch({ store, now, S, deps, log, cursorOf, sourceDa
     if (!parsed || typeof parsed !== 'object' || (parsed.episodes !== undefined && !Array.isArray(parsed.episodes)) || (!Array.isArray(parsed.episodes) && !('self' in parsed) && !('rel' in parsed) && !('habit' in parsed) && !('knowledge' in parsed))) return store.tx(() => {
       if (!unchanged()) return { encoded: 0, changed: true }
       if (recovery) {
-        const tasks = store.get('encode.recovery', [])
+        const tasks = store.get('encode.recovery', /** @type {RecoveryTask[]} */ ([]))
         const [, ...rest] = tasks
         if (batch > 10 || !recovery.retried) {
           store.set('encode.recovery', [{ ...recovery, batch: Math.max(10, Math.floor(batch / 2)), retried: batch === 10 }, ...rest])
         } else {
           const failed = { window, after: cursor, through: last.id }
-          store.set('encode.recovery.failed', [...store.get('encode.recovery.failed', []), failed])
+          store.set('encode.recovery.failed', [...store.get('encode.recovery.failed', /** @type {RecoveryTask[]} */ ([])), failed])
           store.set('encode.recovery', last.id < through ? [{ window, after: last.id, through }, ...rest] : rest)
           log.warn('补记旧经历时模型连续没按格式回，本批保留待补：', rows.length, '条')
         }
@@ -64,29 +96,32 @@ export function createEncodeBatch({ store, now, S, deps, log, cursorOf, sourceDa
       }
       store.del(failKey)
       const skipped = { window, after: cursor, through: last.id }
-      store.set('encode.skipped', [...store.get('encode.skipped', []), skipped])
+      store.set('encode.skipped', [...store.get('encode.skipped', /** @type {RecoveryTask[]} */ ([])), skipped])
       if (store.get('budget.unlimitedDay') === dayKey(now(), tz)) {
-        store.set('encode.recovery', [...store.get('encode.recovery', []), skipped])
+        store.set('encode.recovery', [...store.get('encode.recovery', /** @type {RecoveryTask[]} */ ([])), skipped])
       }
       log.warn(`记 ${window} 时模型连着 ${n} 次没按格式回，这 ${rows.length} 条先跳过（原话还在，翻聊天记录能看到）`)
       store.set('encode.cursor.' + window, last.id)
       return { encoded: 0, failed: true, skipped: rows.length }
     })
+    const validParsed = parsed
     // 她在这段里说过话就是专心在聊；只是在群里看着，记得浅一些
     const attention = rows.some((r) => r.dir === 'out') ? 1 : 0.6
+    /** @type {string[]} */
     const ids = []
+    /** @type {Array<Record<string, unknown>>} */
     const evidence = []
     const committed = store.tx(() => {
       if (!unchanged()) return false
       if (!recovery) store.del('encode.fail.' + window)
       // 已在指定群聊提过的分享仍只属于那个群，不能靠重新整理变成别处的经历。
       const audienceShares = [...new Set(rows.flatMap((r) => rowJson.get(r.id)?.audienceShares || []))]
-      for (const ep of Array.isArray(parsed?.episodes) ? parsed.episodes : []) {
+      for (const ep of Array.isArray(validParsed.episodes) ? validParsed.episodes : []) {
         const gist = String(ep?.gist || '').trim()
         if (!gist) continue
         const src = (Array.isArray(ep.sources) ? ep.sources : []).map((n) => rows[Number(n) - 1]).filter(Boolean).sort((a, b) => a.at - b.at || a.id - b.id)
         if (recovery && !src.length) continue
-        let type = ['event', 'fact', 'hearsay', 'belief', 'intention', 'pending', 'date'].includes(ep.type) ? ep.type : 'event'
+        let type = ep.type && ['event', 'fact', 'hearsay', 'belief', 'intention', 'pending', 'date'].includes(ep.type) ? ep.type : 'event'
         // 每年的日子：认不出月日就当普通的事
         const yb = type === 'date' ? parseBirthday(ep.yearly) : null
         if (type === 'date' && !yb) type = 'fact'
@@ -101,6 +136,7 @@ export function createEncodeBatch({ store, now, S, deps, log, cursorOf, sourceDa
         const emo = ep.emotion && typeof ep.emotion === 'object' && ep.emotion.name
           ? { name: String(ep.emotion.name), intensity: clamp01(ep.emotion.intensity), valence: Math.max(-1, Math.min(1, Number(ep.emotion.valence) || 0)) }
           : null
+        /** @type {number | null} */
         let due = null
         if ((type === 'intention' || type === 'pending') && ep.due) {
           due = zonedToEpoch(ep.due, tz)
@@ -126,7 +162,7 @@ export function createEncodeBatch({ store, now, S, deps, log, cursorOf, sourceDa
       }
       if (!recovery) store.set('encode.cursor.' + window, last.id)
       else {
-        const tasks = store.get('encode.recovery', [])
+        const tasks = store.get('encode.recovery', /** @type {RecoveryTask[]} */ ([]))
         const [current, ...rest] = tasks
         if (current?.window === window && current.after === cursor && current.through === through) {
           const remaining = last.id < through ? [{ window, after: last.id, through }, ...rest] : rest
@@ -138,8 +174,9 @@ export function createEncodeBatch({ store, now, S, deps, log, cursorOf, sourceDa
       return true
     })
     if (!committed) return { encoded: 0, changed: true }
-    if (getOnEncoded() && !recovery) {
-      try { getOnEncoded()({ window, rows, parsed, evidence }) } catch (error) { log.warn('记经历后的状态记录出错：', error.message) }
+    const onEncodedFn = getOnEncoded()
+    if (onEncodedFn && !recovery) {
+      try { onEncodedFn({ window, rows, parsed: validParsed, evidence }) } catch (error) { log.warn('记经历后的状态记录出错：', error instanceof Error ? error.message : String(error)) }
     }
     await embedEpisodes(ids)
     return { encoded: ids.length, ids }

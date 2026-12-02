@@ -1,14 +1,33 @@
 // 权限申请：她想要一项还没有的权限时，通过管理员私聊申请；也负责批准/撤销。
+/**
+ * @typedef {{ n: number, key: string, what: string, why: string, at: number, status: string, decidedAt?: number, via?: string }} GrantRequest
+ * @typedef {{ next: number, requests: GrantRequest[], granted: Record<string, { at: number, n: number }> }} GrantState
+ * @param {{
+ *   mind: ReturnType<typeof import('../mind/index.js').createMind>,
+ *   ownerOf: () => string,
+ *   ownerChat: () => string,
+ *   isOwnerChat: (chatId: string) => boolean,
+ *   personIn: (chatId: string, userId: string) => string,
+ *   parseChat: (chatId: string) => { platform?: string } | null,
+ *   now: () => number,
+ *   reachOwner?: (reason: string, opts?: { kind?: string }) => Promise<{ ok: boolean, summary?: string }>,
+ *   getConfig: () => { freedom?: boolean } | null | undefined,
+ *   isClosed: () => boolean,
+ * }} deps
+ */
 export function createPermission({ mind, ownerOf, ownerChat, isOwnerChat, personIn, parseChat, now, reachOwner, getConfig, isClosed }) {
+  /** @returns {GrantState} */
   function grantState() {
-    return mind._store.get('grants', { next: 1, requests: [], granted: {} })
+    return mind._store.get('grants', /** @type {GrantState} */ ({ next: 1, requests: [], granted: {} }))
   }
   // 给她自由（默认）：她能做的都由她自己决定，不用申请，所以都算批了
   const free = () => getConfig()?.freedom !== false
+  /** @param {string} key */
   function granted(key) {
     if (free()) return Boolean(key)
     return Boolean(key && grantState().granted[key])
   }
+  /** @param {string} key @param {string} [what] @param {string} [why] */
   async function requestPermission(key, what, why) {
     if (!ownerChat() || typeof reachOwner !== 'function') return { ok: false, message: '没有可用的管理员私聊' }
     const g = grantState()
@@ -32,13 +51,15 @@ export function createPermission({ mind, ownerOf, ownerChat, isOwnerChat, person
     }
     return { ok: true, message: `问了（#${n}），等管理员在私聊里回` }
   }
+  /** @param {{ chatId: string, userId: string, text?: unknown }} msg */
   function checkApproval(msg) {
     if (!isOwnerChat(msg.chatId) || personIn(msg.chatId, msg.userId) !== ownerOf()) return null
     const t = String(msg.text || '')
     const m = t.match(/(不同意|拒绝|不行|不批)\s*#\s*(\d+)/) || t.match(/(同意|批准|准了|可以)\s*#\s*(\d+)/)
     if (!m) return null
-    return decide(Number(m[2]), !/不|拒绝/.test(m[1]), parseChat(msg.chatId).platform)
+    return decide(Number(m[2]), !/不|拒绝/.test(m[1]), parseChat(msg.chatId)?.platform || 'panel')
   }
+  /** @param {number} n @param {boolean} yes @param {string} [via] */
   function decide(n, yes, via = 'panel') {
     const g = grantState()
     const r = g.requests.find((x) => x.n === n)
@@ -51,6 +72,7 @@ export function createPermission({ mind, ownerOf, ownerChat, isOwnerChat, person
     mind.emotion.feel([{ name: yes ? '快乐' : '失落', intensity: 0.4, target: ownerOf(), why: (yes ? '批准了' : '没批准') + r.what.slice(0, 20), importance: 0.4 }], { source: 'permission' })
     return { n, key: r.key, granted: yes }
   }
+  /** @param {string} key */
   function revoke(key) {
     const g = grantState()
     delete g.granted[key]

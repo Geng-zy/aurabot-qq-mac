@@ -7,7 +7,7 @@ const fmtCache = new Map()
 /** @type {Map<string, boolean>} */
 const zoneCache = new Map()
 
-/** @param {string} [tz] @returns {boolean} */
+/** @param {unknown} [tz] @returns {boolean} */
 export function validTimeZone(tz) {
   const key = String(tz || FALLBACK_TZ)
   const cached = zoneCache.get(key)
@@ -89,7 +89,7 @@ export function inRange(minute, range) {
     : minute >= range.start || minute < range.end
 }
 
-/** 解析生日 "MM-DD"（也接受 "M-D"、"MM/DD"），不合法返回 null。 @param {string} [text] */
+/** 解析生日 "MM-DD"（也接受 "M-D"、"MM/DD"），不合法返回 null。 @param {unknown} [text] */
 export function parseBirthday(text) {
   const m = /^\s*(\d{1,2})[-/.](\d{1,2})\s*$/.exec(String(text || ''))
   if (!m) return null
@@ -142,7 +142,7 @@ export function describeNow(at, tz) {
   return `${p.year}年${p.month}月${p.day}日 周${wd} ${String(p.hour).padStart(2, '0')}:${String(p.minute).padStart(2, '0')}`
 }
 
-/** 她时区里的「YYYY-MM-DD HH:mm」→ 时间戳；格式不对返回 null。夏令时切换那一小时按最接近的算。 @param {string} text @param {string} [tz] */
+/** 她时区里的「YYYY-MM-DD HH:mm」→ 时间戳；格式不对返回 null。夏令时切换那一小时按最接近的算。 @param {unknown} text @param {string} [tz] */
 export function zonedToEpoch(text, tz) {
   const m = String(text || '').trim().match(/^(\d{4})-(\d{1,2})-(\d{1,2})(?:[ T](\d{1,2}):(\d{2}))?$/)
   if (!m) return null

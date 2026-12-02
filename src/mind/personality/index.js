@@ -16,35 +16,56 @@ import { parseJson } from '../memory/index.js'
 export { TRAITS, TRAIT, TRAIT_IDS, bandOf, bandMid, bandText } from './traits.js'
 
 const DAY = 86400000
+/** @param {unknown} x */
 const clamp = (x, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, Number(x) || 0))
+/** @param {number} x */
 const r2 = (x) => Math.round(x * 1000) / 1000
 
 /** 两段短文字像不像（按两个字一组的重合度，0～1）。 */
 export { similar } from './similar.js'
 
-/**
- * @param {{ store: any, now: () => number, setting: (k: string) => any, tz: () => string, log?: any,
- *   isOwner: (id: string) => boolean, addVersion: Function, listVersions: Function, goals?: () => Array<{ trait?: string, dir?: number }> }} deps
- */
 import { createHabits } from './habits.js'
 import { createNightly } from './nightly.js'
 
+/**
+ * @typedef {{ t: string, d: 1 | -1, day: string, react: string, by: string, at: number, window: string, perception: number, episodes: string[] }} TraitObservation
+ * @typedef {{ at: number, day: string, sit: string, act: string, react: string, by: string, window: string, shareable: boolean, perception: number, episodes: string[], merged?: boolean }} HabitObservation
+ * @typedef {{ id: string, sit: string, act: string, seen: Array<{ at: number, day: string, react: string, window: string, perception: number, episodes: string[] }>, active: boolean, since: number, shareable: boolean }} HabitEntry
+ * @typedef {{ id: string, at: number, cur: number, base: number, next: number, shadow: boolean, observations: TraitObservation[], rules: { need: number, cap: number, pull: number, stepSize: number, goal: number } }} TraitStep
+ * @typedef {{ base: Record<string, number>, cur: Record<string, number>, shadow: Record<string, number> | null, shadowProgress?: { lastStep: Record<string, number>, consumed: Record<string, number>, run: Record<string, { dir: number, n: number }>, peak: Record<string, number> }, confirmed: boolean, inferred: { at: number, values: Record<string, number>, why: Record<string, string> } | null, lastStep: Record<string, number>, consumed: Record<string, number>, run: Record<string, { dir: number, n: number }>, peak: Record<string, number>, alerts: Array<{ at: number, trait: string, text: string, read: boolean }>, obs: TraitObservation[], habitObs: HabitObservation[], habits: HabitEntry[], pending: unknown[], traitSteps?: TraitStep[] }} PersonalityState
+ * @param {{
+ *   store: import('../../../types/aurabot-mind.d.ts').MindStoreHandle,
+ *   now: () => number,
+ *   setting: (k: string) => unknown,
+ *   tz: () => string,
+ *   log?: import('../../../types/aurabot-mind.d.ts').MindLog,
+ *   isOwner: (id: string) => boolean,
+ *   addVersion: (kind: string, data: Record<string, unknown>, meta: { by?: string, reason?: string }) => number,
+ *   listVersions?: unknown,
+ *   getVersion: (id: number) => { kind?: string, at: number, data: Record<string, unknown> } | null,
+ *   goals?: () => Array<{ trait?: string, dir?: number }>,
+ * }} deps
+ */
 export function createPersonality(deps) {
   const { store, now, setting } = deps
+  /** @param {string} k */
   const P = (k) => setting('personality.' + k)
-  const log = deps.log || { info() {}, warn() {}, debug() {} }
+  const log = deps.log || { debug() {}, info() {}, warn() {}, error() {} }
 
+  /** @returns {PersonalityState} */
   function load() {
-    const s = store.get('personality', null)
+    const s = store.get('personality', /** @type {PersonalityState | null} */ (null))
     if (s && s.cur) {
       // kv 没有 SQL 迁移：旧结构缺字段时补默认值，避免人格页/每轮工具构建直接 TypeError。
       const mid = Object.fromEntries(TRAIT_IDS.map((id) => [id, 0.5]))
+      /** @type {PersonalityState} */
       const d = { base: { ...mid }, cur: { ...mid }, shadow: null, confirmed: false, inferred: null, lastStep: {}, consumed: {}, run: {}, peak: {}, alerts: [], obs: [], habitObs: [], habits: [], pending: [] }
       return { ...d, ...s, base: { ...d.base, ...(typeof s.base === 'object' && s.base ? s.base : null) }, cur: { ...d.cur, ...(typeof s.cur === 'object' && s.cur ? s.cur : null) }, lastStep: s.lastStep || {}, consumed: s.consumed || {}, run: s.run || {}, peak: s.peak || {}, alerts: Array.isArray(s.alerts) ? s.alerts : [], obs: Array.isArray(s.obs) ? s.obs : [], habitObs: Array.isArray(s.habitObs) ? s.habitObs : [], habits: Array.isArray(s.habits) ? s.habits : [], pending: Array.isArray(s.pending) ? s.pending : [] }
     }
     const mid = Object.fromEntries(TRAIT_IDS.map((id) => [id, 0.5]))
     return { base: { ...mid }, cur: { ...mid }, shadow: null, confirmed: false, inferred: null, lastStep: {}, consumed: {}, run: {}, peak: {}, alerts: [], obs: [], habitObs: [], habits: [], pending: [] }
   }
+  /** @param {PersonalityState} s */
   function save(s) { store.set('personality', s) }
   // 第一次：先存一份（还没确认的一般人水平），之后从人格卡推、由管理员确认
   if (!store.get('personality', null)) save(load())
@@ -53,6 +74,7 @@ export function createPersonality(deps) {
   function values() {
     return { ...load().cur }
   }
+  /** @param {string} id */
   function value(id) {
     const v = load().cur[id]
     return typeof v === 'number' ? v : 0.5
@@ -65,14 +87,15 @@ export function createPersonality(deps) {
 ${TRAITS.map((t) => `${t.id}：${t.label}（低：${t.bands[0]} 高：${t.bands[6]}）`).join('\n')}
 只输出 JSON：{"traits":{"id":数值},"why":{"id":"依据（人格卡里的哪句话，十五个字以内）"}}`
 
-  /** 让模型从人格卡推一份初始数值；没确认之前先用着，面板里列出依据由管理员确认或修改。 */
+  /** 让模型从人格卡推一份初始数值；没确认之前先用着，面板里列出依据由管理员确认或修改。 @param {string} card @param {(scene: string, system: string, text: string, maxTokens: number) => Promise<string>} ask */
   async function infer(card, ask) {
     if (!String(card || '').trim() || typeof ask !== 'function') return null
     const j = parseJson(await ask('traits', INFER_SYSTEM, `人格卡：\n${String(card).slice(0, 6000)}`, 1500))
-    const got = j && typeof j.traits === 'object' ? j.traits : null
+    const got = j && typeof j.traits === 'object' && j.traits ? /** @type {Record<string, unknown>} */ (j.traits) : null
     if (!got) return null
+    const whyObj = j && typeof j.why === 'object' && j.why ? /** @type {Record<string, unknown>} */ (j.why) : {}
     const v = Object.fromEntries(TRAIT_IDS.map((id) => [id, r2(clamp(got[id] ?? 0.5, 0.02, 0.98))]))
-    const why = Object.fromEntries(TRAIT_IDS.map((id) => [id, String(j.why?.[id] || '').slice(0, 40)]))
+    const why = Object.fromEntries(TRAIT_IDS.map((id) => [id, String(whyObj[id] || '').slice(0, 40)]))
     const s = load()
     s.inferred = { at: now(), values: v, why }
     // 还没确认过：先拿推出来的当本来的样子
@@ -109,7 +132,7 @@ ${TRAITS.map((t) => `${t.id}：${t.label}（低：${t.bands[0]} 高：${t.bands[
     return s
   }
 
-  /** 退回到某个特质版本。 */
+  /** 退回到某个特质版本。 @param {number} id */
   function restore(id) {
     const v = deps.getVersion(id)
     if (v?.kind !== 'traits') throw new Error('没有这个版本')
@@ -140,8 +163,8 @@ ${usual}
 
   /**
    * 收下模型给的状态记录。依据必须是她自己说的那一行（程序核对），做出反应的人必须在这段里出现过。
-   * @param {any} parsed 模型的整段输出
-   * @param {{ window: string, rows: Array<{ id: number, at: number, who: string, dir: string }> }} o
+   * @param {{ self?: Array<{ t?: string, d?: unknown, line?: unknown, react?: unknown, by?: unknown }>, habit?: Array<{ sit?: unknown, act?: unknown, line?: unknown, react?: unknown, by?: unknown }> } | null | undefined} parsed 模型的整段输出
+   * @param {{ window: string, rows: Array<{ id: number, at: number, who: string, dir: string }>, shareableHabits?: boolean, evidence?: Array<{ id: string, sources: number[] }> }} o
    */
   function observe(parsed, { window, rows, shareableHabits = true, evidence = [] }) {
     const self = Array.isArray(parsed?.self) ? parsed.self : []
@@ -149,9 +172,13 @@ ${usual}
     if (!self.length && !habit.length) return { traits: 0, habits: 0 }
     const s = load()
     const people = new Set(rows.filter((r) => r.dir === 'in').map((r) => String(r.who)))
+    /** @param {unknown} n */
     const lineOf = (n) => rows[Number(n) - 1]
-    const react = (x) => (['good', 'bad', 'none'].includes(x) ? x : 'none')
+    /** @param {unknown} x */
+    const react = (x) => (['good', 'bad', 'none'].includes(String(x)) ? String(x) : 'none')
+    /** @param {unknown} x */
     const by = (x) => (people.has(String(x || '')) ? String(x) : '')
+    /** @param {{ id: number }} row */
     const sourceOf = (row) => ({
       perception: row.id,
       episodes: evidence.filter((e) => e.sources.includes(row.id)).map((e) => e.id),
@@ -160,10 +187,12 @@ ${usual}
     let nh = 0
     for (const o of self) {
       const row = lineOf(o?.line)
-      if (!row || row.dir !== 'out' || !TRAIT.has(o?.t)) continue
+      const traitId = String(o?.t || '')
+      if (!row || row.dir !== 'out' || !TRAIT.has(traitId)) continue
+      /** @type {1 | -1 | 0} */
       const d = Number(o.d) > 0 ? 1 : Number(o.d) < 0 ? -1 : 0
       if (!d) continue
-      s.obs.push({ at: row.at, day: dayKey(row.at, deps.tz()), t: o.t, d, react: react(o.react), by: by(o.by), window, ...sourceOf(row) })
+      s.obs.push({ at: row.at, day: dayKey(row.at, deps.tz()), t: traitId, d, react: react(o.react), by: by(o.by), window, ...sourceOf(row) })
       nt++
     }
     for (const o of habit) {
@@ -184,16 +213,16 @@ ${usual}
   // 「每晚走一步」在 nightly.js
   const nightlyApi = createNightly({
     load, save, now, P, setting, TRAIT, TRAIT_IDS, bandOf, r2, clamp, deps, log,
-    habitsNightly: (...a) => habitsNightly(...a),
-    saveHabitsVersion: (...a) => saveHabitsVersion(...a),
-    alert: (...a) => alert(...a),
+    habitsNightly: (s, at, win, need) => habitsNightly(s, at, win, need),
+    saveHabitsVersion: (s, reason, by) => saveHabitsVersion(s, reason, by),
+    alert: (s, id, text) => alert(s, id, text),
   })
 
   // 习惯这一支（习惯夜间更新、版本、证据遗忘）在 habits.js
   // 习惯用到 movement（证据被删后要重算），由 nightly 提供；所以先建 nightly 的纯函数部分
   const habitsApi = createHabits({
     store, load, save, now, r2, clamp, P, DAY, deps,
-    movement: (...a) => nightlyApi.movement(...a),
+    movement: (cur, base, observations, rules) => nightlyApi.movement(cur, base, observations, rules),
   })
   const { saveHabitsVersion, forgetEvidence, restoreHabits, habitsNightly, alert } = habitsApi
 
@@ -204,14 +233,14 @@ ${usual}
     return TRAIT_IDS.filter((id) => bandOf(s.cur[id]) !== bandOf(s.base[id])).map((id) => {
       const t = TRAIT.get(id)
       const up = s.cur[id] > s.base[id]
-      return { id, label: t.label, text: `你最近比以前更${up ? t.up : t.down}：${bandText(id, s.cur[id])}` }
+      return { id, label: t?.label || id, text: `你最近比以前更${up ? t?.up || '' : t?.down || ''}：${bandText(id, s.cur[id])}` }
     })
   }
   function habits() {
     return load().habits.filter((h) => h.active)
   }
 
-  /** 放在系统提示词里的那部分（很少变：只在睡觉时走了一步、或习惯变了时才变）。 */
+  /** 放在系统提示词里的那部分（很少变：只在睡觉时走了一步、或习惯变了时才变）。 @param {{ shareableOnly?: boolean, isVisible?: (id: string) => boolean }} [opts] */
   function selfText({ shareableOnly = false, isVisible = () => true } = {}) {
     const parts = []
     const ch = changed()
@@ -221,12 +250,12 @@ ${usual}
     return parts.join('\n')
   }
 
-  /** 跟眼前场合有关的几项（每轮放在工作记忆里，很短）。 */
+  /** 跟眼前场合有关的几项（每轮放在工作记忆里，很短）。 @param {{ group?: boolean, withOwner?: boolean }} [opts] */
   function sceneText({ group = false, withOwner = false } = {}) {
     const s = load()
     const ids = group ? ['sociability', 'assertiveness'] : withOwner ? ['attachAnxiety', 'attachAvoidance'] : ['sociability']
     const skip = new Set(changed().map((x) => x.id))
-    const lines = ids.filter((id) => !skip.has(id)).map((id) => `${TRAIT.get(id).label}：${bandText(id, s.cur[id])}`)
+    const lines = ids.filter((id) => !skip.has(id)).map((id) => `${TRAIT.get(id)?.label || id}：${bandText(id, s.cur[id])}`)
     return lines.length ? `（你的性格在这种场合：${lines.join(' ')}）` : ''
   }
 

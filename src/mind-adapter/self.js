@@ -1,5 +1,22 @@
 // 她自己改自己、从人格卡推断特质、人格卡版本同步、想管理员。
+/**
+ * @param {{
+ *   mind: ReturnType<typeof import('../mind/index.js').createMind>,
+ *   mem: ReturnType<typeof import('../mind/index.js').createMind>['memory'],
+ *   opts: {
+ *     ask?: unknown,
+ *     onSelfChange?: (o: { what: string, after: string, by: string }) => void,
+ *     notifyOwner?: (text: string) => Promise<unknown>,
+ *     persona?: () => { body?: string, name?: string, nickname?: string, id?: string, hasName?: boolean, hasNickname?: boolean } | null | undefined,
+ *   },
+ *   log: import('../../types/aurabot-mind.d.ts').MindLog,
+ *   ownerOf: () => string,
+ *   outreach: { lastContact: () => number },
+ *   now: () => number,
+ * }} deps
+ */
 export function createSelf({ mind, mem, opts, log, ownerOf, outreach, now }) {
+  /** @param {{ what: string, content: unknown, why?: string, trait?: string, dir?: number }} a @param {string} [by] */
   async function changeSelf(a, by = 'self') {
     const r = mind.self.change(a, { by })
     if (!r.ok || !r.change) return { ok: r.ok, message: r.message }
@@ -10,7 +27,7 @@ export function createSelf({ mind, mem, opts, log, ownerOf, outreach, now }) {
       } catch (error) {
         // 人格卡文件是面板下一次保存的来源；文件没写成时把库里的改动回滚，避免两边长期分叉。
         try { mind.self.change({ what: c.what, content: c.before, why: '人格卡文件保存失败，回滚' }, { by: 'system' }) } catch {}
-        log.warn('人格卡文件没跟着改，已回滚：', error.message)
+        log.warn('人格卡文件没跟着改，已回滚：', error instanceof Error ? error.message : String(error))
         return { ok: false, message: '人格卡文件保存失败，这次修改没有生效' }
       }
     }
@@ -32,6 +49,7 @@ export function createSelf({ mind, mem, opts, log, ownerOf, outreach, now }) {
     return mind.personality.infer(card, (scene, system, text, maxTokens) => mem.ask(scene, system, text, maxTokens))
   }
 
+  /** @param {number} at */
   function resolveOwnerAbsence(at) {
     const owner = mind.identity().ownerId
     if (!owner || !at || !mind.emotion.resolveSource('attachment', owner, at)) return
@@ -73,7 +91,7 @@ export function createSelf({ mind, mem, opts, log, ownerOf, outreach, now }) {
       mind.setPersonaCard(body, { by: first ? 'migration' : by, reason: first ? '从面板的人格卡迁移' : reason, name, nickname })
       return true
     } catch (error) {
-      log.warn('人格卡同步失败：', error.message)
+      log.warn('人格卡同步失败：', error instanceof Error ? error.message : String(error))
       return false
     }
   }

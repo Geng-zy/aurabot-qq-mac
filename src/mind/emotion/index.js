@@ -5,16 +5,20 @@
 import { EMOTIONS, emotionOf, baseHours } from './catalog.js'
 import { createEmotionPresent } from './present.js'
 
-const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, Number(x) || 0))
+/** @param {unknown} x @param {number} [lo] @param {number} [hi] */
+const clamp = (x, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, Number(x) || 0))
 const LOG2_10 = Math.log2(10) // 「完全过去」按强度降到一成算，半衰期 = 持续时间 / log2(10)
 const HOUR = 3600000
 /** 按字截断（不会把 emoji 切成半个）。 */
+/** @param {unknown} x @param {number} n */
 const clip = (x, n) => [...String(x || '').toWellFormed()].slice(0, n).join('')
 
 /** 强度的说法。 */
+/** @param {number} i */
 export const degree = (i) => (i >= 0.75 ? '很' : i >= 0.45 ? '有些' : '一点')
 
 /** 心情的说法：愉快度 v、唤醒度 a，都是 -1～1。 */
+/** @param {number} v @param {number} a */
 export function moodLabel(v, a) {
   if (v >= 0.5) return a >= 0.3 ? '特别开心' : '心情很好'
   if (v >= 0.25) return a <= -0.4 ? '很放松' : '心情不错'
@@ -24,20 +28,39 @@ export function moodLabel(v, a) {
 }
 
 /**
- * @param {{ store: any, now: () => number, setting: (k: string) => any, identity: () => any, isOwner: (id: string) => boolean,
- *   person: (id: string) => any, random?: () => number, log?: any }} deps
+ * @typedef {{ energy?: number, sleepiness?: number, hunger?: number }} EmotionBody
+ * @typedef {{ name: string, i0: number, at: number, startedAt?: number, halfH: number, target: string, why: string, window: string, importance: number, hidden: boolean, distract: number, source: string, eventId?: string, valence?: number }} ActiveEmotion
+ * @typedef {{ at: number, name: string, i: number, target: string, why: string, window: string, reg: string, source?: string, eventId?: string }} HistoryEmotion
+ * @typedef {{ active: ActiveEmotion[], mood: { v: number, a: number, at: number } | null, history: HistoryEmotion[] }} EmotionStoreState
+ * @param {{
+ *   store: import('../../../types/aurabot-mind.d.ts').MindStoreHandle,
+ *   now: () => number,
+ *   setting: (k: string) => unknown,
+ *   identity: () => { sexualDesire?: boolean, exclusive?: boolean },
+ *   isOwner: (id: string) => boolean,
+ *   person?: (id: string) => unknown,
+ *   trait?: (name: string) => number,
+ *   body?: () => EmotionBody,
+ *   closeness?: (id: string) => number,
+ *   random?: () => number,
+ *   log?: import('../../../types/aurabot-mind.d.ts').MindLog,
+ * }} deps
  */
 export function createEmotion(deps) {
   const { store, now, setting } = deps
   const random = deps.random || Math.random
+  /** @param {string} k */
   const E = (k) => setting('emotion.' + k)
 
+  /** @returns {EmotionStoreState} */
   function load() {
-    const s = store.get('emotion', null)
+    const s = store.get('emotion', /** @type {EmotionStoreState | null} */ (null))
+    /** @type {EmotionStoreState} */
     const d = { active: [], mood: null, history: [] }
     if (!s || typeof s !== 'object') return d
     return { ...d, ...s, active: Array.isArray(s.active) ? s.active : [], history: Array.isArray(s.history) ? s.history : [], mood: s.mood && typeof s.mood === 'object' ? s.mood : null }
   }
+  /** @param {EmotionStoreState} s */
   function save(s) {
     store.set('emotion', s)
   }
@@ -49,7 +72,7 @@ export function createEmotion(deps) {
     save(initial)
   }
 
-  /** 某一刻的强度。 */
+  /** 某一刻的强度。 @param {ActiveEmotion} e @param {number} [at] */
   function strength(e, at = now()) {
     return e.i0 * Math.pow(2, -Math.max(0, at - e.at) / (e.halfH * HOUR))
   }
@@ -62,7 +85,8 @@ export function createEmotion(deps) {
    * - 被带动的（src=contagion）按「情绪传染强度」打折；
    * - 调节方式改变强度和持续时间（Gross 的情绪调节模型；具体倍数是经验值）。
    * @param {Array<{ name: string, intensity: number, valence?: number, target?: string, why?: string, importance?: number, reg?: string, src?: string }>} items
-   * @returns 实际记下的
+   * @param {{ window?: string, source?: string, eventId?: string, revision?: { target?: string, eventId?: string } | null }} [opts]
+   * @returns {ActiveEmotion[]} 实际记下的
    */
   function feel(items, { window = '', source = '', eventId = '', revision = null } = {}) {
     const id = deps.identity()
@@ -76,6 +100,7 @@ export function createEmotion(deps) {
         prior.at = at
       }
     }
+    /** @type {ActiveEmotion[]} */
     const out = []
     for (const raw of Array.isArray(items) ? items : []) {
       let def = emotionOf(raw?.name, raw?.valence)
@@ -88,7 +113,7 @@ export function createEmotion(deps) {
         if (def.name === '嫉妒') def = emotionOf('羡慕')
         else { def = emotionOf('喜爱'); intensity = Math.min(intensity, 0.5) }
       }
-      if (def.romantic && id.exclusive && !target) continue // 恋爱式情绪一定有对象
+      if (!def || (def.romantic && id.exclusive && !target)) continue // 恋爱式情绪一定有对象
       if (raw.src === 'contagion') intensity *= clamp(Number(E('contagion')) * 2, 0, 1)
       const importance = clamp(raw.importance ?? 0.5, 0, 1)
       let hours = baseHours(def.name) * (Number(E('durationScale')) || 1) * (0.5 + importance)
@@ -97,10 +122,11 @@ export function createEmotion(deps) {
       if (reg === 'ruminate') hours *= 1.5 // 反复想：越想越久
       if (reg === 'share') intensity *= 0.8 // 找人说
       if (intensity < 0.05) continue
+      /** @type {ActiveEmotion} */
       const e = {
         name: def.name, i0: intensity, at, halfH: Math.max(0.05, hours / LOG2_10), target, why: clip(raw.why, 120),
         window, importance, hidden: reg === 'suppress', distract: reg === 'distract' ? at + HOUR : 0, source, ...(eventId ? { eventId } : {}),
-        ...(def.name === '紧张' && raw.valence > 0 ? { valence: clamp(raw.valence, 0, 1) } : {}),
+        ...(def.name === '紧张' && Number(raw.valence) > 0 ? { valence: clamp(raw.valence, 0, 1) } : {}),
       }
       // 同一会话和事件里的同类情绪取更强的一份，保留不同事件各自的依据。
       const same = s.active.find((x) => x.name === e.name && x.target === e.target && x.window === window && (x.eventId || '') === eventId
@@ -117,22 +143,30 @@ export function createEmotion(deps) {
     return out
   }
 
-  /** 想起带着情绪的旧事：重新点燃一下（反复想会让情绪更久，Verduyn & Lavrijsen 2015）。 */
+  /** 想起带着情绪的旧事：重新点燃一下（反复想会让情绪更久，Verduyn & Lavrijsen 2015）。
+   * @param {Array<{ emotion?: { name?: string, intensity: number, valence?: number } | null, target?: string, text?: string }>} memories
+   * @param {{ window?: string }} [opts]
+   */
   function rekindle(memories, { window = '' } = {}) {
     const k = Number(E('rekindle')) || 0
     if (k <= 0) return []
-    const items = (memories || []).filter((m) => m?.emotion?.name && m.emotion.intensity > 0)
+    const items = (memories || [])
+      .filter(/** @type {(m: { emotion?: { name?: string, intensity: number, valence?: number } | null, target?: string, text?: string }) => m is { emotion: { name: string, intensity: number, valence?: number }, target?: string, text?: string }} */ ((m) => Boolean(m?.emotion?.name) && (m?.emotion?.intensity ?? 0) > 0))
       .map((m) => ({ name: m.emotion.name, valence: m.emotion.valence, intensity: m.emotion.intensity * k, target: m.target || '', why: '想起：' + String(m.text || '').slice(0, 40), importance: 0.4 }))
     return items.length ? feel(items, { window, source: 'recall' }) : []
   }
 
   /**
    * 心情：朝「基线 + 当前情绪 + 身体」去，惯性越大走得越慢（惯性 = 每小时的自回归系数，Kuppens 等 2010）。
+   * @param {EmotionStoreState} s
+   * @param {number} at
+   * @param {EmotionBody} [body]
    */
   function updateMood(s, at, body) {
     const b = baseline()
     const m = s.mood || { v: b.v, a: b.a, at }
-    const live = s.active.map((e) => ({ e, i: strength(e, at) * (e.distract && at < e.distract ? 0.5 : 1), def: emotionOf(e.name) })).filter((x) => x.def)
+    const live = s.active.map((e) => ({ e, i: strength(e, at) * (e.distract && at < e.distract ? 0.5 : 1), def: emotionOf(e.name) }))
+      .filter(/** @type {(x: { e: ActiveEmotion, i: number, def: ReturnType<typeof emotionOf> }) => x is { e: ActiveEmotion, i: number, def: NonNullable<ReturnType<typeof emotionOf>> }} */ ((x) => Boolean(x.def)))
     let tv = b.v
     let ta = b.a
     for (const { e, i, def } of live) { tv += (e.valence ?? def.v) * i * 0.6; ta += def.a * i * 0.6 }
@@ -148,7 +182,7 @@ export function createEmotion(deps) {
     s.mood = { v: tv + (m.v - tv) * k, a: ta + (m.a - ta) * k, at }
     return s.mood
   }
-  /** 此刻的情绪和心情。body 是身体状态（精力、困、饿），会影响心情。 */
+  /** 此刻的情绪和心情。body 是身体状态（精力、困、饿），会影响心情。 @param {EmotionBody} [body] */
   function state(body) {
     const s = load()
     const at = now()
@@ -174,11 +208,11 @@ export function createEmotion(deps) {
     save(s)
   }
 
-  /** Reappraisal softens only feelings carried by the thoughts being reconsidered. */
+  /** Reappraisal softens only feelings carried by the thoughts being reconsidered. @param {number[]} thoughtTimes */
   function reappraiseThoughts(thoughtTimes) {
     const s = load()
     const at = now()
-    const related = s.active.filter((e) => e.source === 'thought' && thoughtTimes.includes(e.at) && emotionOf(e.name)?.v < 0)
+    const related = s.active.filter((e) => e.source === 'thought' && thoughtTimes.includes(e.at) && (emotionOf(e.name)?.v ?? 0) < 0)
     if (!related.length) return
     updateMood(s, at, deps.body?.())
     for (const e of related) {
@@ -189,7 +223,7 @@ export function createEmotion(deps) {
     save(s)
   }
 
-  /** 心情对说话方式的影响倍数（表情包、语音、回复快慢、群里插话），精力和困也算进去。 */
+  /** 心情对说话方式的影响倍数（表情包、语音、回复快慢、群里插话），精力和困也算进去。 @param {EmotionBody} [body] */
   function effects(body) {
     const { mood } = state(body)
     const energy = body?.energy ?? 1
@@ -209,10 +243,12 @@ export function createEmotion(deps) {
     return load().history.slice(0, limit)
   }
 
+  /** @param {string} id */
   function hasEvent(id) {
     return load().history.some((e) => e.eventId === id)
   }
 
+  /** @param {string} id */
   function forgetEvent(id) {
     const s = load()
     const active = s.active.filter((e) => e.eventId !== id)
@@ -221,7 +257,7 @@ export function createEmotion(deps) {
     save({ ...s, active, history })
   }
 
-  /** 触发条件已经消失，结束仍在起作用的情绪，留下发生过的记录。 */
+  /** 触发条件已经消失，结束仍在起作用的情绪，留下发生过的记录。 @param {string} source @param {string} target @param {number} contactAt */
   function resolveSource(source, target, contactAt) {
     const s = load()
     const active = s.active.filter((e) => e.source !== source || e.target !== target || (e.startedAt ?? e.at) > contactAt)
@@ -231,9 +267,11 @@ export function createEmotion(deps) {
     return true
   }
 
+  /** @param {string} person @param {string[]} windows */
   function forgetAppraisals(person, windows) {
     const s = load()
-    const keep = (e) => !['appraisal', 'observation'].includes(e.source) || (e.target !== person && !windows.includes(e.window))
+    /** @param {{ source?: string, target: string, window: string }} e */
+    const keep = (e) => !['appraisal', 'observation'].includes(e.source || '') || (e.target !== person && !windows.includes(e.window))
     const active = s.active.filter(keep)
     const history = s.history.filter(keep)
     if (active.length === s.active.length && history.length === s.history.length) return
@@ -245,8 +283,8 @@ export function createEmotion(deps) {
   const present = createEmotionPresent({
     getState: (body) => state(body),
     isOwner: (id) => Boolean(deps.isOwner?.(id)),
-    closeness: (id) => deps.closeness?.(id),
-    displacement: () => E('displacement'),
+    closeness: (id) => deps.closeness?.(id) ?? 0,
+    displacement: () => Number(E('displacement')) || 0,
     random,
   })
 

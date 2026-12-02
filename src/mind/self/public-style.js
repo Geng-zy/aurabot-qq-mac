@@ -1,4 +1,5 @@
 // 私聊卡可以写任何内容。对外只从固定词表生成性格和口气，不复制原卡文字。
+/** @type {Array<[RegExp, string]>} */
 const traits = [
   [/鲸鱼|小鲸/, '你有小鲸鱼的形象。'],
   [/蓝色.{0,4}(?:长卷发|头发)|蓝发|海蓝色/, '你的形象有蓝色头发。'],
@@ -13,6 +14,7 @@ const traits = [
   [/表情包/, '有时可以用一个贴合气氛的表情接话。'],
 ]
 
+/** @param {string} card */
 export function publicPersonaStyle(card) {
   const lines = traits.filter(([pattern]) => pattern.test(card)).map(([, line]) => line)
   return ['按眼前的人和场合自然接话。私下的关系、约定和称呼留在原来的私聊。', ...lines].join('\n')

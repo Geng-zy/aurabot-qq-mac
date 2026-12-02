@@ -23,11 +23,17 @@ export const LOCAL_STACK = {
 }
 export const LOCAL_STEPS = ['准备安装工具', '创建 Python 环境', '安装 MLX', '下载官方模型', '转成 4 位']
 
-/** 跑一个命令，逐行回报输出。 */
+/** 跑一个命令，逐行回报输出。
+ * @param {string} cmd
+ * @param {string[]} args
+ * @param {{ env?: Record<string, string | undefined>, onLine?: (line: string) => void, timeoutMs?: number, spawnImpl?: typeof spawn }} [opts]
+ * @returns {Promise<string>}
+ */
 function run(cmd, args, { env, onLine, timeoutMs = 60 * 60_000, spawnImpl = spawn } = {}) {
   return new Promise((resolve, reject) => {
     const p = spawnImpl(cmd, args, { env: { ...process.env, ...env }, stdio: ['ignore', 'pipe', 'pipe'] })
     let tail = ''
+    /** @param {unknown} d */
     const take = (d) => {
       tail = (tail + d).slice(-4000)
       for (const line of String(d).split(/\r?\n/)) if (line.trim()) onLine?.(line.trim().slice(0, 200))
@@ -41,14 +47,16 @@ function run(cmd, args, { env, onLine, timeoutMs = 60 * 60_000, spawnImpl = spaw
 }
 
 /**
- * @param {{ root?: string, trashDir: string, mirror?: () => string, log?: any, runImpl?: typeof run, ensureUv?: typeof ensurePinnedUv, cnCheck?: (mode: string) => Promise<boolean> }} o
+ * @typedef {{ running: boolean, step: string, stepIndex: number, steps: string[], log: string[], ok: boolean | null, message: string, startedAt: number }} InstallJobState
+ * @param {{ root?: string, trashDir: string, mirror?: () => string, log?: import('../../types/aurabot-mind.d.ts').MindLog, runImpl?: typeof run, ensureUv?: typeof ensurePinnedUv, cnCheck?: (mode: string) => Promise<boolean> }} o
  */
 export function createLocalInstaller(o) {
-  const log = o.log || { info() {}, warn() {}, debug() {} }
+  const log = o.log || { debug() {}, info() {}, warn() {}, error() {} }
   const root = o.root || LOCAL_DEFAULT.root()
   const runImpl = o.runImpl || run
   const ensureUv = o.ensureUv || ensurePinnedUv
   const cnCheck = o.cnCheck || shouldUseCnMirror
+  /** @type {InstallJobState} */
   let job = { running: false, step: '', stepIndex: -1, steps: LOCAL_STEPS, log: [], ok: null, message: '', startedAt: 0 }
 
   const paths = () => ({
@@ -68,6 +76,7 @@ export function createLocalInstaller(o) {
 
   const supported = process.platform === 'darwin' && process.arch === 'arm64'
 
+  /** @param {string} python */
   async function checkPython(python) {
     if (!existsSync(python)) return false
     try {
@@ -76,11 +85,14 @@ export function createLocalInstaller(o) {
     } catch { return false }
   }
 
+  /** @param {{ python?: string, model?: string }} [arg] */
   async function install({ python, model } = {}) {
     if (job.running) return { ok: false, message: '已经在装了' }
     const p = paths()
     job = { running: true, step: '', stepIndex: -1, steps: LOCAL_STEPS, log: [], ok: null, message: '', startedAt: Date.now() }
+    /** @param {string} s */
     const note = (s) => { job.log.push(s); if (job.log.length > 200) job.log.shift() }
+    /** @param {string} name @param {() => Promise<void>} fn */
     const step = async (name, fn) => {
       Object.assign(job, { step: name, stepIndex: LOCAL_STEPS.indexOf(name) })
       note('▶ ' + name)
@@ -135,8 +147,9 @@ export function createLocalInstaller(o) {
       if (!reusedPython && !await checkPython(p.python)) throw new Error('Python 环境未能加载 MLX，请重新安装')
       Object.assign(job, { running: false, ok: true, message: '装好了' })
     } catch (error) {
-      log.warn('本地小模型安装失败：', error.message)
-      Object.assign(job, { running: false, ok: false, message: '没装成：' + error.message.slice(0, 300) })
+      const msg = error instanceof Error ? error.message : String(error)
+      log.warn('本地小模型安装失败：', msg)
+      Object.assign(job, { running: false, ok: false, message: '没装成：' + msg.slice(0, 300) })
     }
     return { ok: job.ok, message: job.message, ...(job.ok ? { python: reusedPython || p.python } : {}) }
   }

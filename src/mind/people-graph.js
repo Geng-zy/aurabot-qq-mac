@@ -8,17 +8,28 @@ const GRAPH_CACHE_TTL_MS = 10_000
 const GRAPH_WORKER_TIMEOUT_MS = 15_000
 const MAX_STARMAP_PEOPLE = 120
 
-/** 预计算星图节点顺序与极坐标（O(N^2) 聚团排布），可安全运行在 worker 线程中。 */
+/**
+ * @typedef {{ id: string, name?: string, closeness: number, owner: boolean, type?: string, typeLabel?: string, noMemory: boolean, lastSeen: number }} GraphPersonNode
+ * @typedef {{ a: string, b: string, n: number }} GraphEdge
+ * @typedef {{ people: GraphPersonNode[], edges: GraphEdge[], layout?: { size: number, order: string[], positions: Record<string, { x: number, y: number }> } }} PeopleGraphResult
+ * 预计算星图节点顺序与极坐标（O(N^2) 聚团排布），可安全运行在 worker 线程中。
+ * @param {GraphPersonNode[]} peopleList
+ * @param {GraphEdge[]} edges
+ * @returns {{ size: number, order: string[], positions: Record<string, { x: number, y: number }> }}
+ */
 export function computeStarLayout(peopleList, edges) {
   const capped = (peopleList || []).slice(0, MAX_STARMAP_PEOPLE)
   if (!capped.length) return { size: 600, order: [], positions: {} }
+  /** @type {Map<string, number>} */
   const w = new Map()
   for (const e of edges || []) {
     w.set(`${e.a}|${e.b}`, e.n)
     w.set(`${e.b}|${e.a}`, e.n)
   }
   const left = [...capped].sort((a, b) => Number(b.owner) - Number(a.owner) || b.closeness - a.closeness)
-  const order = [left.shift()]
+  const first = left.shift()
+  /** @type {GraphPersonNode[]} */
+  const order = first ? [first] : []
   while (left.length) {
     const last = order[order.length - 1].id
     let bi = 0
@@ -40,10 +51,12 @@ export function computeStarLayout(peopleList, edges) {
   const size = 600
   const C = size / 2
   const R = size / 2 - 40
+  /** @param {GraphPersonNode} p */
   const near = (p) => Math.max(0, Math.min(1, p.owner ? 0.95 : p.closeness))
   const span = order.map((p) => 1 + 4 * near(p))
   const total = span.reduce((a, b) => a + b, 0)
   let acc = 0
+  /** @type {Record<string, { x: number, y: number }>} */
   const positions = {}
   for (let i = 0; i < order.length; i++) {
     const p = order[i]
@@ -55,12 +68,17 @@ export function computeStarLayout(peopleList, edges) {
   return { size, order: order.map((p) => p.id), positions }
 }
 
-/** 纯计算入口：根据人物快照和事件 JSON 列表聚合边并可选计算星图布局。 */
+/** 纯计算入口：根据人物快照和事件 JSON 列表聚合边并可选计算星图布局。
+ * @param {{ people?: import('../../types/aurabot-mind.d.ts').MindPerson[], episodeJsons?: string[], limit?: number, includeLayout?: boolean }} [opts]
+ * @returns {PeopleGraphResult}
+ */
 export function computePeopleGraph({ people = [], episodeJsons = [], limit = 150, includeLayout = true } = {}) {
   const limited = people.slice(0, limit)
   const ids = new Set(limited.map((p) => p.id))
+  /** @type {Map<string, number>} */
   const pairs = new Map()
   for (const raw of episodeJsons) {
+    /** @type {unknown[]} */
     let who = []
     try { who = JSON.parse(raw).who || [] } catch {}
     const list = [...new Set(who.map(String))].filter((x) => ids.has(x)).sort()
@@ -90,6 +108,7 @@ export function computePeopleGraph({ people = [], episodeJsons = [], limit = 150
     : { people: mapped, edges }
 }
 
+/** @param {{ people: import('../../types/aurabot-mind.d.ts').MindPerson[], episodeJsons: string[], limit: number, includeLayout: boolean }} workerData @param {(fn: ((err: Error) => void) | null) => void} onCancel @returns {Promise<PeopleGraphResult>} */
 function runGraphWorker(workerData, onCancel) {
   return new Promise((resolve, reject) => {
     const running = new Worker(new URL('./people-graph-worker.js', import.meta.url), {
@@ -97,15 +116,17 @@ function runGraphWorker(workerData, onCancel) {
       execArgv: [],
     })
     let settled = false
+    /** @param {Error | null} error @param {PeopleGraphResult} [result] */
     const finish = (error, result) => {
       if (settled) return false
       settled = true
       clearTimeout(timer)
       onCancel(null)
       if (error) reject(error)
-      else resolve(result)
+      else resolve(/** @type {PeopleGraphResult} */ (result))
       return true
     }
+    /** @param {Error} error */
     const cancel = (error) => {
       if (finish(error)) void running.terminate().catch(() => {})
     }
@@ -130,22 +151,30 @@ function runGraphWorker(workerData, onCancel) {
       }
       finish(null, payload)
     })
-    running.once('messageerror', (error) => finish(error))
-    running.once('error', (error) => finish(error))
+    running.once('messageerror', (error) => finish(error instanceof Error ? error : new Error(String(error))))
+    running.once('error', (error) => finish(error instanceof Error ? error : new Error(String(error))))
     running.once('exit', (code) => finish(new Error(code === 0 ? '关系星图工作线程提前结束' : `关系星图工作线程异常退出（code=${code}）`)))
   })
 }
 
+/**
+ * @param {{
+ *   store: import('../../types/aurabot-mind.d.ts').MindStoreHandle,
+ *   relations: { list: () => import('../../types/aurabot-mind.d.ts').MindPerson[] },
+ * }} deps
+ */
 export function createPeopleGraph({ store, relations }) {
   const episodeQuery = store.prep(`SELECT json FROM episodes WHERE status = 'live' AND json LIKE '%"who":["%",%'`)
   const versionQuery = store.prep(`SELECT COUNT(*) AS c, COALESCE(MAX(id), 0) AS maxId FROM episodes WHERE status = 'live'`)
-  /** @type {{ key: string, at: number, result: any } | null} */
+  /** @type {{ key: string, at: number, result: PeopleGraphResult } | null} */
   let cache = null
+  /** @type {Map<string, Promise<PeopleGraphResult>>} */
   const pending = new Map()
   /** @type {Set<(err: Error) => void>} */
   const activeCancels = new Set()
   let disposed = false
 
+  /** @param {number} limit */
   function snapshot(limit) {
     const people = relations.list().slice(0, limit)
     const ver = versionQuery.get() || { c: 0, maxId: 0 }
@@ -156,19 +185,23 @@ export function createPeopleGraph({ store, relations }) {
 
   function peopleGraph({ limit = 150 } = {}) {
     const people = relations.list().slice(0, limit)
-    const episodeJsons = episodeQuery.all().map((r) => r.json)
+    const episodeJsons = episodeQuery.all().map((r) => String(r.json || ''))
     return computePeopleGraph({ people, episodeJsons, limit, includeLayout: false })
   }
 
+  /** @param {{ limit?: number, worker?: boolean }} [opts] @returns {Promise<PeopleGraphResult>} */
   async function peopleGraphAsync({ limit = 150, worker = true } = {}) {
     if (disposed) throw new Error('关系星图已关闭')
     const { key, people } = snapshot(limit)
     if (cache && cache.key === key && Date.now() - cache.at < GRAPH_CACHE_TTL_MS) return cache.result
-    if (pending.has(key)) return pending.get(key)
+    const inflight = pending.get(key)
+    if (inflight) return inflight
 
     const job = (async () => {
-      const episodeJsons = episodeQuery.all().map((r) => r.json)
+      const episodeJsons = episodeQuery.all().map((r) => String(r.json || ''))
+      /** @type {((err: Error) => void) | null} */
       let currentCancel = null
+      /** @param {((err: Error) => void) | null} fn */
       const registerCancel = (fn) => {
         if (currentCancel) activeCancels.delete(currentCancel)
         currentCancel = fn

@@ -1,17 +1,42 @@
 // 每轮上下文拼装：换会话后的衔接原话，以及「此刻」给她的身体/心情/回忆/近况。
+/**
+ * @typedef {{ at: number, who: string, dir: string, text: string }} HistoryLine
+ * @param {{
+ *   mind: ReturnType<typeof import('../mind/index.js').createMind>,
+ *   mem: ReturnType<typeof import('../mind/index.js').createMind>['memory'],
+ *   windowOf: (chatId: string) => string,
+ *   keywords: (text: string) => Array<{ w: string, weight: number }>,
+ *   dayKey: (at: number, tz?: string) => string,
+ *   personIn: (chatId: string, userId: string) => string,
+ *   shortId: (id: unknown) => string,
+ *   speakersOf: Map<string, string[]>,
+ *   isOwnerChat: (chatId: string) => boolean,
+ *   debug: () => boolean,
+ *   isFoodTopic: (text: unknown) => boolean,
+ *   elsewhere: (chat: { chatId: string, kind?: string, userId?: string }) => string,
+ *   getTurnContext: () => { workingOf: (chatId: string) => { text?: string, recalled: string[], plan?: import('../mind/conversation.js').SpeechPlan | null } | null | undefined } | null,
+ *   getInner: () => { doing: () => { id: string, label: string, at: number } | null },
+ *   getRelationContext: () => (chat: { chatId: string, kind: string, userId: string } | null | undefined) => string,
+ *   getPendingShares: () => () => string,
+ * }} deps
+ */
 export function createContextAssembly({ mind, mem, windowOf, keywords, dayKey, personIn, shortId, speakersOf, isOwnerChat, debug, isFoodTopic, elsewhere, getTurnContext, getInner, getRelationContext, getPendingShares }) {
   /**
    * 换新会话后接上之前的话：取这个窗口最近的原话。
    * 这一轮要她看的新消息不重复放：current 是这一轮发给她的正文，刚到的（batchMs 以内）、
    * 正文里已经有的收到的消息去掉。没给 current 时，去掉末尾刚到的那几条。
    * 更早没回的（比如群里潜水看到的）照样给。
+   * @param {string} chatId
+   * @param {{ current?: string, query?: string, limit?: number, maxChars?: number, batchMs?: number, allowLine?: (r: HistoryLine) => boolean }} [options]
    */
   function carryOver(chatId, { current = '', query = '', limit = 40, maxChars = Number(mind.setting('memory.workingChars')) || 4000, batchMs = 10 * 60000, allowLine = () => true } = {}) {
     const window = windowOf(chatId)
     const terms = limit > 2 && query && mem.pendingThrough(window) ? keywords(query) : []
-    const rows = mind.history(window, { limit: limit + (terms.length ? 120 : 20), audienceWindow: window }).filter(allowLine)
+    const rows = /** @type {HistoryLine[]} */ (mind.history(window, { limit: limit + (terms.length ? 120 : 20), audienceWindow: window })).filter(allowLine)
     const newest = rows.length ? rows[rows.length - 1].at : 0
+    /** @param {HistoryLine} r */
     const fresh = (r) => r.dir === 'in' && newest - r.at <= batchMs
+    /** @type {HistoryLine[]} */
     let kept
     if (current) {
       kept = rows.filter((r) => !(fresh(r) && r.text && current.includes(r.text)))
@@ -21,10 +46,12 @@ export function createContextAssembly({ mind, mem, windowOf, keywords, dayKey, p
       kept = rows.slice(0, end)
     }
     const tz = mind.identity().timezone
+    /** @param {HistoryLine} r */
     const format = (r) => {
       const who = r.dir === 'out' ? '你' : (mind.person(r.who)?.name || r.who)
       return `${dayKey(r.at, tz)} ${who}：${String(r.text).replace(/\s+/g, ' ').slice(0, 200)}`
     }
+    /** @type {string[]} */
     const earlier = []
     let total = 0
     if (terms.length) {
@@ -39,6 +66,7 @@ export function createContextAssembly({ mind, mem, windowOf, keywords, dayKey, p
       }
     }
     const picked = kept.slice(-(limit - earlier.length))
+    /** @type {string[]} */
     const lines = []
     for (let i = picked.length - 1; i >= 0; i--) {
       const line = format(picked[i])
@@ -52,7 +80,9 @@ export function createContextAssembly({ mind, mem, windowOf, keywords, dayKey, p
     return `【接着之前的聊天（${range}）】\n${lines.join('\n')}\n【以上是之前的，下面是新的】`
   }
 
-  /** 每轮给她的「此刻」：按她的时区；生日那天告诉她。 */
+  /** 每轮给她的「此刻」：按她的时区；生日那天告诉她。
+   * @param {{ chat?: { chatId: string, kind: string, userId: string }, userText?: unknown, publicOnly?: boolean }} [args]
+   */
   function contextFor(args = {}) {
     try {
       const id = mind.identity()
@@ -63,8 +93,8 @@ export function createContextAssembly({ mind, mem, windowOf, keywords, dayKey, p
         return [...parts, mind.body.prompt(body, { includeHunger }), mind.emotion.prompt({ body, people: [], publicOnly: true })].filter(Boolean).join('\n')
       }
       if (id.isBirthdayToday) parts.push(`今天是你的生日${id.age !== null ? `，你 ${id.age} 岁了` : ''}。`)
-      const chatId = windowOf(args.chat?.chatId)
-      const b = args.chat ? mind.body.state({ persist: false }) : null
+      const chatId = windowOf(args.chat?.chatId || '')
+      const b = args.chat ? mind.body.state({ persist: false }) : undefined
       // 身体和心情：QQ 聊天、她自己做事的后台会话（写空间、整理东西……）都带上，哪里都是同一个她
       if (args.chat) {
         parts.push(mind.body.prompt(b, { includeHunger }))
@@ -88,7 +118,7 @@ export function createContextAssembly({ mind, mem, windowOf, keywords, dayKey, p
         const mot = mind.motivation?.prompt?.({ owner: true, body: b })
         if (mot) parts.push(mot)
       }
-      const social = getRelationContext()(args.chat)
+      const social = args.chat ? getRelationContext()(args.chat) : ''
       if (social) parts.push(social)
       if (isOwnerChat(chatId) && !debug()) {
         const shares = getPendingShares()()

@@ -4,6 +4,7 @@ const uncertainOffer = /(?:如果|假设|只是说|要不要|想不想|给你看
 const handover = /^(?:[喏诺呐嗯好]|给你|给|拿着|接着|张嘴|尝尝|吃吧|喝吧)[。！!，,～~\s]*$/u
 const flavour = /^(草莓|芒果|蓝莓|抹茶|巧克力|香草|原味|柠檬|葡萄|蜜桃|榴莲|奶油)(?:口味|味)?的?[。！!，,～~\s]*$/u
 
+/** @param {string} text */
 function offeredFood(text) {
   if (uncertainOffer.test(text)) return ''
   const body = text.trim().replace(/[。！!，,～~\s]+$/u, '')
@@ -13,7 +14,10 @@ function offeredFood(text) {
   return /^\p{Script=Han}{1,12}$/u.test(food) && foodEnding.test(food) && !/想|问|说|画|拍|过|留着/u.test(food) ? food : ''
 }
 
-/** 同一私聊最近的递食物原话。中间只接受交接短句和少量明确的口味简答。 */
+/** 同一私聊最近的递食物原话。中间只接受交接短句和少量明确的口味简答。
+ * @param {Array<{ dir?: string, who?: string, text: string, at: number }>} rows
+ * @param {string} who
+ */
 export function naturalFoodOffer(rows, who) {
   let taste = ''
   for (let i = rows.length - 1; i >= 0; i--) {
@@ -33,6 +37,7 @@ export function naturalFoodOffer(rows, who) {
   return null
 }
 
+/** @param {unknown} text */
 export function acceptsFood(text) {
   return String(text || '').replace(/^\[语音\]\s*/u, '').split(/(?<=[。！？!?])|\n/u).some((part) => {
     const line = part.trim().replace(/^[（(\s]+/u, '')

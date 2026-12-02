@@ -2,13 +2,28 @@ import { parsePerson, privateChatOf } from '../channels/ids.js'
 import { shortId } from '../mind/index.js'
 import { defineTool, str } from '../tools/tools.js'
 
+/** @param {unknown} s @param {number} [max] */
 const clip = (s, max = 120) => [...String(s || '').replace(/\s+/g, ' ').trim()].slice(0, max).join('')
+/** @param {unknown} s */
 const matchText = (s) => String(s || '').normalize('NFKC').trim().toLowerCase()
+/** @param {number} n */
 const percent = (n) => Math.round(n * 100)
 
+/**
+ * @param {{
+ *   mind: ReturnType<typeof import('../mind/index.js').createMind>,
+ *   window: string,
+ *   platform: string,
+ *   peopleHere: () => string[],
+ *   ownerPrivate: () => boolean,
+ *   syncOwner: () => void,
+ * }} deps
+ */
 export function inspectionTools({ mind, window, platform, peopleHere, ownerPrivate, syncOwner }) {
   const { relations, memory } = mind
+  /** @param {{ type: string }} p */
   const label = (p) => relations.REL_TYPES[p.type]
+  /** @param {{ name?: string, id: string }} p */
   const name = (p) => clip(p.name, 60) || shortId(p.id)
 
   return [
@@ -21,9 +36,10 @@ export function inspectionTools({ mind, window, platform, peopleHere, ownerPriva
         const privateView = ownerPrivate()
         const people = privateView ? relations.list() : peopleHere().flatMap((id) => {
           const p = mind.person(id)
-          return p && !p.noMemory ? [relations.get(id)] : []
+          return p && !p.noMemory ? [{ ...relations.get(id), noMemory: false }] : []
         })
         const visible = people.filter((p) => !p.noMemory && (p.owner ? privateView : !mind.isPrivateHistoryWindow(privateChatOf(p.id))))
+        /** @param {{ name?: string, id: string, type: string }} p */
         const line = (p) => `- ${name(p)}${privateView ? `（${clip(p.id, 80)}）` : ''} · ${label(p)}`
         const ref = String(person || '').trim().replace(/^[@＠]\s*/, '').slice(0, 120)
         const query = matchText(ref)
@@ -36,6 +52,7 @@ export function inspectionTools({ mind, window, platform, peopleHere, ownerPriva
         const account = parsePerson(ref, platform)
         const accountId = account && mind.canon(`${account.platform}:${account.id}`)
         const qqId = /^\d+$/.test(query) ? mind.canon(`qq:${query}`) : ''
+        /** @param {{ name?: string, aliases?: string[] }} p */
         const aliases = (p) => [p.name, ...(privateView ? p.aliases || [] : [])].map(matchText).filter(Boolean)
         let matches = visible.filter((p) => p.id === accountId)
         if (!matches.length && qqId) matches = visible.filter((p) => p.id === qqId)
@@ -47,10 +64,11 @@ export function inspectionTools({ mind, window, platform, peopleHere, ownerPriva
         if (!privateView) return { ok: true, message: `${name(p)}是你的${label(p)}。` }
 
         const r = p.rel
+        /** @type {Array<[string, number]>} */
         const metrics = [['亲近', r.closeness], ['喜欢', r.liking], ['尊重', r.respect], ['信任', r.trust]]
         if (p.owner || !mind.identity().exclusive) metrics.push(['亲密', r.intimacy], ['承诺', r.commitment])
         if (p.owner && mind.identity().sexualDesire) metrics.push(['激情', r.passion])
-        const summary = relations.describe([p.id], { nameOf: () => name(p), window, canSee: (source) => memory.sourceVisible(source, window) })
+        const summary = relations.describe([p.id], { nameOf: () => name(p), window, canSee: (source) => memory.sourceVisible(Number(source), window) })
         return { ok: true, message: `${line(p)}\n${metrics.map(([key, value]) => `${key} ${percent(value)}`).join(' · ')}\n${summary.slice(0, 1200)}` }
       },
     }),

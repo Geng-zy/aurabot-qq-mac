@@ -62,24 +62,42 @@ export { looksLikeRule, LOCAL_DEFAULT, localModelPaths, EFFORT, segmentsText } f
 export { windowOf, personOf }
 
 /**
+ * @typedef {{
+ *   enabled?: boolean,
+ *   dryRun?: boolean,
+ *   debug?: boolean,
+ *   freedom?: boolean,
+ *   ownerQQ?: string,
+ *   ownerName?: string,
+ *   mind?: { embedBackend?: string, [key: string]: unknown },
+ *   [key: string]: unknown,
+ * }} AdapterConfig
  * @param {{
  *   dir: string,                 // 心智数据目录
- *   getConfig: () => any,
+ *   getConfig: () => AdapterConfig | undefined,
  *   ownerRef?: () => string,     // 配置的管理员账号，允许带渠道。省略时从旧配置取 QQ 账号
- *   log?: any,
+ *   log?: import('../../types/aurabot-mind.d.ts').MindLog,
  *   now?: () => number,
  *   trashDir?: string,           // 旧快照移去哪（默认 ~/.Trash，不直接删）
  *   persona?: () => ({ name?: string, body: string } | null),   // 当前面板里的人格卡
  *   legacyDir?: string,          // Aurabot 旧数据目录：第一次启动从这里迁移；恢复备份后从这里找恢复前的库
- *   ask?: (o: { system: string, text: string, maxTokens: number, reasoningEffort: string, scene: string }) => Promise<string>,   // 调模型
+ *   ask?: (o: { system: string, text: string, maxTokens: number, reasoningEffort?: string, scene: string }) => Promise<string>,   // 调模型
  *   embedKey?: () => string,     // 向量接口密钥
  *   fetch?: typeof fetch,
  *   random?: () => number,
- *   onWakeReplay?: (list: Array<{ chatId: string, event: any, owner: boolean, at: number }>) => Promise<void>,  // 醒来后把睡着时的消息重新交给聊天中枢
- *   reachOut?: (o: { chatId: string, userId: string, note: string }) => Promise<void>,   // 让她在某个私聊里主动说话（交给聊天中枢，由她自己组织语言）
+ *   onWakeReplay?: (list: Array<{ chatId: string, event?: unknown, owner: boolean, at: number }>) => Promise<unknown>,  // 醒来后把睡着时的消息重新交给聊天中枢
+ *   reachOut?: (o: { chatId: string, userId: string, note: string }) => Promise<boolean | { tokens?: number, delivered?: boolean } | void>,   // 让她在某个私聊里主动说话（交给聊天中枢，由她自己组织语言）
  *   deliverReminder?: (o: { chatId: string, text: string, isCurrent: () => boolean }) => Promise<boolean>, // 确认发出才返回 true
  *   heavyBusy?: () => boolean,   // 本机正在跑吃内存的活（比如翻唱）：本地小模型先让路
- *   localModel?: any,            // 测试用：替换本地小模型
+ *   foregroundBusy?: () => boolean,
+ *   localModel?: {
+ *     chat: (messages: Array<{ role: string, content: string }>, o?: { maxTokens?: number, temperature?: number, timeoutMs?: number }) => Promise<string | null>,
+ *     status: () => { configured?: boolean, [key: string]: unknown },
+ *     idleCheck: () => void,
+ *     stop: () => void,
+ *     [key: string]: unknown,
+ *   },            // 测试用：替换本地小模型
+ *   localEmbedding?: ReturnType<typeof createEmbedder>,
  *   groupName?: (groupId: string) => string,   // 群名（拿不到就用群号）
  *   notifyOwner?: (text: string) => Promise<void>,   // 给管理员发一条系统通知（她改了自己之后）
  *   onSelfChange?: (c: { what: string, after: string, by: string }) => void,   // 她改了人格卡 / 名字：面板里的人格卡文件跟着改
@@ -91,6 +109,7 @@ export function createMindAdapter(opts) {
   const now = opts.now || (() => Date.now())
   const ownerOf = () => personOf(opts.ownerRef?.() ?? opts.getConfig()?.ownerQQ)
   const ownerChat = () => deliveryChat(privateChatOf(ownerOf()))
+  /** @param {string} chatId */
   const isOwnerChat = (chatId) => parseChat(chatId)?.kind === 'private' && refOfChat(chatId) === ownerOf()
   // 调试模式（面板开关）：她照常想、照常回，但不往心智里写任何东西——试人格不污染她
   const debug = () => opts.getConfig()?.debug === true
@@ -126,7 +145,9 @@ export function createMindAdapter(opts) {
     if (id !== mind.identity().ownerId) mind.setOwner(id)
   }
 
-  /** 这个人设成了「以后不记」：他的话不进感知记录，和他私聊时她说的也不记。 */
+  /** 这个人设成了「以后不记」：他的话不进感知记录，和他私聊时她说的也不记。
+   * @param {unknown} person
+   */
   const notRemembered = (person) => Boolean(person) && mind.person(person)?.noMemory === true
   const social = createSocial({ mind, mem, opts, now, windowOf, refOfChat, dayKey, shortTime, LEGACY_TAG, log })
   const { elsewhere, importLegacySocial } = social
@@ -134,21 +155,25 @@ export function createMindAdapter(opts) {
   const { canSeedHistory, recentUserMessages, shouldRotate, attention, effects } = turnPolicy
 
 
-  /** 收到的一条渠道消息（已经过白名单）。 */
+  /** 收到的一条渠道消息（已经过白名单）。
+   * @type {ReturnType<typeof createOutreach> | null}
+   */
   let outreachRef = null
   const perception = createPerception({
-    mind, log, now, debug, syncOwner, noteChatActivity: (...args) => noteChatActivity(...args),
+    mind, log, now, debug, syncOwner,
+    noteChatActivity: (info) => noteChatActivity(info),
     notRemembered, parseChat, personIn, refOfChat, windowOf, isOwnerChat, segmentsText, acceptsFood,
     getOutreach: () => outreachRef,
-    resolveOwnerAbsence: (...args) => resolveOwnerAbsence(...args),
-    checkOutreach: (...args) => checkOutreach(...args),
-    checkApproval: (...args) => checkApproval(...args),
-    latestFoodOffer: (...args) => latestFoodOffer(...args),
-    fedSince: (...args) => fedSince(...args),
-    feed: (...args) => feed(...args),
+    resolveOwnerAbsence: (at) => resolveOwnerAbsence(at),
+    checkOutreach: (at, live) => checkOutreach(at, live),
+    checkApproval: (msg) => checkApproval(msg),
+    latestFoodOffer: (window, giver) => latestFoodOffer(window, giver),
+    fedSince: (offer) => fedSince(offer),
+    feed: (food, giver, chatId) => feed(food, giver, chatId),
   })
   const { perceive, noteAddressed, said } = perception
 
+  /** @type {Map<string, string[]>} */
   const speakersOf = new Map() // chatId → 这一轮说话的人
   const socialPrefs = createSocialPreferences({
     mind, mem, isOwnerChat, shortId, speakersOf, windowOf, personIn, effects, debug,
@@ -163,13 +188,16 @@ export function createMindAdapter(opts) {
 
 
   // ---------- 记忆：每轮回复前想起相关的事 ----------
+  /** @type {ReturnType<typeof createTurnContext> | null} */
   let turnContext = null
-  function beforeTurn(...args) { return turnContext.beforeTurn(...args) }
+  /** @param {Parameters<ReturnType<typeof createTurnContext>['beforeTurn']>} args */
+  function beforeTurn(...args) { return /** @type {ReturnType<typeof createTurnContext>} */ (turnContext).beforeTurn(...args) }
 
   const { effortFor, chatEffort } = createEffort({ mind, EFFORT })
 
-  function endTurn(chatId) { return turnContext.endTurn(chatId) }
-  function invalidateMemory() { return turnContext.invalidateMemory() }
+  /** @param {string} chatId */
+  function endTurn(chatId) { return /** @type {ReturnType<typeof createTurnContext>} */ (turnContext).endTurn(chatId) }
+  function invalidateMemory() { return /** @type {ReturnType<typeof createTurnContext>} */ (turnContext).invalidateMemory() }
 
   const privacy = createPrivacy({ mem, log, isOwnerChat, ownerOf, windowOf, privateChatOf, parseJson })
   const { checkOutgoingPrivacy } = privacy
@@ -178,24 +206,27 @@ export function createMindAdapter(opts) {
   const mindTools = createMindTools({
     mind, mem, inspectionTools, defineTool, str, int, windowOf, parseChat, personIn, refOfChat,
     speakersOf, isOwnerChat, ownerOf, syncOwner, parsePeriod, now, dayKey, shortTime, shortId,
-    debug, looksLikeRule, free: (...args) => free(...args),
-    requestPermission: (...args) => requestPermission(...args),
-    changeSelf: (...args) => changeSelf(...args),
+    debug, looksLikeRule, free: () => free(),
+    requestPermission: (key, what, why) => requestPermission(key, what, why),
+    changeSelf: (args, by) => changeSelf(args, by),
   })
+  /** @param {Parameters<ReturnType<typeof createMindTools>['tools']>[0]} [args] */
   const tools = (args) => mindTools.tools(args)
 
   // ---------- 给模块用的接口 ----------
   /**
    * 模块只能做两件事：把她做过、看过的事添进她的经历；查她记得的事。
    * 不能替她做决定、不能改人格、不能自己另存一份记忆。
+   * @type {ReturnType<typeof createMindModuleApi> | null}
    */
   let moduleApiFactory = null
-  function moduleApi(moduleId, source) { return moduleApiFactory(moduleId, source) }
+  /** @param {string} moduleId @param {string} [source] */
+  function moduleApi(moduleId, source) { return /** @type {ReturnType<typeof createMindModuleApi>} */ (moduleApiFactory)(moduleId, source) }
 
   // ---------- 内心活动：想、做、发呆 ----------
   const inner = createInner({
     mind, opts, now, log, isClosed: () => closed, debug, local,
-    checkOutreach: (...args) => checkOutreach(...args),
+    checkOutreach: () => checkOutreach(),
   })
   const { noteChatActivity, canThink, innerTick, runAction, reserveActionModel, actionBudget } = inner
 
@@ -212,19 +243,20 @@ export function createMindAdapter(opts) {
   })
   const { pendingShares, canReachOwner, reachOwner, checkOutreach } = outreach
   outreachRef = outreach
-  registerOffers({ mind, now, canReachOwner, actionBudget, reachOwner, handleBodyEvent: (...args) => handleBodyEvent(...args) })
+  registerOffers({ mind, now, canReachOwner, actionBudget, reachOwner, handleBodyEvent: (ev) => handleBodyEvent(ev) })
 
   // ---------- 申请权限 ----------
   const permission = createPermission({
     mind, ownerOf, ownerChat, isOwnerChat, personIn, parseChat, now,
-    reachOwner: (...args) => reachOwner(...args), getConfig: () => opts.getConfig(), isClosed: () => closed,
+    reachOwner: (reason, arg) => reachOwner(reason, arg), getConfig: () => opts.getConfig(), isClosed: () => closed,
   })
   const { free, granted, requestPermission, checkApproval, decide, revoke } = permission
   moduleApiFactory = createMindModuleApi({
     mind, mem, outreach, opts, now, debug, ownerOf, ownerChat, parseChat, windowOf, personOf,
-    refOfChat, notRemembered, canThink: (...args) => canThink(...args), actionBudget: (...args) => actionBudget(...args),
-    runAction: (...args) => runAction(...args), granted: (...args) => granted(...args), canReachOwner,
-    reachOwner: (...args) => reachOwner(...args),
+    refOfChat, notRemembered, canThink: () => canThink(), actionBudget: (tokens) => actionBudget(tokens),
+    runAction: (id, scheduled) => runAction(id, /** @type {Parameters<typeof runAction>[1]} */ (scheduled)),
+    granted: (key) => granted(key), canReachOwner,
+    reachOwner: (reason, arg) => reachOwner(reason, arg),
   })
 
   // ---------- 记忆：聊天停下来就记；夜里睡觉整理 ----------
@@ -233,10 +265,11 @@ export function createMindAdapter(opts) {
 
   const body = createBody({
     mind, mem, opts, log, now, isClosed: () => closed, windowOf, deliveryChat, parseChat,
-    checkPromises: (...args) => checkPromises(...args),
-    dailySnapshot: (...args) => dailySnapshot(...args), missOwner: (...args) => missOwner(...args),
+    checkPromises: () => checkPromises(),
+    dailySnapshot: () => dailySnapshot(), missOwner: () => missOwner(),
   })
   const { bodyTick, handleBodyEvent, noteMissed } = body
+  /** @type {ReturnType<typeof createTurnFlow> | null} */
   let turnFlow = null
   turnFlow = createTurnFlow({ mind, log, now, debug, syncOwner, noteChatActivity, notRemembered, personIn, personOf, windowOf, handleBodyEvent, noteMissed })
 
@@ -244,7 +277,7 @@ export function createMindAdapter(opts) {
   const reminders = createReminders({
     mind, mem, opts, log, now, isClosed: () => closed, debug, ownerChat, isOwnerChat,
     notRemembered, refOfChat, checkAllowed, shortTime, isSilence, windowOf, deliveryChat,
-    parseChat, handleBodyEvent: (...args) => handleBodyEvent(...args),
+    parseChat, handleBodyEvent: (ev) => handleBodyEvent(ev),
   })
   const { checkPromises } = reminders
 
@@ -252,13 +285,15 @@ export function createMindAdapter(opts) {
    * 这条消息她回不回（按人，不按地方）：
    * - 睡着时：能叫醒她的人（默认只有管理员）在私聊里找她、或在群里 @ / 叫名字 / 引用她，就醒；别人的等她醒了再看；
    * - 醒着但很累很困：不插话；群里明确 @ 或引用她的消息仍交给她判断怎么回。
-   * @param {{ chatId: string, kind: string, userId: string, direct: boolean, explicitlyAddressed?: boolean, event?: any }} m
+   * @param {{ chatId: string, kind: string, userId: string, direct: boolean, explicitlyAddressed?: boolean, event?: unknown }} m
    * @returns {{ reply: boolean, woke?: boolean, reason?: string }}
    */
-  function gate(m) { return turnFlow.gate(m) }
-  function mustReplyOwner(chatId, userId) { return turnFlow.mustReplyOwner(chatId, userId) }
-  function wakeUp(byQQ = '') { return turnFlow.wakeUp(byQQ) }
-  function noteTurn(chatId, senders = []) { return turnFlow.noteTurn(chatId, senders) }
+  function gate(m) { return /** @type {ReturnType<typeof createTurnFlow>} */ (turnFlow).gate(m) }
+  /** @param {string} chatId @param {string} userId */
+  function mustReplyOwner(chatId, userId) { return /** @type {ReturnType<typeof createTurnFlow>} */ (turnFlow).mustReplyOwner(chatId, userId) }
+  function wakeUp(byQQ = '') { return /** @type {ReturnType<typeof createTurnFlow>} */ (turnFlow).wakeUp(byQQ) }
+  /** @param {string} chatId @param {string[]} [senders] */
+  function noteTurn(chatId, senders = []) { return /** @type {ReturnType<typeof createTurnFlow>} */ (turnFlow).noteTurn(chatId, senders) }
 
   /**
    * 有人喂她（/投喂、面板按钮、或者她自己判断出对方在给她吃的）。都是虚拟的，不涉及付款。
@@ -286,13 +321,20 @@ export function createMindAdapter(opts) {
   const { start, close } = lifecycle
 
   return { mind, perceive, noteAddressed, recentUserMessages, said, shouldRotate, carryOver, canSeedHistory, encodeChat, contextFor, beforeTurn, endTurn, invalidateMemory, checkOutgoingPrivacy, tools, moduleApi, encodeTick, bodyTick, innerTick, attention, runAction, reserveActionModel, reachOwner, requestPermission, decide, revoke, granted, checkApproval, local, gate, mustReplyOwner, wakeUp, noteTurn, feed, feel, confirmReplyFeed, rules, effects, embeddingStatus, replayDeletionsAfterRestore, syncPersona, dailySnapshot, backupFiles, start, close,
+    /** @param {Parameters<typeof mind.selfPrompt>[0]} [options] */
     selfPrompt: (options) => mind.selfPrompt(options),
+    /** @param {string} chatId */
     protectedText: (chatId) => mem.protectedText(privateChatOf(ownerOf()), windowOf(chatId)),
+    /** @param {string} chatId */
     sharedText: (chatId) => mem.sharedText(windowOf(chatId)),
+    /** @param {string} chatId */
     shareIdsForChat: (chatId) => mem.sharesIn(windowOf(chatId)).map(({ id }) => id),
+    /** @param {string[]} ids @param {string} chatId */
     canReadShares: (ids, chatId) => ids.every((id) => mem.visibleIn(mem.row(id), windowOf(chatId))),
+    /** @param {string} chatId */
     isPrivateHistoryWindow: (chatId) => { syncOwner(); return mind.isPrivateHistoryWindow(windowOf(chatId)) },
     audienceRevision: () => { syncOwner(); return mem.audienceRevision() },
+    /** @param {string} chatId */
     restrictedShareText: (chatId) => mem.restrictedShareText(windowOf(chatId)),
     /** 她现在怎么叫管理员（她自己改过就用她的，没改过用管理员设定的）。 */
     ownerCall: () => mind.self.ownerCall(), ownerChat, checkPromises, changeSelf, inferTraits, dislikes, ignoreChance, groupInterest, reactWish, forgetPerson, restorePerson, interjectCap, wakeWords, missOwner, importLegacySocial }

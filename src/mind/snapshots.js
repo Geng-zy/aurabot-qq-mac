@@ -4,11 +4,18 @@
 import { existsSync, mkdirSync, readdirSync, renameSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 
+/**
+ * @param {{
+ *   store: { snapshot: (target: string) => void, bytes: () => Buffer },
+ *   opts: { memoryDb?: boolean, dir?: string },
+ *   now: () => number,
+ * }} deps
+ */
 export function createSnapshots({ store, opts, now }) {
-  /** 存一份快照到 dir/snapshots/，按保留份数清理旧的（移到 trashDir，不直接删）。 */
+  /** 存一份快照到 dir/snapshots/，按保留份数清理旧的（移到 trashDir，不直接删）。 @param {{ keep?: number, trashDir?: string }} [arg] */
   function snapshot({ keep = 10, trashDir } = {}) {
     if (opts.memoryDb) throw new Error('内存数据库不做快照')
-    const dir = join(opts.dir, 'snapshots')
+    const dir = join(opts.dir || '', 'snapshots')
     mkdirSync(dir, { recursive: true })
     const stamp = new Date(now()).toISOString().replace(/[:.]/g, '-')
     const target = join(dir, `mind-${stamp}.sqlite`)
@@ -34,7 +41,7 @@ export function createSnapshots({ store, opts, now }) {
   function backupBytes() {
     return store.bytes()
   }
-  /** 导出一份完整数据（同快照，放到指定位置）。 */
+  /** 导出一份完整数据（同快照，放到指定位置）。 @param {string} target */
   function exportTo(target) {
     return store.snapshot(target)
   }

@@ -2,10 +2,7 @@
 
 /**
  * @param {{
- *   store: {
- *     prep: (sql: string) => { run: (...args: unknown[]) => void, all: (...args: unknown[]) => Array<{ kind: string, calls: number, tokens: number }> },
- *     get: (key: string) => unknown,
- *   },
+ *   store: import('../../types/aurabot-mind.d.ts').MindStoreHandle,
  *   today: () => string,
  *   setting: (key: string) => unknown,
  * }} deps
@@ -22,6 +19,7 @@ export function createBudget({ store, today, setting }) {
   }
   function spent(day = today()) {
     const rows = store.prep('SELECT kind, calls, tokens FROM usage WHERE day = ?').all(day)
+      .map((r) => ({ kind: String(r.kind || ''), calls: Number(r.calls) || 0, tokens: Number(r.tokens) || 0 }))
     const byKind = Object.fromEntries(rows.map((r) => [r.kind, { calls: r.calls, tokens: r.tokens }]))
     return { day, tokens: rows.reduce((n, r) => n + r.tokens, 0), byKind }
   }

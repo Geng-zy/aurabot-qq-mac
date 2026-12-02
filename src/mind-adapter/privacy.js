@@ -1,10 +1,25 @@
 // 出站隐私：别让当前收件人从她的话里知道未经允许的私事。
+/**
+ * @param {{
+ *   mem: ReturnType<typeof import('../mind/index.js').createMind>['memory'],
+ *   log: import('../../types/aurabot-mind.d.ts').MindLog,
+ *   isOwnerChat: (chatId: string) => boolean,
+ *   ownerOf: () => string,
+ *   windowOf: (chatId: string) => string,
+ *   privateChatOf: (id: string) => string,
+ *   parseJson: (text: unknown) => Record<string, unknown> | null,
+ * }} deps
+ */
 export function createPrivacy({ mem, log, isOwnerChat, ownerOf, windowOf, privateChatOf, parseJson }) {
+  /** @param {string} chatId @param {unknown} text @param {string} [context] */
   async function checkOutgoingPrivacy(chatId, text, context = '') {
     if (isOwnerChat(chatId) || !String(text).trim()) return false
     const draft = String(text).slice(0, 5000)
+    /** @type {ReturnType<typeof setTimeout> | undefined} */
     let timer
+    /** @type {string[]} */
     let restricted = []
+    /** @type {string[]} */
     let allowed = []
     try {
       ;({ private: restricted, allowed } = mem.privacyCandidates(draft, privateChatOf(ownerOf()), windowOf(chatId)))
@@ -25,9 +40,10 @@ export function createPrivacy({ mem, log, isOwnerChat, ownerOf, windowOf, privat
       if (!verdict || typeof verdict.block !== 'boolean') return true
       return verdict.block
     } catch (error) {
-      log.debug('回复隐私比对未完成：', error.code || error.name)
+      const errObj = error && typeof error === 'object' ? /** @type {{ code?: string, name?: string }} */ (error) : {}
+      log.debug('回复隐私比对未完成：', errObj.code || errObj.name)
       // 预算/模型不可用：只按字面受限内容兜底；无关候选不能把所有发送都拦死。
-      if (['BUDGET', 'NO_MODEL'].includes(error.code)) {
+      if (['BUDGET', 'NO_MODEL'].includes(String(errObj.code || ''))) {
         if (allowed.some((a) => a && String(a).trim() === draft.trim())) return false
         return restricted.some((a) => a && draft.includes(a))
       }

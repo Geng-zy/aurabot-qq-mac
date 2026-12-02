@@ -12,9 +12,10 @@ import { localParts, parseRange, parseHm, minuteOfDay } from '../clock.js'
 const HOUR = 3600000
 const MIN = 60000
 const CATCHUP_GAP = 24 * HOUR
+/** @param {unknown} x */
 const clamp = (x, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, Number(x) || 0))
 
-/** 时区相对 UTC 的偏移（小时）。 */
+/** 时区相对 UTC 的偏移（小时）。 @param {number} at @param {string} tz */
 export function tzOffsetHours(at, tz) {
   const p = localParts(at, tz)
   const asUtc = Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute)
@@ -22,18 +23,30 @@ export function tzOffsetHours(at, tz) {
 }
 
 /**
- * @param {{ store: any, now: () => number, setting: (k: string) => any, tz: () => string, log?: any }} deps
+ * @typedef {{ at: number, energy: number, S: number, asleep: boolean, sleepAt: number, wokeAt: number, wokenBy: string, hunger: number, lastMeal: { at: number, food: string, by: string } | null, lastSleep: { start: number, end: number, hours: number, quality: number, wokenBy: string } | null, ownerAt: number, tz: string, shift: number } & Record<string, unknown>} BodyRecord
+ * @typedef {{ energy: number, sleepiness: number, pressure: number, hunger: number, asleep: boolean, sleepAt: number, groggy: boolean, lastMeal: BodyRecord['lastMeal'], lastSleep: BodyRecord['lastSleep'], shift: number }} BodyView
+ * @typedef {{ kind: 'slept' | 'woke' | 'ate', at: number, [k: string]: unknown }} BodyEvent
+ * @param {{
+ *   store: import('../../../types/aurabot-mind.d.ts').MindStoreHandle,
+ *   now: () => number,
+ *   setting: (k: string) => unknown,
+ *   tz: () => string,
+ *   log?: import('../../../types/aurabot-mind.d.ts').MindLog,
+ * }} deps
  */
 export function createBody(deps) {
   const { store, now, setting } = deps
+  /** @param {string} k */
   const B = (k) => setting('body.' + k)
 
+  /** @param {number} at @returns {BodyRecord} */
   function fresh(at) {
     return { at, energy: 0.85, S: 0.35, asleep: false, sleepAt: 0, wokeAt: 0, wokenBy: '', hunger: 0.2, lastMeal: null, lastSleep: null, ownerAt: 0, tz: deps.tz(), shift: 0 }
   }
+  /** @returns {BodyRecord} */
   function load() {
     const at = now()
-    const s = store.get('body', null)
+    const s = store.get('body', /** @type {BodyRecord | null} */ (null))
     // 旧版本/备份里可能把 at 写成秒，或缺少后续字段；先做边界钳制，避免一次补算几分钟。
     if (!s || typeof s !== 'object' || !Number.isFinite(s.at) || s.at > at + 3600000 || s.at < at - 400 * 24 * 3600000) return fresh(at)
     const d = fresh(at)
@@ -42,6 +55,7 @@ export function createBody(deps) {
     if (typeof s.tz !== 'string' || !s.tz) s.tz = d.tz
     return s
   }
+  /** @param {BodyRecord} s */
   function save(s) {
     store.set('body', s)
   }
@@ -50,19 +64,20 @@ export function createBody(deps) {
 
   /** 夜晚的中点（一天中的第几分钟）和长度（小时）。 */
   function night() {
-    const r = parseRange(B('sleepWindow')) || parseRange('23:30-07:30')
+    const r = parseRange(String(B('sleepWindow') || '')) || /** @type {{ start: number, end: number }} */ (parseRange('23:30-07:30'))
     const len = (r.end - r.start + 1440) % 1440 || 480
     return { mid: (r.start + len / 2) % 1440, hours: len / 60, end: r.end }
   }
-  /** 生物钟：-1～1，夜晚中点最想睡。倒时差时身体的钟还停在旧时区。 */
+  /** 生物钟：-1～1，夜晚中点最想睡。倒时差时身体的钟还停在旧时区。 @param {number} at @param {BodyRecord} s */
   function circadian(at, s) {
     const n = night()
     const m = (minuteOfDay(at, deps.tz()) - (s.shift || 0) * 60 + 1440) % 1440
     return Math.cos(2 * Math.PI * (m - n.mid) / 1440)
   }
+  /** @param {number} S @param {number} C */
   const propensity = (S, C) => clamp(0.6 * S + 0.4 * (C + 1) / 2)
 
-  /** 时区改了：身体的钟不会马上跟上。 */
+  /** 时区改了：身体的钟不会马上跟上。 @param {BodyRecord} s @param {number} at */
   function followTimezone(s, at) {
     const tz = deps.tz()
     if (B('jetLag') === false) {
@@ -80,8 +95,13 @@ export function createBody(deps) {
   /**
    * 时间推进到 at：精力、困、饿按时间常数变化。
    * 超过一天的离线间隔会补算睡眠周期，但只留下最终状态，不补发一堆历史事件。
+   * @param {BodyRecord} s
+   * @param {number} at
+   * @param {{ sleep?: boolean }} [opts]
+   * @returns {BodyEvent[]}
    */
   function advance(s, at, { sleep: catchUpSleep = false } = {}) {
+    /** @type {BodyEvent[]} */
     const events = []
     followTimezone(s, at)
     const rise = Number(B('sleepRiseHours')) || 18.2
@@ -138,7 +158,7 @@ export function createBody(deps) {
    * - 困到门槛、又是生物钟的夜里就睡；刚和管理员聊着（stayUpMinutes 内）就熬着不睡；
    * - 睡够了（想睡的程度低于醒来的门槛）或者已经过了夜晚结束 3 小时就醒；
    * - 饿了、正好是饭点（前后 1 小时）或者饿得受不了，她自己吃（「只靠管理员投喂」开着时不吃）。
-   * @returns {{ state: any, events: Array<{ kind: 'slept'|'woke'|'ate', [k: string]: any }> }}
+   * @returns {{ state: BodyView, events: BodyEvent[] }}
    */
   function tick() {
     const at = now()
@@ -160,7 +180,7 @@ export function createBody(deps) {
       if (p <= Number(B('wakeThreshold')) || (pastEnd >= 3 && pastEnd < 12)) events.push(wakeUp(s, at, ''))
     }
     if (!s.asleep && B('hunger') !== false && !B('feedOnlyByOwner')) {
-      const nearMeal = String(B('mealTimes') || '').split(/[,，\s]+/).map(parseHm).filter((x) => x !== null)
+      const nearMeal = String(B('mealTimes') || '').split(/[,，\s]+/).map(parseHm).filter(/** @type {(x: number | null) => x is number} */ ((x) => x !== null))
         .some((m) => Math.min(Math.abs(minuteOfDay(at, deps.tz()) - m), 1440 - Math.abs(minuteOfDay(at, deps.tz()) - m)) <= 60)
       if ((s.hunger >= Number(B('selfFeedAt')) && nearMeal) || s.hunger >= 0.95) {
         events.push({ kind: 'ate', at, food: '', by: 'self', before: s.hunger })
@@ -171,6 +191,7 @@ export function createBody(deps) {
     return { state: view(s, at), events }
   }
 
+  /** @param {BodyRecord} s @param {number} at @param {string} by @returns {BodyEvent} */
   function wakeUp(s, at, by) {
     const hours = (at - s.sleepAt) / HOUR
     const quality = clamp(hours / night().hours)
@@ -181,7 +202,7 @@ export function createBody(deps) {
     return { kind: 'woke', at, by, hours, quality, wokenUp: Boolean(by) }
   }
 
-  /** 被人叫醒（谁能叫醒由对接层按设置判断）。 */
+  /** 被人叫醒（谁能叫醒由对接层按设置判断）。 @param {unknown} by */
   function wake(by) {
     const at = now()
     const s = load()
@@ -204,12 +225,13 @@ export function createBody(deps) {
     return true
   }
 
+  /** @param {BodyRecord} s @param {number} at @param {unknown} food @param {unknown} by */
   function eat(s, at, food, by) {
     s.hunger = Math.max(0, s.hunger - 0.9)
     s.lastMeal = { at, food: String(food || ''), by: String(by || '') }
   }
 
-  /** 有人喂她（或她自己吃）。都是虚拟的，不涉及付款。 */
+  /** 有人喂她（或她自己吃）。都是虚拟的，不涉及付款。 @param {unknown} food @param {unknown} by */
   function feed(food, by) {
     const at = now()
     const s = load()
@@ -220,7 +242,7 @@ export function createBody(deps) {
     return { before, after: s.hunger, food: String(food || ''), by: String(by || '') }
   }
 
-  /** 做事花精力（聊天、唱歌、画画……）。 */
+  /** 做事花精力（聊天、唱歌、画画……）。 @param {unknown} cost */
   function spend(cost) {
     const at = now()
     const s = load()
@@ -236,6 +258,7 @@ export function createBody(deps) {
     save(s)
   }
 
+  /** @param {BodyRecord} s @param {number} at @returns {BodyView} */
   function view(s, at) {
     const C = circadian(at, s)
     return {

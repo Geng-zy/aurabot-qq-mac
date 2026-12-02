@@ -1,10 +1,45 @@
 // 工作记忆、跟谁说过什么、特意记下来。
+/**
+ * @typedef {import('../../../types/aurabot-mind.d.ts').MindEpisode} MindEpisode
+ * @typedef {{ id: string, at: number, window?: string | null, kind?: string, level: 'clear' | 'vague' | 'tip', r: number, associated: boolean, hop: number, text: string, emotion?: { name?: string, intensity: number, valence?: number } | null, target: string, secret: boolean, toldTo: Record<string, unknown> | null }} RecalledMemoryItem
+ * @param {{
+ *   store?: unknown,
+ *   now: () => number,
+ *   S: (k: string) => unknown,
+ *   deps: { tz: () => string, onRecalled?: (items: RecalledMemoryItem[], opts: { window: string }) => void },
+ *   recall: (q?: Record<string, unknown>) => Promise<RecalledMemoryItem[]>,
+ *   row: (id: string) => MindEpisode | null,
+ *   visibleIn?: unknown,
+ *   visibleForRecall: (e: MindEpisode | null) => boolean,
+ *   save: (e: MindEpisode) => void,
+ *   keywords: (text: string, opts?: { limit?: number }) => Array<{ w: string, weight: number }>,
+ *   markAsked: (e: MindEpisode, care: number) => void,
+ *   strengthen: (ids: string[]) => void,
+ *   dueIntentions: (opts?: Record<string, unknown>) => MindEpisode[],
+ *   dueFollowups: (opts?: Record<string, unknown>) => Array<{ e: MindEpisode, care: number }>,
+ *   memorySummary: (e: MindEpisode, text: string) => string,
+ *   specialDays: (opts?: Record<string, unknown>) => Array<{ text: string, about: string, inDays: number, owner: boolean, self: boolean, kind: string }>,
+ *   visibleOriginalLines: (e: MindEpisode, audienceWindow?: string) => Array<import('../../../types/aurabot-mind.d.ts').MindPerceptionLine>,
+ *   embedText: (text: string, timeoutMs?: number) => Promise<number[] | null>,
+ *   vectors: { search: (q: ArrayLike<number>, opts: { model: string, limit: number, min: number, filter?: (id: string) => boolean }) => Array<{ id: string, sim: number }>, put: (id: string, model: string, vec: ArrayLike<number>, hash?: string | null) => void },
+ *   embedModel: () => string,
+ *   sharesIn: (w: string) => MindEpisode[],
+ *   insert: (o: import('../../../types/aurabot-mind.d.ts').MindInsertInput) => string,
+ *   queueJob: (kind: string, ref: unknown) => void,
+ *   hash: (s: string) => string,
+ *   nameOf: (id: unknown) => string,
+ *   dayKey: (t: number, tz: string) => string,
+ *   shortTime: (t: number, tz: string) => string,
+ * }} deps
+ */
 export function createWorking({ store: _store, now, S, deps, recall, row, visibleIn: _visibleIn, visibleForRecall, save, keywords, markAsked, strengthen, dueIntentions, dueFollowups, memorySummary, specialDays, visibleOriginalLines, embedText, vectors, embedModel, sharesIn, insert, queueJob, hash, nameOf, dayKey, shortTime }) {
   // ---------- 跟谁说过什么 ----------
+  /** @type {Map<string, Array<{ id: string, at: number, recalled?: boolean, followup?: { care: number, terms: string[] } }>>} */
   const lastRecalled = new Map() // window → 这一轮想起来的内容和待确认的跟进事项
   /**
    * 她在一个窗口里说了一句话：这一轮想起来的事里被她说出口的，记下「跟谁说过」（以后同一个人面前不再当新鲜事讲）。
    * audience：在场的人（id）。按事情里的关键词在她的话里出现了多少判断。
+   * @param {{ window: string, text: string, audience?: string[] }} opts
    */
   function noteSaid({ window, text, audience = [] }) {
     const list = (lastRecalled.get(window) || []).filter((x) => now() - x.at < 30 * 60000)
@@ -17,10 +52,10 @@ export function createWorking({ store: _store, now, S, deps, recall, row, visibl
     })
     for (const x of list) {
       const e = row(x.id)
-      if (!visibleForRecall(e)) continue
+      if (!e || !visibleForRecall(e)) continue
       const f = e.data.followup
-      if (x.followup && S('followup') !== false && e.status === 'live' && f && !f.done && f.nextAt <= now() &&
-          audience.includes(e.data.about) && questions.some((line) => x.followup.terms.some((term) => line.includes(term)))) {
+      if (x.followup && S('followup') !== false && e.status === 'live' && f && !f.done && Number(f.nextAt || 0) <= now() &&
+          e.data.about && audience.includes(e.data.about) && questions.some((line) => x.followup?.terms.some((term) => line.includes(term)))) {
         markAsked(e, x.followup.care)
       }
       if (!x.recalled) continue
@@ -39,25 +74,25 @@ export function createWorking({ store: _store, now, S, deps, recall, row, visibl
   // ---------- 每年的日子 ----------
   /**
    * 今天（和接下来 within 天）有哪些日子：记下来的生日、纪念日，以及和亲近的人认识满一年、两年……
-   * @returns {Array<{ text: string, about: string, inDays: number, owner: boolean, self: boolean, kind: string }>}
-   */
-  /**
    * 这一轮的工作记忆：想起来的事 + 惦记着的要做的事，按字数上限裁。
    * 想起来的会被加强（她真的想起来了）。
+   * @param {{ cue?: string, contextCue?: string, window?: string, people?: string[], readOnly?: boolean, isCurrent?: () => boolean, limit?: number, embeddingTimeoutMs?: number, compact?: boolean }} [opts]
    */
   async function workingMemory({ cue, contextCue, window, people = [], readOnly = false, isCurrent = () => true, limit, embeddingTimeoutMs, compact = false } = {}) {
     const max = Number(S('workingChars')) || 4000
     const got = await recall({ cue, contextCue, window, people, embeddingTimeoutMs, audienceWindow: window || '', limit, compact })
     if (!isCurrent()) return { text: '', recalled: [] }
+    /** @type {string[]} */
     const lines = []
     let total = 0
+    /** @type {string[]} */
     const used = []
     for (const m of got) {
       if (limit !== undefined && used.length >= limit) break
       const when = dayKey(m.at, deps.tz())
       const note = m.secret ? '（秘密，别往外说）' : ''
       // 跟眼前的人说过这件事了：别当新鲜事再讲一遍
-      const told = people.filter((p) => m.toldTo?.[p]).map((p) => `${nameOf(p)}（${shortTime(m.toldTo[p], deps.tz()).slice(0, 5)}）`)
+      const told = people.filter((p) => m.toldTo?.[p]).map((p) => `${nameOf(p)}（${shortTime(Number(m.toldTo?.[p]), deps.tz()).slice(0, 5)}）`)
       const toldNote = told.length ? `（这事你已经跟${told.join('、')}说过了）` : ''
       const ref = compact && (m.level !== 'tip' || m.kind === 'pending') ? ` [${m.id}]` : ''
       const line = `- ${when} ${m.associated ? '（由此想到）' : ''}${m.text}${note}${toldNote}${ref}`
@@ -66,13 +101,14 @@ export function createWorking({ store: _store, now, S, deps, recall, row, visibl
       lines.push(line)
       used.push(m.id)
     }
-    const todo = dueIntentions({ window, audienceWindow: window || '' }).map((e) => `- ${e.gist}${e.data.due ? `（${shortTime(e.data.due, deps.tz())} 前）` : ''}`)
+    const todo = dueIntentions({ window, audienceWindow: window || '' }).map((e) => `- ${e.gist}${e.data.due ? `（${shortTime(Number(e.data.due), deps.tz())} 前）` : ''}`)
     // 在场的人有到了该问的事：提一句，问过就往后推（调试模式只看不推）
     const follow = dueFollowups({ people, audienceWindow: window || '', cue, contextCue })
     const asks = follow.map(({ e }) => `- ${dayKey(e.at, deps.tz())} ${nameOf(e.data.about)}当时提到：${memorySummary(e, e.gist)} [${e.id}]`)
     // 记下这一轮想起了什么：她接下来说出口的，算「跟这里的人说过了」
     if (!readOnly && window) {
       const at = now()
+      /** @type {Map<string, { id: string, at: number, recalled?: boolean, followup?: { care: number, terms: string[] } }>} */
       const entries = new Map(got.filter((m) => used.includes(m.id) && m.level !== 'tip').map((m) => [m.id, { id: m.id, at, recalled: true }]))
       const cueTerms = follow.length ? keywords([cue, contextCue].filter(Boolean).join('\n')) : []
       for (const { e, care } of follow) {
@@ -89,16 +125,17 @@ export function createWorking({ store: _store, now, S, deps, recall, row, visibl
     if (used.length && !readOnly) {
       strengthen(used)
       // 想起带着情绪的事，当时的情绪会重新冒出来一点
-      try { deps.onRecalled?.(got.filter((m) => used.includes(m.id) && m.level !== 'tip'), { window }) } catch {}
+      try { deps.onRecalled?.(got.filter((m) => used.includes(m.id) && m.level !== 'tip'), { window: window || '' }) } catch {}
     }
+    /** @type {string[]} */
     const parts = []
     if (lines.length) parts.push('【你想起来的】\n' + lines.join('\n'))
     // 对方主动提到未决事项时，给她少量原话对照，避免只照摘要转述。
     const pending = got.find((m) => m.kind === 'pending' && used.includes(m.id))
     if (pending && window) {
       const entry = row(pending.id)
-      const evidence = visibleOriginalLines(entry, window).filter((line) => line.dir === 'in' && line.who === entry.data.about
-        && line.text && !/^\[[^\]]+\]$/.test(line.text.trim())).slice(0, 8)
+      const evidence = entry ? visibleOriginalLines(entry, window).filter((line) => line.dir === 'in' && line.who === entry.data.about
+        && line.text && !/^\[[^\]]+\]$/.test(line.text.trim())).slice(0, 8) : []
       if (evidence.length) {
         const tz = deps.tz()
         const excerpts = evidence.map((line) => `- ${dayKey(line.at, tz)} ${shortTime(line.at, tz).slice(6)} ${nameOf(line.who)}：${line.text.replace(/\s+/g, ' ').slice(0, 100)}`)
@@ -112,6 +149,7 @@ export function createWorking({ store: _store, now, S, deps, recall, row, visibl
   }
 
   // ---------- 她特意记下来 ----------
+  /** @param {{ text?: string, window?: string, about?: string, importance?: number }} [opts] */
   async function remember({ text, window = '', about = '', importance = 0.8 } = {}) {
     const gist = String(text || '').trim()
     if (!gist) throw new Error('要记的内容是空的')
