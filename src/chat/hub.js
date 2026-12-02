@@ -310,7 +310,7 @@ export function createHub(options) {
     cleanOutbound: (/** @type {string} */ chatId, /** @type {unknown} */ text) => cleanOutboundText(String(text ?? ''), cleaningFor(chatId)),
     containsProtectedText: (/** @type {string} */ chatId, /** @type {unknown} */ text) => Boolean(/** @type {{ protectedText?: (t: string) => boolean }} */ (cleaningFor(chatId)).protectedText?.(String(text ?? ''))),
     checkOutgoingPrivacy: (/** @type {string} */ chatId, /** @type {unknown} */ text) => /** @type {{ checkOutgoingPrivacy?: (c: string, t: unknown) => unknown } | undefined} */ (mind)?.checkOutgoingPrivacy?.(chatId, text),
-    canReplayDelivery: (/** @type {{ chatId: string, privacyRevision?: string, params: { message?: unknown[] } }} */ item) => {
+    canReplayDelivery: (/** @type {{ chatId: string, privacyRevision?: string, params: { message?: Array<{ type: string, data?: Record<string, unknown> }> } }} */ item) => {
       const revision = audienceRevision(item.chatId)
       if (!revision) return true
       if (item.privacyRevision !== revision) return false

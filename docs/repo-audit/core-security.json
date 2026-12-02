@@ -312,6 +312,13 @@
     "area": "security",
     "owner": "security",
     "verdict": "keep",
-    "evidence": "397 行；内部依赖 security/leak-guard.js 与 security/html-fragments.js；统一承接 chat 与 channels 共用的出站清洗/Markdown 剥离/提示词防漏逻辑（chat/outbound-clean.js 保留兼容出口），受 test/dsml-leak.test.js 与 test/output-guard.test.js 覆盖。"
+    "evidence": "173 行（Phase 1-C2 拆出 tool-text-guard.js 并启用 // @ts-check）；内部依赖 security/leak-guard.js、security/html-fragments.js、security/tool-text-guard.js；统一承接 chat 与 channels 共用的出站清洗/Markdown 剥离/提示词防漏与段落规整，受 test/dsml-leak.test.js 与 test/output-guard.test.js 覆盖。"
+  },
+  {
+    "path": "src/security/tool-text-guard.js",
+    "area": "security",
+    "owner": "security",
+    "verdict": "keep",
+    "evidence": "231 行（Phase 1-C2 从 outbound-clean.js 拆出，// @ts-check 零 any）；0 内部依赖；识别与剥离 DSML/antml/XML 协议标签、伪 JSON 调用、自然语言调用语句、通用工具标签与代码围栏语境豁免，受 test/dsml-leak.test.js、test/leak-guard.test.js、test/reply-tool-text.test.js 覆盖。"
   }
 ]

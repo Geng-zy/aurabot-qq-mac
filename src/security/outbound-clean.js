@@ -1,27 +1,22 @@
+// @ts-check
 // 出站文本清洗：洗 Markdown、剥掉模型漏出的工具调用/泄漏标记、按长度上限截断。
-// 从 chat/reply.js 拆出（2026-11-30 R3 第六刀）：这里是纯字符串处理，解析与投递留在 reply.js。
+// 协议与 JSON 调用识别下沉至 security/tool-text-guard.js，本模块负责统合清洗、提示词防漏与段/字数规整。
 
 import { contextInjectionRanges, currentPromptSources, promptFingerprint, promptTextRanges } from './leak-guard.js'
 import { stripHtmlFragments } from './html-fragments.js'
+import {
+  codeRanges,
+  insideCode,
+  mergeRanges,
+  stripMarkdown,
+  stripToolText,
+  toolTextRanges,
+  withoutToolRanges,
+} from './tool-text-guard.js'
+
+export { codeRanges, insideCode, stripMarkdown, stripToolText }
 
 export const SILENCE = '[沉默]'
-
-/** 去掉 Markdown 痕迹，保留文字本身。 */
-export function stripMarkdown(text) {
-  return String(text || '')
-    .replace(/```[a-zA-Z0-9_-]*\n?([\s\S]*?)```/g, '$1')
-    .replace(/`([^`\n]+)`/g, '$1')
-    .replace(/\*\*([^*\n]+)\*\*/g, '$1')
-    .replace(/__([^_\n]+)__/g, '$1')
-    .replace(/(^|[^*])\*([^*\n]+)\*(?!\*)/g, '$1$2')
-    .replace(/^#{1,6}\s+/gm, '')
-    .replace(/^\s*[-*+]\s+/gm, '')
-    .replace(/^\s*>\s?/gm, '')
-    .replace(/\[([^\]\n]+)\]\((https?:\/\/[^)\s]+)\)/g, '$1 $2')
-    .replace(/[ \t]+$/gm, '')
-    .replace(/\n{3,}/g, '\n\n')
-    .trim()
-}
 
 // 模型偶尔把自己那边的内部语法漏进正文，这些都不能发到 QQ，得在解析入口洗掉：
 //   - 工具调用的收尾标记，比如 </｜｜DSML｜｜ invoke></｜｜DSML｜｜ calls>（全角竖线包着关键字）
@@ -33,7 +28,10 @@ const REF_AT_HEAD = new RegExp(`^[ \\t]*(?:${CONTEXT_REF})[ \\t]*[，,：:、]?[
 const REF_INLINE = new RegExp(`(?<![A-Za-z0-9])(?:${CONTEXT_REF})(?![A-Za-z0-9])`, 'g')
 const REF_IN_BAD_TAG = new RegExp(`<reply\\s*[:：]\\s*(?:${CONTEXT_REF})\\s*>`, 'gi')
 
-/** 洗掉模型漏出来的内部标记与消息编号：行首连标点一起清，行中行尾留个空格；洗完是空的就当「这次不说话」。 */
+/**
+ * 洗掉模型漏出来的内部标记与消息编号：行首连标点一起清，行中行尾留个空格；洗完是空的就当「这次不说话」。
+ * @param {unknown} text
+ */
 export function stripModelArtifacts(text) {
   const cleaned = String(text || '')
     .replace(SPECIAL_TOKEN, '')
@@ -43,6 +41,7 @@ export function stripModelArtifacts(text) {
     .join('\n')
   // 收空格只在代码块外面做：YAML/Python 里的缩进是内容，不能被压扁。
   const code = codeRanges(cleaned)
+  /** @param {string} chunk */
   const squeeze = (chunk) => chunk.replace(/[ \t]{2,}/g, ' ').replace(/\n{3,}/g, '\n\n')
   if (!code.length) return squeeze(cleaned).trim()
   let out = ''
@@ -54,245 +53,13 @@ export function stripModelArtifacts(text) {
   return (out + squeeze(cleaned.slice(last))).trim()
 }
 
-/** 是不是「这次不说话」。 */
+/** 是不是「这次不说话」。 @param {unknown} text */
 export function isSilence(text) {
   const t = String(text || '').trim()
   return t === '' || t === SILENCE || t === '［沉默］' || t === '(沉默)' || t === '（沉默）'
 }
 
-const ZERO_WIDTH_CHARS = new Set(['\u200B', '\u200C', '\u200D', '\uFEFF', '\u2060'])
-const stripZeroWidth = (s) => { let out = ''; for (const ch of String(s || '')) if (!ZERO_WIDTH_CHARS.has(ch)) out += ch; return out }
-const FULLWIDTH = (s) => String(s || '').replace(/[！-～]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0))
-
-// 「解释格式/示例」的上下文：这类回答里的代码块/示例不该被工具删除掏空。
-const EXPLAIN_CONTEXT = /(?:例如|比如|示例|例子|举例|解释|说明|格式|写法|怎么写|怎样写|如何写|这样写|这么写|写成|教我|模板|代码如下|代码块|演示|demo|example|提示词|标签)/i
-const PROTO_ATTRS = /^(?:name|arguments?|input|id|callid|type|function|parameters?|parameter|prompt|content|text|json|args|new|old|value|tool|query|q)$/
-const PROTO_NAMES = ['functioncalls', 'functioncall', 'toolcalls', 'toolcall', 'tooloutputs', 'tooloutput', 'toolsection', 'tooluse', 'parameter', 'parameters', 'invoke', 'calls', 'call', 'prompt']
-
-/** 代码围栏 / 行内代码范围：解释语境下里面的工具示例保留。 */
-export function codeRanges (raw) {
-  const ranges = []
-  for (const m of raw.matchAll(/```[\s\S]*?```/g)) ranges.push({ start: m.index, end: m.index + m[0].length, fence: true })
-  for (const m of raw.matchAll(/`[^`\n]+`/g)) {
-    if (ranges.some((r) => m.index >= r.start && m.index < r.end)) continue
-    ranges.push({ start: m.index, end: m.index + m[0].length, fence: false })
-  }
-  return ranges
-}
-export const insideCode = (code, start, end) => code.some((r) => start >= r.start && end <= r.end)
-
-/** 只识别工具协议标签；普通的 <、|、HTML 和聊天控制标签不在这里处理。 */
-function toolTag (token) {
-  let body = FULLWIDTH(stripZeroWidth(token)).slice(1).replace(/>$/, '').trim()
-  if (!body) return null
-  // 闭合标签可能是 </invoke>、</|DSML|invoke>、<|DSML|/invoke>：斜杠可能在前缀前或前缀后
-  const closing = /^[|｜]*\s*\//.test(body) ||
-    /^(?:(?:[|｜]\s*)+d\s*s\s*m\s*l(?=\s|[|｜]|$)\s*(?:[|｜]\s*)+)\s*\//i.test(body) ||
-    /^antml\s*:\s*\//i.test(body)
-  // 先去掉最前面的斜杠（</invoke>、</|DSML|invoke>），再剥 DSML / antml 前缀，最后再处理前缀后的多余斜杠。
-  body = body.replace(/^[|｜]*\s*\/\s*/, '')
-  const prefix = /^(?:(?:[|｜]\s*)+d\s*s\s*m\s*l(?=\s|[|｜]|$)\s*(?:[|｜]\s*)*|antml\s*:\s*)/i.exec(body)
-  const hadPrefix = Boolean(prefix)
-  if (hadPrefix) body = body.slice(prefix[0].length)
-  body = body.replace(/^[|｜]*\s*\/\s*/, '').replace(/\/\s*$/, '') // </|DSML|/invoke> 这类多余斜杠；<tool_call/> 自闭合
-  const compact = body.replace(/[\s\u3000]+/g, '')
-  // 成对开始/结束标记：|tool_calls_begin|、<|tool▁calls▁begin|>、DSML 前缀版
-  const boundary = /^(?:[|｜]+)?(tool(?:[▁_]*(?:calls?|outputs?|section))*)[▁_]*(begin|end)(?:[|｜]+)?$/i.exec(compact)
-  if (boundary) return { key: boundary[1].toLowerCase().replace(/[▁_]/g, ''), closing: boundary[2].toLowerCase() === 'end' }
-  if (/^[|｜]*tool[▁_]*sep[|｜]*$/i.test(compact)) return { key: 'toolsep', closing: true }
-  const bare = compact.replace(/^[|｜]+|[|｜]+$/g, '')
-  // 内部推理标记：begin_of_thought / end_of_thought / thinking / <|/thinking|>
-  if (/^(?:begin[\s_-]*of[\s_-]*thought|end[\s_-]*of[\s_-]*thought)$/i.test(bare)) return { key: 'thinking', closing: /^end/i.test(bare) }
-  if (/^think(?:ing)?$/i.test(bare)) return { key: 'thinking', closing }
-  // 标签名内部可能被插了全角空格/换行（<in\u3000voke>、<in\nvoke>）；去掉属性部分再认协议名
-  const eq = body.indexOf('=')
-  const head = FULLWIDTH(eq >= 0 ? body.slice(0, eq) : body).replace(/[\s\u3000_:-]+/g, '').toLowerCase()
-  for (const name of [...PROTO_NAMES].sort((a, b) => b.length - a.length)) {
-    if (!head.startsWith(name)) continue
-    const rest = head.slice(name.length)
-    if (!rest || PROTO_ATTRS.test(rest)) return { key: name, closing }
-  }
-  if (hadPrefix) return { key: 'protocol:' + compact.toLowerCase(), closing }
-  return null
-}
-
-/** 单次线性括号扫描：只收集配平的 {…} / […] 区间（含单引号/双引号字符串边界）。 */
-function balancedSpans (raw, maxLen) {
-  const spans = []
-  const stack = []
-  let quote = ''
-  let escaped = false
-  for (let i = 0; i < raw.length; i++) {
-    const c = raw[i]
-    if (quote) {
-      if (escaped) escaped = false
-      else if (c === '\\') escaped = true
-      else if (c === quote) quote = ''
-      else if (c === '\n' && quote === "'") quote = '' // 单引号不跨行，避免句子里的撇号吞掉后面
-      continue
-    }
-    if ((c === '"' || c === "'") && stack.length > 0) { quote = c; continue }
-    if (c === '{' || c === '[') { stack.push({ i, c }); continue }
-    if (c === '}' || c === ']') {
-      const top = stack.pop()
-      if (!top) continue
-      if ((c === '}' && top.c !== '{') || (c === ']' && top.c !== '[')) { stack.length = 0; continue }
-      const span = { start: top.i, end: i + 1 }
-      if (span.end - span.start <= maxLen) spans.push(span)
-    }
-  }
-  return spans
-}
-
-/** 严格 JSON 不行时，容忍单引号 / 无引号 key / Python 的 True/False/None（模型常这么写调用）。 */
-function parseJsonLoose (text) {
-  try { return JSON.parse(text) } catch {}
-  let t = String(text)
-  t = t.replace(/'((?:[^'\\]|\\.)*)'/g, (m, inner) => JSON.stringify(inner.replace(/\\'/g, "'")))
-  t = t.replace(/\bTrue\b/g, 'true').replace(/\bFalse\b/g, 'false').replace(/\bNone\b/g, 'null')
-  t = t.replace(/([{,]\s*)([A-Za-z_$][\w$]*)\s*:/g, '$1"$2":')
-  try { return JSON.parse(t) } catch { return null }
-}
-
-function isToolCallValue (v) {
-  const toolName = (name) => typeof name === 'string' && /^[a-z][a-z0-9_.:-]*$/i.test(name)
-  const isCall = (x) => x && typeof x === 'object' && !Array.isArray(x) && (
-    (toolName(x.name) && Object.hasOwn(x, 'arguments') && Object.keys(x).every((k) => ['name', 'arguments', 'id', 'type'].includes(k))) ||
-    (x.type === 'tool_use' && toolName(x.name) && Object.hasOwn(x, 'input')) ||
-    (x.type === 'function' && isCall(x.function)) || isCall(x.function_call) ||
-    (x.functionCall && toolName(x.functionCall.name) && Object.hasOwn(x.functionCall, 'args')) ||
-    (Array.isArray(x.tool_calls) && x.tool_calls.length && x.tool_calls.every(isCall))
-  )
-  return Boolean(isCall(v)) || Boolean(Array.isArray(v) && v.length && v.every(isCall))
-}
-
-/** 解释/示例语境里，代码块或示例里的工具写法保留；其余照旧删除。 */
-function rangeExempt (range, { explain, code, ownerPrivate, raw }) {
-  const inCode = insideCode(code, range.start, range.end)
-  const fenceOnly = /^\s*```[\s\S]*```\s*$/.test(raw)
-  if (range.kind === 'tag') {
-    if (inCode && (explain || (ownerPrivate && !fenceOnly))) return true
-    // 解释句里提到的单个标签名（「在提示词里写 <invoke> 会怎样」）不当调用删
-    if (!range.paired && explain && !inCode) return true
-    return false
-  }
-  if (range.kind === 'json') return inCode ? (explain || (ownerPrivate && !fenceOnly)) : (explain && ownerPrivate)
-  if (range.kind === 'generic') return inCode && (explain || ownerPrivate)
-  return false
-}
-
-/** 成对调用连同参数一起去掉；孤立开/闭标签、缺少 > 的尾片只去标记，保留旁边的正常话。 */
-function toolTextRanges (raw, { ownerPrivate = false } = {}) {
-  const found = [] // { start, end, kind, paired }
-  // 1) 协议标签：成对的连同中间参数一起删，孤立的只删标记；未闭合的内部推理整段吞掉
-  const stack = []
-  for (const match of raw.matchAll(/[<＜][^<>＜＞]*(?:[>＞]|(?=[<＜])|$)/g)) {
-    const tag = toolTag(match[0])
-    if (!tag) continue
-    const range = { start: match.index, end: match.index + match[0].length, kind: 'tag', paired: false }
-    found.push(range)
-    if (tag.closing) {
-      let hit = -1
-      for (let i = stack.length - 1; i >= 0; i--) if (stack[i].key === tag.key) { hit = i; break }
-      if (hit !== -1) {
-        found.push({ start: stack[hit].start, end: range.end, kind: 'tag', paired: true })
-        stack.splice(hit)
-      }
-    } else if (/[>＞]$/.test(match[0]) && !/[/／]\s*[>＞]$/.test(match[0])) {
-      stack.push({ key: tag.key, start: range.start })
-    }
-  }
-  for (const open of stack) if (open.key === 'thinking') found.push({ start: open.start, end: raw.length, kind: 'tag', paired: true })
-  // 她的感受标记（<feel>…</feel>）只给心智核心看：万一漏到发送这一步，连同内容整段去掉；没闭合的吞到结尾
-  for (const m of raw.matchAll(/<feel>[\s\S]*?(?:<\/feel>|$)/gi)) found.push({ start: m.index, end: m.index + m[0].length, kind: 'tag', paired: true })
-
-  // 2) JSON 调用对象：单次线性括号扫描 + 长度/预算上限，避免 O(n²)
-  const budget = { chars: 300_000, parses: 400 }
-  const parsed = []
-  for (const span of balancedSpans(raw, 8000).sort((a, b) => a.start - b.start || b.end - a.end)) {
-    if (parsed.some((r) => span.start >= r.start && span.end <= r.end)) continue
-    const slice = raw.slice(span.start, span.end)
-    if (!/(?:name|arguments|tool_use|function_call|functionCall|tool_calls|input)/.test(slice)) continue
-    if (budget.chars < slice.length || budget.parses <= 0) break
-    budget.chars -= slice.length
-    budget.parses--
-    if (!isToolCallValue(parseJsonLoose(slice))) continue
-    found.push({ start: span.start, end: span.end, kind: 'json', paired: true })
-    parsed.push(span)
-  }
-
-  // 3) 只拦整段都是「调用工具 xxx(参数)」的输出，讨论工具的正常句子保留。
-  const invocation = stripMarkdown(raw)
-    .replace(/<\/?(?:voice|reply|at)\b[^>]*>/gi, '').replace(/\|\|\|/g, '').trim()
-    .replace(/^[「“"']+|[」”"']+$/g, '')
-    .replace(/[！-～]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0))
-  const call = /^调用工具\s*[a-z][a-z0-9_.:-]*\s*\(/i.exec(invocation)
-  if (call) {
-    let depth = 1, quote = '', escaped = false
-    for (let i = call[0].length; i < invocation.length; i++) {
-      const c = invocation[i]
-      if (quote) {
-        if (escaped) escaped = false
-        else if (c === '\\') escaped = true
-        else if (c === quote) quote = ''
-      } else if (c === '"' || c === "'") quote = c
-      else if (c === '(') depth++
-      else if (c === ')' && --depth === 0) {
-        if (/^[。.!！]?$/.test(invocation.slice(i + 1).trim())) found.push({ start: 0, end: raw.length, kind: 'natural', paired: true })
-        break
-      }
-    }
-  }
-
-  // 4) 通用下划线标签：只认 tool/param/invoke 类名（<x_1>、<snake_case> 这类正常文字不删）
-  // 只认协议类名和本插件当前和旧版工具的已知前缀，避免 <x_1>、<snake_case> 这类正常文字被误删。
-  for (const match of raw.matchAll(/[<＜]\s*[/／]?\s*(?:tool|function|invoke|param(?:eter)?|antml|dsml|arguments?|call|qq|qzone|song|memory|mood|sticker|diary|video|voice|contact|profile|purpose|speak|draw|image|send|get|set)[_:\s]+[a-z0-9_]+["＂]?\s*[>＞]/gi)) {
-    if (toolTag(match[0])) continue // 已知协议标签已单独处理，这里只补通用下划线形式
-    found.push({ start: match.index, end: match.index + match[0].length, kind: 'generic', paired: false })
-  }
-
-  // 5) 解释/示例语境豁免
-  const explain = EXPLAIN_CONTEXT.test(raw)
-  const code = codeRanges(raw)
-  const ranges = found
-    .filter((range) => !rangeExempt(range, { explain, code, ownerPrivate, raw }))
-    .map(({ start, end }) => ({ start, end }))
-
-  // 删除只包着调用的代码围栏，避免 JSON 被删后留下 ```json 发出去。
-  for (const m of raw.matchAll(/```[a-z0-9_-]*\s*\n?([\s\S]*?)```/gi)) {
-    const start = m.index + m[0].indexOf(m[1])
-    if (ranges.some((r) => r.start >= start && r.end <= start + m[1].length) && !withoutToolRanges(raw, ranges.sort((a, b) => a.start - b.start || b.end - a.end), start, start + m[1].length).trim()) ranges.push({ start: m.index, end: m.index + m[0].length })
-  }
-  return ranges.sort((a, b) => a.start - b.start || b.end - a.end)
-}
-
-function withoutToolRanges(raw, ranges, start = 0, end = raw.length) {
-  let clean = '', last = start
-  for (const range of ranges) {
-    if (range.end <= last) continue
-    if (range.start >= end) break
-    if (range.start > last) clean += raw.slice(last, range.start)
-    last = Math.min(end, range.end)
-  }
-  return clean + raw.slice(last, end)
-}
-
-/** 合并区间：排序后重叠/相接的合成一段，避免同一段文字被删两次。 */
-function mergeRanges (ranges) {
-  const out = []
-  for (const r of [...ranges].sort((a, b) => a.start - b.start || b.end - a.end)) {
-    const last = out[out.length - 1]
-    if (last && r.start <= last.end) last.end = Math.max(last.end, r.end)
-    else out.push({ start: r.start, end: r.end })
-  }
-  return out
-}
-
-export function stripToolText(text) {
-  const raw = String(text || '')
-  return withoutToolRanges(raw, toolTextRanges(raw))
-}
-
+/** @param {string} text */
 function visibleContent(text) {
   const content = stripMarkdown(text)
     .replace(/<\/?(?:voice|reply|at|poke|sticker|face)\b[^>]*>/gi, '')
@@ -302,7 +69,25 @@ function visibleContent(text) {
   return isSilence(content) ? '' : content.replace(/^[\s\p{P}]*|[\s\p{P}]*$/gu, '').trim()
 }
 
-/** 所有投递路径共用这一份清洗，区间也交给消息段出口使用。 */
+/**
+ * @typedef {{
+ *   warn?: (msg: string) => void,
+ *   promptSources?: string[],
+ *   fingerprint?: ReturnType<typeof promptFingerprint>,
+ *   userText?: string,
+ *   ownerPrivate?: boolean,
+ *   allowPromptEcho?: boolean,
+ *   onPromptDecision?: (kept: boolean) => void,
+ *   onRanges?: (ranges: Array<{ start: number, end: number }>) => void,
+ *   protectedText?: (text: string) => boolean,
+ * }} CleanOutboundOptions
+ */
+
+/**
+ * 所有投递路径共用这一份清洗，区间也交给消息段出口使用。
+ * @param {unknown} text
+ * @param {CleanOutboundOptions} [opts]
+ */
 export function cleanOutboundText(text, { warn, promptSources, fingerprint, userText, ownerPrivate = false, allowPromptEcho = false, onPromptDecision, onRanges, protectedText } = {}) {
   const active = currentPromptSources()
   const sources = promptSources ?? [...(active?.system.values() || []), active?.context || '', ...(active?.memory || [])]
@@ -312,9 +97,7 @@ export function cleanOutboundText(text, { warn, promptSources, fingerprint, user
     onRanges?.([{ start: 0, end: raw.length }])
     return ''
   }
-  // 先剥 HTML 残片：它们和工具调用、提示词复读互不重叠，按原文坐标并进同一份区间表。
   const { cuts: htmlCuts } = stripHtmlFragments(raw)
-  // time-context 注入不是提示词复读，管理员私聊的复读豁免不该放过它，这里直接并进必删区间。
   const tools = [...toolTextRanges(raw, { ownerPrivate }), ...contextInjectionRanges(raw)]
     .sort((a, b) => a.start - b.start || b.end - a.end)
   const baseRanges = mergeRanges([...tools, ...htmlCuts])
@@ -322,12 +105,10 @@ export function cleanOutboundText(text, { warn, promptSources, fingerprint, user
   const prompts = (allowPromptEcho ? [] : promptTextRanges(toolClean, fingerprint || promptFingerprint(sources, userText ?? active?.userText ?? '')))
     .sort((a, b) => a.start - b.start || b.end - a.end)
   const promptClean = withoutToolRanges(toolClean, prompts)
-  // 管理员问设定时保留带解释的完整回答，仅整条复读才拦。
-  const removePrompts = prompts.length && (!ownerPrivate || isSilence(visibleContent(promptClean)))
+  const removePrompts = Boolean(prompts.length && (!ownerPrivate || isSilence(visibleContent(promptClean))))
   onPromptDecision?.(Boolean(ownerPrivate && prompts.length && !removePrompts))
   let ranges = baseRanges
   if (removePrompts) {
-    // 将清洗后的坐标映射回原消息，防止跨文字段或工具与复读混排时错删。
     const offsets = []
     let r = 0
     for (let i = 0; i < raw.length; i++) {
@@ -346,7 +127,13 @@ export function cleanOutboundText(text, { warn, promptSources, fingerprint, user
   return clean
 }
 
-/** 最终平台出口：合并检查整条消息的文字段，避免调用被拆段绕过；引用、@ 和媒体段原样保留。 */
+/**
+ * 最终平台出口：合并检查整条消息的文字段，避免调用被拆段绕过；引用、@ 和媒体段原样保留。
+ * @template {{ type: string, data?: Record<string, unknown> }} TSeg
+ * @param {TSeg[]} message
+ * @param {CleanOutboundOptions} [options]
+ * @returns {TSeg[]}
+ */
 export function cleanOutboundSegments(message, options) {
   const texts = message.filter((seg) => seg.type === 'text')
   const raw = texts.map((seg) => String(seg.data?.text || '')).join('')
@@ -359,7 +146,8 @@ export function cleanOutboundSegments(message, options) {
     }
   }
   if (!texts.length) return message
-  let ranges
+  /** @type {Array<{ start: number, end: number }>} */
+  let ranges = []
   const clean = cleanOutboundText(raw, { ...options, onRanges: (value) => { ranges = value } })
   if (clean === raw) return message
   let offset = 0
@@ -370,13 +158,20 @@ export function cleanOutboundSegments(message, options) {
     const value = clean ? withoutToolRanges(raw, ranges, start, offset) : ''
     return value ? [{ ...seg, data: { ...seg.data, text: value } }] : []
   })
-  // 只剩引用和 @ 不能单独发，尤其是自动 @ 后面只跟着一个结束标记时。
-  return result.some((seg) => seg.type === 'text' ? seg.data.text.trim() : !['reply', 'at'].includes(seg.type)) ? result : []
+  return result.some((seg) => seg.type === 'text' ? String(seg.data?.text || '').trim() : !['reply', 'at'].includes(seg.type)) ? result : []
 }
 
 export const MAX_OUTBOUND_CHARS = 1500
 
-/** 限制所有文字段的总长度，保留段落顺序和其余字段。 */
+/**
+ * 限制所有文字段的总长度，保留段落顺序和其余字段。
+ * @template TPart
+ * @param {TPart[]} parts
+ * @param {(part: TPart) => unknown} textOf
+ * @param {(part: TPart, nextText: string) => TPart} replaceText
+ * @param {number} [limit]
+ * @returns {TPart[]}
+ */
 export function capOutboundText(parts, textOf, replaceText, limit = MAX_OUTBOUND_CHARS) {
   let left = limit
   return parts.flatMap((part) => {
@@ -393,5 +188,3 @@ export function capOutboundText(parts, textOf, replaceText, limit = MAX_OUTBOUND
     return [replaceText(part, clipped)]
   })
 }
-
-/** 解析一轮回复；在拆气泡/语音前清洗，避免协议里的竖线被误作气泡分隔符。 */

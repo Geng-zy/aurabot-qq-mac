@@ -49,7 +49,7 @@ import { currentPromptSources } from '../security/leak-guard.js'
  * @param {{ info: (...a: unknown[]) => void, warn: (...a: unknown[]) => void, debug: (...a: unknown[]) => void }} deps.log
  * @param {(chatId: string) => unknown} deps.cleaningFor
  * @param {(chatId: string) => string} deps.audienceRevision
- * @param {(text: string, limit?: number) => string} deps.capOutboundText
+ * @param {typeof import('../security/outbound-clean.js').capOutboundText} deps.capOutboundText
  * @param {(cfg: DynamicRecord | undefined, platform?: string) => string} deps.workspaceDirOf
  * @param {number} deps.MAX_IMAGE_BYTES
  * @param {(chatId: string, who: string, text: string) => void} deps.logChat
