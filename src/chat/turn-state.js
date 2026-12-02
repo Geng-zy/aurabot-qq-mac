@@ -53,7 +53,7 @@ export function createTurnState({ BUSY_MAX_MS, CHAT_STYLE_INSTRUCTION, MARKER_IN
     const revision = audienceRevision(chatId)
     return Boolean(entry && sessionKey(entry.sessionId) === key && (entry.mode || 'live') === mode && (!revision || entry.privacyRevision?.[mode] === revision))
   }
-  /** @param {string} chatId @param {string} key @param {number} token */
+  /** @param {string} chatId @param {string} key @param {number | undefined} token */
   const turnCurrent = (chatId, key, token) => turnEpochs.get(chatId)?.token === token && turnSessionCurrent(chatId, key)
 
   /** @param {TurnMachineState} st @param {number | null | undefined} turn */
@@ -66,7 +66,7 @@ export function createTurnState({ BUSY_MAX_MS, CHAT_STYLE_INSTRUCTION, MARKER_IN
   }
 
   /** 失败后只补写正文，旧轮次的工具和投递不会重放。
-   * @param {string} chatId @param {string} key @param {TurnMachineState} st @param {number} token @param {{ timedOut?: boolean }} [opts]
+   * @param {string} chatId @param {string} key @param {TurnMachineState} st @param {number | undefined} token @param {{ timedOut?: boolean }} [opts]
    */
   function recoverReply(chatId, key, st, token, { timedOut = false } = {}) {
     const request = st.retry

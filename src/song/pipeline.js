@@ -10,9 +10,8 @@
 
 import { existsSync, mkdirSync, readdirSync, renameSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
-import { fileURLToPath } from 'node:url'
 
-const HERE = dirname(fileURLToPath(import.meta.url))
+const HERE = import.meta.dirname
 export const SCRIPT = {
   blend: join(HERE, 'pipeline', 'dereverb_blend.py'),
   key: join(HERE, 'pipeline', 'key_plan.py'),

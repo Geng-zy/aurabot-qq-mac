@@ -19,25 +19,27 @@
 ```text
 上一个发布             v1.7.50（终验版本；1.6.31–1.6.49 共 19 个批发布都在 docs/ACCEPTANCE-LOG.md）
 package.json           1.7.50
-当前分支               ag-optimize（已完成 P0 + Phase 1-A + Phase 1-B + Phase 1-B2 + Phase 1-C1：前端严格 TS 零 any、全仓 dependency-cruiser 零违规、Top 4 巨石文件深模块重构与 @ts-check）
-类型检查               npm run typecheck → 0 errors（strict + @ts-check + tsconfig.client.json noImplicitAny/noUncheckedIndexedAccess）
-架构依赖检查           npm run arch:check → 0 violations（452 modules, 1283 dependencies, 0 circular）
-语法检查               604 个文件通过
-oxlint                 0 errors / 0 warnings（oxlint src client/src scripts，442 files）
-全仓清单               1008 行，0 待审（docs/REPO-INVENTORY.md）
+当前分支               ag-optimize（已完成 P0 + Phase 1-A/1-B/1-B2 + Phase 1-C1 + Phase 1-C2：全仓前后端 100% 严格 checkJs/TS 零 any、Node 24 原生下载器、深模块重构与依赖门禁）
+类型检查               npm run typecheck → 0 errors（前后端全量 strict + checkJs: true + noImplicitAny: true，零 any/压制）
+架构依赖检查           npm run arch:check → 0 violations（463 modules, 1303 dependencies, 0 circular）
+语法检查               614 个文件通过
+oxlint                 0 errors / 0 warnings（oxlint src client/src scripts，451 files）
+全仓清单               1021 行，472 自有代码文件 0 待审（docs/REPO-INVENTORY.md）
 终验脚本               node scripts/verify-release.mjs（清单 0 待审 + 48 个版本哈希 + 版本一致）
 Mac mini               装的是 1.7.50；每批实机证据见 ACCEPTANCE-LOG
 ```
 
-### 0.1.1 Phase 1-C1 结构与类型指标（相对于 5185aa0）
+### 0.1.1 Phase 1-C1 / 1-C2 结构与类型指标（相对于 `5185aa0`）
 
-- 前端 `client/src/` + `types/`：`any` 数量归零，`tsconfig.client.json` 启用 `strict: true`、`noImplicitAny: true`、`noUncheckedIndexedAccess: true`，`0` `@ts-ignore` / `@ts-nocheck`。
-- 全仓依赖拓扑：引入 `dependency-cruiser`（仅 `devDependencies`）与 `.dependency-cruiser.cjs`，消除 17 处跨层违例（`tools.js`/`tags.js`/`html-fragments.js`/`outbound-clean.js` 等归位），`npm run arch:check` 接入 CI。
-- Top 4 巨石文件深模块重构（均启用 `// @ts-check` 与 JSDoc 强类型，`0 any`、`0 typecheck errors`）：
-  - `src/core/backup.js`：`688` → `30` 行（拆出 `backup-policy.js`、`backup-pack.js`、`backup-restore.js`）
-  - `src/channels/qq/qzone-web.js`：`723` → `106` 行（拆出 `qzone-parse.js`、`qzone-session.js`、`qzone-ops.js`，消除模块全局 `networkTail` 并发耦合）
-  - `src/chat/hub.js`：`1049` → `348` 行（拆出 `hub-runtime.js`、`hub-media.js`、`hub-delivery.js`、`hub-push.js`、`owner-intake.js` 并扩展 `run-system-turn.js` / `hub-pure.js` / `mount.js`）
-  - `src/host.js`：`570` → `240` 行（拆出 `host/config-reactions.js`、`host/channel-wiring.js`、`host/web-routes.js`、`host/safety-lifecycle.js`）
+- **全仓严格 TypeScript 零逃逸**：前端 `client/src/`（`tsconfig.client.json`）与后端 `src/` + `types/aurabot-{core,mind,channels,chat}.d.ts`（`tsconfig.json` 已开启 `checkJs: true`、`strict: true`、`noImplicitAny: true`）全部通过 `0 errors` 检查；全仓零 `@ts-ignore` / `@ts-nocheck` / `@ts-expect-error` / `any`。
+- **全仓依赖拓扑**：`dependency-cruiser`（仅 `devDependencies`）与 `.dependency-cruiser.cjs`，消除跨层违例，`npm run arch:check` 463 模块 / 1307 条边零违例。
+- **Node 24 原生迁移与清理**：`src/song/fetch_file.py` 迁移为 Node 24 原生 `fetch` 下载器 `src/song/fetch-file.js`（断点续传、SHA-256 校验、备源切换、停滞超时、环境变量代理）；同步采用 `import.meta.dirname`、`URL.parse`、`Promise.withResolvers`、`AbortSignal.timeout`，并修复严格 TS 暴露的真实缺陷（`src/song/session.js` `failNoticed` Map 初始化、`src/features/imagegen-providers.js` detached JSDoc、`src/chat/agent-resolve.js` `running` Map、`src/modules/aurabot.d.ts` `herVoice.tell`/`stickers` 契约）；保留其余 7 个音频 DSP Python 脚本（`separator_run.py` + `src/song/pipeline/*.py`）与 `src/mind/` 内部事务边界。
+- **巨石文件深模块重构**（均通过严格 `checkJs` 与对应测试）：
+  - `src/core/backup.js`（688 → 30 行：`backup-{policy,pack,restore}.js`）、`src/core/config-normalize.js`（`config-normalize-{chat,media}.js`）
+  - `src/channels/qq/qzone-web.js`（723 → 106 行：`qzone-{parse,session,ops}.js`）
+  - `src/chat/hub.js`（1049 → 430 行：`hub-{runtime,media,delivery,push}.js`、`owner-intake.js`）、`src/chat/on-message.js`（`on-message-gate.js`）
+  - `src/features/mind-routes.js`（`mind-{memory,people,self}-routes.js`）、`src/song/session.js`（`song/session-ops.js`）、`src/security/outbound-clean.js`（`tool-text-guard.js`）
+  - `src/host.js`（570 → 270 行：`host/{config-reactions,channel-wiring,web-routes,safety-lifecycle}.js`）
 
 清单口径（1.6.49 起）：`test/**` 与 `docs/repo-audit/**` 的结论自动生成，**源码 / 客户端 / 脚本 / 文档
 仍必须人工结论** —— 闸门里有反向断言防止用自动规则绕开源码审计。
@@ -83,9 +85,9 @@ npm run lint
 
 ```text
 typecheck              0 errors
-arch:check             0 violations（452 modules, 1283 dependencies）
-check-syntax           604 个文件语法检查通过
-oxlint                 0 errors / 0 warnings（442 files）
+arch:check             0 violations（463 modules, 1303 dependencies）
+check-syntax           614 个文件语法检查通过
+oxlint                 0 errors / 0 warnings（451 files）
 ```
 
 ### 0.5 不要做的事
@@ -1269,7 +1271,7 @@ client.template.js 280 行
 ```text
 你在 /Users/gengzhiyu/Desktop/antigravity/aurabot-qq-mac 继续维护 AuraBot macOS 插件。
 先读 docs/SESSION-HANDOFF.md 和 docs/EXTERNAL-ACCEPTANCE.md。
-当前基线：v1.7.50，1844 tests passed，0 lint errors。
+当前基线：v1.7.50，1851 tests passed，0 lint errors。
 先跑 caffeinate 全量测试确认基线，不要假设上次状态。
 不要为清 warning 改 API/正则；不要只替换 node_modules 目录升级 Mac mini。
 Mac mini：gengzhiyu@100.89.128.72，SSH key ~/.ssh/aurabot_macmini_ed25519，Tailscale 名称 gengmac-mini。

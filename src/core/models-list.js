@@ -36,23 +36,27 @@ export async function listModels({ baseUrl, apiKey = '', kind = '', fetch: doFet
   const silicon = /(^|\.)siliconflow\.(cn|com)$/.test(host)
   const url = `${base}/models` + (silicon && k ? `?sub_type=${encodeURIComponent(k.sub)}` : '')
   const key = String(apiKey || '').trim()
-  const ctl = new AbortController()
-  const timer = setTimeout(() => ctl.abort(), timeoutMs)
   let r
   try {
-    r = await doFetch(url, { headers: key ? { Authorization: `Bearer ${key}` } : {}, signal: ctl.signal, redirect: 'error' })
+    r = await doFetch(url, { headers: key ? { Authorization: `Bearer ${key}` } : {}, signal: AbortSignal.timeout(timeoutMs), redirect: 'error' })
   } catch (error) {
+    const timedOut = error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError')
     const msg = error instanceof Error ? error.message : String(error)
-    throw new Error(ctl.signal.aborted ? '服务太久没回应，地址对吗？' : '连不上这个服务：' + msg)
-  } finally {
-    clearTimeout(timer)
+    throw new Error(timedOut ? '服务太久没回应，地址对吗？' : '连不上这个服务：' + msg)
   }
   if (r.status === 401 || r.status === 403) throw new Error('API Key 不对或没有权限（服务回了 ' + r.status + '）')
   if (r.status === 404) throw new Error('这个服务没有「列出模型」的接口（/models），只能自己填模型名')
   if (!r.ok) throw new Error('服务回了 ' + r.status)
   /** @type {{ data?: unknown, models?: unknown } | unknown[] | null} */
   let j
-  try { j = await r.json() } catch { throw new Error('服务回的不是模型列表') }
+  try {
+    j = await r.json()
+  } catch (error) {
+    if (error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError')) {
+      throw new Error('服务太久没回应，地址对吗？')
+    }
+    throw new Error('服务回的不是模型列表')
+  }
   // OpenAI 风格 { data: [{ id }] }；Ollama 原生 { models: [{ name }] } 也认
   const rec = j && typeof j === 'object' && !Array.isArray(j) ? j : null
   const raw = Array.isArray(rec?.data) ? rec.data : Array.isArray(rec?.models) ? rec.models : Array.isArray(j) ? j : []

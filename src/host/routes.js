@@ -72,19 +72,19 @@ import { createLocalInstaller } from '../mind-adapter/install.js'
  * @param {SubRouteDeps['listModels']} d.listModels
  * @param {SubRouteDeps['askModel']} d.askModel
  * @param {SubRouteDeps['dataDir']} d.dataDir
- * @param {Parameters<typeof registerBackupRoutes>[0]['backup']['getJob']} d.getBackupJob
- * @param {Parameters<typeof registerBackupRoutes>[0]['backup']['setJob']} d.setBackupJob
- * @param {Parameters<typeof registerBackupRoutes>[0]['backup']['listBackups']} d.listBackups
- * @param {Parameters<typeof registerBackupRoutes>[0]['backup']['pendingRestore']} d.pendingRestore
- * @param {Parameters<typeof registerBackupRoutes>[0]['backup']['pendingSessions']} d.pendingSessions
- * @param {Parameters<typeof registerBackupRoutes>[0]['backup']['pendingModules']} d.pendingModules
- * @param {Parameters<typeof registerBackupRoutes>[0]['backup']['inspectBackup']} d.inspectBackup
- * @param {Parameters<typeof registerBackupRoutes>[0]['backup']['createBackup']} d.createBackup
- * @param {Parameters<typeof registerBackupRoutes>[0]['backup']['stageReceivedBackup']} d.stageReceivedBackup
- * @param {Parameters<typeof registerBackupRoutes>[0]['backup']['stageRestore']} d.stageRestore
- * @param {Parameters<typeof registerBackupRoutes>[0]['backup']['cancelRestore']} d.cancelRestore
- * @param {Parameters<typeof registerBackupRoutes>[0]['backup']['retryPendingSessions']} d.retryPendingSessions
- * @param {Parameters<typeof registerBackupRoutes>[0]['backup']['cancelPendingSessions']} d.cancelPendingSessions
+ * @param {NonNullable<Parameters<typeof registerBackupRoutes>[0]['backup']>['getJob']} d.getBackupJob
+ * @param {NonNullable<Parameters<typeof registerBackupRoutes>[0]['backup']>['setJob']} d.setBackupJob
+ * @param {NonNullable<Parameters<typeof registerBackupRoutes>[0]['backup']>['listBackups']} d.listBackups
+ * @param {NonNullable<Parameters<typeof registerBackupRoutes>[0]['backup']>['pendingRestore']} d.pendingRestore
+ * @param {NonNullable<Parameters<typeof registerBackupRoutes>[0]['backup']>['pendingSessions']} d.pendingSessions
+ * @param {NonNullable<Parameters<typeof registerBackupRoutes>[0]['backup']>['pendingModules']} d.pendingModules
+ * @param {NonNullable<Parameters<typeof registerBackupRoutes>[0]['backup']>['inspectBackup']} d.inspectBackup
+ * @param {NonNullable<Parameters<typeof registerBackupRoutes>[0]['backup']>['createBackup']} d.createBackup
+ * @param {NonNullable<Parameters<typeof registerBackupRoutes>[0]['backup']>['stageReceivedBackup']} d.stageReceivedBackup
+ * @param {NonNullable<Parameters<typeof registerBackupRoutes>[0]['backup']>['stageRestore']} d.stageRestore
+ * @param {NonNullable<Parameters<typeof registerBackupRoutes>[0]['backup']>['cancelRestore']} d.cancelRestore
+ * @param {NonNullable<Parameters<typeof registerBackupRoutes>[0]['backup']>['retryPendingSessions']} d.retryPendingSessions
+ * @param {NonNullable<Parameters<typeof registerBackupRoutes>[0]['backup']>['cancelPendingSessions']} d.cancelPendingSessions
  * @param {RemoteBackupDeps['getPushJob']} d.getPushJob
  * @param {RemoteBackupDeps['nextAt']} d.nextPushAt
  * @param {RemoteBackupDeps['doPush']} d.doPush

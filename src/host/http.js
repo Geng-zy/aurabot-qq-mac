@@ -61,9 +61,7 @@ export function createHttpKit({ getConfig, log, prefix: PREFIX }) {
     return Buffer.concat(parts)
   }
   /** @param {HttpReq} req */
-  const query = (req) => {
-    try { return Object.fromEntries(new URL(String(req.url || ''), 'http://x').searchParams) } catch { return {} }
-  }
+  const query = (req) => Object.fromEntries(URL.parse(String(req.url || ''), 'http://x')?.searchParams ?? [])
   // 核心自己的接口登记成精确路径；模块的接口都走一个前缀路由，请求进来再查表
   // （模块随时开关、重新加载；关着的模块的接口回「模块没开」，面板不会白屏）
   /** @param {HttpRes} res @param {() => Promise<unknown> | unknown} fn */
@@ -136,8 +134,13 @@ export function createHttpKit({ getConfig, log, prefix: PREFIX }) {
    *  @param {HttpReq} req @param {HttpRes} res @param {boolean} [force]
    */
   const panelBlocked = (req, res, force = false) => {
-    let path = ''
-    try { path = new URL(String(req.url || ''), 'http://x').pathname } catch { return false }
+    const path = URL.parse(String(req.url || ''), 'http://x')?.pathname
+    if (!path) {
+      if (!force) return false
+      log.warn('管理接口拒绝无法解析的请求路径')
+      send(res, 403, { ok: false, message: '请求路径不合法' })
+      return true
+    }
     if (!path.startsWith(PREFIX + '/') && path !== PREFIX) return false
     if (!force && ADMIN_EXEMPT_PREFIXES.some((p) => path.startsWith(p))) return false
     if (!panelNeedsLocal()) return false
@@ -213,8 +216,7 @@ export function createHttpKit({ getConfig, log, prefix: PREFIX }) {
     if (method === 'GET' || method === 'HEAD' || method === 'OPTIONS') return false
     const origin = String(req.headers?.origin || '').trim()
     if (origin) {
-      let host = ''
-      try { host = new URL(origin).hostname } catch {}
+      const host = URL.parse(origin)?.hostname ?? ''
       if (!originAllowed(host)) {
         log.warn(`CSRF 拒绝（Origin=${origin}）：${req.method} ${req.url}`)
         send(res, 403, { ok: false, message: '跨站请求被拒绝（Origin 不在同源白名单）' })

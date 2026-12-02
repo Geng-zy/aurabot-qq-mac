@@ -78,8 +78,7 @@ export function createWebMount({ ctx, prefix, getConfig, log, getMods, getRouteD
       kind: 'prefix',
       path: prefix,
       handler: (/** @type {import('./http.js').HttpReq & { url?: string, method?: string }} */ req, /** @type {import('./http.js').HttpRes} */ res) => answer(res, () => {
-        let path = ''
-        try { path = new URL(String(req.url || ''), 'http://x').pathname } catch {}
+        const path = URL.parse(String(req.url || ''), 'http://x')?.pathname ?? ''
         if (csrfBlocked(req, res)) return undefined
         if (adminHostBlocked(req, res)) return undefined
         if (panelBlocked(req, res, true)) return undefined

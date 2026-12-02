@@ -149,6 +149,7 @@ B0 之后每批都要在 `docs/ACCEPTANCE-LOG.md` 追加一段：自动测试、
 | B9 | 1.6.49 | 清单闸门稳定化 | 测试/审计数据自动结论，源码仍需人工；新增 `npm run inventory` |
 | B10 | 1.6.50 | 终验 | 清单依据对齐现实（0 处行数漂移）、19/19 资产哈希一致、`scripts/verify-release.mjs` 可复跑 |
 | P1-C1 | 1.7.50 (`ag-optimize`) | 前端零 `any` + 全仓依赖门禁 + Top 4 巨石拆分 | `tsconfig.client.json` 零 `any`；`dependency-cruiser` 452 模块 0 违规入 CI；`backup.js` 688→30、`qzone-web.js` 723→106、`hub.js` 1049→348、`host.js` 570→240，全部 `@ts-check` 0 错误 |
+| P1-C2 | 1.7.50 (`ag-optimize`) | 后端全仓严格 `checkJs` + 剩余大文件拆分 + `fetch_file.py` 迁 Node 24 | `tsconfig.json` 开启 `checkJs/strict/noImplicitAny` 全仓 0 错误 0 `any`；`mind-routes`/`config-normalize`/`song/session`/`outbound-clean`/`on-message` 深模块拆分；`fetch-file.js` 替代 `fetch_file.py`；463 模块 0 违规、451 文件 oxlint 0/0 |
 
 ## 5. rc.5 判定方法
 

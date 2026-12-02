@@ -212,7 +212,7 @@ export function createBridge({ ctx, getConfig, setConfig, hub, mods, log, versio
     const h = req.headers || {}
     const auth = String(h.authorization || h.Authorization || '')
     let given = auth.startsWith('Bearer ') ? auth.slice(7).trim() : String(h['x-aurabot-token'] || '')
-    if (!given) try { given = new URL(req.url || '/', 'http://x').searchParams.get('token') || '' } catch {}
+    if (!given) given = URL.parse(req.url || '/', 'http://x')?.searchParams.get('token') || ''
     const a = Buffer.from(given)
     const b = Buffer.from(cfg.bridge.token)
     return a.length === b.length && timingSafeEqual(a, b)

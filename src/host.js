@@ -6,8 +6,7 @@
 // ⚠ 安全默认：总开关关、试运行开。不手动打开，一句都不会真的发到 QQ。
 
 import { readFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { join } from 'node:path'
 import { homedir } from 'node:os'
 import { loadConfig, mergeFromPanel, ownerAuthorizationRevision, publicConfig, saveConfig } from './core/config.js'
 import { createLogger } from './core/logger.js'
@@ -52,7 +51,7 @@ export const name = 'aurabot'
 // webServer 与 workspaceRegistry 仅存在于 desktop / web，通过 ctx.inject / ctx.get 按需挂载，避免阻塞 headless。
 export const inject = ['agents', 'sessions', 'timer', 'attachments', 'systemPrompt', 'llm', 'tools']
 
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
+const ROOT = join(import.meta.dirname, '..')
 const VERSION = (() => { try { return String(JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')).version || '?') } catch { return '?' } })()
 const PREFIX = '/aurabot/api'
 

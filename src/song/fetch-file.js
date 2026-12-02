@@ -133,13 +133,57 @@ function openConnectTunnel(proxyUrl, authority, signal) {
 }
 
 /**
+ * 校验下载/重定向 URL 是否为 HTTP(S)。
+ * @param {string | URL} rawUrl
+ * @param {URL} [baseUrl]
+ * @returns {URL}
+ */
+function assertHttpUrl(rawUrl, baseUrl) {
+  const parsed = rawUrl instanceof URL ? rawUrl : URL.parse(String(rawUrl), baseUrl)
+  if (!parsed || (parsed.protocol !== 'http:' && parsed.protocol !== 'https:')) {
+    throw new Error(`不支持的协议或无效 URL：${parsed?.protocol || String(rawUrl)}`)
+  }
+  return parsed
+}
+
+/**
+ * 跟随最多 `redirectsLeft` 跳 HTTP(S) 重定向并按当前 `env` 决定直连或走代理。
  * @param {URL} targetUrl
- * @param {URL} proxyUrl
+ * @param {NodeJS.ProcessEnv | Record<string, string | undefined>} env
  * @param {{ method?: string, headers?: Record<string, string>, signal?: AbortSignal }} init
  * @param {number} redirectsLeft
  * @returns {Promise<{ status: number, headers: Headers, body: ReadableStream<Uint8Array> | null }>}
  */
-async function requestViaProxy(targetUrl, proxyUrl, init, redirectsLeft = MAX_REDIRECTS) {
+async function requestWithRedirectEnv(targetUrl, env, init, redirectsLeft = MAX_REDIRECTS) {
+  const safeTarget = assertHttpUrl(targetUrl)
+  const proxyUrl = resolveProxyUrl(safeTarget, env)
+  if (!proxyUrl) {
+    const res = await globalThis.fetch(safeTarget.href, {
+      method: init.method || 'GET',
+      headers: init.headers,
+      signal: init.signal,
+      redirect: 'manual',
+    })
+    const loc = res.headers.get('location')
+    if ([301, 302, 303, 307, 308].includes(res.status) && loc && redirectsLeft > 0) {
+      try { await res.body?.cancel() } catch {}
+      const nextUrl = assertHttpUrl(loc, safeTarget)
+      return requestWithRedirectEnv(nextUrl, env, init, redirectsLeft - 1)
+    }
+    return { status: res.status, headers: res.headers, body: res.body }
+  }
+  return requestViaProxy(safeTarget, proxyUrl, env, init, redirectsLeft)
+}
+
+/**
+ * @param {URL} targetUrl
+ * @param {URL} proxyUrl
+ * @param {NodeJS.ProcessEnv | Record<string, string | undefined>} env
+ * @param {{ method?: string, headers?: Record<string, string>, signal?: AbortSignal }} init
+ * @param {number} redirectsLeft
+ * @returns {Promise<{ status: number, headers: Headers, body: ReadableStream<Uint8Array> | null }>}
+ */
+async function requestViaProxy(targetUrl, proxyUrl, env, init, redirectsLeft = MAX_REDIRECTS) {
   const isHttpsTarget = targetUrl.protocol === 'https:'
   const headers = { ...init.headers }
   if (!isHttpsTarget && (proxyUrl.username || proxyUrl.password)) {
@@ -184,17 +228,8 @@ async function requestViaProxy(targetUrl, proxyUrl, init, redirectsLeft = MAX_RE
   const status = res.statusCode || 0
   if ([301, 302, 303, 307, 308].includes(status) && res.headers.location && redirectsLeft > 0) {
     res.resume()
-    const nextUrl = new URL(res.headers.location, targetUrl)
-    const nextProxy = resolveProxyUrl(nextUrl, process.env)
-    if (!nextProxy) {
-      return /** @type {ReturnType<typeof requestViaProxy>} */ (globalThis.fetch(nextUrl.href, {
-        method: init.method,
-        headers: init.headers,
-        signal: init.signal,
-        redirect: 'follow',
-      }))
-    }
-    return requestViaProxy(nextUrl, nextProxy, init, redirectsLeft - 1)
+    const nextUrl = assertHttpUrl(res.headers.location, targetUrl)
+    return requestWithRedirectEnv(nextUrl, env, init, redirectsLeft - 1)
   }
 
   const outHeaders = new Headers()
@@ -217,12 +252,11 @@ function createTransport(env, forceCustomEnv, fetchImpl) {
   if (fetchImpl) return fetchImpl
   const nodeEnvProxy = !forceCustomEnv && (process.allowedNodeEnvironmentFlags?.has('--use-env-proxy') && (process.execArgv.includes('--use-env-proxy') || process.env.NODE_USE_ENV_PROXY === '1'))
   return async (url, init = {}) => {
-    if (!nodeEnvProxy) {
-      const targetUrl = URL.parse(url)
-      const proxyUrl = targetUrl ? resolveProxyUrl(targetUrl, env) : null
-      if (proxyUrl && targetUrl) return requestViaProxy(targetUrl, proxyUrl, init)
+    const targetUrl = assertHttpUrl(url)
+    if (!nodeEnvProxy && resolveProxyUrl(targetUrl, env)) {
+      return requestWithRedirectEnv(targetUrl, env, init)
     }
-    const res = await globalThis.fetch(url, {
+    const res = await globalThis.fetch(targetUrl.href, {
       method: init.method || 'GET',
       headers: init.headers,
       signal: init.signal,

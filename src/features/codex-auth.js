@@ -36,8 +36,7 @@ const errMsg = (error) => (error instanceof Error ? error.message : String(error
 export function parseAuthInput (input) {
   const v = String(input || '').trim()
   if (!v) return {}
-  let url = null
-  try { url = new URL(v) } catch {}
+  const url = URL.parse(v)
   if (url) {
     // 1455 打不开时浏览器地址栏里仍是一条 localhost 回调地址，这里不强校验主机名
     return {
@@ -195,9 +194,8 @@ export function createCodexAuth ({ log, fetchImpl, openUrl, createServerImpl = c
    */
   function startCallbackServer (state) {
     return new Promise((resolve) => {
-      /** @type {(r: { code?: string, error?: string }) => void} */
-      let settle = () => {}
-      const result = new Promise((res) => { settle = res })
+      /** @type {{ promise: Promise<{ code?: string, error?: string }>, resolve: (r: { code?: string, error?: string }) => void }} */
+      const { promise: result, resolve: settle } = Promise.withResolvers()
       const server = createServerImpl((req, res) => {
         /** @param {number} code @param {string} body */
         const html = (code, body) => { res.writeHead(code, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'content-security-policy': "default-src 'none'" }); res.end(`<meta charset="utf-8">${body}`) }

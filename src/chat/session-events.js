@@ -9,7 +9,7 @@
  *   chatOfSession: (sid: string) => string,
  *   turnState: Map<string, HandlerTurnState>,
  *   running: Map<string, number>,
- *   turnCurrent: (chatId: string, key: string, token: number) => boolean,
+ *   turnCurrent: (chatId: string, key: string, token: number | undefined) => boolean,
  *   markRunning: (chatId: string, st: HandlerTurnState, opts?: { rewrite?: boolean }) => number,
  *   accountUsage: (p: { st: HandlerTurnState, chatId: string, target: { provider?: string, model?: string } | undefined, usage: Record<string, unknown>, turn: number | undefined, time: number | undefined }) => number,
  *   sessionTarget: Map<string, { provider: string, model: string }>,
@@ -21,7 +21,7 @@
  *   getConfig: () => { debug?: boolean, chat?: { everyStep?: boolean, replyMarker?: boolean, thinkingGuard?: boolean, rescueFromThinking?: boolean } },
  *   getMind: () => { feel?: (chatId: string, text: string, opts: { senders: string[], deferFeed: (pending: unknown) => void }) => string, noteTurn?: (chatId: string, senders: string[]) => void } | null | undefined,
  *   noteUsage: (chatId: string, key: string, usage: Record<string, unknown>) => void,
- *   takeInterim: (st: { interimTurn?: number, interimStep?: number, interimText?: string }, opts: { turn?: number, step?: number, text?: unknown }) => string | null,
+ *   takeInterim: (st: { interimTurn?: number | null, interimStep?: number, interimText?: string }, opts: { turn?: number, step?: number, text?: unknown }) => string | null,
  *   extractReply: (v: unknown, opts?: { includeFeel?: boolean }) => string | null,
  *   guardReply: (v: unknown) => string,
  *   chainSend: (chatId: string, fn: () => Promise<unknown>, label: string) => void,
@@ -39,7 +39,7 @@
  *   requestReplyRewrite: (chatId: string, key: string, st: HandlerTurnState) => void,
  *   completedTurn: (d: SessionEventData | undefined) => boolean,
  *   redact: (text: string) => string,
- *   recoverReply: (chatId: string, key: string, st: HandlerTurnState, token: number, opts?: { timedOut?: boolean }) => boolean,
+ *   recoverReply: (chatId: string, key: string, st: HandlerTurnState, token: number | undefined, opts?: { timedOut?: boolean }) => boolean,
  *   debugWaiters: Map<string, (text: string) => void>,
  *   turnSessionCurrent: (chatId: string, key: string) => boolean,
  *   outputSources: Map<string, import('./privacy-cleaning.js').PromptSources>,
@@ -128,7 +128,7 @@ export function createSessionEventHandler({
       // chat.everyStep：一轮里分几段说就发几条（默认关，只发最后一段）。发的是「上一段」——
       // 此刻还不知道后面有没有话，把当前段提前发掉会让最后一段变成重复。最后一段仍由 turn/end 发。
       if (raw && getConfig().chat?.everyStep) {
-        let prev = takeInterim({ interimTurn: st.interimTurn ?? undefined, interimStep: st.interimStep, interimText: st.interimText }, { turn: d.turn, step: d.step, text: raw })
+        let prev = takeInterim(st, { turn: d.turn, step: d.step, text: raw })
         if (prev && getConfig().chat?.replyMarker) prev = extractReply(prev, { includeFeel: true }) || ''
         if (prev && getConfig().chat?.thinkingGuard !== false) prev = guardReply(prev)
         const token = st.runToken
@@ -143,7 +143,7 @@ export function createSessionEventHandler({
           log.debug(`${chatId}：分条发出上一段（${prev.length} 字）`)
           const receipt = st.deliveryReceipt
           const userText = st.lastText || ''
-          chainSend(chatId, () => deliver(chatId, prev, { own: true, interim: true, userText, isCurrent: () => token !== undefined && turnCurrent(chatId, key, token), confirmDelivery: Boolean(receipt), feed })
+          chainSend(chatId, () => deliver(chatId, prev, { own: true, interim: true, userText, isCurrent: () => turnCurrent(chatId, key, token), confirmDelivery: Boolean(receipt), feed })
             .then((result) => { if (result?.delivered) receipt?.(true) }), '分条发送出错：')
         }
       }
@@ -224,7 +224,7 @@ export function createSessionEventHandler({
         else sys.reject(new Error('这一轮没正常结束：' + (d.reason?.kind || '?')))
         return
       }
-      if (!completed && token !== undefined) {
+      if (!completed) {
         const failure = d.reason?.error || d.reason?.failure
         const code = typeof failure?.code === 'string' ? failure.code.replace(/[^\w/-]/g, '').slice(0, 60) : ''
         const detail = String(failure?.message || '').replace(/\s+/g, ' ').slice(0, 180)
@@ -234,7 +234,7 @@ export function createSessionEventHandler({
         release(chatId, token)
         return
       }
-      if (chatId.startsWith('system:') || token === undefined) return // 已超时的后台轮次不能误发到 QQ
+      if (chatId.startsWith('system:')) return // 已超时的后台轮次不能误发到 QQ
       if ((!text || (st.retry?.mustReply && isSilence(text))) && recoverReply(chatId, key, st, token)) return
       // 面板里的调试对话在等这一轮：把她说的话交回去（调试模式下照常只进日志，不发 QQ）
       const waiter = debugWaiters.get(chatId)

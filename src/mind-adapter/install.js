@@ -9,8 +9,7 @@
 
 import { spawn } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, renameSync } from 'node:fs'
-import { dirname, join } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { join } from 'node:path'
 import { LOCAL_DEFAULT } from './index.js'
 import { hasLocalModel } from './local-runner.js'
 import { ensurePinnedUv, shouldUseCnMirror, CN_PYPI, uvBaseEnv, sharedUvDir, sharedPythonDir, PY_VERSION } from '../core/python.js'
@@ -19,7 +18,7 @@ export const LOCAL_STACK = {
   python: PY_VERSION,
   repo: 'Qwen/Qwen3.5-9B', // 官方仓库（Hugging Face）
   name: 'Qwen3.5-9B-mlx4',
-  requirements: join(dirname(fileURLToPath(import.meta.url)), 'local-requirements.txt'),
+  requirements: join(import.meta.dirname, 'local-requirements.txt'),
 }
 export const LOCAL_STEPS = ['准备安装工具', '创建 Python 环境', '安装 MLX', '下载官方模型', '转成 4 位']
 

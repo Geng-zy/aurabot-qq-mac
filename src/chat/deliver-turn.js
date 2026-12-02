@@ -135,9 +135,8 @@ export function createDeliverTurn({ audienceRevision, blockSessionPrivacy, bubbl
     /** @type {string[]} */
     const failures = []
     let unconfirmed = items.length
-    /** @type {(v?: unknown) => void} */
-    let releaseTurnSend = () => {}
-    const turnSendGate = new Promise((resolve) => { releaseTurnSend = resolve })
+    /** @type {{ promise: Promise<void>, resolve: () => void }} */
+    const { promise: turnSendGate, resolve: releaseTurnSend } = Promise.withResolvers()
     turnSendLocks.set(chatId, turnSendGate)
     try {
     await failStore.run(failures, async () => {

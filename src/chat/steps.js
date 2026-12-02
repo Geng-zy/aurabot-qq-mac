@@ -28,7 +28,7 @@ export function reasoningOf(message) {
  *
  * 判据只有三条：同一轮、step 递增、内容不同。是不是被工具调用劈开的不管——开关本身就是「每段都发」，
  * 由用户自己选。跨轮不发（上一轮的最后一段已经由 turn/end 发过了），两段一模一样也不发（重复刷屏）。
- * @param {{ interimTurn?: number, interimStep?: number, interimText?: string }} st
+ * @param {{ interimTurn?: number | null, interimStep?: number, interimText?: string }} st
  * @param {{ turn?: number, step?: number, text?: unknown }} opts
  */
 export function takeInterim(st, { turn, step, text }) {

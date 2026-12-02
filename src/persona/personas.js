@@ -3,13 +3,12 @@
 // 当前人格通过 DSH 的提示词变量 {{aurabot_persona}} 注入到 Aurabot 两个 preset 的系统提示词最前面。
 
 import { readdirSync, readFileSync, writeFileSync, existsSync, mkdirSync, copyFileSync, unlinkSync } from 'node:fs'
-import { join, dirname } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { join } from 'node:path'
 import { dataDir } from '../core/store.js'
 import { FACE_EXAMPLES } from '../core/tags.js'
 import { MAX_PERSONA_CHARS } from '../core/persona-limits.js'
 
-const BUNDLED = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'personas')
+const BUNDLED = join(import.meta.dirname, '..', '..', 'personas')
 const dir = () => dataDir('personas')
 
 export function seedPersonas() {
