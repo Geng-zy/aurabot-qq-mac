@@ -3,14 +3,15 @@
 // 由 tts.js 的兜底逻辑保留原声（不会让语音条发不出去）。
 
 /**
- * @param {object} deps
- * @param {() => object} deps.getConfig 插件配置
- * @param {() => object | null} deps.getSong 拿翻唱模块（api.use('song')）
- * @param {(sub: string) => string} deps.dataDir 插件数据目录
- * @param {object} [deps.log]
+ * @param {{
+ *   getConfig: () => { voice?: { songVoice?: string, songPitch?: number | string } },
+ *   getSong: () => ({ convertSpeech?: (file: string, opts: { voice: string, pitch: number, outDir: string }) => Promise<string> } | null),
+ *   dataDir: (sub: string) => string,
+ *   log?: import('../../types/aurabot-core.d.ts').Logger,
+ * }} deps
  * @returns {(file: string) => Promise<string>} TTS 后处理：输入音频文件，返回（可能变声后的）文件
  */
-export function createSongVoice({ getConfig, getSong, dataDir, log } = {}) {
+export function createSongVoice({ getConfig, getSong, dataDir, log }) {
   return async function convertSpeech(file) {
     const c = (getConfig().voice) || {}
     if (!c.songVoice) return file // 没选音色：用 TTS 原声
@@ -28,7 +29,7 @@ export function createSongVoice({ getConfig, getSong, dataDir, log } = {}) {
       return out || file
     } catch (error) {
       // 失败由调用方统一兜底（tts.js 会保留原声并记日志），这里补一句更容易懂的提示
-      const why = String(error && error.message ? error.message : error)
+      const why = error instanceof Error ? error.message : String(error)
       log?.warn?.('语音条变声失败，用 TTS 原声：', why)
       throw error
     }

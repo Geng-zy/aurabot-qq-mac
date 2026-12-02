@@ -7,10 +7,16 @@ import { normChat, parseChat, platformOf } from '../../../ids.js'
 import { isOwner } from '../../../../core/access.js'
 import { describeDelivery } from '../../../../core/delivery-text.js'
 
-/** 真实网关对不在群里的人也回成功、角色写 member，只有 join_time 是空的：没有它就不算成员。 */
+/**
+ * 真实网关对不在群里的人也回成功、角色写 member，只有 join_time 是空的：没有它就不算成员。
+ * @typedef {Record<string, unknown>} ToolRec
+ * @typedef {{ call: (action: string, params: ToolRec, opts?: ToolRec) => Promise<unknown> }} OnebotCaller
+ * @param {OnebotCaller} onebot @param {string} groupId @param {unknown} userId
+ */
 async function isGroupMember(onebot, groupId, userId) {
   try {
-    const m = await onebot.call('get_group_member_info', { group_id: Number(groupId), user_id: Number(userId), no_cache: true }, { timeoutMs: 10000 })
+    const raw = await onebot.call('get_group_member_info', { group_id: Number(groupId), user_id: Number(userId), no_cache: true }, { timeoutMs: 10000 })
+    const m = raw && typeof raw === 'object' ? /** @type {ToolRec} */ (raw) : null
     return String(m?.user_id) === String(userId) && Number(m?.join_time) > 0
   } catch { return false }
 }
@@ -18,6 +24,8 @@ async function isGroupMember(onebot, groupId, userId) {
 /**
  * 这一轮能不能看 groupId：管理员都能看；别人要这一轮说话的人全在那个群里，自己本来就看得到。
  * 群里回答全群都看得到，所以普通成员在群里问要 crossRead = group；私聊只有问的人看得到。
+ * @param {{ mode: string, hub: { turnSendersAllOwner?: (sid: string) => boolean, turnSenders?: (sid: string) => unknown[] }, onebot: OnebotCaller, chat: { kind?: string }, level: string, sessionId: string }} ctx
+ * @param {string} groupId
  */
 async function canReadGroup({ mode, hub, onebot, chat, level, sessionId }, groupId) {
   if (mode === 'off') return false
@@ -29,30 +37,34 @@ async function canReadGroup({ mode, hub, onebot, chat, level, sessionId }, group
   return members.every(Boolean)
 }
 
-/** 把群号或群名解析成白名单里的群号。对不上时只有管理员能看到有哪些群。 */
+/** 把群号或群名解析成白名单里的群号。对不上时只有管理员能看到有哪些群。 @param {OnebotCaller} onebot @param {unknown[]} allow @param {unknown} wanted @param {boolean} showNames */
 async function resolveGroup(onebot, allow, wanted, showNames) {
   const allowed = allow.map(String)
   const text = String(wanted).trim()
   if (allowed.includes(text)) return { id: text }
+  /** @type {unknown} */
   let list = []
   try { list = await onebot.call('get_group_list', {}, { timeoutMs: 15000 }) } catch {}
-  const groups = (Array.isArray(list) ? list : []).filter((g) => allowed.includes(String(g.group_id)))
-  const hits = groups.filter((g) => String(g.group_name || '').includes(text))
+  const groups = (Array.isArray(list) ? list : []).filter((/** @type {ToolRec} */ g) => allowed.includes(String(g.group_id)))
+  const hits = groups.filter((/** @type {ToolRec} */ g) => String(g.group_name || '').includes(text))
   if (hits.length === 1) return { id: String(hits[0].group_id) }
   if (!showNames) return { error: '这个群看不了' }
-  const names = groups.map((g) => `${g.group_name}（${g.group_id}）`).join('、') || '白名单里没有群'
+  const names = groups.map((/** @type {ToolRec} */ g) => `${g.group_name}（${g.group_id}）`).join('、') || '白名单里没有群'
   return { error: `${hits.length ? '对上了好几个群，说具体点' : `白名单里没有「${text}」`}。能看的群：${names}` }
 }
 
+/** @param {ToolRec} args */
 function cardSegment(args) {
   const type = String(args.type || '').trim()
   if (!['share', 'music', 'location', 'contact', 'dice', 'rps'].includes(type)) return { error: 'type 要填 share、music、location、contact、dice 或 rps' }
-  const has = (key) => args[key] !== undefined && args[key] !== null && String(args[key]).trim() !== ''
+  const has = (/** @type {string} */ key) => args[key] !== undefined && args[key] !== null && String(args[key]).trim() !== ''
   // 网关会去读这些地址：只认网址，本机路径不能借卡片发出去
   for (const key of ['url', 'image', 'audio']) if (has(key) && !/^https?:\/\//i.test(String(args[key]).trim())) return { error: `${key} 要是 http 或 https 链接` }
+  /** @type {ToolRec} */
   const data = {}
-  const copy = (...keys) => { for (const key of keys) if (has(key)) data[key] = String(args[key]).trim() }
-  const requireFields = (...keys) => keys.filter((key) => !has(key))
+  const copy = (/** @type {string[]} */ ...keys) => { for (const key of keys) if (has(key)) data[key] = String(args[key]).trim() }
+  const requireFields = (/** @type {string[]} */ ...keys) => keys.filter((key) => !has(key))
+  /** @type {string[]} */
   let missing = []
   if (type === 'share') {
     missing = requireFields('url', 'title')
@@ -70,7 +82,7 @@ function cardSegment(args) {
     copy('lat', 'lon', 'title', 'content')
   } else if (type === 'contact') {
     missing = requireFields('contact_type', 'id')
-    if (!missing.length && (!['qq', 'group'].includes(args.contact_type) || !/^\d+$/.test(String(args.id)) || !Number.isSafeInteger(Number(args.id)) || Number(args.id) <= 0)) return { error: '联系人类型要填 qq 或 group，id 要填正整数' }
+    if (!missing.length && (!['qq', 'group'].includes(String(args.contact_type)) || !/^\d+$/.test(String(args.id)) || !Number.isSafeInteger(Number(args.id)) || Number(args.id) <= 0)) return { error: '联系人类型要填 qq 或 group，id 要填正整数' }
     data.type = String(args.contact_type || '')
     copy('id')
   }
@@ -78,6 +90,30 @@ function cardSegment(args) {
   return { segment: { type, data } }
 }
 
+/**
+ * @typedef {import('../../../../../types/aurabot-core.d.ts').ConfigObject} QqToolsCfg
+ * @typedef {{
+ *   core: {
+ *     hub: {
+ *       turnSendersAllOwner: (sid: string) => boolean,
+ *       turnSenders?: (sid: string) => unknown[],
+ *       sendSegments: (chatId: string, segs: unknown[], note?: string, opts?: ToolRec) => Promise<{ simulated?: boolean, queued?: boolean } | null>,
+ *       chatLogDays?: () => string[],
+ *       chatLogOf?: (day: string) => Array<{ forgottenAt?: unknown, chatId: string, text?: unknown, t: number, who?: unknown }>,
+ *       canReadChatLog?: (l: ToolRec, chatId: string) => boolean,
+ *       recentFiles: (chatId: string) => Array<Parameters<typeof readQqFile>[0]['file']>,
+ *       checkSendableFile: (cfg: QqToolsCfg, abs: string) => void,
+ *       sendImage: (chatId: string, abs: string, a?: undefined, b?: undefined, opts?: ToolRec) => Promise<{ simulated?: boolean, queued?: boolean } | boolean | null>,
+ *       sendFile: (chatId: string, abs: string, name?: string) => Promise<{ simulated?: boolean } | null>,
+ *       deliver: (target: string, text: string) => Promise<{ missedAt?: string[], delivered?: boolean, queued?: number, simulated?: number, unconfirmed?: number } & ToolRec>,
+ *     },
+ *     onebot: OnebotCaller & Parameters<typeof readQqFile>[0]['onebot'],
+ *   },
+ *   config: () => QqToolsCfg,
+ *   tool: (fn: (o: { chat: { chatId: string, kind: string, groupId?: string, userId?: string }, level: string, sessionId: string }) => unknown[]) => void,
+ * }} QqToolsApi
+ * @type {{ id: string, name: string, version: string, description: string, setup: (api: QqToolsApi) => ToolRec }}
+ */
 export default {
   id: 'qq-tools',
   name: '基础 QQ 工具',
@@ -85,13 +121,14 @@ export default {
   description: '翻当前聊天的记录（qq_chat_history）；管理员私聊里让她主动给白名单里的人和群发消息（qq_send_message）；把本机文件发到 QQ（qq_send_file，图片会直接显示成图）——私聊里随时能发，群里只在她管理员开口的那一轮能发',
   setup(api) {
     const { hub, onebot } = api.core
-    const qqCfg = () => api.config().platforms?.qq || {}
-    const allowOf = (cfg) => qqCfg().allow || cfg.allow || {}
-    const ownerOf = (cfg) => String(qqCfg().ownerQQ || cfg.ownerQQ || '')
-    const botOf = (cfg) => String(qqCfg().botQQ || cfg.botQQ || '')
+    const qqCfg = () => /** @type {{ ownerQQ?: string, botQQ?: string, allow?: { private?: unknown[], groups?: unknown[] } }} */ (api.config().platforms?.qq || {})
+    const allowOf = (/** @type {QqToolsCfg} */ cfg) => /** @type {{ private?: unknown[], groups?: unknown[] }} */ (qqCfg().allow || cfg.allow || {})
+    const ownerOf = (/** @type {QqToolsCfg} */ cfg) => String(qqCfg().ownerQQ || cfg.ownerQQ || '')
+    const botOf = (/** @type {QqToolsCfg} */ cfg) => String(qqCfg().botQQ || cfg.botQQ || '')
     api.tool(({ chat, level, sessionId }) => {
       if (platformOf(chat.chatId) !== 'qq') return []
-      const crossRead = api.config().group?.crossRead || 'private'
+      const groupCfg = /** @type {{ crossRead?: string }} */ (api.config().group || {})
+      const crossRead = String(groupCfg.crossRead || 'private')
       const tools = [defineTool({
         name: 'qq_chat_history',
         description: '翻翻当前这个聊天之前的聊天记录（只读，最多 50 条）。用返回的最早消息 ID 填 before 可以继续往前翻。',
@@ -100,35 +137,37 @@ export default {
           before: str('从这条消息 ID 往前翻，不包含这条消息；不填看最近记录'),
           ...(crossRead === 'off' ? {} : { group: str('想看白名单里另一个群时填群名或群号；不填就是当前聊天') }),
         },
-        execute: async ({ count, group, before }) => {
+        execute: async (/** @type {{ count?: unknown, group?: unknown, before?: unknown }} */ { count, group, before }) => {
           const n = Math.max(1, Math.min(50, Number(count) || 20))
           const anchor = String(before ?? '').trim()
           if (anchor && (!/^-?\d+$/.test(anchor) || !Number.isSafeInteger(Number(anchor)) || Number(anchor) === 0)) return { ok: false, message: 'before 要填有效的消息 ID' }
           const cfg = api.config()
-          let groupId = chat.kind === 'group' ? chat.groupId : ''
+          let groupId = chat.kind === 'group' ? String(chat.groupId || '') : ''
           let elsewhere = false
           if (group) {
-            const isOwner = level === 'full' || Boolean(hub.turnSendersAllOwner?.(sessionId))
-            const hit = await resolveGroup(onebot, allowOf(cfg).groups || [], group, isOwner)
+            const isOwn = level === 'full' || Boolean(hub.turnSendersAllOwner?.(sessionId))
+            const hit = await resolveGroup(onebot, allowOf(cfg).groups || [], group, isOwn)
             if (hit.error) return { ok: false, message: hit.error }
-            const scope = { mode: cfg.group?.crossRead || 'private', hub, onebot, chat, level, sessionId }
+            if (!hit.id) return { ok: false, message: '这个群看不了' }
+            const scope = { mode: String(/** @type {{ crossRead?: string }} */ (cfg.group || {}).crossRead || 'private'), hub, onebot, chat, level, sessionId }
             if (hit.id !== String(chat.groupId || '') && !(await canReadGroup(scope, hit.id))) return { ok: false, message: '这个群看不了' }
             groupId = hit.id
             elsewhere = hit.id !== String(chat.groupId || '')
           }
           const page = { count: anchor ? n + 1 : n, ...(anchor ? { message_id: Number(anchor), reverse_order: true } : {}) }
-          const r = groupId
+          const rawRes = groupId
             ? await onebot.call('get_group_msg_history', { group_id: Number(groupId), ...page }, { timeoutMs: 15000 })
             : await onebot.call('get_friend_msg_history', { user_id: Number(chat.userId), ...page }, { timeoutMs: 15000 })
+          const r = rawRes && typeof rawRes === 'object' ? /** @type {{ messages?: Array<ToolRec & { sender?: ToolRec }> }} */ (rawRes) : null
           const msgs = (r?.messages || [])
             .filter((m) => (!anchor || String(m.message_id) !== String(Number(anchor))) && !isLegacyDirectRecord(m.message ?? m.raw_message))
             .slice(-n)
           if (!msgs.length) return { ok: true, message: '没翻到聊天记录' }
           const self = botOf(api.config())
           const lines = msgs.map((m) => {
-            const p = parseMessageEvent({ ...m, message_type: m.message_type || (groupId ? 'group' : 'private') }, self)
-            const who = String(m.user_id ?? m.sender?.user_id) === self ? '你' : (m.sender?.card || m.sender?.nickname || String(m.user_id ?? ''))
-            const t = m.time ? new Date(m.time * 1000).toTimeString().slice(0, 5) : ''
+            const p = parseMessageEvent({ ...m, message_type: String(m.message_type || (groupId ? 'group' : 'private')) }, self)
+            const who = String(m.user_id ?? m.sender?.user_id) === self ? '你' : String(m.sender?.card || m.sender?.nickname || m.user_id || '')
+            const t = m.time ? new Date(Number(m.time) * 1000).toTimeString().slice(0, 5) : ''
             return `${t} ${who}：${(p.text || '（图片/表情）').slice(0, 150)}`
           })
           const oldestId = String(msgs[0]?.message_id ?? '')
@@ -149,9 +188,9 @@ export default {
           contact_type: str('联系人类型：qq 或 group'), id: str('平台音乐 ID、联系人 QQ 号或群号'),
         },
         required: ['type'],
-        execute: async (args) => {
+        execute: async (/** @type {ToolRec} */ args) => {
           const card = cardSegment(args)
-          if (card.error) return { ok: false, message: card.error }
+          if (card.error || !card.segment) return { ok: false, message: card.error || '参数不对' }
           const r = await hub.sendSegments(chat.chatId, [card.segment], `[卡片] ${card.segment.type}`, { throwOnError: true })
           if (!r) {
             const cfg = api.config()
@@ -173,8 +212,8 @@ export default {
           chat: str('可选：只搜某个聊天，填 private:QQ号 或 group:群号；不填搜索可用的聊天'),
         },
         required: ['query'],
-        execute: async ({ query, days, chat: wanted }) => {
-          const only = normChat(wanted)
+        execute: async (/** @type {{ query?: unknown, days?: unknown, chat?: unknown }} */ { query, days, chat: wanted }) => {
+          const only = normChat(String(wanted || ''))
           if (only && !parseChat(only)) return { ok: false, message: 'chat 要写成 private:QQ号 或 group:群号' }
           const cfg = api.config()
           const words = String(query || '').trim().split(/\s+/).filter(Boolean)
@@ -182,6 +221,7 @@ export default {
           const all = hub.chatLogDays?.() || []
           const n = Number(days)
           const from = Number.isFinite(n) && n > 0 ? all.slice(-n) : all
+          /** @type {string[]} */
           const hits = []
           for (const day of from) {
             for (const l of hub.chatLogOf?.(day) || []) {
@@ -206,7 +246,7 @@ export default {
         description: '读这个聊天里别人发来的文本文件（txt、md、json、日志、代码等，2MB 以内）。只有管理员让你看的时候才用。name 填文件名，不填就读最新的一个。',
         properties: { name: str('可选：文件名，不填就读最新的') },
         required: [],
-        execute: async ({ name }) => {
+        execute: async (/** @type {{ name?: unknown }} */ { name }) => {
           if (level !== 'full' && !hub.turnSendersAllOwner?.(sessionId)) return { ok: false, message: '只有管理员让看时才能读文件' }
           const list = hub.recentFiles(chat.chatId)
           if (!list.length) return { ok: false, message: '这个聊天最近没收到文件（重启后记录会清空）' }
@@ -227,7 +267,7 @@ export default {
           target: str('可选。private:QQ号 或 group:群号；省略 = 当前聊天'),
         },
         required: ['file'],
-        execute: async ({ file, name, target }) => {
+        execute: async (/** @type {{ file?: unknown, name?: unknown, target?: unknown }} */ { file, name, target }) => {
           const cfg = api.config()
           // 群里只认管理员：这一轮说话的人必须全是管理员，群里别人 @ 她不算（#169）
           if (chat.kind === 'group' && !hub.turnSendersAllOwner(sessionId)) return { ok: false, message: '群里只有管理员开口时才能发文件，这一轮不是。' }
@@ -236,7 +276,7 @@ export default {
           if (t) {
             const [kind, id] = t.split(':')
             const allow = allowOf(cfg)
-            const okList = kind === 'group' ? allow.groups : kind === 'private' ? [ownerOf(cfg), ...allow.private] : []
+            const okList = kind === 'group' ? (allow.groups || []) : kind === 'private' ? [ownerOf(cfg), ...(allow.private || [])] : []
             if (!okList.includes(String(id))) return { ok: false, message: '不在白名单里，不能发' }
             chatId = `${kind}:${id}`
           }
@@ -247,17 +287,19 @@ export default {
             try {
               hub.checkSendableFile(cfg, abs)
             } catch (error) {
-              return { ok: false, message: error.message }
+              return { ok: false, message: error instanceof Error ? error.message : String(error) }
             }
             try {
               const img = await hub.sendImage(chatId, abs, undefined, undefined, { strict: true })
-              if (img?.simulated) return { ok: true, simulated: true, message: `模拟发送图片：${label}` }
-              if (img?.queued) return { ok: true, queued: true, message: `图片已排队，正在等待发送：${label}` }
+              if (img && typeof img === 'object') {
+                if (img.simulated) return { ok: true, simulated: true, message: `模拟发送图片：${label}` }
+                if (img.queued) return { ok: true, queued: true, message: `图片已排队，正在等待发送：${label}` }
+              }
               if (img) return { ok: true, message: `图片发出去了：${label}` }
               if (img !== false) return { ok: false, message: '图片未确认送达' }
             } catch (error) {
               // 结果不确定（超时/断线）：可能已经发出去了，绝不能再按文件发第二份
-              return { ok: false, message: error.message }
+              return { ok: false, message: error instanceof Error ? error.message : String(error) }
             }
           }
           const r = await hub.sendFile(chatId, abs, name ? String(name) : '')
@@ -273,12 +315,12 @@ export default {
         description: '主动给另一个 QQ 好友或群发一条消息（不是回复当前聊天时用）。管理员让你去别的私聊或群说几句时用。target 写 private:QQ号 或 group:群号；只能发给白名单里的人和群。',
         properties: { target: str('private:QQ号 或 group:群号'), text: str('要发的话，可以用 ||| 分多条、<voice>…</voice> 发语音、<sticker:名字> 发表情') },
         required: ['target', 'text'],
-        execute: async ({ target, text }) => {
+        execute: async (/** @type {{ target?: unknown, text?: unknown }} */ { target, text }) => {
           if (!hub.turnSendersAllOwner(sessionId)) return { ok: false, message: '只有管理员开口时才能往别的聊天发，这一轮不是。' }
           const cfg = api.config()
           const [kind, id] = String(target || '').split(':')
           const allow = allowOf(cfg)
-            const okList = kind === 'group' ? allow.groups : kind === 'private' ? [ownerOf(cfg), ...allow.private] : []
+          const okList = kind === 'group' ? (allow.groups || []) : kind === 'private' ? [ownerOf(cfg), ...(allow.private || [])] : []
           if (!okList.map(String).includes(String(id))) return { ok: false, message: '不在白名单里，不能发' }
           if (`${kind}:${id}` === chat.chatId) return { ok: false, message: '这就是当前聊天，直接回话就行，别用这个工具' }
           const r = await hub.deliver(`${kind}:${id}`, String(text || ''))

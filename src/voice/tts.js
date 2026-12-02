@@ -18,15 +18,62 @@ const SYSTEM_VOICE = ' macOS 自带语音'
 
 export { PYENV_DIR, edgeInstalled } from './edge.js'
 
-/** 「安装语音组件」：注入 spawn 封装后调用 edge.js 的安装流程（对外签名不变）。 */
+/**
+ * @typedef {{
+ *   url?: string,
+ *   mode?: string,
+ *   instruct?: string,
+ *   spkId?: string,
+ *   sampleRate?: number,
+ *   textLang?: string,
+ *   refAudio?: string,
+ *   promptText?: string,
+ *   promptLang?: string,
+ *   key?: string,
+ *   voiceId?: string,
+ *   outputFormat?: string,
+ *   model?: string,
+ *   languageCode?: string,
+ *   timeoutMs?: number,
+ *   instructions?: string,
+ *   guidanceScale?: number,
+ * }} TtsBackendConfig
+ * @typedef {{
+ *   engine?: string,
+ *   voice?: string,
+ *   rate?: string,
+ *   pitch?: string,
+ *   cosyvoice?: TtsBackendConfig,
+ *   gptsovits?: TtsBackendConfig,
+ *   http?: Record<string, unknown>,
+ *   breeze?: TtsBackendConfig,
+ * }} TtsOptions
+ */
+
+/** @param {unknown} e */
+const errMsg = (e) => (e instanceof Error ? e.message : String(e))
+
+/** 「安装语音组件」：注入 spawn 封装后调用 edge.js 的安装流程（对外签名不变）。
+ * @param {{ info?: (...a: unknown[]) => void, warn?: (...a: unknown[]) => void, debug?: (...a: unknown[]) => void }} log
+ * @param {Record<string, unknown>} [o]
+ */
 export function installEdge(log, o = {}) { return installEdgeImpl(log, { ...o, run }) }
 
 export { parseHeaderText, pickAudioFromJson }
 
-/** 通用 HTTP 后端：模板与响应解析在 http-synth.js，这里只把「保存音频」这一步接上。 */
+/** 通用 HTTP 后端：模板与响应解析在 http-synth.js，这里只把「保存音频」这一步接上。
+ * @param {string} text
+ * @param {Record<string, unknown>} c
+ */
 export function httpSynth(text, c) { return httpSynthImpl(text, c, { saveAudio }) }
 import { dataDir } from '../core/store.js'
 
+/**
+ * @param {string} cmd
+ * @param {string[]} args
+ * @param {{ timeoutMs?: number, input?: string, env?: Record<string, string | undefined> }} [opts]
+ * @returns {Promise<{ code: number | null, out: string, err: string }>}
+ */
 function run(cmd, args, { timeoutMs = 60000, input, env } = {}) {
   return new Promise((resolve) => {
     let out = ''
@@ -35,7 +82,7 @@ function run(cmd, args, { timeoutMs = 60000, input, env } = {}) {
     try {
       child = spawn(cmd, args, { env: { ...process.env, PYTHONIOENCODING: 'utf-8', PYTHONUTF8: '1', ...(typeof env === 'object' && env ? env : null) } })
     } catch (error) {
-      resolve({ code: -1, out, err: error.message })
+      resolve({ code: -1, out, err: errMsg(error) })
       return
     }
     const t = setTimeout(() => {
@@ -68,15 +115,22 @@ function outDir() {
   return d
 }
 
-/** 从 `say -v '?'` 的输出里挑一个中文（中国大陆）声音：优先 Tingting（女声），再按列表顺序。没有返回 ''。 */
+/** 从 `say -v '?'` 的输出里挑一个中文（中国大陆）声音：优先 Tingting（女声），再按列表顺序。没有返回 ''。
+ * @param {unknown} list
+ * @returns {string}
+ */
 export function pickMacVoice(list) {
   const zh = String(list || '').split('\n').filter((l) => /\bzh_CN\b/.test(l)).map((l) => l.split(/\s{2,}|\s+zh_/)[0].trim()).filter(Boolean)
   return zh.find((v) => /^Tingting\b/i.test(v)) || zh[0] || ''
 }
 
+/** @type {string | null} */
 let macVoice = null
 
-/** macOS 自带语音：say 念成 AIFF，再用 afconvert 转成 24 kHz 16 位 WAV（两个都是系统自带命令）。 */
+/** macOS 自带语音：say 念成 AIFF，再用 afconvert 转成 24 kHz 16 位 WAV（两个都是系统自带命令）。
+ * @param {string} text
+ * @returns {Promise<string>}
+ */
 async function macSynth(text) {
   const id = randomUUID()
   const aiff = join(outDir(), `${id}.aiff`)
@@ -97,6 +151,12 @@ async function macSynth(text) {
 
 // ---------- 本地 / 自建 TTS 服务（地址是管理员自己填的，所以允许 127.0.0.1） ----------
 
+/**
+ * @param {string} url
+ * @param {RequestInit} [init]
+ * @param {number} [timeoutMs]
+ * @returns {Promise<Buffer>}
+ */
 async function fetchAudio(url, init, timeoutMs = 120000) {
   const r = await fetch(url, { ...init, signal: AbortSignal.timeout(timeoutMs) })
   if (!r.ok) throw new Error(`HTTP ${r.status}：${(await r.text().catch(() => '')).slice(0, 120)}`)
@@ -108,6 +168,7 @@ async function fetchAudio(url, init, timeoutMs = 120000) {
   return buf
 }
 
+/** @param {Buffer} buf @param {number} sampleRate @returns {string} */
 function saveAudio(buf, sampleRate) {
   const sniff = buf.subarray(0, 512).toString('utf8').trim().toLowerCase()
   if (/^<(?:!doctype|html|head|body)/.test(sniff)) throw new Error('语音服务返回了网页而不是音频')
@@ -123,18 +184,24 @@ function saveAudio(buf, sampleRate) {
   return file
 }
 
-/** CosyVoice 官方 runtime/python/fastapi：/inference_sft（tts_text, spk_id）、/inference_instruct（再加 instruct_text）。 */
+/** CosyVoice 官方 runtime/python/fastapi：/inference_sft（tts_text, spk_id）、/inference_instruct（再加 instruct_text）。
+ * @param {string} text
+ * @param {TtsBackendConfig} c
+ */
 async function cosyvoiceSynth(text, c) {
   const base = String(c.url || '').replace(/\/+$/, '')
   if (!base) throw new Error('没填 CosyVoice 地址')
   const instruct = c.mode === 'instruct' && c.instruct
   const form = new URLSearchParams({ tts_text: text, spk_id: c.spkId || '中文女' })
-  if (instruct) form.set('instruct_text', c.instruct)
+  if (instruct) form.set('instruct_text', instruct)
   const buf = await fetchAudio(`${base}/${instruct ? 'inference_instruct' : 'inference_sft'}`, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: form })
   return saveAudio(buf, c.sampleRate || 22050)
 }
 
-/** GPT-SoVITS api_v2：GET /tts?text=…&text_lang=zh&ref_audio_path=…&prompt_text=…&prompt_lang=zh */
+/** GPT-SoVITS api_v2：GET /tts?text=…&text_lang=zh&ref_audio_path=…&prompt_text=…&prompt_lang=zh
+ * @param {string} text
+ * @param {TtsBackendConfig} c
+ */
 async function gptsovitsSynth(text, c) {
   const base = String(c.url || '').replace(/\/+$/, '')
   if (!base) throw new Error('没填 GPT-SoVITS 地址')
@@ -148,6 +215,9 @@ async function gptsovitsSynth(text, c) {
  *                   带 `xi-api-key`，body `{ text, model_id, language_code?, instructions?, voice_settings? }`
  *   local        ：`POST {url}/v1/audio/speech`（say-model/breeze_infer 那套）multipart 表单：
  *                   text / instruction / cfg_scale / seed，返回音频字节
+ * @param {string} text
+ * @param {TtsBackendConfig} [c]
+ * @returns {Promise<string>}
  */
 export async function breezeSynth(text, c = {}) {
   const base = String(c.url || 'https://api.breeze.blue').replace(/\/+$/, '')
@@ -163,6 +233,7 @@ export async function breezeSynth(text, c = {}) {
   // 理由：描述一开就是按描述生成，音色会往描述漂（官方还规定 guidance>1 时 speaker boost 被忽略）。
   // 想要别的音色就去 breezeblue.ai 做好、把新的 voc_ id 填进来，比在本地写描述稳得多。
   // 语气/描述只在本地自建（breeze_infer 的 voice design）里用。
+  /** @type {Record<string, string>} */
   const body = { text, model_id: String(c.model || 'breeze-tts-2') }
   if (c.languageCode) body.language_code = String(c.languageCode)
   const timeout = Number(c.timeoutMs) || 60000
@@ -175,7 +246,7 @@ export async function breezeSynth(text, c = {}) {
       signal: AbortSignal.timeout(timeout),
     })
   } catch (error) {
-    throw new Error(`Breeze 连不上（${base}）：${error.message}`)
+    throw new Error(`Breeze 连不上（${base}）：${errMsg(error)}`)
   }
   if (!r.ok) {
     const detail = (await r.text().catch(() => '')).slice(0, 160)
@@ -194,7 +265,11 @@ export async function breezeSynth(text, c = {}) {
   return saveAudio(buf, rate)
 }
 
-/** 本机 breeze_infer 那套：multipart 表单（text / instruction / cfg_scale / seed），返回音频字节。 */
+/** 本机 breeze_infer 那套：multipart 表单（text / instruction / cfg_scale / seed），返回音频字节。
+ * @param {string} text
+ * @param {TtsBackendConfig} c
+ * @param {string} base
+ */
 async function breezeLocal(text, c, base) {
   if (!base) throw new Error('没填 Breeze 本地服务地址')
   const form = new FormData()
@@ -207,7 +282,7 @@ async function breezeLocal(text, c, base) {
   try {
     r = await fetch(`${base}/v1/audio/speech`, { method: 'POST', body: form, signal: AbortSignal.timeout(timeout) })
   } catch (error) {
-    throw new Error(`Breeze 本地服务连不上（${base}）：${error.message}`)
+    throw new Error(`Breeze 本地服务连不上（${base}）：${errMsg(error)}`)
   }
   if (!r.ok) {
     const detail = (await r.text().catch(() => '')).slice(0, 160)
@@ -230,6 +305,7 @@ async function breezeLocal(text, c, base) {
  * 合成结果必须真有音频。
  * `say` 失败时照样会留下只有文件头的 AIFF，转出来的 WAV 是 0 采样（正好 4096 字节），
  * 光看文件大小过得去，发到 QQ 却是一条没声音的语音条。这里直接判失败，交给调用方改发文字。
+ * @param {string} file
  * @returns {string} 原样返回 file，方便链式写
  */
 export function ensureAudible(file) {
@@ -238,10 +314,13 @@ export function ensureAudible(file) {
   throw new Error('合成的语音是空的（say 只写了个文件头，没有采样）')
 }
 
-/** 说话语音的后处理：目前原样返回（RVC 换音色只用在翻唱上，语音条直接用 TTS 的声音）。 */
+/** 说话语音的后处理：目前原样返回（RVC 换音色只用在翻唱上，语音条直接用 TTS 的声音）。 @type {Array<(file: string) => Promise<string>>} */
 export const voiceConverters = []
 
 /**
+ * @param {string} text
+ * @param {TtsOptions} [opt]
+ * @param {{ warn: (...a: unknown[]) => void }} [log]
  * @returns {Promise<{file:string, engine:string}>}
  */
 export async function textToSpeech(text, opt = {}, log) {
@@ -249,20 +328,29 @@ export async function textToSpeech(text, opt = {}, log) {
   if (!clean) throw new Error('没有要念的文字')
   let file = ''
   let engine = ''
-  const local = { cosyvoice: cosyvoiceSynth, gptsovits: gptsovitsSynth, http: httpSynth, breeze: breezeSynth }[opt.engine]
+  const engineName = opt.engine || ''
+  /** @type {Record<string, (txt: string, cfg: Record<string, unknown>) => Promise<string>>} */
+  const localMap = {
+    cosyvoice: (txt, cfg) => cosyvoiceSynth(txt, /** @type {TtsBackendConfig} */ (cfg)),
+    gptsovits: (txt, cfg) => gptsovitsSynth(txt, /** @type {TtsBackendConfig} */ (cfg)),
+    http: httpSynth,
+    breeze: (txt, cfg) => breezeSynth(txt, /** @type {TtsBackendConfig} */ (cfg)),
+  }
+  const local = localMap[engineName]
   if (local) {
     try {
-      file = ensureAudible(await local(clean, opt[opt.engine] || {}))
-      engine = opt.engine
+      const backendCfg = /** @type {Record<string, unknown>} */ ((/** @type {Record<string, unknown>} */ (opt))[engineName] || {})
+      file = ensureAudible(await local(clean, backendCfg))
+      engine = engineName
     } catch (error) {
-      log?.warn(`${opt.engine} 失败：${error.message} → 改用${SYSTEM_VOICE}`)
+      log?.warn(`${engineName} 失败：${errMsg(error)} → 改用${SYSTEM_VOICE}`)
     }
   } else if (opt.engine !== 'system' && edgeInstalled()) {
     try {
       file = ensureAudible(await edgeSynth(clean, opt.voice || 'zh-CN-XiaoyiNeural', opt.rate, opt.pitch, { run, outDir }))
       engine = 'edge'
     } catch (error) {
-      log?.warn(error.message, '→ 改用' + SYSTEM_VOICE)
+      log?.warn(errMsg(error), '→ 改用' + SYSTEM_VOICE)
     }
   }
   if (!file) {
@@ -274,7 +362,7 @@ export async function textToSpeech(text, opt = {}, log) {
     try {
       file = await conv(file)
     } catch (error) {
-      log?.warn('变声失败，用原声：', error.message)
+      log?.warn('变声失败，用原声：', errMsg(error))
     }
   }
   return { file, engine }

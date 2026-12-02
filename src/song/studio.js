@@ -38,24 +38,37 @@ export { APPLIO_REPO, APPLIO_COMMIT } from './repo.js'
 // 做歌用的纯函数（混音参数 / 纯音乐判断 / 候选排序 / 截取窗口 / 错误翻译）在 song-utils.js
 export { VOCAL_MIN_DB, mixArgs, rankCandidates, clipWindow, explainSongError } from './song-utils.js'
 
+/**
+ * @param {{
+ *   getConfig: () => { dryRun?: boolean, debug?: boolean, song: { root?: string, separatorModel?: string, enabled?: boolean, pypiMirror?: string, voice?: string, neteaseCookie?: string }, local?: { ffmpegPath?: string } },
+ *   log: import('../../types/aurabot-core.d.ts').Logger,
+ *   sendVoiceFile: (chatId: string, file: string, note: string, opts?: { isCurrent?: () => boolean, allowQueue?: boolean }) => Promise<{ queued?: boolean, simulated?: boolean } | null | undefined>,
+ *   sendText?: (chatId: string, text: string) => Promise<unknown>,
+ *   say?: (o: { chatId: string, title: string, query: string, why: string, error: string }) => Promise<unknown>,
+ *   onSung?: (...a: unknown[]) => unknown,
+ *   local?: { active: (k: string) => boolean, call: (k: string, payload: Record<string, unknown>, opts?: { signal?: AbortSignal }) => Promise<unknown> },
+ * }} deps
+ */
 export function createSongStudio({ getConfig, log, sendVoiceFile, sendText, say, onSung, local }) {
   const cfg = () => getConfig().song
   const P = () => withSystemFfmpeg(pathsOf(cfg().root || defaultRoot()), { find: () => findFfmpeg(getConfig().local?.ffmpegPath || '') })
+  /** @type {{ running: boolean, step: string, log: string[], ok: boolean | null, message: string }} */
   let install = { running: false, step: '', log: [], ok: null, message: '' }
 
   function status() {
     const p = P()
     const voices = listVoices(p.models)
+    /** @type {Record<string, boolean>} */
     const parts = {
       python: existsSync(p.python),
       applio: existsSync(join(p.applio, 'core.py')),
       separator: existsSync(p.separatorExe),
       ffmpeg: existsSync(p.ffmpeg),
       weights: existsSync(p.rmvpe) && existsSync(p.contentvec),
-      separatorModel: separatorReady(p.separatorModels, cfg().separatorModel),
+      separatorModel: separatorReady(p.separatorModels, String(cfg().separatorModel || '')),
     }
     // 换声交给本地脚本时，不需要内置的 Applio / 预训练文件 / 音色模型（下载、分离、混音还是插件做）
-    const localSong = Boolean(local?.active('song'))
+    const localSong = Boolean(local?.active?.('song'))
     const ready = localSong ? ['python', 'separator', 'ffmpeg', 'separatorModel'].every((k) => parts[k]) : Object.values(parts).every(Boolean) && voices.length > 0
     return {
       enabled: cfg().enabled,
@@ -67,7 +80,7 @@ export function createSongStudio({ getConfig, log, sendVoiceFile, sendText, say,
       parts,
       voices: voices.map((v) => ({ id: v.id, hasIndex: Boolean(v.index), hasProfile: Boolean(v.profile) })),
       profileJob: session.profileJob(),
-      separatorLinks: parts.separatorModel ? [] : separatorLinks(cfg().separatorModel, p.separatorModels),
+      separatorLinks: parts.separatorModel ? [] : separatorLinks(String(cfg().separatorModel || ''), p.separatorModels),
       voice: cfg().voice,
       install: { ...install, log: install.log.slice(-30) },
       ...session.snapshot(),
@@ -93,13 +106,13 @@ export function createSongStudio({ getConfig, log, sendVoiceFile, sendText, say,
     install: () => { runInstall(); return { ok: true, message: '开始安装，要下载好几个 GB，可能要十几分钟' } },
     request,
     requestAutonomous,
-    search: (q) => searchSongs(q, { cookie: cfg().neteaseCookie, limit: 8 }),
+    search: (/** @type {string} */ q) => searchSongs(q, { cookie: cfg().neteaseCookie, limit: 8 }),
     account: () => account(cfg().neteaseCookie),
     voices: () => listVoices(P().models).map((v) => v.id),
     // .ckpt / .yaml 是手动下好的人声分离模型和它的配置文件，其余是音色
-    importModels: (filename, buf) => (/\.(ckpt|yaml)$/i.test(filename) ? importSeparator(P().separatorModels, filename, buf) : importModels(P().models, filename, buf)),
-    separatorLinks: () => separatorLinks(cfg().separatorModel, P().separatorModels),
-    deleteVoice: (id) => deleteVoice(P().models, id),
+    importModels: (/** @type {string} */ filename, /** @type {Buffer} */ buf) => (/\.(ckpt|yaml)$/i.test(filename) ? importSeparator(P().separatorModels, filename, buf) : importModels(P().models, filename, buf)),
+    separatorLinks: () => separatorLinks(String(cfg().separatorModel || ''), P().separatorModels),
+    deleteVoice: (/** @type {string} */ id) => deleteVoice(P().models, id),
     buildProfile,
   }
 }

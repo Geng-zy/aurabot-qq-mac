@@ -40,50 +40,76 @@ export const ENHANCE_DEFAULTS = {
   backEnvelope: 0, // 伴唱换声后的音量包络：0 = 完全跟原来的音量（背景里的和声、戏腔原本很轻，换完不会变得和主唱一样响）
 }
 
-/** 解析脚本最后一行 JSON 输出。 */
+/** 解析脚本最后一行 JSON 输出。
+ * @param {unknown} s
+ * @returns {Record<string, unknown> | null}
+ */
 export const lastJson = (s) => { try { return JSON.parse(String(s).trim().split('\n').reverse().find((l) => l.startsWith('{')) || 'null') } catch { return null } }
 
 /**
- * @param {object} o
- * @param {string} o.input 分离出来的人声（同一文件夹里有 (Instrumental)/(other) 伴奏）
- * @param {string} o.output 换声结果写到哪
- * @param {number} o.pitch 插件给的变调（她点歌时定的：原唱男声 +12、女声 0）
- * @param {boolean} [o.duet] 点歌时说了「对唱」
- * @param {object} o.env 环境：{ python, applio, separator(args)→[cmd,argv], separatorModels, ffmpeg, rubberband, model, index, profile }
- * @param {object} o.settings { indexRate, volumeEnvelope, protect, enhance: {...ENHANCE_DEFAULTS} }
- * @param {(cmd: string, args: string[], opts?: object) => Promise<string>} o.run 跑命令，返回输出（失败时抛错）
- * @param {object} [o.log]
+ * @param {{
+ *   input: string,
+ *   output: string,
+ *   pitch: number,
+ *   duet?: boolean,
+ *   env: {
+ *     python: string,
+ *     applio: string,
+ *     separator: (args: string[]) => [string, string[]],
+ *     separatorModels: string,
+ *     ffmpeg: string,
+ *     rubberband?: string,
+ *     model: string,
+ *     index?: string,
+ *     profile?: string,
+ *   },
+ *   settings: {
+ *     indexRate: number,
+ *     volumeEnvelope: number,
+ *     protect: number,
+ *     enhance?: Partial<typeof ENHANCE_DEFAULTS>,
+ *   },
+ *   run: (cmd: string, args: string[], opts?: Record<string, unknown>) => Promise<string>,
+ *   log?: { warn?: (msg: string) => void },
+ * }} o
  * @returns {Promise<{file: string, notes: string[], shift: number, octave: number}>}
  */
 export async function runPipeline({ input, output, pitch, duet = false, env, settings, run, log }) {
   const en = { ...ENHANCE_DEFAULTS, ...(typeof settings.enhance === 'object' && settings.enhance ? settings.enhance : null) }
   const base = Math.round(Number(pitch) || 0)
+  /** @type {string[]} */
   const notes = []
   const hasProfile = Boolean(env.profile && existsSync(env.profile))
-  const pyEnv = { AURABOT_APPLIO: env.applio, ...(hasProfile ? { AURABOT_VOICE_PROFILE: env.profile } : {}) }
+  /** @type {Record<string, string>} */
+  const pyEnv = { AURABOT_APPLIO: env.applio, ...(hasProfile && env.profile ? { AURABOT_VOICE_PROFILE: env.profile } : {}) }
+  /** @param {string} script @param {string[]} args @param {string} label @param {Record<string, string>} [extra] */
   const py = (script, args, label, extra = {}) => run(env.python, [script, ...args], { cwd: env.applio, env: { ...pyEnv, ...extra }, label })
+  /** @param {string[]} args @param {string} label @param {string} cwd */
   const separate = (args, label, cwd) => { const [cmd, argv] = env.separator(args); return run(cmd, argv, { cwd, label }) }
 
+  /** @param {string} src @param {string} dst @param {number} p @param {number} [envelope] */
   const infer = (src, dst, p, envelope = settings.volumeEnvelope) => run(env.python, ['core.py', 'infer', '--input-path', src, '--output-path', dst,
     '--pth-path', env.model, '--index-path', env.index || '', '--pitch', String(p),
     '--index-rate', env.index ? String(settings.indexRate) : '0', '--volume-envelope', String(envelope), '--protect', String(settings.protect),
     '--f0-method', 'rmvpe', '--embedder-model', 'contentvec', '--export-format', 'WAV'], { cwd: env.applio, label: 'Applio 换声' })
 
   // 先按原调换一遍；要挪八度的段落按那几个八度各换一遍，再拼起来。拼不成就用原调那遍。
+  /** @param {string} src @param {string} dst @param {number} p @param {unknown} segs @param {number} [envelope] */
   async function inferFolded(src, dst, p, segs, envelope) {
-    if (!segs?.length) return infer(src, dst, p, envelope)
+    const segList = Array.isArray(segs) ? /** @type {[number, number, number][]} */ (segs) : []
+    if (!segList.length) return infer(src, dst, p, envelope)
     const baseOut = dst.replace(/\.wav$/i, '.base.wav')
     await infer(src, baseOut, p, envelope)
     try {
       const alts = []
-      for (const o of new Set(segs.map((s) => s[2]))) {
+      for (const o of new Set(segList.map((s) => s[2]))) {
         const f = dst.replace(/\.wav$/i, `.oct${o}.wav`)
         await infer(src, f, p + o, envelope)
         alts.push(`${o}=${f}`)
       }
-      await py(SCRIPT.splice, [dst, baseOut, JSON.stringify(segs), ...alts], '逐段挪八度')
+      await py(SCRIPT.splice, [dst, baseOut, JSON.stringify(segList), ...alts], '逐段挪八度')
     } catch (error) {
-      log?.warn?.('逐段挪八度没做成，用原调：' + error.message)
+      log?.warn?.('逐段挪八度没做成，用原调：' + (error instanceof Error ? error.message : String(error)))
       renameSync(baseOut, dst)
     }
   }
@@ -104,11 +130,12 @@ export async function runPipeline({ input, output, pitch, duet = false, env, set
       notes.push('去混响 ' + JSON.stringify(lastJson(await py(SCRIPT.blend, [input, join(dir, f), out], '去混响挑选'))))
       vocals = out
     } catch (error) {
-      log?.warn?.('去混响没做成，用原来的人声：' + error.message)
+      log?.warn?.('去混响没做成，用原来的人声：' + (error instanceof Error ? error.message : String(error)))
     }
   }
 
   // 2. 拆成两条
+  /** @type {{ lead: string, back: string, dir: string, mode: 'gender' | 'karaoke' } | null} */
   let parts = null
   if (en.enabled && en.duetSplit && duet) {
     try {
@@ -123,7 +150,7 @@ export async function runPipeline({ input, output, pitch, duet = false, env, set
       if (info?.duet) parts = { lead: join(dir, female), back: join(dir, male), dir, mode: 'gender' }
       notes.push((parts ? '男女对唱，分男女声 ' : '不是男女对唱 ') + JSON.stringify(info))
     } catch (error) {
-      log?.warn?.('男女声分离没做成，改用主唱伴唱拆法：' + error.message)
+      log?.warn?.('男女声分离没做成，改用主唱伴唱拆法：' + (error instanceof Error ? error.message : String(error)))
     }
   }
   if (en.enabled && en.splitBacking && !parts) {
@@ -138,11 +165,12 @@ export async function runPipeline({ input, output, pitch, duet = false, env, set
       parts = { lead: join(dir, lead), back: join(dir, back), dir, mode: 'karaoke' }
       notes.push('主唱伴唱分开')
     } catch (error) {
-      log?.warn?.('主唱伴唱分离没做成，整条人声一起换：' + error.message)
+      log?.warn?.('主唱伴唱分离没做成，整条人声一起换：' + (error instanceof Error ? error.message : String(error)))
     }
   }
 
   // 3. 自动定调 + 挪八度（要音色档案）
+  /** @type {Record<string, unknown> | null} */
   let plan = null
   let shift = 0
   if (en.enabled && en.autoKey && hasProfile) {
@@ -150,7 +178,7 @@ export async function runPipeline({ input, output, pitch, duet = false, env, set
       // 伴奏没法变调时只挪八度，整首不挪
       plan = lastJson(await py(SCRIPT.key, parts ? [parts.lead, String(base), parts.back] : [vocals, String(base)], '定调', env.rubberband ? {} : { AURABOT_KEY_SHIFT: '0' }))
       const k = Math.round(Number(plan?.shift) || 0)
-      if (k !== 0) {
+      if (k !== 0 && env.rubberband) {
         // 插件把伴奏放在人声旁边（文件名带 (Instrumental) 或 (other)），混音时直接读它，所以原地变调；伴奏变调成功，人声才跟着挪
         const dir = dirname(input)
         const inst = readdirSync(dir).find((n) => /\((instrumental|other)\)/i.test(n) && /\.wav$/i.test(n))
@@ -165,7 +193,7 @@ export async function runPipeline({ input, output, pitch, duet = false, env, set
       notes.push('定调 ' + JSON.stringify(brief))
     } catch (error) {
       plan = null
-      log?.warn?.('自动定调没做成，按原来的调唱：' + error.message)
+      log?.warn?.('自动定调没做成，按原来的调唱：' + (error instanceof Error ? error.message : String(error)))
     }
   }
   // key_plan 可能让人声整首再挪一个八度（只挪人声，伴奏不动）：她按歌手猜的 +12 不一定对
@@ -191,7 +219,7 @@ export async function runPipeline({ input, output, pitch, duet = false, env, set
     try {
       notes.push('音色 ' + JSON.stringify(lastJson(await py(SCRIPT.tone, [output], '音色校正'))))
     } catch (error) {
-      log?.warn?.('音色校正没做成，用没校正的结果：' + error.message)
+      log?.warn?.('音色校正没做成，用没校正的结果：' + (error instanceof Error ? error.message : String(error)))
     }
   }
   return { file: output, notes, shift, octave }

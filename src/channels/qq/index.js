@@ -26,16 +26,24 @@ import { PLATFORM, QQ_CAPS, qqTarget } from './contract.js'
 export { PLATFORM, QQ_CAPS, qqTarget, qqChat } from './contract.js'
 
 /**
+ * @typedef {import('../../../types/aurabot-core.d.ts').ConfigObject} ConfigObject
+ * @typedef {import('../../../types/aurabot-core.d.ts').Logger} QqChannelLog
+ * @typedef {{ call: (action: string, params?: Record<string, unknown>, opts?: Record<string, unknown>) => Promise<unknown>, start: () => void, stop: () => void, restart: () => void, state: string }} QqGatewayLike
  * @param {object} o
- * @param {() => object} o.getConfig 插件配置（snowluma 连接、botQQ、enabled）
- * @param {{info:Function, warn:Function, debug:Function, child?:Function}} o.log
- * @param {object} [o.client]   测试用：直接给一个 { call, start, stop, restart, state } 当网关
- * @param {object} [o.outbox]   测试用
+ * @param {() => ConfigObject} o.getConfig 插件配置（snowluma 连接、botQQ、enabled）
+ * @param {QqChannelLog} o.log
+ * @param {QqGatewayLike | null} [o.client]   测试用：直接给一个 { call, start, stop, restart, state } 当网关
+ * @param {ReturnType<typeof createOutbox> | false | null} [o.outbox]   测试用
+ * @param {number} [o.flushEveryMs]
+ * @param {(item: Record<string, unknown>) => boolean} [o.canReplayDelivery]
+ * @param {((chatId: string) => Promise<void> | void) | null} [o.outboxBarrier]
  */
 export function createQqChannel({ getConfig, log, client = null, outbox = null, flushEveryMs = 10_000, canReplayDelivery, outboxBarrier = null }) {
   let outboxBeforeSend = outboxBarrier
+  /** @type {Set<(ev: Record<string, unknown>) => void>} */
   const listeners = new Set()
-  const emit = (e) => { for (const fn of listeners) { try { fn(e) } catch (error) { log.warn('处理 QQ 事件出错：', error.message) } } }
+  /** @param {Record<string, unknown>} e */
+  const emit = (e) => { for (const fn of listeners) { try { fn(e) } catch (error) { log.warn('处理 QQ 事件出错：', error instanceof Error ? error.message : String(error)) } } }
 
   const { endpoint, enabled, botAccount, connectionProblem: baseConnectionProblem } = createConfigApi({ getConfig })
 
@@ -46,21 +54,28 @@ export function createQqChannel({ getConfig, log, client = null, outbox = null, 
   const box = outbox === false ? null : (outbox || createOutbox({ log: log.child ? log.child('outbox') : log }))
 
   // 网关状态机与登录核对在 features/gate-status.js 里；这边只接线。
+  /** @type {ReturnType<typeof createGateStatus> | null} */
   let gate = null
+  const requireGate = () => {
+    if (!gate) throw new Error('QQ gate 尚未初始化')
+    return gate
+  }
   const gw = client || createOneBotClient({
     endpoint,
     log,
     onState: (s, d) => gate?.onState(s, d),
     onEvent: (ev) => gate?.onEvent(ev),
   })
-  const people = createPeopleApi({ call: (a, p, o) => gw.call(a, p, o), targetOf: qqTarget })
-  const fetchHistory = createHistoryApi({ call: (a, p, o) => gw.call(a, p, o), targetOf: qqTarget, isLegacyDirectRecord })
+  /** @param {string} a @param {Record<string, unknown>} [p] @param {Record<string, unknown>} [o] */
+  const callGw = (a, p, o) => gw.call(a, p, o)
+  const people = createPeopleApi({ call: callGw, targetOf: qqTarget })
+  const fetchHistory = createHistoryApi({ call: callGw, targetOf: qqTarget, isLegacyDirectRecord })
 
   const dispatch = createDispatcher({ emit, inbox, getChannel: () => channel, isDisposed: () => disposed, log })
 
   gate = createGateStatus({
     createLoginGate,
-    call: (a, p, o) => gw.call(a, p, o),
+    call: callGw,
     getBotAccount: botAccount,
     inbox,
     dispatch,
@@ -69,18 +84,18 @@ export function createQqChannel({ getConfig, log, client = null, outbox = null, 
     isDisposed: () => disposed,
     log,
     // 核对通过就补发队列；号不对就停机（具体动作由装配决定，状态机不管）
-    onLoginOk: (revision) => { if (revision === gate.revision()) flushOutbox() },
+    onLoginOk: (revision) => { if (revision === requireGate().revision()) flushOutbox() },
     onLoginFatal: () => gw.stop(),
   })
 
   // 网关未就绪时先攒着：只有「确定没发出去」的消息才入队，连接后按 TTL 补发。
   const wiring = createOutboxWiring({
     box,
-    call: (a, p, o) => gw.call(a, p, o),
+    call: callGw,
     getConfig,
     isConnected: () => ready(),
     isDisposed: () => disposed,
-    getRevision: () => gate.revision(),
+    getRevision: () => requireGate().revision(),
     canReplayDelivery,
     getBarrier: () => outboxBeforeSend,
     emit,
@@ -89,18 +104,18 @@ export function createQqChannel({ getConfig, log, client = null, outbox = null, 
   })
   const flushOutbox = wiring.flush
 
-  const connectionProblem = () => baseConnectionProblem(() => gate.auth.wrongAccount)
-  const ready = () => gate.ready()
+  const connectionProblem = () => baseConnectionProblem(() => requireGate().auth.wrongAccount)
+  const ready = () => requireGate().ready()
 
-  const { faces, textSegments } = createFaceCodec({ call: (a, p, o) => gw.call(a, p, o), log })
+  const { faces, textSegments } = createFaceCodec({ call: callGw, log })
 
-  const quoteApi = createQuoteApi({ call: (a, p, o) => gw.call(a, p, o), targetOf: qqTarget, parse: (e) => channel.parse(e), fetchHistory, log, isLegacyDirectRecord })
-  const outboundReady = () => !gate.auth.wrongAccount && (gate.state() !== 'connected' || gate.auth.loginOk)
-  const outbound = createOutboundApi({ call: (a, p, o) => gw.call(a, p, o), targetOf: qqTarget, box, isDefiniteFailure, isReady: outboundReady })
-  const actions = createActionsApi({ call: (a, p, o) => gw.call(a, p, o), targetOf: qqTarget })
-  const connection = createConnectionApi({ call: (a, p, o) => gw.call(a, p, o), endpoint, getConfig, getState: () => gate.state(), ready, getLogin: () => gate.auth.verifiedLogin, getWrongAccount: () => gate.auth.wrongAccount, setWrongAccount: (v) => { gate.auth.wrongAccount = v }, isDisposed: () => disposed, connectionProblem, enabled, restart: () => gw.restart() })
-  const events = createEventApi({ call: (a, p, o) => gw.call(a, p, o), parse: (e) => channel.parse(e), selfId: () => channel.selfId(), faceName: (id) => faces.nameOf(id) })
-  const lifecycle = createLifecycle({ gw, inbox, listeners, getFlushTimer: () => wiring.timer, setDisposed: (v) => { disposed = v }, isDisposed: () => disposed, enabled, getWrongAccount: () => gate.auth.wrongAccount })
+  const quoteApi = createQuoteApi({ call: callGw, targetOf: qqTarget, parse: (e) => channel.parse(e), fetchHistory, log, isLegacyDirectRecord })
+  const outboundReady = () => !requireGate().auth.wrongAccount && (requireGate().state() !== 'connected' || requireGate().auth.loginOk)
+  const outbound = createOutboundApi({ call: callGw, targetOf: qqTarget, box, isDefiniteFailure, isReady: outboundReady })
+  const actions = createActionsApi({ call: callGw, targetOf: qqTarget })
+  const connection = createConnectionApi({ call: callGw, endpoint, getConfig, getState: () => requireGate().state(), ready, getLogin: () => requireGate().auth.verifiedLogin, getWrongAccount: () => requireGate().auth.wrongAccount, setWrongAccount: (v) => { requireGate().auth.wrongAccount = v }, isDisposed: () => disposed, connectionProblem, enabled, restart: () => gw.restart() })
+  const events = createEventApi({ call: callGw, parse: (e) => channel.parse(e), selfId: () => channel.selfId(), faceName: (id) => faces.nameOf(id) })
+  const lifecycle = createLifecycle({ gw, inbox, listeners, getFlushTimer: () => wiring.timer, setDisposed: (v) => { disposed = v }, isDisposed: () => disposed, enabled, getWrongAccount: () => requireGate().auth.wrongAccount })
 
   const channel = {
     platform: PLATFORM,
@@ -108,13 +123,14 @@ export function createQqChannel({ getConfig, log, client = null, outbox = null, 
     caps: QQ_CAPS,
     selfId: () => botAccount(),
     ready,
-    state: () => gate.state(),
-    wrongAccount: () => gate.auth.wrongAccount,
+    state: () => requireGate().state(),
+    wrongAccount: () => requireGate().auth.wrongAccount,
     /** 机器人号改了、连接设置改了：旧的核对结果作废。 */
-    resetAccount: () => gate.resetAccount(),
+    resetAccount: () => requireGate().resetAccount(),
     ...lifecycle,
+    /** @param {(ev: Record<string, unknown>) => void} fn */
     on(fn) { listeners.add(fn); return () => listeners.delete(fn) },
-    /** 平台自己的接口（OneBot 动作）。 */
+    /** 平台自己的接口（OneBot 动作）。 @param {string} action @param {Record<string, unknown>} [params] @param {Record<string, unknown>} [opts] */
     call: (action, params, opts) => gw.call(action, params, opts),
     endpoint,
     connectionProblem,
@@ -123,9 +139,9 @@ export function createQqChannel({ getConfig, log, client = null, outbox = null, 
     // ---------- 收 ----------
     faces,
     faceCatalog: () => faces.list(),
-    /** OneBot 消息事件 → 通用形状。 */
+    /** OneBot 消息事件 → 通用形状。 @param {Parameters<typeof parseMessageEvent>[0]} event */
     parse: (event) => parseMessageEvent(event, String(event?.self_id || channel.selfId()), { faceName: faces.nameOf }),
-    /** AstrBot 风格的适配器方法别名：转换一条原始事件。 */
+    /** AstrBot 风格的适配器方法别名：转换一条原始事件。 @param {Parameters<typeof parseMessageEvent>[0]} event */
     convert: (event) => channel.parse(event),
     meta: () => ({ id: 'qq', label: 'QQ', caps: QQ_CAPS }),
     /** 她写的文字 → 消息段：<face:名字> 换成 QQ 系统表情（withFaces 关着就去掉标签）。 */
@@ -141,12 +157,12 @@ export function createQqChannel({ getConfig, log, client = null, outbox = null, 
     ...actions,
     history: fetchHistory,
     quote: quoteApi.quote,
-    /** 展开一条合并转发：{ lines, images, stickers }。 */
+    /** 展开一条合并转发：{ lines, images, stickers }。 @param {string} id */
     // 合并转发展开：一层纯装配，原 features/forward.js 只有 8 行纯透传（删除测试不过），内联在这里。
-    forward: (id) => readForward({ call: (a, p, o) => gw.call(a, p, o) }, id, { selfId: channel.selfId(), faceName: (n) => faces.nameOf(n), log }),
+    forward: (id) => readForward({ call: callGw }, id, { selfId: channel.selfId(), faceName: (n) => faces.nameOf(n), log }),
     outbox: box,
     flushOutbox,
-    /** 宿主注入：补发前等当前聊天的多气泡发送结束。 */
+    /** 宿主注入：补发前等当前聊天的多气泡发送结束。 @param {((chatId: string) => Promise<void> | void) | null} fn */
     setOutboxBarrier: (fn) => { outboxBeforeSend = fn },
     isDefiniteFailure,
   }

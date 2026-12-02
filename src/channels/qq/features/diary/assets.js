@@ -9,6 +9,7 @@ import { insideFolder } from './sources.js'
 
 const MAX_BYTES = 8 * 1024 * 1024
 
+/** @param {string} src */
 export async function downloadImage(src) {
   const initial = new URL(src)
   if (initial.username || initial.password) throw new Error('配图地址含登录信息')
@@ -26,7 +27,7 @@ export async function downloadImage(src) {
       url = target.href
       continue
     }
-    if (!response.ok || Number(response.headers.get('content-length')) > MAX_BYTES) {
+    if (!response.ok || Number(response.headers.get('content-length')) > MAX_BYTES || !response.body) {
       await response.body?.cancel()
       throw new Error('配图无法下载或超过 8MB')
     }
@@ -48,10 +49,16 @@ export async function downloadImage(src) {
   throw new Error('配图跳转过多')
 }
 
+/** @type {Record<string, string>} */
+const IMAGE_EXT = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp' }
+
+/** @param {string} dir @param {{ download?: (src: string) => Promise<Buffer> }} [opts] */
 export function createDiaryAssets(dir, { download = downloadImage } = {}) {
-  const path = (id) => /^[a-f0-9]{32}\.(png|jpg|gif|webp)$/.test(String(id)) ? join(dir, id) : ''
+  const path = (/** @type {unknown} */ id) => /^[a-f0-9]{32}\.(png|jpg|gif|webp)$/.test(String(id)) ? join(dir, String(id)) : ''
+  /** @param {Buffer} bytes */
   function store(bytes) {
-    const ext = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp' }[mimeOf(bytes)]
+    const mime = mimeOf(bytes)
+    const ext = mime ? IMAGE_EXT[mime] : undefined
     const size = imageSize(bytes)
     if (!ext || bytes.length < 32 || bytes.length > MAX_BYTES || !size.width || !size.height) throw new Error('配图不是有效图片或超过 8MB')
     const id = createHash('md5').update(bytes).digest('hex') + '.' + ext
@@ -59,6 +66,7 @@ export function createDiaryAssets(dir, { download = downloadImage } = {}) {
     if (!existsSync(path(id))) writeFileSync(path(id), bytes, { flag: 'wx' })
     return id
   }
+  /** @param {{ id: unknown, kind: string, src: string, root?: string, sourceKind?: string, caption?: unknown, title?: string, author?: string, platform?: string, url?: string }} picture */
   async function materialize(picture) {
     let bytes
     if (picture.kind === 'browsing') bytes = await download(picture.src)
@@ -76,6 +84,7 @@ export function createDiaryAssets(dir, { download = downloadImage } = {}) {
       platform: picture.platform || '', url: picture.url || '',
     }
   }
+  /** @param {string} id */
   function read(id) {
     const file = path(id)
     if (!file || !existsSync(file)) throw new Error('配图不存在')

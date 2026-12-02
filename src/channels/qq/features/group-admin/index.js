@@ -2,6 +2,26 @@
 
 import { defineTool, str, int } from '../../../../tools/tools.js'
 
+/**
+ * @typedef {Record<string, unknown>} GaRec
+ * @typedef {{ get: (gid: unknown, opts?: { fresh?: boolean }) => Promise<string>, peek: (gid: unknown) => string, canManage: (role: string) => boolean, label: (role: string) => string }} GroupRolesSvc
+ * @type {{ id: string, platforms: string[], name: string, version: string, api: number, description: string, setup: (api: {
+ *   core: {
+ *     hub: { selfId?: string | (() => string), turnHasOwner: (sid: string) => boolean, groupName: (gid: string) => Promise<string> },
+ *     onebot: { call: (action: string, params: GaRec) => Promise<unknown>, selfId?: () => unknown },
+ *     groupRoles: GroupRolesSvc,
+ *   },
+ *   on: (ev: string, fn: (msg: { kind?: string, groupId?: unknown, userId?: unknown, text?: string }) => Promise<boolean>) => void,
+ *   isOwner: (uid: unknown) => boolean,
+ *   config: () => { dryRun?: boolean, ownerQQ?: string, allow: { groups: string[] }, platforms?: { qq?: { allow?: { groups?: string[] }, ownerQQ?: string } } },
+ *   reply: (msg: GaRec, text: string) => Promise<unknown>,
+ *   log?: { warn?: (...a: unknown[]) => void },
+ *   context: (fn: (o: { chat: { kind?: string, groupId?: unknown } }) => string) => void,
+ *   rule: (fn: (kind: string) => string) => void,
+ *   tool: (fn: (o: { chat: { kind?: string, groupId?: unknown }, level: string, sessionId: string }) => unknown) => void,
+ *   route: (path: string, fn: () => Promise<unknown>) => void,
+ * }) => void }}
+ */
 export default {
   id: 'group-admin',
   platforms: ['qq'],
@@ -27,7 +47,7 @@ export default {
         await api.reply(msg, `改好了，现在叫${m[1].slice(0, 30)}。`)
         return true
       } catch (error) {
-        api.log?.warn?.('直接改群名片失败：', error.message)
+        api.log?.warn?.('直接改群名片失败：', error instanceof Error ? error.message : String(error))
         return false
       }
     })
@@ -57,7 +77,7 @@ export default {
           text: str('群名片/头衔内容或公告内容'),
         },
         required: ['action'],
-        execute: async ({ action, group_id, user_id, minutes, text }) => {
+        execute: async (/** @type {{ action?: string, group_id?: string, user_id?: string, minutes?: number, text?: string }} */ { action, group_id, user_id, minutes, text }) => {
           // 这一轮里管理员说过话才行；群里别人顺带插话不影响，但谁都不能拿群管对付管理员
           if (!hub.turnHasOwner(sessionId)) return { ok: false, message: '只有管理员能让我做群管操作' }
           const cfg = api.config()

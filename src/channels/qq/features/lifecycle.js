@@ -1,4 +1,16 @@
 // QQ 适配器生命周期：启动/停止/看门狗/清理。
+/**
+ * @param {{
+ *   gw: { start: () => void, stop: () => void, restart: () => void, state: string },
+ *   inbox: { suspend: () => void, flush: () => void },
+ *   listeners: Set<unknown>,
+ *   getFlushTimer: () => ReturnType<typeof setInterval> | null,
+ *   setDisposed: (v: boolean) => void,
+ *   isDisposed: () => boolean,
+ *   enabled: () => boolean,
+ *   getWrongAccount: () => string,
+ * }} deps
+ */
 export function createLifecycle({ gw, inbox, listeners, getFlushTimer, setDisposed, isDisposed, enabled, getWrongAccount }) {
   let manualStop = false
   return {

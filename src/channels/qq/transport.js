@@ -8,6 +8,7 @@ const RECONNECT_MAX = 30000
 const RETRY_DELAYS = [1000, 3000, 5000]
 
 export class OneBotError extends Error {
+  /** @param {string} action @param {Record<string, unknown> | null | undefined} data @param {{ transport?: boolean, uncertain?: boolean }} [opts] */
   constructor(action, data, { transport = false, uncertain = false } = {}) {
     super(`${action} 失败：${data?.message || data?.wording || data?.retcode || '未知错误'}`)
     this.action = action
@@ -18,7 +19,7 @@ export class OneBotError extends Error {
   }
 }
 
-/** 只有确定没连上或网关明确拒绝时，才能换一种方式发送。 */
+/** 只有确定没连上或网关明确拒绝时，才能换一种方式发送。 @param {unknown} error */
 export function isDefiniteFailure(error) {
   if (error instanceof OneBotError && !error.uncertain && Number(error.data?.retcode || 0) !== 0 && /highway|upload/i.test(String(error.data?.message || error.message))) return true // 语音传不上去，消息肯定没发出去
   if (!(error instanceof OneBotError) || error.uncertain || /超时|timeout|timed?\s*out/i.test(String(error.data?.message || error.message))) return false
@@ -26,27 +27,40 @@ export function isDefiniteFailure(error) {
 }
 
 // fetch 失败不一定是没连上：连接建立后断开时，网关可能已经收到了请求。
-const notConnected = (error) => ['ECONNREFUSED', 'ENOTFOUND', 'EAI_AGAIN', 'EHOSTUNREACH', 'ENETUNREACH'].includes(error?.cause?.code)
+/** @param {unknown} error */
+const notConnected = (error) => {
+  const err = error && typeof error === 'object' ? /** @type {Record<string, unknown>} */ (error) : null
+  const cause = err?.cause && typeof err.cause === 'object' ? /** @type {Record<string, unknown>} */ (err.cause) : null
+  return ['ECONNREFUSED', 'ENOTFOUND', 'EAI_AGAIN', 'EHOSTUNREACH', 'ENETUNREACH'].includes(String(cause?.code || ''))
+}
 
 /**
+ * @typedef {{ httpUrl: string, wsUrl: string, httpToken: string, wsToken: string }} OneBotEndpoint
+ * @typedef {{ resolve: (v: unknown) => void, reject: (err: unknown) => void, t: ReturnType<typeof setTimeout>, action: string }} PendingReq
  * @param {object} o
- * @param {() => {httpUrl:string, wsUrl:string, httpToken:string, wsToken:string}} o.endpoint 每次连接时现取
- * @param {(event: object) => void} o.onEvent
+ * @param {() => OneBotEndpoint} o.endpoint 每次连接时现取
+ * @param {(event: Record<string, unknown>) => void} o.onEvent
  * @param {(state: string, detail?: string) => void} [o.onState]
- * @param {{info:Function, warn:Function, debug:Function}} o.log
+ * @param {import('../../../types/aurabot-core.d.ts').Logger} o.log
+ * @param {number[]} [o.retryDelays]
  */
 export function createOneBotClient({ endpoint, onEvent, onState, log, retryDelays = RETRY_DELAYS }) {
+  /** @type {WebSocket | null} */
   let ws = null
   let stopped = true
+  /** @type {ReturnType<typeof setTimeout> | null} */
   let timer = null
   let backoff = RECONNECT_MIN
   let state = 'stopped'
   let echoSeq = 0
   let stopGeneration = 0
   let explicitlyStopped = false // 初次 start 前仍允许调用，stop 后须重新 start
+  /** @type {Map<string, PendingReq>} */
   const pending = new Map()
+  /** @type {Set<() => void>} */
   const retryWaits = new Set()
 
+  /** @param {string} message */
   function clearPending(message) {
     for (const p of pending.values()) {
       clearTimeout(p.t)
@@ -55,19 +69,21 @@ export function createOneBotClient({ endpoint, onEvent, onState, log, retryDelay
     pending.clear()
   }
 
+  /** @param {string} s @param {string} [detail] */
   const setState = (s, detail) => {
     if (state === s) return
     state = s
     try { onState?.(s, detail) } catch {}
   }
 
-  /** 走一次 HTTP 或 WS；网络层失败标成 transport，业务错误照原样抛。 */
+  /** 走一次 HTTP 或 WS；网络层失败标成 transport，业务错误照原样抛。 @param {string} action @param {Record<string, unknown>} params @param {number} timeoutMs @param {number} generation @returns {Promise<unknown>} */
   async function callOnce(action, params, timeoutMs, generation) {
     const ep = endpoint()
     if (ep.httpUrl) {
       const ctrl = new AbortController()
       const t = setTimeout(() => ctrl.abort(), timeoutMs)
       try {
+        /** @type {Record<string, string>} */
         const headers = { 'content-type': 'application/json' }
         if (ep.httpToken) headers.authorization = `Bearer ${ep.httpToken}`
         const r = await fetch(`${ep.httpUrl.replace(/\/+$/, '')}/${action}`, {
@@ -75,7 +91,7 @@ export function createOneBotClient({ endpoint, onEvent, onState, log, retryDelay
         })
         let j
         try { j = await r.json() } catch (error) {
-          if (error.name === 'AbortError') throw error
+          if (error instanceof Error && error.name === 'AbortError') throw error
           throw new OneBotError(action, { message: `网关响应无法解析（HTTP ${r.status}）` }, { uncertain: true })
         }
         if (j.status === 'ok' || j.retcode === 0) return j.data
@@ -83,7 +99,7 @@ export function createOneBotClient({ endpoint, onEvent, onState, log, retryDelay
       } catch (error) {
         if (error instanceof OneBotError) throw error
         // 超时可能是"已经发出去了只是没等到回执"，重试会重复发消息 —— 不重试
-        if (error.name === 'AbortError') throw new OneBotError(action, { message: '超时' }, { uncertain: true })
+        if (error instanceof Error && error.name === 'AbortError') throw new OneBotError(action, { message: '超时' }, { uncertain: true })
         if (!notConnected(error)) throw new OneBotError(action, { message: describeNetError(error, ep) }, { uncertain: true })
         if (generation !== stopGeneration) throw new OneBotError(action, { message: 'QQ 网关客户端已停止' })
         if (ws && ws.readyState === 1) return callWs(action, params, timeoutMs)
@@ -95,12 +111,16 @@ export function createOneBotClient({ endpoint, onEvent, onState, log, retryDelay
     return callWs(action, params, timeoutMs)
   }
 
+  /** @param {unknown} error @param {OneBotEndpoint} ep */
   function describeNetError(error, ep) {
     const where = ep.httpUrl || ep.wsUrl || '(没配地址)'
-    const why = error?.cause?.code || error?.cause?.message || error?.message || String(error)
+    const err = error && typeof error === 'object' ? /** @type {Record<string, unknown>} */ (error) : null
+    const cause = err?.cause && typeof err.cause === 'object' ? /** @type {Record<string, unknown>} */ (err.cause) : null
+    const why = cause?.code || cause?.message || err?.message || String(error)
     return `连不上 QQ 网关（${where}）：${why}`
   }
 
+  /** @param {string} action @param {Record<string, unknown>} [params] @param {{ timeoutMs?: number, retries?: number, wsOnly?: boolean }} [opts] */
   async function call(action, params = {}, { timeoutMs = 30000, retries = retryDelays.length, wsOnly = false } = {}) {
     if (explicitlyStopped) throw new OneBotError(action, { message: 'QQ 网关客户端已停止' })
     if (wsOnly) return callWs(action, params, timeoutMs)
@@ -109,6 +129,7 @@ export function createOneBotClient({ endpoint, onEvent, onState, log, retryDelay
     if (!ep0.httpUrl && !ep0.wsUrl) {
       throw new OneBotError(action, { message: '还没配置 QQ 网关地址' }, { transport: true })
     }
+    /** @type {unknown} */
     let lastError = null
     const generation = stopGeneration
     const stoppedError = () => new OneBotError(action, { message: 'QQ 网关客户端已停止' })
@@ -126,7 +147,7 @@ export function createOneBotClient({ endpoint, onEvent, onState, log, retryDelay
         log?.warn?.(`${action}：网关暂时连不上，${wait / 1000}s 后重试（${i + 1}/${retries}）`)
         if (generation !== stopGeneration) throw stoppedError()
         await new Promise((resolve) => {
-          const done = () => { clearTimeout(timer); retryWaits.delete(done); resolve() }
+          const done = () => { clearTimeout(timer); retryWaits.delete(done); resolve(undefined) }
           const timer = setTimeout(done, wait)
           retryWaits.add(done)
         })
@@ -135,6 +156,7 @@ export function createOneBotClient({ endpoint, onEvent, onState, log, retryDelay
     throw lastError
   }
 
+  /** @param {string} action @param {Record<string, unknown>} params @param {number} timeoutMs */
   function callWs(action, params, timeoutMs) {
     const sock = ws
     if (!sock || sock.readyState !== 1) return Promise.reject(new OneBotError(action, { message: '没连上 QQ 网关' }, { transport: true }))
@@ -149,7 +171,7 @@ export function createOneBotClient({ endpoint, onEvent, onState, log, retryDelay
       catch (error) {
         clearTimeout(t)
         pending.delete(echo)
-        reject(new OneBotError(action, { message: error.message }, { uncertain: true }))
+        reject(new OneBotError(action, { message: error instanceof Error ? error.message : String(error) }, { uncertain: true }))
       }
     })
   }
@@ -165,16 +187,18 @@ export function createOneBotClient({ endpoint, onEvent, onState, log, retryDelay
     setState('connecting')
     let url = ep.wsUrl
     if (ep.wsToken) url += (url.includes('?') ? '&' : '?') + 'access_token=' + encodeURIComponent(ep.wsToken)
+    /** @type {WebSocket} */
     let sock
     try {
       sock = new WebSocket(url)
     } catch (error) {
-      log.warn('WS 连接失败：', error.message)
+      log.warn('WS 连接失败：', error instanceof Error ? error.message : String(error))
       schedule()
       return
     }
     ws = sock
-    let openTimer
+    /** @type {ReturnType<typeof setTimeout> | null} */
+    let openTimer = null
     const clearOpenTimer = () => { if (openTimer) { clearTimeout(openTimer); openTimer = null } }
     openTimer = setTimeout(() => {
       if (ws !== sock || sock.readyState === 1) return
@@ -192,18 +216,20 @@ export function createOneBotClient({ endpoint, onEvent, onState, log, retryDelay
     }
     sock.onmessage = (ev) => {
       if (ws !== sock) return
+      /** @type {Record<string, unknown>} */
       let data
       try { data = JSON.parse(typeof ev.data === 'string' ? ev.data : Buffer.from(ev.data).toString('utf8')) } catch { return }
-      if (data && data.echo && pending.has(data.echo)) {
+      if (data && typeof data.echo === 'string' && pending.has(data.echo)) {
         const p = pending.get(data.echo)
         pending.delete(data.echo)
+        if (!p) return
         clearTimeout(p.t)
         if (data.status === 'ok' || data.retcode === 0) p.resolve(data.data)
         else p.reject(new OneBotError(p.action, data))
         return
       }
       if (data && data.post_type) {
-        try { onEvent(data) } catch (error) { log.warn('处理事件出错：', error.message) }
+        try { onEvent(data) } catch (error) { log.warn('处理事件出错：', error instanceof Error ? error.message : String(error)) }
       }
     }
     sock.onclose = (ev) => {
@@ -220,7 +246,7 @@ export function createOneBotClient({ endpoint, onEvent, onState, log, retryDelay
   }
 
   function schedule() {
-    clearTimeout(timer)
+    if (timer) clearTimeout(timer)
     if (stopped) return
     timer = setTimeout(connect, backoff)
     backoff = Math.min(RECONNECT_MAX, backoff * 2)
@@ -240,7 +266,7 @@ export function createOneBotClient({ endpoint, onEvent, onState, log, retryDelay
       explicitlyStopped = true
       stopGeneration++
       for (const done of retryWaits) done()
-      clearTimeout(timer)
+      if (timer) clearTimeout(timer)
       const sock = ws
       ws = null
       clearPending('QQ 网关客户端已停止')

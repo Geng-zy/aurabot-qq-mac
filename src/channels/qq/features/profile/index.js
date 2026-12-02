@@ -17,20 +17,22 @@ const SIGN_MAX = 80
 const AVATAR_MAX_SIDE = 640
 const AVATAR_MAX_BYTES = 2 * 1024 * 1024
 
+/** @param {unknown} _args @param {{ ok?: boolean, message?: string, image?: { attachment?: unknown } } | null | undefined} value */
 export function profileResultBlocks(_args, value) {
+  /** @type {Array<{ type: string, text?: string } & Record<string, unknown>>} */
   const blocks = [{ type: 'text', text: value?.ok === false ? '✗ ' + value.message : value?.message || '✓' }]
-  if (value?.ok !== false && value?.image?.attachment) blocks.push(value.image)
+  if (value?.ok !== false && value?.image?.attachment) blocks.push(/** @type {{ type: string } & Record<string, unknown>} */ (value.image))
   return blocks
 }
 
-/** 头像来源只收 http(s) 网址；「刚才那张图」和「画作 #1」在工具里单独取字节，本地路径一律不收。 */
+/** 头像来源只收 http(s) 网址；「刚才那张图」和「画作 #1」在工具里单独取字节，本地路径一律不收。 @param {unknown} input */
 export function avatarSource(input) {
   const s = String(input || '').trim()
   if (/^https?:\/\//i.test(s)) return { ok: true, file: s }
   return { ok: false, message: '头像只能用网址图片，或者「刚才那张图」/「画作 #1」' }
 }
 
-/** 换头像前把图压到 QQ 能收下：1MB 以内原样，大了先缩到 640 以内、JPEG。缩不了返回 null。 */
+/** 换头像前把图压到 QQ 能收下：1MB 以内原样，大了先缩到 640 以内、JPEG。缩不了返回 null。 @param {Buffer} buf @param {{ local?: { ffmpegPath?: string } } | null | undefined} [cfg] */
 async function smallerForAvatar (buf, cfg) {
   if (buf.length <= 1024 * 1024) return buf
   const ffmpeg = findFfmpeg(cfg?.local?.ffmpegPath)
@@ -40,6 +42,30 @@ async function smallerForAvatar (buf, cfg) {
   return small
 }
 
+/**
+ * @typedef {Record<string, unknown>} ProfModRec
+ * @typedef {import('../../../../../types/aurabot-core.d.ts').ConfigObject} ProfCfg
+ * @typedef {{ kind?: string, userId?: string, chatId: string }} ProfChat
+ * @typedef {{
+ *   core: {
+ *     hub: {
+ *       turnSendersAllOwner: (sid: string) => boolean,
+ *       modelFor?: (chat: ProfChat) => (ProfModRec & { reasoningEffort?: string }) | undefined,
+ *       sendSegments: (chatId: string, segs: ProfModRec[], note?: string) => Promise<{ message_id?: unknown } | null>,
+ *       chatOfSession: (sid: string) => string,
+ *       recentMedia: (chatId: string) => Array<{ sticker?: boolean, seg: Parameters<typeof segmentBytes>[0] }>,
+ *     },
+ *     onebot: { call: (action: string, params: ProfModRec, opts?: ProfModRec) => Promise<ProfModRec | null> },
+ *   },
+ *   config: () => ProfCfg,
+ *   dsh: Parameters<typeof createQqProfile>[0]['dsh'],
+ *   log: import('../../../../../types/aurabot-core.d.ts').Logger,
+ *   onDispose: (fn: () => void) => void,
+ *   rule: (fn: (kind: string) => string) => void,
+ *   tool: (fn: (o: { chat: ProfChat, sessionId: string }) => unknown[]) => void,
+ * }} ProfApi
+ * @type {{ id: string, platforms: string[], name: string, version: string, description: string, files: string[], setup: (api: ProfApi, deps?: { fetchAvatar?: Parameters<typeof createQqProfile>[0]['fetchAvatar'], ask?: Parameters<typeof createQqProfile>[0]['ask'] }) => Record<string, unknown> }}
+ */
 export default {
   id: 'profile',
   platforms: ['qq'],
@@ -53,20 +79,22 @@ export default {
     api.onDispose(reader.dispose)
     api.rule((kind) => kind === 'private' ? '管理员谈到你自己的 QQ 昵称、个性签名或头像时，可以主动用 qq_get_profile 查看当前资料，不必等管理员明确说“查询”。例如“你现在叫什么”“签名是什么”“喜欢这个头像吗”。问头像画面时传 view_avatar=true，依据本次头像附件和描述回答；查不到就如实说明，不凭旧聊天记录猜。管理员明确说“把现在头像发出来”“发你的头像给我”时，用 qq_send_avatar 直接发送，不必先识图；只有工具报告 sent=true 才能说发出去了，成功后不要再用链接或 Markdown 重复发图。查询不会发送图片或修改资料；普通无关聊天无需查询。' : '')
     // 统一套路：dryRun 只说不做；执行前再按最新配置查一遍权限
-    const guarded = (key, chat, sessionId, run) => async (args) => {
+    /** @param {string} key @param {ProfChat} chat @param {string} sessionId @param {(args: ProfModRec, cfg: ProfCfg) => Promise<unknown>} run */
+    const guarded = (key, chat, sessionId, run) => async (/** @type {ProfModRec} */ args) => {
       const cfg = api.config()
       const p = profilePermits(cfg, key, chat, hub.turnSendersAllOwner(sessionId))
       if (!p.ok) return p
       return run(args, cfg)
     }
 
-    /** 真正换头像：图先压到 QQ 能收下，再依次试 base64、临时文件（网关可能不在同一台机器）。 */
+    /** 真正换头像：图先压到 QQ 能收下，再依次试 base64、临时文件（网关可能不在同一台机器）。 @param {Buffer} buf @param {ProfCfg} c @param {string} okMessage */
     const applyAvatar = async (buf, c, okMessage) => {
       const small = await smallerForAvatar(buf, c)
       if (!small) return { ok: false, message: `这张图太大（${Math.round(buf.length / 1024)} KB），换头像最多 2 MB，本机也没有 ffmpeg / sharp 可以缩小 —— 先裁小一点再试` }
       if (c.dryRun) return { ok: true, message: `试运行：本来要换 QQ 头像（图片 ${Math.round(small.length / 1024)} KB）` }
       const tmpDir = dataDir('tmp')
       const tmp = join(tmpDir, `avatar-${process.pid}-${Date.now()}.jpg`)
+      /** @type {unknown} */
       let lastError = null
       try {
         mkdirSync(tmpDir, { recursive: true })
@@ -84,7 +112,7 @@ export default {
       } finally {
         try { unlinkSync(tmp) } catch {}
       }
-      return { ok: false, message: '换头像失败：网关不接受这张图（' + (lastError && lastError.message ? lastError.message : '未知错误') + '）' }
+      return { ok: false, message: '换头像失败：网关不接受这张图（' + (lastError instanceof Error ? lastError.message : '未知错误') + '）' }
     }
 
     api.tool(({ chat, sessionId }) => {
@@ -99,9 +127,9 @@ export default {
         description: '查看你自己的当前 QQ 昵称、个性签名和头像地址。管理员私聊谈到资料时可主动查询；需要看头像长什么样、评价头像时传 view_avatar=true，返回实际头像图片附件及辅助描述。只读，不发送图片或修改资料；管理员要你发头像时用 qq_send_avatar。',
         properties: { view_avatar: { type: 'boolean', description: '是否实际查看头像画面；讨论头像外观时填 true，默认 false' } },
         render: profileResultBlocks,
-        execute: async ({ view_avatar }) => {
+        execute: async (/** @type {{ view_avatar?: unknown }} */ { view_avatar }) => {
           if (!allowed()) return { ok: false, message: '只有管理员 QQ 私聊时才能查看我的 QQ 资料' }
-          const result = await reader.read({ viewAvatar: view_avatar === true, model: view_avatar === true ? hub.modelFor?.(chat) : null })
+          const result = await reader.read({ viewAvatar: view_avatar === true, model: view_avatar === true ? hub.modelFor?.(chat) : undefined })
           if (!allowed()) return { ok: false, message: '管理员身份已变化，请在管理员 QQ 私聊中重新查询' }
           return result
         },
@@ -127,8 +155,9 @@ export default {
             api.log?.info?.('当前 QQ 头像已发送给管理员私聊')
             return { ok: true, sent: true, messageId: sent.message_id, message: '当前 QQ 头像图片已发送给本次管理员私聊，不要再用链接或 Markdown 重复发图' }
           } catch (error) {
-            api.log?.warn?.('QQ 头像未确认发送：', error.message)
-            return { ok: false, sent: false, message: error.message }
+            const msg = error instanceof Error ? error.message : String(error)
+            api.log?.warn?.('QQ 头像未确认发送：', msg)
+            return { ok: false, sent: false, message: msg }
           }
         },
       }))
@@ -178,7 +207,7 @@ export default {
             try {
               buf = await segmentBytes(pick.seg, onebot, { maxBytes: 10 * 1024 * 1024 })
             } catch (error) {
-              return { ok: false, message: '这张图我拿不到：' + error.message }
+              return { ok: false, message: '这张图我拿不到：' + (error instanceof Error ? error.message : String(error)) }
             }
             return applyAvatar(buf, c, 'QQ 头像换好了（用刚才那张图）')
           }
@@ -201,7 +230,7 @@ export default {
             try {
               buf = readFileSync(painting.path)
             } catch (error) {
-              return { ok: false, message: '这张画的文件读不到了：' + error.message }
+              return { ok: false, message: '这张画的文件读不到了：' + (error instanceof Error ? error.message : String(error)) }
             }
             return applyAvatar(buf, c, 'QQ 头像换好了（用我自己画的那张）')
           }

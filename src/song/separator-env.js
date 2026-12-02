@@ -15,20 +15,39 @@ import { MAC_STACK } from './stack.js'
 // 国内直连 HuggingFace 常常很慢：先试镜像，太慢或卡住再换官方
 const HF_HOSTS = ['https://hf-mirror.com', 'https://huggingface.co']
 
+/**
+ * @param {string} rel
+ * @param {string} dest
+ * @param {((msg: string) => void) | undefined} [note]
+ * @param {{ warn?: (...args: unknown[]) => void } | undefined} [log]
+ * @param {((done: number, total: number) => void) | undefined} [onProgress]
+ */
 export async function downloadWithMirror(rel, dest, note, log, onProgress) {
   return fetchFile(dest, HF_HOSTS.map((host) => `${host}/IAHispano/Applio/resolve/main/Resources/${rel}`), note, log, onProgress, rel)
 }
 
-/** 默认分离模型的文件都在不在。 */
+/** 默认分离模型的文件都在不在。
+ * @param {string} dir
+ * @param {string} model
+ * @returns {boolean}
+ */
 export function separatorReady(dir, model) {
   const files = SEPARATOR_FILES[model]
   if (!files) return existsSync(join(dir, model))
   const extra = EXTRA_SEPARATORS[model]
-  if (extra && !readJson(join(dir, 'extra-models.json'), () => ({}))[extra.key]) return false
+  if (extra && !/** @type {Record<string, unknown>} */ (readJson(join(dir, 'extra-models.json'), () => ({})))[extra.key]) return false
   return files.every(([name]) => fileSize(join(dir, name)) > 0)
 }
 
-/** 下载一个文件：已经有了就跳过；地址按顺序轮流试，断了接着下，走系统代理。 */
+/** 下载一个文件：已经有了就跳过；地址按顺序轮流试，断了接着下，走系统代理。
+ * @param {string} dest
+ * @param {string[]} urls
+ * @param {((msg: string) => void) | undefined} [note]
+ * @param {{ warn?: (...args: unknown[]) => void } | undefined} [log]
+ * @param {((done: number, total: number) => void) | undefined} [onProgress]
+ * @param {string} [label]
+ * @param {string} [sha256]
+ */
 export async function fetchFile(dest, urls, note, log, onProgress, label = basename(dest), sha256 = '') {
   const rel = label
   if (fileSize(dest) > 0) return
@@ -55,7 +74,11 @@ export async function fetchFile(dest, urls, note, log, onProgress, label = basen
   })
 }
 
-/** 模型文件能不能读：刚下完/导入的大文件常被杀毒软件锁住几秒，等一等再试，还不行就报出是哪个文件。 */
+/** 模型文件能不能读：刚下完/导入的大文件常被杀毒软件锁住几秒，等一等再试，还不行就报出是哪个文件。
+ * @param {string[]} files
+ * @param {number} [tries]
+ * @param {number} [waitMs]
+ */
 export async function ensureReadable(files, tries = 4, waitMs = 3000) {
   for (const f of files) {
     if (!existsSync(f)) continue
@@ -65,19 +88,25 @@ export async function ensureReadable(files, tries = 4, waitMs = 3000) {
         try { readSync(fd, Buffer.alloc(16), 0, 16, 0) } finally { closeSync(fd) }
         break
       } catch (error) {
-        if (i >= tries || !/EACCES|EPERM|EBUSY/.test(error.code || '')) throw new Error(`Permission denied: '${f}'（${error.code || error.message}）`)
+        const code = error && typeof error === 'object' && 'code' in error ? String(error.code || '') : ''
+        const msg = error instanceof Error ? error.message : String(error)
+        if (i >= tries || !/EACCES|EPERM|EBUSY/.test(code)) throw new Error(`Permission denied: '${f}'（${code || msg}）`)
         await new Promise((r) => setTimeout(r, waitMs))
       }
     }
   }
 }
 
-/** 一个目录（含子目录）有多大，字节。目录不存在算 0。 */
+/** 一个目录（含子目录）有多大，字节。目录不存在算 0。
+ * @param {string} dir
+ * @returns {number}
+ */
 export function dirSize(dir) {
   let total = 0
   const stack = [dir]
   while (stack.length) {
     const d = stack.pop()
+    if (!d) continue
     let names
     try { names = readdirSync(d, { withFileTypes: true }) } catch { continue }
     for (const e of names) {
@@ -94,11 +123,10 @@ export function defaultRoot() {
   return join(homedir(), 'Aurabot', 'rvc')
 }
 
-/**
- * 检查安装位置：要绝对路径；中文、空格可能让一些工具出问题，提醒一下；顺便看看那个磁盘还剩多少空间（装完约 5 GB）。
- * @returns {{ok: boolean, path: string, message: string, warn: string, freeGB: number|null}}
+/** 把安装时的报错翻译成人话，并告诉用户接下来怎么办。
+ * @param {unknown} msg
+ * @returns {string}
  */
-/** 把安装时的报错翻译成人话，并告诉用户接下来怎么办。 */
 export function explainInstallError(msg) {
   const m = String(msg || '')
   if (/ENOENT/.test(m)) return `找不到需要的程序（${(m.match(/spawn (\S+)/) || [])[1] || '?'}）。点「重新检查 / 修复安装」再试一次；还不行就把报错发给作者`
@@ -125,8 +153,8 @@ const BS_ROFORMER = 'model_bs_roformer_ep_317_sdr_12.9755'
 // macOS 默认的主分离模型：unwa 的 BS-Roformer Leap Xe（不在 audio-separator 自带清单里，从作者的 Hugging Face 仓库按固定版本下，带校验）
 export const LEAP_XE = 'bs_leap_xe_voc.ckpt'
 const LEAP_REPO = 'pcunwa/BS-Roformer-Leap/resolve/4e47d6662ae82eaa8b4ac4329fe66099a843b48e/Xe'
-const leapUrls = (name) => [`https://hf-mirror.com/${LEAP_REPO}/${name}`, `https://huggingface.co/${LEAP_REPO}/${name}`]
-/** 清单外的分离模型：选中时插件把它登记进 separator-models/extra-models.json（separator_run.py 读这个文件补清单）。 */
+const leapUrls = (/** @type {string} */ name) => [`https://hf-mirror.com/${LEAP_REPO}/${name}`, `https://huggingface.co/${LEAP_REPO}/${name}`]
+/** 清单外的分离模型：选中时插件把它登记进 separator-models/extra-models.json（separator_run.py 读这个文件补清单）。 @type {Record<string, { key: string, entry: Record<string, string> }>} */
 export const EXTRA_SEPARATORS = {
   [LEAP_XE]: {
     key: 'Roformer Model: BS-Roformer Leap Xe Vocals by unwa',
@@ -141,6 +169,7 @@ export const RUBBERBAND_MAC = {
   url: 'https://breakfastquay.com/files/releases/rubberband-4.0.0-gpl-executable-macos.tar.bz2',
   sha256: '0dc91509a31a94c1144436cc20e6f1d165bdab39fe125f9be7d46139921b733f',
 }
+/** @type {Record<string, Array<[string, string[], string?]>>} */
 export const SEPARATOR_FILES = {
   [`${BS_ROFORMER}.ckpt`]: [
     [`${BS_ROFORMER}.ckpt`, [
@@ -156,7 +185,7 @@ export const SEPARATOR_FILES = {
     ['leap_xe_config_voc.yaml', leapUrls('leap_xe_config_voc.yaml'), 'd3cb8c84be2e9bcbc64c1086e2256dc097ab5addebc5ce507818e90ff8cbdc25'],
   ],
 }
-const fileSize = (file) => { try { return statSync(file, { throwIfNoEntry: false })?.size || 0 } catch { return 0 } }
+const fileSize = (/** @type {string} */ file) => { try { return statSync(file, { throwIfNoEntry: false })?.size || 0 } catch { return 0 } }
 
 export const BUNDLED_SEP = fileURLToPath(new URL('./separator/', import.meta.url))
 export const SEPARATOR_RUN = fileURLToPath(new URL('./separator_run.py', import.meta.url))
@@ -164,8 +193,10 @@ export const SEPARATOR_RUN = fileURLToPath(new URL('./separator_run.py', import.
 /**
  * 安装目录 bin/ 里没有 ffmpeg 时，用系统里装好的（PATH、Homebrew 等常见位置，见 core/img.js）。
  * macOS 上很多人已经用 Homebrew 装了 ffmpeg，不必再复制一份。都找不到就保持原路径（面板显示「缺 ffmpeg」）。
+ * @template {{ ffmpeg: string }} P
+ * @param {P} p @param {{ exists?: typeof existsSync, find?: () => string }} [opts] @returns {P}
  */
-export function withSystemFfmpeg(p, { exists = existsSync, find = findFfmpeg } = {}) {
+export function withSystemFfmpeg(p, { exists = existsSync, find = () => findFfmpeg() } = {}) {
   if (exists(p.ffmpeg)) return p
   const sys = find()
   return sys ? { ...p, ffmpeg: sys } : p
@@ -174,6 +205,8 @@ export function withSystemFfmpeg(p, { exists = existsSync, find = findFfmpeg } =
 /**
  * 怎么调人声分离：分离模型文件夹里有 extra-models.json（登记了清单外的模型，比如 Leap Xe）时，
  * 用环境里的 Python 跑插件自带的 separator_run.py，它先把这些模型补进 audio-separator 的清单；没有就直接调 audio-separator。
+ * @param {{ python: string, separatorExe: string, separatorModels: string }} p
+ * @param {string[]} args
  * @returns {[string, string[]]} [程序, 参数]
  */
 export function separatorCommand(p, args) {
@@ -183,17 +216,19 @@ export function separatorCommand(p, args) {
 /**
  * 手动下载用的地址（面板里给用户复制，用浏览器或下载工具下好再拖进来）。
  * 给了分离模型文件夹时只列还缺的文件（Leap Xe 要模型本体和一个配置文件，缺哪个列哪个）。
+ * @param {string} model @param {string} [dir]
  */
 export function separatorLinks(model, dir = '') {
   return (SEPARATOR_FILES[model] || []).filter(([name]) => !dir || fileSize(join(dir, name)) === 0)
     .flatMap(([, urls]) => urls.slice(0, 3))
 }
 
-/** 清单外的分离模型（如 Leap Xe）登记进 extra-models.json；已登记或不是清单外的模型就什么也不做。 */
+/** 清单外的分离模型（如 Leap Xe）登记进 extra-models.json；已登记或不是清单外的模型就什么也不做。 @param {string} dir @param {string} model */
 export function registerExtraSeparator(dir, model) {
   const extra = EXTRA_SEPARATORS[model]
   if (!extra) return false
   const file = join(dir, 'extra-models.json')
+  /** @type {Record<string, unknown>} */
   const list = readJson(file, () => ({}))
   if (list[extra.key]) return false
   mkdirSync(dir, { recursive: true })
@@ -203,6 +238,7 @@ export function registerExtraSeparator(dir, model) {
 
 /**
  * 导入手动下好的分离模型或它的配置文件（.ckpt / .yaml）：核对 sha256，对得上才放进去。
+ * @param {string} dir @param {string} filename @param {Buffer} buf
  * @returns {{ok:boolean, message:string}}
  */
 export function importSeparator(dir, filename, buf) {
@@ -220,16 +256,23 @@ export function importSeparator(dir, filename, buf) {
   return { ok: false, message: `「${filename}」不是插件要的人声分离模型文件（校验对不上），要的是：${Object.values(SEPARATOR_FILES).flat().map(([n]) => n).join('、')}` }
 }
 // 分离工具每次运行都要的模型清单（缺了会去 raw.githubusercontent.com 拉，国内常常连不上）
+/** @type {[string, string[]]} */
 export const SEPARATOR_LIST = ['download_checks.json', ['https://raw.githubusercontent.com/TRvlvr/application_data/main/filelists/download_checks.json', 'https://cdn.jsdelivr.net/gh/TRvlvr/application_data@main/filelists/download_checks.json']]
 
 /** 面板里「装到哪里」的示例路径。 */
 export const rootExample = () => join(homedir(), 'Aurabot', 'rvc')
 
+/**
+ * 检查安装位置：要绝对路径；中文、空格可能让一些工具出问题，提醒一下；顺便看看那个磁盘还剩多少空间（装完约 5 GB）。
+ * @param {string} path
+ * @returns {{ok: boolean, path: string, message: string, warn: string, freeGB: number|null}}
+ */
 export function checkRoot(path) {
   const p = String(path || '').trim()
   if (!p) return { ok: true, path: '', message: '', warn: '', freeGB: null }
   if (!p.startsWith('/')) return { ok: false, path: p, message: `要写完整路径，比如 ${rootExample()}`, warn: '', freeGB: null }
   const warn = /[^\x21-\x7e]/.test(p) ? '路径里有中文或空格，个别工具可能出问题，最好换成全英文、不带空格的路径' : ''
+  /** @type {number | null} */
   let freeGB = null
   try {
     // 往上找到第一个存在的目录来量剩余空间
@@ -241,7 +284,9 @@ export function checkRoot(path) {
   return { ok: true, path: p, message: '', warn: warn || (freeGB !== null && freeGB < 10 ? `这个磁盘只剩 ${freeGB} GB，装完要 5 GB 左右，安装时还要临时多占几 GB` : ''), freeGB }
 }
 
-/** 翻唱环境里各个程序的位置。 */
+/** 翻唱环境里各个程序的位置。
+ * @param {string} root
+ */
 export function pathsOf(root) {
   const envBin = join(root, 'env', 'bin')
   return {
@@ -266,6 +311,7 @@ export { applioPython, findRubberband, looksLikePth, listVoices, importModels, d
 /**
  * 做歌/安装时给子进程的环境：把安装目录的 bin 与 ffmpeg 所在目录放进 PATH，
  * MPLCONFIGDIR 放进安装目录（Applio 的音高模块会引 matplotlib，别往用户目录写缓存）。
+ * @param {{ root: string, bin: string, ffmpeg: string }} p
  */
 export function pyEnvOf(p) {
   const dirs = [p.bin, ...(dirname(p.ffmpeg) !== p.bin ? [dirname(p.ffmpeg)] : [])]

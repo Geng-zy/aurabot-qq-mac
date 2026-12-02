@@ -17,7 +17,7 @@ import { mixArgs, rankCandidates, clipWindow, VOCAL_MIN_DB } from './song-utils.
 /**
  * @typedef {{
  *   root: string, bin: string, ffmpeg: string, python: string,
- *   applio: string, models: string, separatorModels: string,
+ *   separatorExe: string, applio: string, models: string, separatorModels: string,
  *   rmvpe: string, contentvec: string,
  * }} SongPaths
  * @typedef {{ id: string, pth: string, index?: string, profile?: string }} VoiceModel
@@ -130,7 +130,7 @@ export function createSongOps({ cfg, log, local, P, work, noVocals }) {
   /** 换声参数：特征检索比例、音量包络、清辅音保护和增强流程开关（面板「翻唱」页可调）。 */
   function convertSettings() {
     const c = cfg()
-    return { indexRate: c.indexRate, volumeEnvelope: c.volumeEnvelope, protect: c.protect, enhance: { ...ENHANCE_DEFAULTS, ...(typeof c.enhance === 'object' && c.enhance ? c.enhance : null) } }
+    return { indexRate: Number(c.indexRate ?? 0), volumeEnvelope: Number(c.volumeEnvelope ?? 0), protect: Number(c.protect ?? 0), enhance: { ...ENHANCE_DEFAULTS, ...(typeof c.enhance === 'object' && c.enhance ? c.enhance : null) } }
   }
 
   /**
@@ -213,7 +213,7 @@ export function createSongOps({ cfg, log, local, P, work, noVocals }) {
     const full = join(dir, 'cover.mp3')
     const vol = Math.max(0.2, Math.min(2, Number(c.vocalVolume) || 1))
     const iv = Math.max(0.1, Math.min(2, Number(c.instVolume) || 0.8))
-    await run(P().ffmpeg, mixArgs({ vocals, inst, vol, iv, out: full }), { log, signal })
+    await run(P().ffmpeg, mixArgs({ vocals, inst: inst ?? undefined, vol, iv, out: full }), { log, signal })
     return full
   }
 

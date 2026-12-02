@@ -3,6 +3,20 @@
 import { createQzoneSocial } from './social.js'
 import { wantsQzonePost } from '../diary/qzone.js'
 
+/**
+ * @typedef {Parameters<typeof createQzoneSocial>[0]} QzoneSocialDeps
+ * @type {{
+ *   id: string, name: string, version: string, description: string, tab: string, files: string[],
+ *   setup: (api: {
+ *     core: { hub: QzoneSocialDeps['hub'], onebot: QzoneSocialDeps['onebot'] },
+ *     config: QzoneSocialDeps['getConfig'],
+ *     mind?: QzoneSocialDeps['mind'] & { offer?: (o: unknown) => void, actionBudget?: () => boolean, checkSpaceReplies?: (fn: (o: { checkpoint?: () => Promise<void> | void }) => Promise<unknown>) => unknown },
+ *     log: QzoneSocialDeps['log'],
+ *     every: (ms: number, fn: () => unknown, label?: string) => void,
+ *     route: (p: string, fn: () => Promise<unknown>, o?: { access?: string }) => void,
+ *   }) => unknown,
+ * }}
+ */
 export default {
   id: 'qzone-social',
   name: '空间互动',
@@ -17,10 +31,10 @@ export default {
     api.mind?.offer?.({
       id: 'social', label: '逛 QQ 空间', needs: { companion: 0.6, fun: 0.4, care: 0.4, recognition: 0.3 }, effort: 0.15,
       cooldownMinutes: 60, payoff: 0.6,
-      matchWant: (text) => !wantsQzonePost(text) && /(?:逛|刷|看|点赞|评论|回复).{0,12}(?:空间|说说|动态|评论)/u.test(text),
+      matchWant: (/** @type {string} */ text) => !wantsQzonePost(text) && /(?:逛|刷|看|点赞|评论|回复).{0,12}(?:空间|说说|动态|评论)/u.test(text),
       available: () => {
         const status = social.canRun('friends')
-        return status === true ? api.mind.actionBudget?.() ?? true : status
+        return status === true ? api.mind?.actionBudget?.() ?? true : status
       },
       run: async () => {
         const r = await social.run({ scope: 'friends' })

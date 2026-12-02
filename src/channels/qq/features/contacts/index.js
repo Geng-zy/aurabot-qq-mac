@@ -11,15 +11,52 @@ import { profileToolVisible, profilePermits, ownerOrFree } from '../../../../cor
 const PENDING_MAX = 50
 const ID_RE = /^\d{5,12}$/
 
-/** 取纯数字号码；不像 QQ 号 / 群号的返回空串。 */
+/**
+ * @typedef {import('../../../../../types/aurabot-core.d.ts').ConfigObject} ConfigObject
+ * @typedef {{ flag: string, userId: string, comment: string, at: number }} FriendPendingItem
+ * @typedef {{ flag: string, subType: string, userId: string, groupId: string, invitedId: string, comment: string, at: number }} GroupPendingItem
+ * @typedef {{ kind: 'private' | 'group' | 'system', chatId: string, userId?: string, groupId?: string }} ContactsChat
+ * @typedef {{
+ *   dataDir: (...parts: string[]) => string,
+ *   log: { warn: (...a: unknown[]) => void },
+ *   config: () => ConfigObject,
+ *   setConfig: (fn: (cur: ConfigObject) => ConfigObject) => void,
+ *   sendText: (chatId: string, text: string) => Promise<unknown>,
+ *   on: (event: string, fn: (ev: Record<string, unknown>) => void) => void,
+ *   tool: (fn: (where: { chat: ContactsChat, sessionId: string }) => ReturnType<typeof defineTool>[]) => void,
+ *   core: {
+ *     hub: { turnSendersAllOwner: (sessionId: string) => boolean },
+ *     onebot: { call: (action: string, params?: Record<string, unknown>, opts?: { timeoutMs?: number }) => Promise<unknown> },
+ *     herVoice?: { tell: (o: { facts: string, fallback: string }) => Promise<unknown> | unknown },
+ *   },
+ * }} ContactsApi
+ */
+
+/** @param {unknown} e */
+const errMsg = (e) => (e instanceof Error ? e.message : String(e))
+
+/** 取纯数字号码；不像 QQ 号 / 群号的返回空串。
+ * @param {unknown} v
+ * @returns {string}
+ */
 export function cleanId(v) {
   const s = String(v ?? '').replace(/\D/g, '')
   return ID_RE.test(s) ? s : ''
 }
 
-/** 白名单增删的纯逻辑：返回 { ok, message, next? }。next = 改完后的这张表（没变化时不给）。 */
-const ownerOf = (cfg) => String(cfg?.platforms?.qq?.ownerQQ || cfg?.ownerQQ || '')
+/** 白名单增删的纯逻辑：返回 { ok, message, next? }。next = 改完后的这张表（没变化时不给）。
+ * @param {Partial<ConfigObject>} cfg
+ */
+const ownerOf = (cfg) => {
+  const qq = /** @type {{ ownerQQ?: string } | undefined} */ (cfg?.platforms?.qq)
+  return String(qq?.ownerQQ || cfg?.ownerQQ || '')
+}
 
+/**
+ * @param {Partial<ConfigObject>} cfg
+ * @param {{ action?: unknown, kind?: unknown, id?: unknown }} opts
+ * @returns {{ ok: boolean, changed?: boolean, message: string, next?: string[] }}
+ */
 export function planWhitelist(cfg, { action, kind, id }) {
   const act = String(action || '').trim().toLowerCase()
   if (!['add', 'remove'].includes(act)) return { ok: false, message: 'action 只能是 add 或 remove' }
@@ -28,7 +65,7 @@ export function planWhitelist(cfg, { action, kind, id }) {
   const n = cleanId(id)
   if (!n) return { ok: false, message: '号码不对：要 5~12 位数字的 QQ 号 / 群号' }
   const label = k === 'private' ? 'QQ' : '群'
-  const qqCfg = cfg.platforms?.qq || {}
+  const qqCfg = /** @type {{ ownerQQ?: string, botQQ?: string, allow?: { private?: string[], groups?: string[] } }} */ (cfg.platforms?.qq || {})
   const ownerQQ = String(qqCfg.ownerQQ || cfg.ownerQQ || '')
   const botQQ = String(qqCfg.botQQ || cfg.botQQ || '')
   const allow = qqCfg.allow || cfg.allow || {}
@@ -55,11 +92,13 @@ export default {
   name: '好友申请与白名单',
   version: '1.0.0',
   description: '处理好友申请、加群申请和邀请，改私聊 / 群白名单；权限在「权限」页',
+  /** @param {ContactsApi} api */
   setup(api) {
     const { hub, onebot } = api.core
     const pendingFile = () => api.dataDir('friend-requests.json')
     const groupPendingFile = () => api.dataDir('group-requests.json')
 
+    /** @returns {FriendPendingItem[]} */
     const loadPending = () => {
       try {
         const f = pendingFile()
@@ -68,10 +107,12 @@ export default {
         return Array.isArray(j) ? j.filter((x) => x && x.flag && x.userId) : []
       } catch { return [] }
     }
+    /** @param {FriendPendingItem[]} list */
     const savePending = (list) => {
-      try { writeFileSync(pendingFile(), JSON.stringify(list.slice(-PENDING_MAX))) } catch (error) { api.log.warn('存好友申请出错：', error.message) }
+      try { writeFileSync(pendingFile(), JSON.stringify(list.slice(-PENDING_MAX))) } catch (error) { api.log.warn('存好友申请出错：', errMsg(error)) }
     }
 
+    /** @returns {GroupPendingItem[]} */
     const loadGroupPending = () => {
       try {
         const f = groupPendingFile()
@@ -80,9 +121,11 @@ export default {
         return Array.isArray(j) ? j.filter((x) => x && x.flag && ['add', 'invite'].includes(x.subType)) : []
       } catch { return [] }
     }
+    /** @param {GroupPendingItem[]} list */
     const saveGroupPending = (list) => {
-      try { writeFileSync(groupPendingFile(), JSON.stringify(list.slice(-PENDING_MAX))) } catch (error) { api.log.warn('存加群申请出错：', error.message) }
+      try { writeFileSync(groupPendingFile(), JSON.stringify(list.slice(-PENDING_MAX))) } catch (error) { api.log.warn('存加群申请出错：', errMsg(error)) }
     }
+    /** @param {GroupPendingItem} r @param {string} botQQ */
     const groupRequestText = (r, botQQ) => {
       const user = r.userId ? `QQ ${r.userId}` : '未知用户'
       const group = r.groupId ? `群 ${r.groupId}` : '未知群'
@@ -90,31 +133,38 @@ export default {
       const invited = r.invitedId ? (r.invitedId === String(botQQ) ? '我' : `QQ ${r.invitedId}`) : '成员'
       return `${user} 邀请${invited}加入${group}`
     }
+    /** @type {Set<string>} */
     const groupInFlight = new Set()
 
     // 要管理员拿主意的事（加好友、进群申请）：由她用自己的话跟管理员说，说不出来才发固定文字
+    /** @param {string} facts @param {string} plain */
     const tellOwner = (facts, plain) => {
       const cfg = api.config()
+      const qq = /** @type {{ ownerQQ?: string } | undefined} */ (cfg.platforms?.qq)
       const voice = api.core.herVoice
-      const send = () => api.sendText(`private:${cfg.platforms?.qq?.ownerQQ || cfg.ownerQQ}`, plain).catch(() => {})
+      const send = () => api.sendText(`private:${qq?.ownerQQ || cfg.ownerQQ}`, plain).catch(() => {})
       if (!voice) return send()
       Promise.resolve(voice.tell({ facts, fallback: plain })).then((r) => { if (!r) send() }).catch(() => send())
     }
 
+    /** @param {Record<string, unknown>} ev */
     const onGroupRequest = (ev) => {
-      if (!ev.flag || !['add', 'invite'].includes(ev.sub_type)) return
+      const subType = String(ev.sub_type || '')
+      if (!ev.flag || !['add', 'invite'].includes(subType)) return
       const userId = String(ev.user_id || '')
       const groupId = String(ev.group_id || '')
       const list = loadGroupPending()
       if (list.some((x) => x.flag === String(ev.flag))) return
-      const req = { flag: String(ev.flag), subType: ev.sub_type, userId, groupId, invitedId: String(ev.invited_id || ''), comment: String(ev.comment || '').slice(0, 80), at: Date.now() }
+      const req = { flag: String(ev.flag), subType, userId, groupId, invitedId: String(ev.invited_id || ''), comment: String(ev.comment || '').slice(0, 80), at: Date.now() }
       list.push(req)
       saveGroupPending(list)
       const cfg = api.config()
-      if (ownerOf(cfg) && (cfg.profilePerms?.qqFriendRequest || 'owner') !== 'off') {
+      const qq = /** @type {{ botQQ?: string } | undefined} */ (cfg.platforms?.qq)
+      if (ownerOf(cfg) && String(cfg.profilePerms?.qqFriendRequest || 'owner') !== 'off') {
         const note = req.comment ? `，验证消息：「${req.comment}」` : ''
-        const plain = `${groupRequestText(req, cfg.platforms?.qq?.botQQ || cfg.botQQ)}${note}。可以让我列出待处理的加群申请并通过或拒绝。`
-        tellOwner(`${groupRequestText(req, cfg.platforms?.qq?.botQQ || cfg.botQQ)}${note}。这要他拿主意：他让你通过或拒绝，你就去办（能列出待处理的加群申请）。`, plain)
+        const botQQ = String(qq?.botQQ || cfg.botQQ || '')
+        const plain = `${groupRequestText(req, botQQ)}${note}。可以让我列出待处理的加群申请并通过或拒绝。`
+        tellOwner(`${groupRequestText(req, botQQ)}${note}。这要他拿主意：他让你通过或拒绝，你就去办（能列出待处理的加群申请）。`, plain)
       }
     }
 
@@ -132,27 +182,42 @@ export default {
         savePending(list)
       }
       const cfg = api.config()
-      if (isNew && cfg.ownerQQ && (cfg.profilePerms?.qqFriendRequest || 'owner') !== 'off') {
+      if (isNew && cfg.ownerQQ && String(cfg.profilePerms?.qqFriendRequest || 'owner') !== 'off') {
         const note = ev.comment ? `，验证消息：「${String(ev.comment).slice(0, 80)}」` : ''
         const plain = `有人想加我好友：QQ ${userId}${note}。要通过就跟我说「通过 ${userId}」，不想加说「拒绝 ${userId}」。`
         tellOwner(`有人想加你 QQ 好友：QQ ${userId}${note}。这要他拿主意：他说通过就加，说拒绝就不加。`, plain)
       }
     })
 
-    const guarded = (key, chat, sessionId, run) => async (args) => {
+    /**
+     * @param {string} key
+     * @param {ContactsChat} chat
+     * @param {string} sessionId
+     * @param {(args: Record<string, unknown>, cfg: ConfigObject) => Promise<unknown>} run
+     */
+    const guarded = (key, chat, sessionId, run) => async (/** @type {Record<string, unknown>} */ args) => {
       const cfg = api.config()
       const p = profilePermits(cfg, key, chat, hub.turnSendersAllOwner(sessionId))
       if (!p.ok) return p
       return run(args, cfg)
     }
 
+    /** @param {ContactsChat} chat */
     const groupOwner = (chat) => chat.kind === 'private' && Boolean(ownerOf(api.config())) && String(chat.userId) === ownerOf(api.config())
+    /**
+     * @param {ContactsChat} chat
+     * @param {string} sessionId
+     * @param {(args: Record<string, unknown>, cfg: ConfigObject) => Promise<unknown>} run
+     */
     const guardedGroup = (chat, sessionId, run) => guarded('qqFriendRequest', chat, sessionId, async (args, cfg) => {
       if (!groupOwner(chat) || !ownerOrFree(api.config(), hub.turnSendersAllOwner(sessionId))) return { ok: false, message: '只有管理员私聊才能处理加群申请' }
       return run(args, cfg)
     })
 
-    /** 找要处理的那条申请：先看收到过的事件，再看 QQ 过滤掉的「可能认识的人」。 */
+    /** 找要处理的那条申请：先看收到过的事件，再看 QQ 过滤掉的「可能认识的人」。
+     * @param {string} qq
+     * @returns {Promise<{ ok: true, via: 'event' | 'doubt', flag: string, userId: string } | { ok: false, message: string }>}
+     */
     async function findRequest(qq) {
       const pending = loadPending()
       const hit = qq ? pending.find((x) => x.userId === qq) : (pending.length === 1 ? pending[0] : null)
@@ -160,9 +225,12 @@ export default {
       if (!qq && pending.length > 1) {
         return { ok: false, message: `有 ${pending.length} 个待处理的申请：${pending.map((x) => x.userId).join('、')}。说清楚是哪个 QQ 号` }
       }
+      /** @type {Array<{ user_id?: string | number, uid?: string }>} */
       let doubt = []
-      try { doubt = (await onebot.call('get_doubt_friends_add_request', { count: 50 }, { timeoutMs: 15000 })) || [] } catch { doubt = [] }
-      if (!Array.isArray(doubt)) doubt = []
+      try {
+        const res = await onebot.call('get_doubt_friends_add_request', { count: 50 }, { timeoutMs: 15000 })
+        doubt = Array.isArray(res) ? res : []
+      } catch { doubt = [] }
       const d = qq ? doubt.find((x) => String(x.user_id) === qq) : (doubt.length === 1 ? doubt[0] : null)
       if (d && d.uid) return { ok: true, via: 'doubt', flag: String(d.uid), userId: String(d.user_id || qq || '') }
       if (!qq && doubt.length > 1) return { ok: false, message: `有 ${doubt.length} 个被 QQ 过滤的申请：${doubt.map((x) => x.user_id).join('、')}。说清楚是哪个 QQ 号` }
@@ -172,6 +240,7 @@ export default {
     api.tool(({ chat, sessionId }) => {
       if (chat.kind !== 'private' && chat.kind !== 'group') return []
       const cfg = api.config()
+      /** @type {ReturnType<typeof defineTool>[]} */
       const tools = []
       if (profileToolVisible(cfg, 'qqFriendRequest', chat)) tools.push(defineTool({
         name: 'qq_handle_friend_request',
@@ -190,7 +259,7 @@ export default {
             if (req.via === 'event') await onebot.call('set_friend_add_request', { flag: req.flag, approve }, { timeoutMs: 15000 })
             else await onebot.call('set_doubt_friends_add_request', { flag: req.flag, approve }, { timeoutMs: 15000 })
           } catch (error) {
-            return { ok: false, message: `${verb} QQ ${req.userId} 的好友申请没成功：${error.message}` }
+            return { ok: false, message: `${verb} QQ ${req.userId} 的好友申请没成功：${errMsg(error)}` }
           }
           savePending(loadPending().filter((x) => x.flag !== req.flag && x.userId !== req.userId))
           return { ok: true, message: `已${verb} QQ ${req.userId} 的好友申请` }
@@ -227,7 +296,7 @@ export default {
               saveGroupPending(loadGroupPending().filter((x) => x.flag !== req.flag))
               return { ok: true, message: `已${verb}「${label}」` }
             } catch (error) {
-              return { ok: false, message: `${verb}「${label}」没成功：${error.message}` }
+              return { ok: false, message: `${verb}「${label}」没成功：${errMsg(error)}` }
             } finally { groupInFlight.delete(req.flag) }
           }),
         }))

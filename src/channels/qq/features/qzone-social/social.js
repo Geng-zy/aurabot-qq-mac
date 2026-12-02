@@ -5,9 +5,42 @@ import { dataDir, readJson, writeJson } from '../../../../core/store.js'
 import { isSilence, stripMarkdown, cleanOutboundText } from '../../../../security/outbound-clean.js'
 import { createQzoneOneBot } from '../../qzone-web.js'
 
+/**
+ * @typedef {{ comment_id?: string | number, uin?: string | number, name?: string, time?: number, content?: unknown, replies?: QzoneCommentRaw[] }} QzoneCommentRaw
+ * @typedef {QzoneCommentRaw & { id: string }} QzoneCommentNode
+ * @typedef {{ appid?: number, uin?: number | string, key?: string, time?: number, html?: string, nickname?: string, is_private?: boolean, ugc_right?: number }} QzoneFeedItem
+ * @typedef {{ day: string, count: number, lastRun: number, lastReplyCheck?: number, replied: Record<string, string[]>, seen: string[], history: Record<string, unknown>[] }} QzoneSocialState
+ * @typedef {{
+ *   enabled: boolean,
+ *   dryRun: boolean,
+ *   debug: boolean,
+ *   botQQ: string,
+ *   ownerQQ: string,
+ *   ownerName?: string,
+ *   diary?: { qzoneWebCompat?: boolean },
+ *   qzoneSocial: {
+ *     enabled?: boolean,
+ *     replyOwn?: boolean,
+ *     commentFriends?: boolean,
+ *     like?: boolean,
+ *     friendChance: number,
+ *     ownerChance: number,
+ *     maxPerDay: number,
+ *   },
+ * }} QzoneSocialConfig
+ */
+
+/** @param {unknown} err */
+const errMsg = (err) => (err instanceof Error ? err.message : String(err))
+
 const dayKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 
-/** 模型写的评论：去掉 Markdown、只要第一段、限长；不想评返回 ''。 */
+/** 模型写的评论：去掉 Markdown、只要第一段、限长；不想评返回 ''。
+ * @param {unknown} text
+ * @param {number} [max]
+ * @param {{ warn?: (message: string) => void }} [options]
+ * @returns {string}
+ */
 export function cleanComment(text, max = 60, options) {
   const t = stripMarkdown(cleanOutboundText(text, options)).replace(/\|\|\|/g, ' ').replace(/<[^>]+>/g, '').trim()
   if (!t || isSilence(t)) return ''
@@ -18,7 +51,10 @@ export function cleanComment(text, max = 60, options) {
 /**
  * 一串评论（一级评论 + 下面的回复）里，还没回的别人的新消息。
  * 只算她在这一串里最后一次开口之后的；她自己的评论下面别人接着回她，也算。
- * @returns {{thread: object[], pending: object[]}}  thread 按时间排好；pending 里每项带 id
+ * @param {QzoneCommentRaw} comment
+ * @param {string} selfId
+ * @param {Set<string>} [handled]
+ * @returns {{thread: QzoneCommentNode[], pending: QzoneCommentNode[]}}  thread 按时间排好；pending 里每项带 id
  */
 export function pendingInThread(comment, selfId, handled = new Set()) {
   const cid = String(comment.comment_id ?? `${comment.uin}-${comment.time}`)
@@ -32,10 +68,12 @@ export function pendingInThread(comment, selfId, handled = new Set()) {
 
 /**
  * 把说说下面的评论（含回复）整理成几行，给她当上下文。
- * @param {object[]} comments get_qzone_msg_detail 的 comments
- * @param {object} o selfId / ownerQQ / ownerName；exclude = 要跳过的一级评论 id；max = 最多几行
+ * @param {QzoneCommentRaw[] | null | undefined} comments get_qzone_msg_detail 的 comments
+ * @param {{ selfId?: string, ownerQQ?: string, ownerName?: string, exclude?: string | number, max?: number }} [o] selfId / ownerQQ / ownerName；exclude = 要跳过的一级评论 id；max = 最多几行
+ * @returns {string[]}
  */
 export function summarizeComments(comments, { selfId, ownerQQ, ownerName = '管理员', exclude = '', max = 8 } = {}) {
+  /** @param {QzoneCommentRaw} u */
   const who = (u) => (String(u.uin) === String(selfId) ? '你' : `${u.name || u.uin}${String(u.uin) === String(ownerQQ) ? `（你的${ownerName}）` : ''}`)
   const lines = []
   for (const c of comments || []) {
@@ -46,17 +84,40 @@ export function summarizeComments(comments, { selfId, ownerQQ, ownerName = '管�
   return lines.length > max ? [...lines.slice(0, max), `……还有 ${lines.length - max} 条`] : lines
 }
 
-/** 好友动态里值得看的：别人发的说说（appid 311），不是广告、不是她自己的，24 小时内。 */
+/** 好友动态里值得看的：别人发的说说（appid 311），不是广告、不是她自己的，24 小时内。
+ * @param {QzoneFeedItem[] | null | undefined} feeds
+ * @param {string} selfId
+ * @param {number} [now]
+ * @returns {QzoneFeedItem[]}
+ */
 export function pickFeeds(feeds, selfId, now = Date.now()) {
   return (feeds || []).filter((f) => f && f.appid === 311 && Number(f.uin) > 0 && String(f.uin) !== String(selfId) && f.key && now / 1000 - Number(f.time || 0) < 86400)
 }
 
+/**
+ * @param {{
+ *   getConfig: () => QzoneSocialConfig,
+ *   onebot: NonNullable<NonNullable<Parameters<typeof createQzoneOneBot>[0]>['onebot']>,
+ *   hub: {
+ *     selfId?: string,
+ *     logChat?: (chatId: string, who: string, text: string, uid?: unknown) => void,
+ *     containsProtectedText?: (target: string, text: string) => boolean,
+ *     checkOutgoingPrivacy?: (target: string, text: string) => Promise<boolean>,
+ *     runSystemTurn: (id: string, label: string, prompt: string, opts?: Record<string, unknown>) => Promise<string>,
+ *   },
+ *   log: { debug: (...a: unknown[]) => void, info: (...a: unknown[]) => void, warn: (...a: unknown[]) => void },
+ *   mind?: { experience?: (e: Record<string, unknown>) => unknown } | null,
+ * }} deps
+ */
 export function createQzoneSocial({ getConfig, onebot: rawOnebot, hub, log, mind }) {
   const onebot = createQzoneOneBot({ onebot: rawOnebot, getConfig, log })
   // 空间里看到的东西记进流水（chatId = qzone），每次整理记忆时从里面提炼关于好友的事
+  /** @param {string} who @param {unknown} uin @param {string} text */
   const remember = (who, uin, text) => { try { hub.logChat?.('qzone', who, text, uin) } catch {} }
   const file = () => dataDir('qzone-social.json')
-  const load = () => readJson(file(), () => ({ day: '', count: 0, lastRun: 0, replied: {}, seen: [], history: [] }))
+  /** @returns {QzoneSocialState} */
+  const load = () => /** @type {QzoneSocialState} */ (readJson(file(), () => ({ day: '', count: 0, lastRun: 0, replied: {}, seen: [], history: [] })))
+  /** @param {QzoneSocialState} s */
   const save = (s) => writeJson(file(), s)
   let busy = false
   let previewTask = false // 任务启动时是否试运行；中途切正式模式不能把已开始的预览发出去
@@ -64,7 +125,9 @@ export function createQzoneSocial({ getConfig, onebot: rawOnebot, hub, log, mind
   const self = () => String(hub.selfId || getConfig().botQQ)
   const owner = () => getConfig().ownerName || '管理员'
   // QQ 空间：明确公开（is_private=false 或 ugc_right=1）才算公开；其余和未知一律按私密。
+  /** @param {{ is_private?: boolean, ugc_right?: number } | null | undefined} x */
   const hasVisibility = (x) => Boolean(x && (x.is_private === true || x.is_private === false || Number.isFinite(Number(x.ugc_right))))
+  /** @param {{ is_private?: boolean, ugc_right?: number } | null | undefined} x */
   const privatePost = (x) => {
     if (!x) return true
     if (x.is_private === true) return true
@@ -74,18 +137,21 @@ export function createQzoneSocial({ getConfig, onebot: rawOnebot, hub, log, mind
     return true
   }
 
+  /** @param {string} prompt */
   async function write(prompt) {
     const out = await hub.runSystemTurn('qzone-social', 'QQ · 空间互动', `【空间互动，不是聊天，这一轮不会发到聊天里】\n${prompt}\n\n只输出评论正文本身，一两句、口语、不超过 40 个字，别加引号和前缀；不想评就只回 [沉默]。`, { timeoutMs: 120000 })
     return cleanComment(out, 60, { warn: (message) => log.warn(`空间评论：${message}`) })
   }
 
+  /** @param {QzoneSocialState} s @param {Record<string, unknown>} item @param {boolean} [counts] */
   function record(s, item, counts = true) {
     s.history.unshift({ at: Date.now(), ...item })
     s.history = s.history.slice(0, 30)
     if (counts) s.count++ // 只有评论算进每天的上限，点赞不算
-    try { save(s) } catch (error) { log.warn?.('空间状态保存失败：', error.message) }
+    try { save(s) } catch (error) { log.warn('空间状态保存失败：', errMsg(error)) }
   }
 
+  /** @param {string} tid @param {string} content @param {string | number} [targetUin] */
   async function sendComment(tid, content, targetUin) {
     const cfg = getConfig()
     if (!cfg.enabled || !cfg.qzoneSocial.enabled || cfg.debug) return false
@@ -106,24 +172,29 @@ export function createQzoneSocial({ getConfig, onebot: rawOnebot, hub, log, mind
     return true
   }
 
-  /** 回复自己说说下别人的新评论。 */
+  /** 回复自己说说下别人的新评论。
+   * @param {QzoneSocialState} s
+   * @param {number} budget
+   * @param {(() => Promise<void> | void) | undefined} [checkpoint]
+   */
   async function replyOwn(s, budget, checkpoint) {
     let done = 0
-    const list = await onebot.call('get_qzone_msg_list', { num: 5 }, { timeoutMs: 20000 })
+    const list = /** @type {{ msglist?: Array<{ tid: string, comment_num?: number, time: number, content?: string, images?: unknown[], is_private?: boolean, ugc_right?: number }> } | null} */ (await onebot.call('get_qzone_msg_list', { num: 5 }, { timeoutMs: 20000 }))
     for (const m of list?.msglist || []) {
       if (done >= budget) break
-      if (!(m.comment_num > 0) || Date.now() / 1000 - m.time > 3 * 86400) continue
-      const d = await onebot.call('get_qzone_msg_detail', { tid: m.tid, num: 30 }, { timeoutMs: 20000 })
+      if (!(Number(m.comment_num) > 0) || Date.now() / 1000 - m.time > 3 * 86400) continue
+      const d = /** @type {{ comments?: QzoneCommentRaw[] } | null} */ (await onebot.call('get_qzone_msg_detail', { tid: m.tid, num: 30 }, { timeoutMs: 20000 }))
       const handled = new Set(s.replied[m.tid] || [])
       for (const c of d?.comments || []) {
         if (done >= budget) break
         const t = pendingInThread(c, self(), handled)
         if (!t.pending.length) continue
         const last = t.pending[t.pending.length - 1]
-        const name = (u) => (String(u.uin) === self() ? '你' : u.name + (String(u.uin) === String(getConfig().ownerQQ) ? `（你的${owner()}）` : ''))
+        /** @param {QzoneCommentRaw} u */
+        const name = (u) => (String(u.uin) === self() ? '你' : String(u.name || '') + (String(u.uin) === String(getConfig().ownerQQ) ? `（你的${owner()}）` : ''))
         const thread = t.thread.map((x) => `${name(x)}：${String(x.content).slice(0, 150)}`).join('\n')
         // 同一条说说下别人在聊的，也让她知道（不重复说、能接上大家的话）
-        const others = summarizeComments(d.comments, { selfId: self(), ownerQQ: getConfig().ownerQQ, ownerName: owner(), exclude: c.comment_id, max: 6 })
+        const others = summarizeComments(d?.comments, { selfId: self(), ownerQQ: getConfig().ownerQQ, ownerName: owner(), exclude: c.comment_id, max: 6 })
         const text = await write(`你在 QQ 空间发过一条说说：「${String(m.content).slice(0, 200)}」${m.images?.length ? `（配了 ${m.images.length} 张图）` : ''}\n` +
           (others.length ? `这条说说下面大家的评论：\n${others.join('\n')}\n\n` : '') +
           `你要回的是这一串：\n${thread}\n\n${last.name} 刚刚说了新的话，结合说说内容和上面的评论，用你的口气接着回 TA 一句。`)
@@ -135,7 +206,7 @@ export function createQzoneSocial({ getConfig, onebot: rawOnebot, hub, log, mind
           if (getConfig().dryRun) continue
           for (const x of t.pending) {
             handled.add(x.id)
-            remember(x.name, x.uin, `在你的说说「${String(m.content).slice(0, 30)}」下面说：${String(x.content).slice(0, 200)}`)
+            remember(String(x.name || ''), x.uin, `在你的说说「${String(m.content).slice(0, 30)}」下面说：${String(x.content).slice(0, 200)}`)
           }
           s.replied[m.tid] = [...handled].slice(-200)
           continue
@@ -143,11 +214,11 @@ export function createQzoneSocial({ getConfig, onebot: rawOnebot, hub, log, mind
         if (!(await sendComment(m.tid, `回复 ${last.name}：${text}`))) continue
         for (const x of t.pending) {
           handled.add(x.id)
-          remember(x.name, x.uin, `在你的说说「${String(m.content).slice(0, 30)}」下面说：${String(x.content).slice(0, 200)}`)
+          remember(String(x.name || ''), x.uin, `在你的说说「${String(m.content).slice(0, 30)}」下面说：${String(x.content).slice(0, 200)}`)
         }
         s.replied[m.tid] = [...handled].slice(-200)
         record(s, { kind: 'reply', who: last.name, post: String(m.content).slice(0, 30), text })
-        if (!getConfig().dryRun) { try { mind?.experience?.({ text: `在空间回复了${last.name}的评论：${text}`, about: String(last.uin), secret: privatePost(m), tags: ['空间'], importance: 0.35 }) } catch (error) { log.warn?.('空间回复写入心智失败：', error.message) } }
+        if (!getConfig().dryRun) { try { mind?.experience?.({ text: `在空间回复了${last.name}的评论：${text}`, about: String(last.uin), secret: privatePost(m), tags: ['空间'], importance: 0.35 }) } catch (error) { log.warn('空间回复写入心智失败：', errMsg(error)) } }
         done++
       }
     }
@@ -157,39 +228,45 @@ export function createQzoneSocial({ getConfig, onebot: rawOnebot, hub, log, mind
     return done
   }
 
-  /** 逛好友动态：每条说说只判断一次，按概率点赞、评论。 */
+  /** 逛好友动态：每条说说只判断一次，按概率点赞、评论。
+   * @param {QzoneSocialState} s
+   * @param {number} budget
+   */
   async function browseFriends(s, budget) {
     const c = getConfig().qzoneSocial
     let done = 0
-    const res = await onebot.call('get_qzone_feeds', { count: 15 }, { timeoutMs: 20000 })
+    const res = /** @type {{ feeds?: QzoneFeedItem[] } | null} */ (await onebot.call('get_qzone_feeds', { count: 15 }, { timeoutMs: 20000 }))
     const seen = new Set(s.seen)
     for (const f of pickFeeds(res?.feeds, self())) {
+      if (!f.key) continue
       if (done >= budget) break
       if (seen.has(f.key)) continue
       const brief = String(f.html || '').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim()
-      remember(f.nickname, f.uin, '发了说说：' + brief.slice(0, 300))
+      remember(String(f.nickname || ''), f.uin, '发了说说：' + brief.slice(0, 300))
       const isOwner = String(f.uin) === String(getConfig().ownerQQ)
       const chance = isOwner ? Math.max(c.friendChance, c.ownerChance) : c.friendChance
       if (Math.random() >= chance) continue
       let content = ''
       let images = 0
+      /** @type {string[]} */
       let existing = []
+      /** @type {{ is_private?: boolean, ugc_right?: number } | null} */
       let detail = null
       try {
-        const d = await onebot.call('get_qzone_msg_detail', { tid: f.key, target_uin: Number(f.uin), num: 10 }, { timeoutMs: 20000 })
+        const d = /** @type {{ content?: string, comments?: QzoneCommentRaw[], is_private?: boolean, ugc_right?: number } | null} */ (await onebot.call('get_qzone_msg_detail', { tid: f.key, target_uin: Number(f.uin), num: 10 }, { timeoutMs: 20000 }))
         detail = d
         content = String(d?.content || '')
         existing = summarizeComments(d?.comments, { selfId: self(), ownerQQ: getConfig().ownerQQ, ownerName: owner(), max: 8 })
-      } catch { 
+      } catch {
         content = String(f.html || '').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim()
-       }
+      }
       images = (String(f.html || '').match(/<img/g) || []).length
       const latest = getConfig()
       if (latest.enabled && latest.qzoneSocial.enabled && latest.qzoneSocial.like && !latest.dryRun) {
         try {
           await onebot.call('like_qzone', { tid: f.key, target_uin: Number(f.uin), abstime: Number(f.time) || 0 }, { timeoutMs: 20000 })
           record(s, { kind: 'like', who: f.nickname, post: content.slice(0, 30), text: '' }, false)
-        } catch (error) { log.debug('点赞失败：', error.message) }
+        } catch (error) { log.debug('点赞失败：', errMsg(error)) }
       }
       const text = await write(`你在刷 QQ 空间，看到${isOwner ? `你的${owner()}` : `好友 ${f.nickname}`}发的说说：「${content.slice(0, 300) || '（只有图片）'}」${images ? `（配了图）` : ''}\n` +
         (existing.length ? `下面已经有这些评论：\n${existing.join('\n')}\n\n` : '') +
@@ -200,13 +277,14 @@ export function createQzoneSocial({ getConfig, onebot: rawOnebot, hub, log, mind
       seen.add(f.key)
       s.seen = [...seen].slice(-300)
       record(s, { kind: 'comment', who: f.nickname, post: content.slice(0, 30), text })
-      if (!getConfig().dryRun) { try { mind?.experience?.({ text: `在空间评论了${isOwner ? owner() : f.nickname}的说说「${content.slice(0, 24)}」：${text}`, about: String(f.uin), secret: privatePost(hasVisibility(detail) ? detail : f), tags: ['空间'] }) } catch (error) { log.warn?.('空间评论写入心智失败：', error.message) } }
+      if (!getConfig().dryRun) { try { mind?.experience?.({ text: `在空间评论了${isOwner ? owner() : f.nickname}的说说「${content.slice(0, 24)}」：${text}`, about: String(f.uin), secret: privatePost(hasVisibility(detail) ? detail : f), tags: ['空间'] }) } catch (error) { log.warn('空间评论写入心智失败：', errMsg(error)) } }
       done++
     }
     s.seen = [...seen].slice(-300)
     return done
   }
 
+  /** @param {{ force?: boolean, scope?: 'all' | 'replies' | 'friends', checkpoint?: () => Promise<void> | void }} [opts] */
   async function run({ force = false, scope = 'all', checkpoint } = {}) {
     const cfg = getConfig()
     const c = cfg.qzoneSocial
@@ -229,15 +307,16 @@ export function createQzoneSocial({ getConfig, onebot: rawOnebot, hub, log, mind
       const comments = scope !== 'replies' && c.commentFriends ? await browseFriends(s, Math.min(2, Math.max(0, c.maxPerDay - s.count))) : 0
       return { ok: true, message: `回了 ${replies} 条评论，评了 ${comments} 条好友说说`, replies, comments }
     } catch (error) {
-      log.warn('逛空间出错：', error.message)
-      return { ok: false, message: error.message }
+      log.warn('逛空间出错：', errMsg(error))
+      return { ok: false, message: errMsg(error) }
     } finally {
-      try { save(s) } catch (error) { log.warn?.('空间状态保存失败：', error.message) }
+      try { save(s) } catch (error) { log.warn('空间状态保存失败：', errMsg(error)) }
       busy = false
       previewTask = false
     }
   }
 
+  /** @param {'all' | 'replies' | 'friends'} [scope] @returns {true | string} */
   function canRun(scope = 'all') {
     const cfg = getConfig()
     const c = cfg.qzoneSocial

@@ -3,7 +3,12 @@
 // inbound.js 已删除，convert.js 是唯一转换入口。
 
 
-/** 消息段数组（兼容字符串 CQ 码：只取纯文字）。 */
+/**
+ * @typedef {{ type?: string, data?: Record<string, unknown> & { raw?: { faceText?: unknown }, text?: unknown, id?: unknown, qq?: unknown, name?: unknown, summary?: unknown, sub_type?: unknown, subType?: unknown, emoji_id?: unknown, emojiId?: unknown, resultId?: unknown, size?: unknown, file_size?: unknown, file_id?: unknown, url?: unknown, file_hash?: unknown, busid?: unknown, file?: unknown, title?: unknown, data?: unknown, res_id?: unknown, forward_id?: unknown } }} QqSeg
+ * @typedef {{ message?: unknown, message_type?: string, sub_type?: string, self_id?: unknown, user_id?: unknown, group_id?: unknown, message_id?: unknown, time?: unknown, sender?: { user_id?: unknown, group_id?: unknown, card?: unknown, nickname?: unknown, role?: unknown } }} RawQqEvent
+ */
+
+/** 消息段数组（兼容字符串 CQ 码：只取纯文字）。 @param {{ message?: unknown } | null | undefined} event @returns {QqSeg[]} */
 export function segmentsOf(event) {
   const m = event && event.message
   if (Array.isArray(m)) return m.filter((s) => s && typeof s === 'object')
@@ -11,14 +16,14 @@ export function segmentsOf(event) {
   return []
 }
 
-/** 旧版直出记录曾明确排除在模型历史之外。仅识别旧命令格式和回执标记。 */
+/** 旧版直出记录曾明确排除在模型历史之外。仅识别旧命令格式和回执标记。 @param {unknown} message */
 export function isLegacyDirectRecord(message) {
   const text = segmentsOf({ message }).filter(({ type }) => type === 'text')
     .map(({ data }) => String(data?.text ?? '')).join('').trim()
   return /^[/／]\s*(?:画图|色图)(?:$|[\s:：])/u.test(text) || /^［(?:私聊|群聊)生图］/u.test(text)
 }
 
-/** 这个段是不是「表情包」（不是普通照片）。判定必须严格。 */
+/** 这个段是不是「表情包」（不是普通照片）。判定必须严格。 @param {QqSeg | null | undefined} seg */
 export function isStickerSegment(seg) {
   if (!seg || !seg.data) return false
   if (seg.type === 'mface') return true
@@ -33,13 +38,9 @@ export function isStickerSegment(seg) {
 }
 
 /**
- * @param {object} event OneBot 消息事件
- * @param {string|number} selfId 机器人 QQ
- * @returns {{
- *   kind: 'private'|'group', chatId: string, userId: string, groupId: string, sourceGroupId: string,
- *   nickname: string, role: string, messageId: string, text: string,
- *   mentioned: boolean, wakeText: string, replyId: string, images: object[], stickers: object[], records: object[], files: object[],
- * }}
+ * @param {RawQqEvent} event OneBot 消息事件
+ * @param {string|number} [selfId] 机器人 QQ
+ * @param {{ faceName?: (id: unknown) => string | undefined }} [opts]
  */
 export function convertMessageEvent(event, selfId, { faceName } = {}) {
   const self = String(selfId || event.self_id || '')
@@ -51,12 +52,19 @@ export function convertMessageEvent(event, selfId, { faceName } = {}) {
   let mentioned = false
   let atOthers = false // 这一条 @ 了别人（既不是她，也不是全体）
   let replyId = ''
+  /** @type {string[]} */
   const texts = []
+  /** @type {Set<number>} */
   const atAllIndexes = new Set()
+  /** @type {QqSeg[]} */
   const images = []
+  /** @type {QqSeg[]} */
   const stickers = []
+  /** @type {QqSeg[]} */
   const records = []
+  /** @type {string[]} */
   const forwards = [] // 合并转发的 id
+  /** @type {Array<{ name: string, size: number, id: string, url: string, hash: string, busid: number }>} */
   const files = []
   const segs = segmentsOf(event)
   for (const seg of segs) {
@@ -80,7 +88,7 @@ export function convertMessageEvent(event, selfId, { faceName } = {}) {
         // QQ 系统表情按名字给她看（「[捂脸]」），认不出才写「[表情]」
         const name = faceName?.(d.id)
         const label = String(d.id) === '358' ? '骰子' : String(d.id) === '359' ? '猜拳' : name || String(d.raw?.faceText || '').replace(/^\[|\]$/g, '') || '表情'
-        texts.push(d.resultId !== undefined && d.resultId !== null && String(d.resultId) !== '' ? `[${label}：${String(d.resultId)}]` : name ? `[${name}]` : d.raw?.faceText || '[表情]')
+        texts.push(d.resultId !== undefined && d.resultId !== null && String(d.resultId) !== '' ? `[${label}：${String(d.resultId)}]` : name ? `[${name}]` : String(d.raw?.faceText || '[表情]'))
         break
       }
       case 'image':
@@ -156,21 +164,22 @@ export function convertMessageEvent(event, selfId, { faceName } = {}) {
   }
 }
 
-/** QQ 链接分享卡片里认出标题和链接；认不出就是「[卡片消息]」。 */
+/** QQ 链接分享卡片里认出标题和链接；认不出就是「[卡片消息]」。 @param {unknown} raw */
 export function cardText(raw) {
   try {
     const j = typeof raw === 'string' ? JSON.parse(raw) : raw
-    const meta = j?.meta || {}
-    if (j?.app === 'com.tencent.map' && meta.Location) {
-      const parts = [meta.Location.title, meta.Location.address].filter((x) => typeof x === 'string' && x.trim()).map((x) => x.trim())
+    const obj = j && typeof j === 'object' ? /** @type {Record<string, unknown>} */ (j) : {}
+    const meta = (obj.meta && typeof obj.meta === 'object' ? /** @type {Record<string, Record<string, unknown>>} */ (obj.meta) : {})
+    if (obj.app === 'com.tencent.map' && meta.Location) {
+      const parts = [meta.Location.title, meta.Location.address].filter((x) => typeof x === 'string' && x.trim()).map((x) => String(x).trim())
       return `[位置${parts.length ? '：' + parts.join(' ') : ''}]`
     }
-    if (j?.app === 'com.tencent.contact.lua' && meta.contact) {
+    if (obj.app === 'com.tencent.contact.lua' && meta.contact) {
       const id = meta.contact.id
       return `[联系人${id !== undefined && id !== null && String(id).trim() ? '：' + String(id).trim() : ''}]`
     }
     const m = meta.detail_1 || meta.news || meta.music || Object.values(meta)[0] || {}
-    const title = String(m.desc || m.title || j.prompt || '').trim()
+    const title = String(m.desc || m.title || obj.prompt || '').trim()
     const url = String(m.qqdocurl || m.jumpUrl || m.url || '').trim()
     const from = String(m.title && m.desc ? m.title : m.tag || '').trim()
     if (!title && !url) return '[卡片消息]'

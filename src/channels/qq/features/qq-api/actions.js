@@ -2,6 +2,7 @@
 // 每项是 [谁能用, 参数（! = 必填）, 说明]。open：这一轮谁都能用，只能查当前群；owner：只有管理员开口才行。
 // 没列的就是不开放：取 Cookie 和凭据、发原始包、读写本机路径、绕过发送闸门的 send_msg、删好友、退群。
 
+/** @type {Record<string, [string, string, string]>} */
 export const QQ_API = {
   _del_group_notice: ['owner', 'group_id!,fid,notice_id', '删除群公告'],
   _get_friend_dress: ['owner', 'user_id!', '获取指定 QQ 用户正在使用的个性装扮'],
@@ -124,4 +125,5 @@ export const QQ_API = {
   translate_en2zh: ['open', 'words!', '将英语词句数组翻译为中文'],
 }
 
+/** @param {string} action */
 export const paramsOf = (action) => String(QQ_API[action]?.[1] || '').split(',').filter(Boolean).map((p) => ({ name: p.replace('!', ''), required: p.endsWith('!') }))

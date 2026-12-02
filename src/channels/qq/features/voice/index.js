@@ -12,6 +12,27 @@ import { asrConfigured, asrSettings, transcribeAudio } from '../../../../voice/a
 import { mergeFromPanel, normalize } from '../../../../core/config.js'
 import { segmentsOf } from '../../convert.js'
 
+/**
+ * @typedef {Record<string, unknown>} VoiceModRec
+ * @typedef {{ asrApi?: { apiKey?: string, provider?: string }, songVoice?: string, breeze?: VoiceModRec & { mode?: string, key?: string, email?: string, password?: string, autoClaim?: boolean } } & VoiceModRec} VoiceCfg
+ * @typedef {{
+ *   core: {
+ *     hub: { localTranscribe: (seg: unknown) => Promise<string> },
+ *     onebot: { call: (action: string, params: VoiceModRec) => Promise<unknown> },
+ *     local: { active: (k: string) => boolean, call: (k: string, args: VoiceModRec, opts: { readResult: typeof localAudioFile }) => Promise<string> },
+ *     http: { body: (req: unknown) => Promise<VoiceModRec & { text?: unknown, userId?: unknown, voice?: VoiceCfg & { asrApi?: { apiKey?: string } } }> },
+ *   },
+ *   config: () => VoiceModRec & { voice: VoiceCfg, song?: { root?: string }, platforms?: { qq?: { ownerQQ?: string } }, ownerQQ?: string },
+ *   use: (id: string) => ({ status?: () => { ready?: boolean, voices?: unknown[], message?: string }, convertSpeech?: (file: string, opts: { voice: string, pitch: number, outDir: string }) => Promise<string> } | null),
+ *   dataDir: (sub: string) => string,
+ *   log: import('../../../../../types/aurabot-core.d.ts').Logger,
+ *   dsh: { get: (k: string) => (VoiceModRec & { snapshot?: () => { providers: Array<{ id: string, preparation?: { phase?: string } & VoiceModRec }>, selection: { providerId: string } }, prepare?: (id: string) => Promise<void>, resolve?: (o: { audio: Uint8Array }) => unknown, transcribe?: (spec: unknown, sig: AbortSignal) => Promise<unknown> }) | undefined },
+ *   route: (path: string, fn: (req: unknown) => Promise<unknown>, opts?: { access?: string }) => void,
+ *   every: (ms: number, fn: () => unknown, label: string) => void,
+ *   onDispose?: (fn: () => void) => void,
+ * }} VoiceApi
+ * @type {{ id: string, platforms: string[], name: string, version: string, description: string, tab: string, files: string[], setup: (api: VoiceApi) => unknown }}
+ */
 export default {
   id: 'voice',
   platforms: ['qq'],
@@ -23,6 +44,7 @@ export default {
   setup(api) {
     const { hub, onebot, local, http } = api.core
 
+    /** @param {string} text @param {VoiceCfg} [voice] @param {{ useLocal?: boolean }} [opts] */
     async function speak(text, voice = api.config().voice, { useLocal = true } = {}) {
       // 本地接口接管语音合成；出错退回内置。试听用 useLocal=false，免得本地接口把面板上选的引擎顶掉
       if (useLocal && local.active('tts')) {
@@ -34,16 +56,16 @@ export default {
       return textToSpeech(text, voice, api.log)
     }
 
-    /** 试听 / 自检用：把面板上还没保存的语音草稿合进当前配置；空着的 Key 沿用已保存的（移植自原项目 2baf896）。 */
+    /** 试听 / 自检用：把面板上还没保存的语音草稿合进当前配置；空着的 Key 沿用已保存的（移植自原项目 2baf896）。 @param {VoiceModRec & { voice?: VoiceCfg & { asrApi?: { apiKey?: string } } }} body */
     function voiceFromBody(body) {
       const saved = api.config()
       if (!body || !body.voice || typeof body.voice !== 'object') return saved.voice
       try {
-        const merged = normalize(mergeFromPanel(saved, { voice: body.voice }))
+        const merged = /** @type {VoiceModRec & { voice: VoiceCfg & { asrApi?: { apiKey?: string } } }} */ (normalize(mergeFromPanel(saved, { voice: body.voice })))
         const before = asrSettings(saved.voice)
         const after = asrSettings(merged.voice)
         // ASR Key 跟实际识别端点绑定：换了 provider/地址且本次没填新 Key 时不继承。
-        if (before && after && before.baseUrl !== after.baseUrl && !String(body.voice.asrApi?.apiKey || '').trim()) merged.voice.asrApi.apiKey = ''
+        if (before && after && before.baseUrl !== after.baseUrl && !String(body.voice.asrApi?.apiKey || '').trim() && merged.voice.asrApi) merged.voice.asrApi.apiKey = ''
         return merged.voice
       } catch { return saved.voice }
     }
@@ -65,7 +87,7 @@ export default {
         const st = song.status()
         return { ok: true, available: Boolean(st.ready), ready: Boolean(st.ready), voices: st.voices || [], selected: api.config().voice.songVoice || '', message: st.message || '' }
       } catch (error) {
-        return { ok: false, available: false, voices: [], message: String(error.message || error) }
+        return { ok: false, available: false, voices: [], message: error instanceof Error ? error.message : String(error) }
       }
     })
 
@@ -87,22 +109,23 @@ export default {
       try {
         file = (await textToSpeech(text, { engine: 'system' }, api.log)).file
       } catch (error) {
-        return { ok: false, message: '生成测试语音失败：' + error.message }
+        return { ok: false, message: '生成测试语音失败：' + (error instanceof Error ? error.message : String(error)) }
       }
       try {
         const t = Date.now()
         const heard = await transcribeAudio(toMono16k(readFileSync(file)), voice, api.log)
         return { ok: Boolean(heard), said: text, heard, provider: voice.asrApi?.provider || '', ms: Date.now() - t }
       } catch (error) {
-        return { ok: false, message: '识别失败：' + error.message }
+        return { ok: false, message: '识别失败：' + (error instanceof Error ? error.message : String(error)) }
       }
     })
 
     // DSH 自带语音识别：看状态 / 下载模型
     const stt = () => api.dsh.get('speechToText')
+    /** @param {NonNullable<ReturnType<typeof stt>>} service */
     const sttProvider = (service) => {
-      const s = service.snapshot()
-      return s.providers.find((x) => x.id === s.selection.providerId)
+      const s = service.snapshot?.()
+      return s?.providers.find((x) => x.id === s.selection.providerId)
     }
     api.route('/voice/asr-status', async () => {
       const s0 = stt()
@@ -124,8 +147,9 @@ export default {
       const b = await http.body(req)
       const uid = Number(b.userId || api.config().platforms?.qq?.ownerQQ || api.config().ownerQQ)
       const h = await onebot.call('get_friend_msg_history', { user_id: uid, count: 30 })
-      const rows = Array.isArray(h) ? h : h?.messages || []
-      const recs = rows.filter((m) => String(m.user_id) === String(uid)).flatMap((m) => segmentsOf(m).filter((s) => s.type === 'record').map((s) => ({ seg: s, time: Number(m.time) || 0 })))
+      const hRec = h && typeof h === 'object' ? /** @type {VoiceModRec} */ (h) : null
+      const rows = Array.isArray(h) ? h : (Array.isArray(hRec?.messages) ? hRec.messages : [])
+      const recs = rows.filter((/** @type {VoiceModRec} */ m) => String(m.user_id) === String(uid)).flatMap((/** @type {VoiceModRec} */ m) => segmentsOf(m).filter((s) => s.type === 'record').map((s) => ({ seg: s, time: Number(m.time) || 0 })))
       const last = recs.sort((a, b) => a.time - b.time).at(-1)
       if (!last) return { ok: false, message: '最近的聊天里没有对方发的语音' }
       const t = Date.now()
@@ -136,13 +160,14 @@ export default {
     api.route('/voice/asr-test', async (req) => {
       const b = await http.body(req)
       const s0 = stt()
-      if (!s0 || typeof s0.resolve !== 'function') return { ok: false, message: 'DSH 里没有开启语音识别（设置 → 插件 → 语音输入）' }
+      if (!s0 || typeof s0.resolve !== 'function' || typeof s0.transcribe !== 'function') return { ok: false, message: 'DSH 里没有开启语音识别（设置 → 插件 → 语音输入）' }
       const text = String(b.text || '今天想吃白米饭')
       const { file } = await textToSpeech(text, { engine: 'system' })
       const t = Date.now()
       const spec = s0.resolve({ audio: new Uint8Array(toMono16k(readFileSync(file))) })
       const r = await s0.transcribe(spec, AbortSignal.timeout(120000))
-      const heard = String(typeof r === 'string' ? r : r?.text || r?.transcript || '').trim()
+      const rObj = r && typeof r === 'object' ? /** @type {VoiceModRec} */ (r) : null
+      const heard = String(typeof r === 'string' ? r : rObj?.text || rObj?.transcript || '').trim()
       return { ok: Boolean(heard), said: text, heard, ms: Date.now() - t, ...(heard ? {} : { message: '没有识别出文字' }) }
     })
 

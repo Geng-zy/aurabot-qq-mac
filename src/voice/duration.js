@@ -6,6 +6,7 @@ import { openSync, readSync, closeSync, statSync } from 'node:fs'
 /** 只读文件头部这么多字节：语音条都短，12MB 足够覆盖整段 MP3/OGG。 */
 const HEAD_BYTES = 12 * 1024 * 1024
 
+/** @type {Record<number, Record<number, number[]>>} */
 const MP3_BITRATES = {
   // version: 3 = MPEG1, 2 = MPEG2, 0 = MPEG2.5；layer: 3 = Layer I, 2 = Layer II, 1 = Layer III
   3: { 3: [0, 32, 64, 96, 128, 160, 192, 224, 256, 288, 320, 352, 384, 416, 448], 2: [0, 32, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320, 384], 1: [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320] },
@@ -13,8 +14,10 @@ const MP3_BITRATES = {
 }
 MP3_BITRATES[0] = MP3_BITRATES[2]
 
+/** @type {Record<number, number[]>} */
 const MP3_RATES = { 3: [44100, 48000, 32000], 2: [22050, 24000, 16000], 0: [11025, 12000, 8000] }
 
+/** @param {number} bits */
 function mp3Version(bits) {
   if (bits === 3) return 3
   if (bits === 2) return 2
@@ -22,7 +25,7 @@ function mp3Version(bits) {
   return -1
 }
 
-/** WAV / RIFF：用 byteRate 和 data 块大小算。认不出返回 0。 */
+/** WAV / RIFF：用 byteRate 和 data 块大小算。认不出返回 0。 @param {Buffer} buf */
 export function wavDuration(buf) {
   if (buf.length < 44 || buf.toString('ascii', 0, 4) !== 'RIFF' || buf.toString('ascii', 8, 12) !== 'WAVE') return 0
   let off = 12
@@ -53,13 +56,14 @@ export function wavDuration(buf) {
   return dataSize / byteRate
 }
 
+/** @param {Buffer} buf */
 function id3v2Size(buf) {
   if (buf.length < 10 || buf.toString('ascii', 0, 3) !== 'ID3') return 0
   const size = ((buf[6] & 0x7f) << 21) | ((buf[7] & 0x7f) << 14) | ((buf[8] & 0x7f) << 7) | (buf[9] & 0x7f)
   return 10 + size + (buf[5] & 0x10 ? 10 : 0) // 有 footer 再多 10 字节
 }
 
-/** MP3：逐帧累加，VBR 也能算准。认不出返回 0。 */
+/** MP3：逐帧累加，VBR 也能算准。认不出返回 0。 @param {Buffer} buf */
 export function mp3Duration(buf) {
   let off = id3v2Size(buf)
   let seconds = 0
@@ -90,7 +94,7 @@ export function mp3Duration(buf) {
   return frames ? seconds : 0
 }
 
-/** OGG（Vorbis / Opus）：按页链走到最后，用 granule 除以采样率。认不出返回 0。 */
+/** OGG（Vorbis / Opus）：按页链走到最后，用 granule 除以采样率。认不出返回 0。 @param {Buffer} buf */
 export function oggDuration(buf) {
   if (buf.length < 28 || buf.toString('ascii', 0, 4) !== 'OggS') return 0
   const head = buf.subarray(0, Math.min(buf.length, 4096))
@@ -123,7 +127,7 @@ export function oggDuration(buf) {
   return granule / rate
 }
 
-/** M4A / MP4：找 mvhd 的 timescale 与 duration。认不出返回 0。 */
+/** M4A / MP4：找 mvhd 的 timescale 与 duration。认不出返回 0。 @param {Buffer} buf */
 export function mp4Duration(buf) {
   const idx = buf.indexOf(Buffer.from('mvhd', 'ascii'))
   if (idx < 0 || idx + 20 > buf.length) return 0
@@ -140,7 +144,7 @@ export function mp4Duration(buf) {
   return timescale > 0 && duration > 0 ? duration / timescale : 0
 }
 
-/** 从内存里认格式并算时长（秒）。全认不出返回 0。 */
+/** 从内存里认格式并算时长（秒）。全认不出返回 0。 @param {Buffer | null | undefined} buf */
 export function durationFromBuffer(buf) {
   if (!buf || buf.length < 16) return 0
   for (const probe of [wavDuration, mp3Duration, oggDuration, mp4Duration]) {
@@ -150,7 +154,7 @@ export function durationFromBuffer(buf) {
   return 0
 }
 
-/** 读文件头部后算时长（秒）。文件不存在 / 太大读不了都返回 0，不抛。 */
+/** 读文件头部后算时长（秒）。文件不存在 / 太大读不了都返回 0，不抛。 @param {string} [file] */
 export function durationFromFile(file) {
   if (!file) return 0
   let fd = -1
@@ -170,6 +174,7 @@ export function durationFromFile(file) {
  * 明确「0 采样」的 WAV：RIFF/WAVE 头里 data 块长度为 0。
  * `say` 失败时就是这种文件（afconvert 一转正好 4096 字节），发出去是一条没声音的语音。
  * 认不出格式的一律返回 false：不拿猜测去拦别人的音频。
+ * @param {string} file
  */
 export function isZeroSampleWav(file) {
   let fd = -1
