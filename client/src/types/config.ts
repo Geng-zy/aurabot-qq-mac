@@ -470,4 +470,19 @@ export interface AurabotConfig {
   usage: { pricing: Record<string, unknown> }
   bridge: { dshTools: boolean; http: boolean; token: string; allowTargets: string; tokenSet?: boolean }
   mind: { embedBackend: string; embedKey: string; embedKeySet?: boolean; embedUrl?: string; embedModel?: string }
+  bili?: BiliConfig
+}
+
+export interface BiliConfig {
+  enabled: boolean
+  ownerOnly: boolean
+  allowGroups: boolean
+  shareThrottleSec: number
+  groupQueueLimit: number
+  includeDanmaku: boolean
+  includeComments: boolean
+  includeSubtitles: boolean
+  visualUnderstand: boolean
+  galleryMaxEntries: number
+  pollPausedNotice: boolean
 }

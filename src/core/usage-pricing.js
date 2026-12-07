@@ -108,7 +108,7 @@ export function priceOf(model, at = Date.now(), p = pricing) {
 /** @type {Record<string, string>} */
 const MODULE_LABELS = {
   memory: '记忆', mood: '心情', diary: '空间日记', purpose: '目的引擎', 'purpose-nudge': '目的引擎（追问）',
-  stickers: '表情包', imagegen: '生图', video: '生视频',
+  stickers: '表情包', imagegen: '生图', video: '生视频', bili: 'Bilibili',
   voice: '语音', song: '翻唱', profile: '改资料', contacts: '好友申请',
   'qq-tools': 'QQ 工具', 'qq-api': 'QQ 接口', 'group-admin': '群管', 'qzone-social': '空间互动',
   // 心智核心的后台用途（记经历、睡觉整理、做梦、深想……），见 src/mind-adapter 的 EFFORT

@@ -12,5 +12,54 @@
     "owner": "test-channels",
     "verdict": "keep",
     "evidence": "Phase 2-B1 任务 1 新增测试（test/l2-channels-qr.test.js）：验证 src/core/qr.js 按模块隔离与 credential 脱敏、src/channels/index.js L2 能力矩阵与 FeatureUnavailableError、跨平台工具别名与 Platforms.tsx 数据驱动契约。"
+  },
+  {
+    "path": "src/modules/bili/auth.js",
+    "area": "module",
+    "owner": "module-bili",
+    "verdict": "keep",
+    "evidence": "Phase 2-B1 任务 2 Clean-Room 实现 Bilibili Web 扫码登录（接入 core.qr）、Set-Cookie 解析、buvid 指纹、0o600 b站凭据存储与 -101/-412 自动暂停护栏，受 test/bili.test.js 覆盖。"
+  },
+  {
+    "path": "src/modules/bili/client.js",
+    "area": "module",
+    "owner": "module-bili",
+    "verdict": "keep",
+    "evidence": "Phase 2-B1 任务 2 实现 Bilibili 客户端：B 站官方域名白名单与 SSRF 防护、b23.tv 短链手动安全展开、WBI 签名、字幕/弹幕/热评/搜索/动态解析，受 test/bili.test.js 覆盖。"
+  },
+  {
+    "path": "src/modules/bili/gallery.js",
+    "area": "module",
+    "owner": "module-bili",
+    "verdict": "keep",
+    "evidence": "Phase 2-B1 任务 2 实现 Bilibili 截图相册：SAFE_SHOT_FILE_RE 防目录穿越、5MB 单图上限、分页与 14 天/数量裁剪，受 test/bili.test.js 覆盖。"
+  },
+  {
+    "path": "src/modules/bili/share.js",
+    "area": "module",
+    "owner": "module-bili",
+    "verdict": "keep",
+    "evidence": "Phase 2-B1 任务 2 实现 Bilibili 群聊单队列分享节流与批次序号防错位格式化工具，受 test/bili.test.js 覆盖。"
+  },
+  {
+    "path": "src/modules/bili/index.js",
+    "area": "module",
+    "owner": "module-bili",
+    "verdict": "keep",
+    "evidence": "Phase 2-B1 任务 2 Builtin Bilibili 模块入口（BUILTINS 注册），提供 bili_inspect_video/bili_search/bili_share/bili_dynamic 工具与 /bili/* 面板路由，受 test/bili.test.js 覆盖。"
+  },
+  {
+    "path": "client/src/pages/Bili.tsx",
+    "area": "client",
+    "owner": "client-ui",
+    "verdict": "keep",
+    "evidence": "Phase 2-B1 任务 2 新增 Bilibili 面板工作台（复用 QrLoginCard、策略开关与 .ab-shots 分页相册），受 test/client-build.test.js 覆盖。"
+  },
+  {
+    "path": "test/bili.test.js",
+    "area": "test",
+    "owner": "test-bili",
+    "verdict": "keep",
+    "evidence": "Phase 2-B1 任务 2 新增离线单元测试（test/bili.test.js），全覆盖 auth、client、gallery、share 与宿主集成、config 默认值与 POST-only 路由。"
   }
 ]

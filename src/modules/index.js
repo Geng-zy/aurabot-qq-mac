@@ -5,7 +5,8 @@ import imagegen from './imagegen/index.js'
 import song from './song/index.js'
 import videoUnderstand from './video-understand/index.js'
 import video from './video/index.js'
+import bili from './bili/index.js'
 import imageRecovery from './image-recovery/index.js'
 import inputRejectionNotice from './input-rejection-notice/index.js'
 
-export const BUILTINS = [stickers, imagegen, song, videoUnderstand, video, imageRecovery, inputRejectionNotice]
+export const BUILTINS = [stickers, imagegen, song, videoUnderstand, video, bili, imageRecovery, inputRejectionNotice]

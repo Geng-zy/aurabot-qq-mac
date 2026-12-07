@@ -314,5 +314,19 @@ export const DEFAULTS = {
     embedBackend: 'remote', // remote | local
     embedKey: '', // 向量接口的密钥（默认 SiliconFlow）；第一次从旧记忆模块的设置里带过来
   },
+  // Bilibili 模块配置（扫码登录 Cookie 单独存于 modules-data/bili/bili-auth.json 0o600，绝不写进 config.json）
+  bili: {
+    enabled: false,
+    ownerOnly: false,
+    allowGroups: true,
+    shareThrottleSec: 60,
+    groupQueueLimit: 1,
+    includeDanmaku: true,
+    includeComments: true,
+    includeSubtitles: true,
+    visualUnderstand: true,
+    galleryMaxEntries: 48,
+    pollPausedNotice: true,
+  },
 }
 

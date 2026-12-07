@@ -5,6 +5,7 @@ import { Access } from '../pages/Access'
 import { Asr } from '../pages/Asr'
 import { Backup } from '../pages/Backup'
 import { Browser } from '../pages/Browser'
+import { Bili } from '../pages/Bili'
 import { Diary } from '../pages/Diary'
 import { Group } from '../pages/Group'
 import { Identity } from '../pages/Identity'
@@ -49,6 +50,7 @@ export const TAB_CONTENT: Record<string, React.ComponentType<TabPageProps>> = {
   imagegen: ImageGen,
   song: Song,
   video: Video,
+  bili: Bili,
   logs: Logs,
   backup: Backup,
   security: Security,
@@ -83,6 +85,7 @@ export const TAB_KEYS: Record<string, string[]> = {
   song: ['song'],
   local: ['local'],
   video: ['video', 'local'],
+  bili: ['bili'],
   browser: ['browser'],
   security: ['security'],
   modules: ['modules', 'safeMode'],

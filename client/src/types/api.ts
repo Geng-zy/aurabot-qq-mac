@@ -679,3 +679,42 @@ export interface QrLoginPollResponse {
   session?: QrLoginSessionSnapshot
   loggedIn?: boolean
 }
+
+export interface BiliAccountStatus {
+  loggedIn: boolean
+  paused: boolean
+  pauseReason?: string
+  pausedAt?: number
+  mid?: string
+  uname?: string
+  hasBuvid?: boolean
+  updatedAt?: number
+}
+
+export interface BiliShotItem {
+  file: string
+  bvid: string
+  title?: string
+  page?: number
+  source?: string
+  bytes?: number
+  createdAt: number
+}
+
+export interface BiliStatusResponse {
+  active: boolean
+  videoUnderstandReady: boolean
+  account: BiliAccountStatus
+  shotsCount: number
+  maxEntries: number
+  throttleSec: number
+  queueLimit: number
+}
+
+export interface BiliShotsResponse {
+  items: BiliShotItem[]
+  total: number
+  page: number
+  pageSize: number
+  totalPages: number
+}

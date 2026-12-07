@@ -23,6 +23,12 @@ const MODULE_POST_ONLY = new Set([
   '/voice/breeze-claim',
   '/video/test',
   '/video/understand/cache/clear',
+  '/bili/qr/start',
+  '/bili/qr/poll',
+  '/bili/qr/cancel',
+  '/bili/qr/logout',
+  '/bili/shots/delete',
+  '/bili/resume',
 ])
 
 /** @typedef {Record<string, unknown>} DynamicRecord */

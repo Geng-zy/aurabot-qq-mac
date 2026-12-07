@@ -314,4 +314,18 @@ export function normalizeMediaConfig(c, raw, p) {
   const enhance = /** @type {Record<string, unknown>} */ (song.enhance)
   for (const k of ['enabled', 'dereverb', 'splitBacking', 'duetSplit', 'autoKey', 'toneMatch']) enhance[k] = bool(enhance[k], true)
   enhance.backEnvelope = num(enhance.backEnvelope, 0, 0, 1)
+
+  if (!isObj(c.bili)) c.bili = {}
+  const bl = /** @type {Record<string, unknown>} */ (c.bili)
+  bl.enabled = bool(bl.enabled, false)
+  bl.ownerOnly = bool(bl.ownerOnly, false)
+  bl.allowGroups = bool(bl.allowGroups, true)
+  bl.shareThrottleSec = num(bl.shareThrottleSec, 60, 0, 3600)
+  bl.groupQueueLimit = num(bl.groupQueueLimit, 1, 1, 10)
+  bl.includeDanmaku = bool(bl.includeDanmaku, true)
+  bl.includeComments = bool(bl.includeComments, true)
+  bl.includeSubtitles = bool(bl.includeSubtitles, true)
+  bl.visualUnderstand = bool(bl.visualUnderstand, true)
+  bl.galleryMaxEntries = num(bl.galleryMaxEntries, 48, 8, 240)
+  bl.pollPausedNotice = bool(bl.pollPausedNotice, true)
 }

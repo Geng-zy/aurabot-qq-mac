@@ -50,6 +50,7 @@ export const NAV_GROUPS: NavGroup[] = [
     { id: 'imagegen', label: '生图', modules: ['imagegen'], search: '画图 图片 Codex 图库 自拍' },
     { id: 'song', label: '翻唱', modules: ['song'], search: '唱歌 RVC 点歌' },
     { id: 'video', label: '生视频', modules: ['video'], search: 'MiniMax 海螺 HTTP ComfyUI 本地脚本 视频生成 视频理解 自检' },
+    { id: 'bili', label: 'Bilibili', modules: ['bili'], search: 'B站 哔哩哔哩 扫码 登录 BV 弹幕 截图 相册 群分享' },
   ] },
   { id: 'system', label: '系统', icon: 'settings', pages: [
     { id: 'logs', label: '日志', search: '诊断 报错' },
@@ -103,6 +104,7 @@ export const FIND_SECTIONS: Record<string, Array<[string, string, string]>> = {
   imagegen: [['image-fallbacks', '备用生图服务', '降级 后备'], ['image-appearance', '她的形象', '自拍 参考图 形象描述'], ['image-library', '她的画作', '图库 历史图片']],
   song: [['song-effects', '翻唱效果', '混音 伴唱 人声 特征检索'], ['song-netease', '网易云音乐', 'Cookie MUSIC_U 登录 版权']],
   video: [['video-backend', '生视频后端', 'MiniMax 海螺 自定义 HTTP 本地脚本 确认 扩写 自检'], ['video-understand', '视频理解管线', '字幕 ASR VLM 抽帧 缓存']],
+  bili: [['bili-account', 'Bilibili 扫码登录', '扫码 二维码 Cookie 暂停'], ['bili-settings', 'B站分享与解析', '群分享 队列 弹幕 字幕 视觉'], ['bili-gallery', 'B站截图相册', '封面 截图 分页']],
   security: [['security-remote', '远端管理', '反代 可信代理 主机名 外部访问'], ['security-download', 'SSRF 防护', '内网 下载 安全策略']],
   local: [['local-ffmpeg', 'FFmpeg 工具管理', 'Apple Silicon 托管 安装 下载 探测']],
   persona: [['people-cross-platform', '跨平台身份关联', 'QQ Telegram 合并 绑定码 解绑 交接']],
