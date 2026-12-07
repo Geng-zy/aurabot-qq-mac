@@ -1,15 +1,15 @@
-// 面板 UI 的截图与断言：一条命令把 28 个页面、三态、深浅色、窄屏都过一遍。
+// 面板 UI 的截图与断言：一条命令把全量页面、三态、深浅色、窄屏与按需弹窗都过一遍。
 //
 // 依赖：playwright-core（npm i --no-save playwright-core）+ 本机 Chrome；
 // 预览服务由 scripts/ui-preview.mjs 起（本脚本自动拉起，用完关掉）。
 //
 // 产出：
-//   docs/ui-baseline/pages/<id>.png        28 个页面的正常态
-//   docs/ui-baseline/states/<page>-<mode>.png  五个代表页的加载/错误/空态
+//   docs/ui-baseline/pages/<id>.png          各固定页 + 合并 QQ 页 + 添加平台弹窗正常态
+//   docs/ui-baseline/states/<page>-<mode>.png  代表页的加载/错误/空态
 //   docs/ui-baseline/theme-dark.png / narrow.png
 // 断言失败时退出码非 0，并打印哪一条没通过。
 import { spawn } from 'node:child_process'
-import { mkdirSync, mkdtempSync } from 'node:fs'
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -38,6 +38,10 @@ const WRITE_BASELINE = process.argv.includes('--write-baseline')
 const OUT = OUT_ARG || (WRITE_BASELINE ? join(ROOT, 'docs/ui-baseline') : mkdtempSync(join(tmpdir(), 'aurabot-ui-shot-')))
 const PAGE_DIR = join(OUT, 'pages')
 const STATE_DIR = join(OUT, 'states')
+if (WRITE_BASELINE && !ONLY) {
+  rmSync(PAGE_DIR, { recursive: true, force: true })
+  rmSync(STATE_DIR, { recursive: true, force: true })
+}
 mkdirSync(PAGE_DIR, { recursive: true })
 mkdirSync(STATE_DIR, { recursive: true })
 
@@ -91,7 +95,8 @@ const STATES = [
   { page: 'stickers', empty: /表情库还是空的|表情库/ },
   { page: 'imagegen', empty: /让ta画图|画图|生图/ },
   { page: 'song', empty: /翻唱|聊天用的模型|还没/ },
-  { page: 'video', empty: /本地接口|生视频/ },
+  { page: 'video', empty: /本地接口|生视频|视频/ },
+  { page: 'bili', empty: /Bilibili|扫码|还没|截图/ },
   // B6 系统组
   { page: 'logs', empty: /没有符合条件的日志/ },
   { page: 'backup', empty: /备份|恢复|读不到备份状态/ },
@@ -240,8 +245,29 @@ try {
     check('设置页：改回范围内错误消失', (await page.locator('.ab-row-err').count()) === 0)
   }
 
-  // 4) B4 三条流程：连接诊断、白名单保存校验、模型选择
-  await open('page=connect&state=live&mode=normal')
+  // 4) B4 三条流程：合并 QQ 页连接诊断、添加平台弹窗、白名单保存校验、模型选择（含会话压缩卡片）
+  if (!ONLY) {
+    await open('page=platform:qq&state=live&mode=normal')
+    await page.screenshot({ path: join(PAGE_DIR, 'qq.png'), animations: 'disabled', caret: 'hide' })
+    check('合并 QQ 页渲染没有 JS 错误', jsErrors.length === 0, jsErrors[0])
+    for (const mode of ['loading', 'error']) {
+      await open(`page=platform:qq&state=live&mode=${mode}`)
+      await page.screenshot({ path: join(STATE_DIR, `qq-${mode}.png`), animations: 'disabled', caret: 'hide' })
+    }
+    await open('page=platform:qq&state=empty&mode=normal')
+    await page.screenshot({ path: join(STATE_DIR, 'qq-empty.png'), animations: 'disabled', caret: 'hide' })
+
+    await open('page=platforms&state=live&mode=normal')
+    const addPlatBtn = page.getByRole('button', { name: '+ 添加平台' })
+    if ((await addPlatBtn.count()) > 0) {
+      await addPlatBtn.click()
+      await wait(250)
+      await page.screenshot({ path: join(PAGE_DIR, 'platforms-picker.png'), animations: 'disabled', caret: 'hide' })
+      check('添加平台弹窗渲染正常', (await page.locator('.ab-plat-dialog[open], [role="dialog"]').count()) > 0)
+    }
+  }
+
+  await open('page=platform:qq&state=live&mode=normal')
   const diagBtn = page.getByRole('button', { name: '一键诊断' })
   const diagBtnCount = await diagBtn.count()
   check('连接页：一键诊断按钮存在', diagBtnCount > 0)
@@ -272,6 +298,10 @@ try {
   await open('page=model&state=live&mode=normal')
   const modelSelect = page.locator('.ab-ctl button[aria-haspopup="listbox"], .ab-ctl [role="combobox"], .ab-ctl button').first()
   check('模型页：选择器存在', (await modelSelect.count()) > 0)
+  check('模型页：长会话压缩卡片存在', ((await page.textContent('.ab-content')) || '').includes('长会话压缩与换线阈值'))
+
+  await open('page=security&state=live&mode=normal')
+  check('安全页：DSH 侧边浏览器开关存在', ((await page.textContent('.ab-content')) || '').includes('DSH 侧边浏览器'))
 
   // 5) B5 两条流程：表情库有内容、翻唱六组件体检可读
   await open('page=stickers&state=live&mode=normal')
@@ -371,6 +401,80 @@ try {
     return nav ? getComputedStyle(nav).flexWrap : 'none'
   })
   check('窄屏分区条可横向滑动', navWrap === 'nowrap', `flex-wrap=${navWrap}`)
+
+  if (WRITE_BASELINE && !ONLY) {
+    const inv = []
+    for (const id of [...PAGES, 'platform:qq']) {
+      jsErrors.length = 0
+      await open(`page=${id}&state=live&mode=normal`)
+      const snap = await page.evaluate(() => {
+        const cards = [...document.querySelectorAll('.ab-content .ab-card-h h2, .ab-content details > summary')].map((el) => (el.textContent || '').trim()).filter(Boolean)
+        const rows = document.querySelectorAll('.ab-content .ab-row').length
+        const folds = [...document.querySelectorAll('.ab-content [id^="ab-section-"]')].map((el) => {
+          const sec = el.id.replace(/^ab-section-/, '')
+          const title = (el.querySelector('h2, summary')?.textContent || '').trim()
+          return title ? `${sec}:${title}` : sec
+        })
+        const empty = [...document.querySelectorAll('.ab-content .ab-empty-title')].map((el) => (el.textContent || '').trim()).filter(Boolean)
+        const navLabel = (document.querySelector('.ab-breadcrumb')?.textContent || '').split('/').pop()?.trim() || ''
+        return { cards, rows, folds, empty, navLabel }
+      })
+      inv.push({
+        id: id === 'platform:qq' ? 'qq' : id,
+        label: snap.navLabel || id,
+        cards: snap.cards,
+        rows: snap.rows,
+        folds: snap.folds,
+        empty: snap.empty,
+        ...(jsErrors.length ? { error: jsErrors[0] } : {}),
+      })
+    }
+    writeFileSync(join(OUT, 'panel-inventory.json'), JSON.stringify(inv, null, 2) + '\n', 'utf8')
+
+    // 同步更新 README / 手册使用的 docs/screenshots/
+    const shotsDir = join(ROOT, 'docs/screenshots')
+    mkdirSync(shotsDir, { recursive: true })
+    rmSync(join(shotsDir, 'aurabot-connect.png'), { force: true })
+    const copyShots = [
+      ['pages/overview.png', 'aurabot-workbench-overview.png'],
+      ['theme-dark.png', 'aurabot-theme-dark.png'],
+      ['pages/platforms.png', 'aurabot-platforms.png'],
+      ['pages/platforms-picker.png', 'aurabot-platforms-picker.png'],
+      ['pages/qq.png', 'aurabot-qq.png'],
+      ['pages/bili.png', 'aurabot-bili.png'],
+      ['pages/persona.png', 'aurabot-relationships.png'],
+      ['pages/access.png', 'aurabot-section-nav.png'],
+      ['pages/access.png', 'aurabot-whitelist.png'],
+      ['pages/now.png', 'aurabot-mind-now.png'],
+      ['states/persona-empty.png', 'aurabot-mind-empty.png'],
+      ['pages/mindsettings.png', 'aurabot-mind-settings.png'],
+      ['states/mindsettings-error.png', 'aurabot-mind-settings-error.png'],
+      ['pages/stickers.png', 'aurabot-stickers.png'],
+      ['pages/song.png', 'aurabot-song.png'],
+      ['pages/backup.png', 'aurabot-backup.png'],
+      ['pages/security.png', 'aurabot-security.png'],
+      ['pages/modules.png', 'aurabot-modules.png'],
+      ['states/logs-error.png', 'aurabot-error-state.png'],
+      ['states/modules-empty.png', 'aurabot-empty-state.png'],
+      ['narrow.png', 'aurabot-narrow.png'],
+    ]
+    for (const [srcRel, destName] of copyShots) {
+      copyFileSync(join(OUT, srcRel), join(shotsDir, destName))
+    }
+
+    // 抓取功能搜索浮层截图
+    await page.setViewportSize({ width: 1360, height: 900 })
+    await open('page=overview&state=live&mode=normal')
+    const findBtn = page.locator('.ab-find-btn').first()
+    if ((await findBtn.count()) > 0) {
+      await findBtn.click()
+      await wait(200)
+      const findInput = page.locator('.ab-finder input').first()
+      if ((await findInput.count()) > 0) await findInput.fill('记忆')
+      await wait(250)
+      await page.screenshot({ path: join(shotsDir, 'aurabot-search.png'), animations: 'disabled', caret: 'hide' })
+    }
+  }
 
   await browser.close()
 } finally {

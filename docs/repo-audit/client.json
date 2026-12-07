@@ -480,7 +480,7 @@
     "area": "docs",
     "owner": "docs",
     "verdict": "keep",
-    "evidence": "28 页的组件树盘点数据（卡片/表单行/空态/折叠），由 UI 规划那轮的渲染脚本产出。"
+    "evidence": "27 个主页面的卡片、表单行与分区盘点数据，由 scripts/ui-shot.mjs --write-baseline 实时采集产出。"
   },
   {
     "path": "docs/screenshots/aurabot-section-nav.png",
@@ -525,11 +525,32 @@
     "evidence": "README.md 白名单页示例图（号码名单校验），来自 docs/ui-baseline/pages/access.png；1.7.4 起引用。"
   },
   {
-    "path": "docs/screenshots/aurabot-connect.png",
+    "path": "docs/screenshots/aurabot-qq.png",
     "area": "docs",
     "owner": "docs",
     "verdict": "keep",
-    "evidence": "README.md 连接页示例图（一键诊断结果区），来自 docs/ui-baseline/pages/connect.png。"
+    "evidence": "README.md 合并 QQ 统一页示例图（OneBot 连接 + QQ 空间页签），来自 docs/ui-baseline/pages/qq.png。"
+  },
+  {
+    "path": "docs/screenshots/aurabot-platforms-picker.png",
+    "area": "docs",
+    "owner": "docs",
+    "verdict": "keep",
+    "evidence": "README.md 按需「+ 添加平台」弹窗示例图（8 大通讯平台目录），来自 docs/ui-baseline/pages/platforms-picker.png。"
+  },
+  {
+    "path": "docs/screenshots/aurabot-bili.png",
+    "area": "docs",
+    "owner": "docs",
+    "verdict": "keep",
+    "evidence": "README.md Bilibili 模块页示例图（扫码登录 + 分享解析策略），来自 docs/ui-baseline/pages/bili.png。"
+  },
+  {
+    "path": "docs/screenshots/aurabot-theme-dark.png",
+    "area": "docs",
+    "owner": "docs",
+    "verdict": "keep",
+    "evidence": "README.md Obsidian 深色主题概览示例图，来自 docs/ui-baseline/theme-dark.png。"
   },
   {
     "path": "docs/screenshots/aurabot-stickers.png",

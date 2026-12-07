@@ -4,11 +4,11 @@
 事实（行数、依赖、被依赖、测试引用）来自 `git ls-files` + 源码解析；结论来自 `docs/repo-audit/*.json`。
 口径见 [REFACTOR-PLAN.md](REFACTOR-PLAN.md)；宿主兼容判定见 [HOST-COMPAT.md](HOST-COMPAT.md)。
 
-纳入清单的文件：**1085**（受版本控制 + 未提交的新文件）；其中自有代码（src / client/src / 脚本）**512**。
+纳入清单的文件：**1088**（受版本控制 + 未提交的新文件）；其中自有代码（src / client/src / 脚本）**512**。
 
 | 结论 | 文件数 |
 |---|---|
-| 保留 | 783 |
+| 保留 | 786 |
 | 待审 | 214 |
 | 保留·生成物 | 44 |
 | 保留·补文档 | 37 |
@@ -149,7 +149,7 @@
 | `docs/repo-audit/tooling.json` | doc | docs | — | 0 | 0 | 保留·生成物 | audit | 审计数据（本清单的输入）；由 scripts/repo-inventory.mjs 读取，test/repo-inventory.test.js 校验结构。 |
 | `docs/REPO-INVENTORY.md` | doc | docs | — | 0 | 0 | 保留·生成物 | docs | 随发布更新（行数见清单「行」列）：生成物，由 scripts/repo-inventory.mjs --write 产出；手改会被下次生成覆盖。 |
 | `docs/screenshots/aurabot-backup.png` | doc | docs | — | 0 | 0 | 保留 | client-panel | README.md 备份与恢复页示例图（状态卡 + 导入走行内确认），来自 docs/ui-baseline/pages/backup.png；1.7.6 起引用。 |
-| `docs/screenshots/aurabot-connect.png` | doc | docs | — | 0 | 0 | 保留 | docs | README.md 连接页示例图（一键诊断结果区），来自 docs/ui-baseline/pages/connect.png。 |
+| `docs/screenshots/aurabot-bili.png` | doc | docs | — | 0 | 0 | 保留 | docs | README.md Bilibili 模块页示例图（扫码登录 + 分享解析策略），来自 docs/ui-baseline/pages/bili.png。 |
 | `docs/screenshots/aurabot-empty-state.png` | doc | docs | — | 0 | 0 | 保留 | docs | README.md / README_EN.md 的「还没有内容时」示例图（模块管理空态）；来自 docs/ui-baseline/states/modules-empty.png。 |
 | `docs/screenshots/aurabot-error-state.png` | doc | docs | — | 0 | 0 | 保留 | docs | README.md / README_EN.md 的「读不到时」示例图（日志页错误块）；来自 docs/ui-baseline/states/logs-error.png。 |
 | `docs/screenshots/aurabot-mind-empty.png` | doc | docs | — | 0 | 0 | 保留 | docs | README.md 空态示例图（关系页教学空态），来自 docs/ui-baseline/states/persona-empty.png；1.7.2 起引用。 |
@@ -158,13 +158,16 @@
 | `docs/screenshots/aurabot-mind-settings.png` | doc | docs | — | 0 | 0 | 保留 | docs | README.md 心智设置页示例图（分区导航 + 每行默认值/依据可展开），来自 docs/ui-baseline/pages/mindsettings.png；1.7.3 起引用。 |
 | `docs/screenshots/aurabot-modules.png` | doc | docs | — | 0 | 0 | 保留 | docs | README.md 模块管理页示例图（12 个内置模块 + 开关 + 报错），来自 docs/ui-baseline/pages/modules.png；1.7.7 起引用。 |
 | `docs/screenshots/aurabot-narrow.png` | doc | docs | — | 0 | 0 | 保留 | docs | 窄屏（620px）截图，由 scripts/ui-shot.mjs 产出到 docs/ui-baseline/narrow.png 后复制；供 UI 规划布局与后续批次对比。 |
+| `docs/screenshots/aurabot-platforms-picker.png` | doc | docs | — | 0 | 0 | 保留 | docs | README.md 按需「+ 添加平台」弹窗示例图（8 大通讯平台目录），来自 docs/ui-baseline/pages/platforms-picker.png。 |
 | `docs/screenshots/aurabot-platforms.png` | doc | docs | — | 0 | 0 | 保留 | docs | README.md 平台连接页示例图，来自 docs/ui-baseline/pages/platforms.png。 |
+| `docs/screenshots/aurabot-qq.png` | doc | docs | — | 0 | 0 | 保留 | docs | README.md 合并 QQ 统一页示例图（OneBot 连接 + QQ 空间页签），来自 docs/ui-baseline/pages/qq.png。 |
 | `docs/screenshots/aurabot-relationships.png` | doc | docs | — | 0 | 0 | 保留 | docs | README.md 与 README_EN.md 的 <img> 直接引用（关系页截图），删了 README 会出现坏图。 |
 | `docs/screenshots/aurabot-search.png` | doc | docs | — | 0 | 0 | 保留 | docs | README.md / README_EN.md 的功能搜索截图引用；同样属于 README 资源。 |
 | `docs/screenshots/aurabot-section-nav.png` | doc | docs | — | 0 | 0 | 保留 | docs | README.md / README_EN.md 的「分区锚点条」示例图（白名单与权限页），由 scripts/ui-shot.mjs 从 docs/ui-baseline/pages/access.png 复制；1.7.1 起引用。 |
 | `docs/screenshots/aurabot-security.png` | doc | docs | — | 0 | 0 | 保留 | client-panel | README.md 安全防护页示例图，来自 docs/ui-baseline/pages/security.png。 |
 | `docs/screenshots/aurabot-song.png` | doc | docs | — | 0 | 0 | 保留 | docs | README.md 翻唱页示例图（六组件体检 + 一键安装进度），来自 docs/ui-baseline/pages/song.png。 |
 | `docs/screenshots/aurabot-stickers.png` | doc | docs | — | 0 | 0 | 保留 | docs | README.md 表情包页示例图（真实表情库 + 批量起名），来自 docs/ui-baseline/pages/stickers.png；1.7.5 起引用。 |
+| `docs/screenshots/aurabot-theme-dark.png` | doc | docs | — | 0 | 0 | 保留 | docs | README.md Obsidian 深色主题概览示例图，来自 docs/ui-baseline/theme-dark.png。 |
 | `docs/screenshots/aurabot-whitelist.png` | doc | docs | — | 0 | 0 | 保留 | docs | README.md 白名单页示例图（号码名单校验），来自 docs/ui-baseline/pages/access.png；1.7.4 起引用。 |
 | `docs/screenshots/aurabot-workbench-overview.png` | doc | docs | — | 0 | 0 | 保留 | docs | README.md 与 README_EN.md 的面板导览直接 <img> 引用（工作台截图）；由 scripts/ui-shot.mjs 从 docs/ui-baseline/pages/overview.png 复制而来。 |
 | `docs/SESSION-HANDOFF.md` | doc | docs | 1353 | 0 | 0 | 保留 | docs | 随发布更新（行数见清单「行」列）：交接文档；含接手五步、机器与路径、部署流程、测试体系、排障 playbook（10.8.1 语音条）；test/wording.test.js 扫全仓时约束它的用词。 |
@@ -284,9 +287,7 @@
 | `docs/ui-baseline/pages/access.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
 | `docs/ui-baseline/pages/asr.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
 | `docs/ui-baseline/pages/backup.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/pages/browser.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/pages/connect.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/pages/diary.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
+| `docs/ui-baseline/pages/bili.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
 | `docs/ui-baseline/pages/group.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
 | `docs/ui-baseline/pages/imagegen.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
 | `docs/ui-baseline/pages/inner.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
@@ -301,14 +302,16 @@
 | `docs/ui-baseline/pages/now.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
 | `docs/ui-baseline/pages/overview.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
 | `docs/ui-baseline/pages/persona.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
+| `docs/ui-baseline/pages/platforms-picker.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
 | `docs/ui-baseline/pages/platforms.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
+| `docs/ui-baseline/pages/qq.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
 | `docs/ui-baseline/pages/security.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
 | `docs/ui-baseline/pages/selfmind.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
 | `docs/ui-baseline/pages/song.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
 | `docs/ui-baseline/pages/stickers.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
 | `docs/ui-baseline/pages/video.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
 | `docs/ui-baseline/pages/voice.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/panel-inventory.json` | doc | docs | — | 0 | 0 | 保留 | docs | 28 页的组件树盘点数据（卡片/表单行/空态/折叠），由 UI 规划那轮的渲染脚本产出。 |
+| `docs/ui-baseline/panel-inventory.json` | doc | docs | — | 0 | 0 | 保留 | docs | 27 个主页面的卡片、表单行与分区盘点数据，由 scripts/ui-shot.mjs --write-baseline 实时采集产出。 |
 | `docs/ui-baseline/README.md` | doc | docs | — | 0 | 0 | 保留 | client-panel | 截图基线目录说明：pages/states 是滚动覆盖，archive/<版本>/ 是定格；写明生成命令（scripts/ui-shot.mjs）与归档时机。 |
 | `docs/ui-baseline/state.live.json` | doc | docs | — | 0 | 0 | 保留 | docs | Mini 的 /state 快照（12 个内置模块、49 人、19 特质、51 个配置键），供预览渲染；升级后由 ui-shot 重新抓取。 |
 | `docs/ui-baseline/states/about-empty.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
@@ -323,15 +326,9 @@
 | `docs/ui-baseline/states/backup-empty.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
 | `docs/ui-baseline/states/backup-error.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
 | `docs/ui-baseline/states/backup-loading.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/states/browser-empty.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/states/browser-error.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/states/browser-loading.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/states/connect-empty.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/states/connect-error.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/states/connect-loading.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/states/diary-empty.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/states/diary-error.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/states/diary-loading.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
+| `docs/ui-baseline/states/bili-empty.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
+| `docs/ui-baseline/states/bili-error.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
+| `docs/ui-baseline/states/bili-loading.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
 | `docs/ui-baseline/states/group-empty.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
 | `docs/ui-baseline/states/group-error.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
 | `docs/ui-baseline/states/group-loading.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
@@ -371,6 +368,12 @@
 | `docs/ui-baseline/states/persona-empty.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
 | `docs/ui-baseline/states/persona-error.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
 | `docs/ui-baseline/states/persona-loading.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
+| `docs/ui-baseline/states/platforms-empty.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
+| `docs/ui-baseline/states/platforms-error.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
+| `docs/ui-baseline/states/platforms-loading.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
+| `docs/ui-baseline/states/qq-empty.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
+| `docs/ui-baseline/states/qq-error.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
+| `docs/ui-baseline/states/qq-loading.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
 | `docs/ui-baseline/states/security-empty.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
 | `docs/ui-baseline/states/security-error.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
 | `docs/ui-baseline/states/security-loading.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
