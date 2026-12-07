@@ -169,6 +169,8 @@ export function createMind(opts) {
   const said = (...a) => perceptionOf().said(...a)
   /** @type {MindPerceptionApi['history']} */
   const history = (...a) => perceptionOf().history(...a)
+  /** @type {MindPerceptionApi['prune']} */
+  const prunePerception = (...a) => perceptionOf().prune(...a)
 
   // 批量导入在 import.js（惰性创建：person/savePerson 在后面才定义）
   /** @type {MindImportApi | null} */
@@ -308,6 +310,7 @@ export function createMind(opts) {
   })
   const sleeper = createSleep(memory, {
     store, now, setting, log, tz, random: opts.random, identity: () => identity(),
+    prunePerception: (days) => prunePerception(days),
     nightly: () => [
       ['personality', async () => personality.nightly()],
       ['relations', async () => relations.nightly()],
@@ -356,9 +359,11 @@ export function createMind(opts) {
 
   // 启动时主动清掉过期的恢复区，不能只在打开面板列表时才清理。
   try { forgottenList() } catch (error) { log?.debug?.('恢复区过期清理失败：', error instanceof Error ? error.message : String(error)) }
-  // 运行期间也每天清理一次；unref 不阻止进程退出。
+  // 运行期间也每天清理一次（恢复区过期 + 过旧原始消息裁剪 + WAL 被动 checkpoint）；unref 不阻止进程退出。
   const pruneTimer = setInterval(() => {
     try { forgottenList() } catch (error) { log?.debug?.('恢复区每日清理失败：', error instanceof Error ? error.message : String(error)) }
+    try { prunePerception(Number(setting('memory.perceptionRetentionDays'))) } catch (error) { log?.debug?.('原始对话裁剪失败：', error instanceof Error ? error.message : String(error)) }
+    store.checkpoint?.('PASSIVE')
   }, 24 * 3600_000)
   pruneTimer.unref?.()
 
@@ -375,7 +380,7 @@ export function createMind(opts) {
     person, notePerson, listPeople,
     forgetPerson, setNoMemory, forgottenList, restorePerson, peopleGraph, peopleGraphAsync,
     // 感知
-    perceive, noteAddressed, lastOwnerMessageAt, said, history, conversation,
+    perceive, noteAddressed, lastOwnerMessageAt, said, history, prunePerception, conversation,
     // 导入
     importBatch, imported, importDone, vectorOf, episode,
     // 删除、备份

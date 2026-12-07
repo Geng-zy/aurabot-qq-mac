@@ -84,8 +84,22 @@ export function createPeople({ store, canon, sameMap, isOwner, setOwnerId, memor
       pb.ids = [...new Set([...(pb.ids || []), ...(pa?.ids || []), from, other])].filter((x) => x !== main)
       store.prep('INSERT INTO people (id, json) VALUES (?, ?) ON CONFLICT(id) DO UPDATE SET json = excluded.json').run(main, JSON.stringify({ ...pb, id: main }))
       store.prep('UPDATE perception SET who = ? WHERE who = ?').run(main, from)
-      const q = JSON.stringify(from)
-      store.prep('UPDATE episodes SET json = replace(json, ?, ?) WHERE instr(json, ?) > 0').run(q, JSON.stringify(main), q)
+      // 优先利用 episodes_about 索引，并用结构化字段更新替代整行文本 replace，避免误改正文内容
+      const epQ = store.prep('SELECT id, json FROM episodes WHERE about = ? UNION SELECT id, json FROM episodes WHERE instr(json, ?) > 0')
+      const updEp = store.prep('UPDATE episodes SET json = ? WHERE id = ?')
+      for (const r of epQ.all(from, JSON.stringify(from))) {
+        /** @type {Record<string, unknown>} */
+        let data
+        try { data = /** @type {Record<string, unknown>} */ (JSON.parse(String(r.json || '{}'))) } catch { continue }
+        let changed = false
+        if (data.about === from) { data.about = main; changed = true }
+        if (data.speaker === from) { data.speaker = main; changed = true }
+        if (Array.isArray(data.who) && data.who.includes(from)) {
+          data.who = [...new Set(data.who.map((x) => (x === from ? main : x)))]
+          changed = true
+        }
+        if (changed) updEp.run(JSON.stringify(data), r.id)
+      }
     })
     if (isOwner(main)) { setOwnerId(main); memory.touchAudience() }
     log.info(`${other} 和 ${main} 连成了同一个人`)

@@ -74,6 +74,7 @@ test('3.3 共享 usePolling 实现 AbortController / 并发锁，所有网络轮
   assert.match(hookSrc, /new AbortController\(/)
   assert.match(hookSrc, /\.abort\(\)/)
   assert.match(hookSrc, /inFlight/)
+  assert.match(hookSrc, /catch\s*\{/)
 
   const pollingFiles = [
     'components/LogsView.tsx',
@@ -144,4 +145,38 @@ test('3.5 Stickers 多选使用 Set O(1) 查找且大图库分批分页渲染', 
   assert.match(stickers, /items\.slice\(safePage \* STICKER_PAGE_SIZE/)
   assert.match(stickers, /上一页/)
   assert.match(stickers, /下一页/)
+})
+
+test('3.6 usePolling 吞掉轮询回调异步异常，不触发 unhandledRejection', async () => {
+  const res = await build({
+    entryPoints: [join(SRC, 'lib/usePolling.ts')],
+    bundle: false,
+    write: false,
+    format: 'esm',
+  })
+  let effectCleanup
+  let unhandled = false
+  const onUnhandled = () => { unhandled = true }
+  process.on('unhandledRejection', onUnhandled)
+  const fakeReactCode = `
+    export const useRef = (v) => ({ current: v });
+    export const useEffect = (fn) => { globalThis.__captureCleanup = fn() };
+  `
+  const patched = res.outputFiles[0].text.replace(/from\s+["']react["'];?/, `from "data:text/javascript;base64,${Buffer.from(fakeReactCode).toString('base64')}";`)
+  try {
+    const mod = await import(`data:text/javascript;base64,${Buffer.from(patched, 'utf8').toString('base64')}`)
+    let calls = 0
+    mod.usePolling(async () => {
+      calls++
+      throw new Error('simulated network failure')
+    }, 60_000, [])
+    effectCleanup = globalThis.__captureCleanup
+    await new Promise((r) => setTimeout(r, 30))
+    assert.equal(calls, 1)
+    assert.equal(unhandled, false, 'usePolling 不得冒泡 unhandledRejection')
+  } finally {
+    if (typeof effectCleanup === 'function') effectCleanup()
+    delete globalThis.__captureCleanup
+    process.off('unhandledRejection', onUnhandled)
+  }
 })

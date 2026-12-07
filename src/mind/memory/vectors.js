@@ -3,8 +3,12 @@
 
 /** 存在库里的向量 → 内存里的索引（单位化后点积就是余弦）。 @param {import('../../../types/aurabot-mind.d.ts').MindStoreHandle} store */
 export function createVectorIndex(store) {
-  /** @type {Map<string, { model: string, vec: Float32Array }> | null} */
-  let cache = null // id → { model, vec: Float32Array }
+  /** @typedef {{ model: string, dim: number, vec: Float32Array }} VecEntry */
+  /** @typedef {{ byId: Map<string, VecEntry>, buckets: Map<string, { model: string, dim: number, entries: Map<string, Float32Array> }> }} VecState */
+  /** @type {VecState | null} */
+  let state = null
+  /** @param {string} model @param {number} dim */
+  const bucketKey = (model, dim) => `${model}\u0000${dim}`
   /** @param {ArrayLike<number>} arr */
   const unit = (arr) => {
     const v = Float32Array.from(arr)
@@ -14,60 +18,112 @@ export function createVectorIndex(store) {
     for (let i = 0; i < v.length; i++) v[i] /= n
     return v
   }
+  /**
+   * 同步更新 byId 与 (model, dim) 分桶；entry 为 null 时从桶和索引移除。
+   * @param {{ byId: Map<string, VecEntry>, buckets: Map<string, { model: string, dim: number, entries: Map<string, Float32Array> }> }} s
+   * @param {string} id
+   * @param {VecEntry | null | undefined} entry
+   */
+  function setCacheEntry(s, id, entry) {
+    const prev = s.byId.get(id)
+    if (prev) {
+      const oldBucket = s.buckets.get(bucketKey(prev.model, prev.dim))
+      if (oldBucket) {
+        oldBucket.entries.delete(id)
+        if (!oldBucket.entries.size) s.buckets.delete(bucketKey(prev.model, prev.dim))
+      }
+      s.byId.delete(id)
+    }
+    if (!entry) return
+    s.byId.set(id, entry)
+    const bk = bucketKey(entry.model, entry.dim)
+    let bucket = s.buckets.get(bk)
+    if (!bucket) {
+      bucket = { model: entry.model, dim: entry.dim, entries: new Map() }
+      s.buckets.set(bk, bucket)
+    }
+    bucket.entries.set(id, entry.vec)
+  }
   function load() {
-    if (cache) return cache
-    cache = new Map()
+    if (state) return state
+    /** @type {VecState} */
+    const next = { byId: new Map(), buckets: new Map() }
     for (const r of /** @type {Array<{ id: string, model: string, dim: number, vec: Uint8Array }>} */ (store.prep('SELECT id, model, dim, vec FROM vectors').all())) {
       const b = r.vec
-      cache.set(r.id, { model: r.model, vec: unit(new Float32Array(b.buffer, b.byteOffset, r.dim)) })
+      const vec = unit(new Float32Array(b.buffer, b.byteOffset, r.dim))
+      setCacheEntry(next, r.id, { model: r.model, dim: vec.length, vec })
     }
-    return cache
+    state = next
+    return state
   }
   /** @param {string} id @param {string} model @param {ArrayLike<number>} vec @param {string | null} [textHash] */
   function put(id, model, vec, textHash = null) {
+    const key = String(id)
+    const mod = String(model)
+    const cur = load()
+    const prev = cur.byId.get(key)
     store.prep('INSERT INTO vectors (id, model, dim, text_hash, vec) VALUES (?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET model = excluded.model, dim = excluded.dim, text_hash = excluded.text_hash, vec = excluded.vec')
-      .run(String(id), String(model), vec.length, textHash, new Uint8Array(new Float32Array(vec).buffer))
-    load().set(String(id), { model: String(model), vec: unit(vec) })
+      .run(key, mod, vec.length, textHash, new Uint8Array(new Float32Array(vec).buffer))
+    const normalized = unit(vec)
+    setCacheEntry(cur, key, { model: mod, dim: normalized.length, vec: normalized })
+    store.onRollback?.(() => {
+      if (state) setCacheEntry(state, key, prev || null)
+    })
   }
   /** @param {string} id */
   function remove(id) {
-    store.prep('DELETE FROM vectors WHERE id = ?').run(String(id))
-    load().delete(String(id))
+    const key = String(id)
+    const cur = load()
+    const prev = cur.byId.get(key)
+    store.prep('DELETE FROM vectors WHERE id = ?').run(key)
+    setCacheEntry(cur, key, null)
+    if (prev) {
+      store.onRollback?.(() => {
+        if (state) setCacheEntry(state, key, prev)
+      })
+    }
   }
   /** @param {string} id @param {string} [model] */
   function has(id, model) {
-    const v = load().get(String(id))
+    const v = load().byId.get(String(id))
     return Boolean(v && (!model || v.model === model))
   }
-  /** 和 query 最像的若干条（只比同一个模型算的）。
+  /** 和 query 最像的若干条（按 (model, dim) 分桶，跳过异构维度比较）。
    * @param {ArrayLike<number> | null | undefined} query
    * @param {{ model?: string, limit?: number, min?: number, filter?: (id: string) => boolean }} [opts]
    */
   function search(query, { model, limit = 50, min = 0, filter } = {}) {
     if (!query || !query.length) return []
     const q = unit(query)
+    const dim = q.length
+    const cur = load()
     const out = []
-    for (const [id, v] of load()) {
-      if (model && v.model !== model) continue
-      if (v.vec.length !== q.length) continue
-      if (filter && !filter(id)) continue
-      let dot = 0
-      for (let i = 0; i < q.length; i++) dot += q[i] * v.vec[i]
-      if (dot >= min) out.push({ id, sim: dot })
+    const targetBuckets = model
+      ? (cur.buckets.get(bucketKey(model, dim)) ? [cur.buckets.get(bucketKey(model, dim))] : [])
+      : [...cur.buckets.values()].filter((b) => b.dim === dim)
+    for (const bucket of targetBuckets) {
+      if (!bucket) continue
+      for (const [id, vec] of bucket.entries) {
+        if (filter && !filter(id)) continue
+        let dot = 0
+        for (let i = 0; i < dim; i++) dot += q[i] * vec[i]
+        if (dot >= min) out.push({ id, sim: dot })
+      }
     }
     out.sort((a, b) => b.sim - a.sim)
     return out.slice(0, limit)
   }
-  /** 两条记忆之间的相似度；有一条没向量返回 0。 @param {string} a @param {string} b */
+  /** 两条记忆之间的相似度；有一条没向量或模型/维度不同返回 0。 @param {string} a @param {string} b */
   function similarity(a, b) {
-    const x = load().get(String(a))
-    const y = load().get(String(b))
-    if (!x || !y || x.vec.length !== y.vec.length || x.model !== y.model) return 0
+    const cur = load()
+    const x = cur.byId.get(String(a))
+    const y = cur.byId.get(String(b))
+    if (!x || !y || x.dim !== y.dim || x.model !== y.model) return 0
     let dot = 0
-    for (let i = 0; i < x.vec.length; i++) dot += x.vec[i] * y.vec[i]
+    for (let i = 0; i < x.dim; i++) dot += x.vec[i] * y.vec[i]
     return dot
   }
-  return { put, remove, has, search, similarity, reset: () => { cache = null } }
+  return { put, remove, has, search, similarity, reset: () => { state = null } }
 }
 
 /**

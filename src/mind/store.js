@@ -11,7 +11,7 @@ let DatabaseSync
 let loadError
 try { ({ DatabaseSync } = await import('node:sqlite')) } catch (error) { loadError = error }
 
-export const SCHEMA_VERSION = 3
+export const SCHEMA_VERSION = 4
 
 export const SCHEMA = `
   CREATE TABLE IF NOT EXISTS kv (key TEXT PRIMARY KEY, json TEXT NOT NULL);
@@ -96,6 +96,22 @@ export const MIGRATIONS = {
     CREATE INDEX IF NOT EXISTS episodes_kind ON episodes(kind, status, at);
     CREATE INDEX IF NOT EXISTS episodes_about ON episodes(about, status, at);
   `,
+  4: `
+    -- 补全感知表按人/按时间检索与版本历史 (kind, id) 复合索引
+    CREATE INDEX IF NOT EXISTS perception_who_at ON perception(who, at);
+    CREATE INDEX IF NOT EXISTS perception_at ON perception(at);
+    CREATE INDEX IF NOT EXISTS versions_kind_id ON versions(kind, id);
+    -- 提醒到期与待追问部分表达式索引：消除热路径全表 json_extract 扫描与排序，同时不影响通用 episodes_kind 计划
+    CREATE INDEX IF NOT EXISTS episodes_intention_due
+      ON episodes(kind, status, json_extract(json, '$.due'), id)
+      WHERE json_extract(json, '$.done') IS NULL;
+    CREATE INDEX IF NOT EXISTS episodes_intention_open
+      ON episodes(kind, status, at DESC)
+      WHERE json_extract(json, '$.done') IS NULL;
+    CREATE INDEX IF NOT EXISTS episodes_pending_followup
+      ON episodes(kind, status, at DESC)
+      WHERE json_extract(json, '$.followup.done') IS NULL;
+  `,
 }
 
 /** episodes 里由 json 算出来的列：原样放回一行时要跳过（不能直接写）。 */
@@ -134,7 +150,7 @@ function assertFts5(db) {
 /** @param {import('node:sqlite').DatabaseSync} db @param {string} file */
 function initialize(db, file) {
   assertFts5(db)
-  db.exec('PRAGMA busy_timeout = 2000')
+  db.exec('PRAGMA busy_timeout = 2000; PRAGMA foreign_keys = ON; PRAGMA cache_size = -16000; PRAGMA temp_store = MEMORY;')
   const version = Number(db.prepare('PRAGMA user_version').get()?.user_version || 0)
   if (version > SCHEMA_VERSION) {
     throw new Error(`心智数据库版本 ${version} 比插件新，保留原库不动`)
@@ -214,29 +230,78 @@ function wrap(db, file) {
     try { return /** @type {T} */ (JSON.parse(text)) } catch { return fallback }
   }
 
+  const CHECKPOINT_MODES = new Set(['PASSIVE', 'FULL', 'RESTART', 'TRUNCATE'])
+  /** @param {'PASSIVE' | 'FULL' | 'RESTART' | 'TRUNCATE'} [mode] */
+  function checkpoint(mode = 'PASSIVE') {
+    if (file === ':memory:' || !CHECKPOINT_MODES.has(mode)) return
+    try { db.exec(`PRAGMA wal_checkpoint(${mode})`) } catch {}
+  }
+
   /** @param {string} target */
   function snapshot(target) {
     if (existsSync(target)) throw new Error('快照文件已存在：' + target)
     mkdirSync(dirname(target), { recursive: true })
+    checkpoint('TRUNCATE')
     db.prepare('VACUUM INTO ?').run(target)
     return target
   }
+
+  let txDepth = 0
+  let savepointSeq = 0
+  /** @type {Array<() => void>} */
+  const txHooks = []
 
   return {
     file,
     db,
     prep,
 
-    /** 在一个事务里执行；出错整体回滚。 @template T @param {() => T} fn @returns {T} */
+    /** 注册当前事务回滚时需要撤销的副作用（按 LIFO 顺序执行，兼容 SAVEPOINT 嵌套回滚）。 @param {() => void} fn */
+    onRollback(fn) {
+      if (txDepth > 0 && typeof fn === 'function') txHooks.push(fn)
+    },
+
+    /** 在一个事务里执行；支持通过 SAVEPOINT 安全嵌套，出错回滚当前层及关联内存回调。 @template T @param {() => T} fn @returns {T} */
     tx(fn) {
-      db.exec('BEGIN IMMEDIATE')
+      if (txDepth === 0) {
+        db.exec('BEGIN IMMEDIATE')
+        txDepth = 1
+        try {
+          const out = fn()
+          db.exec('COMMIT')
+          txHooks.length = 0
+          return out
+        } catch (error) {
+          try { db.exec('ROLLBACK') } catch {}
+          while (txHooks.length) {
+            const undo = txHooks.pop()
+            try { undo?.() } catch {}
+          }
+          throw error
+        } finally {
+          txDepth = 0
+        }
+      }
+      const sp = `ab_sp_${++savepointSeq}`
+      const mark = txHooks.length
+      db.exec(`SAVEPOINT ${sp}`)
+      txDepth++
       try {
         const out = fn()
-        db.exec('COMMIT')
+        db.exec(`RELEASE SAVEPOINT ${sp}`)
         return out
       } catch (error) {
-        db.exec('ROLLBACK')
+        try {
+          db.exec(`ROLLBACK TO SAVEPOINT ${sp}`)
+          db.exec(`RELEASE SAVEPOINT ${sp}`)
+        } catch {}
+        while (txHooks.length > mark) {
+          const undo = txHooks.pop()
+          try { undo?.() } catch {}
+        }
         throw error
+      } finally {
+        txDepth--
       }
     },
 
@@ -265,6 +330,9 @@ function wrap(db, file) {
       }
     },
 
+    /** WAL 检查点维护，防止 WAL 无限增长或备份漏帧。 */
+    checkpoint,
+
     /** 在线快照：开着也能安全地备一份。 */
     snapshot,
 
@@ -280,6 +348,7 @@ function wrap(db, file) {
     },
 
     close() {
+      checkpoint('TRUNCATE')
       try { db.close() } catch {}
     },
   }

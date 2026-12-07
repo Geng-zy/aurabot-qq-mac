@@ -47,6 +47,8 @@ export interface MindStoreHandle {
   del: (key: string) => void
   delete?: (key: string) => void
   tx: <T>(fn: () => T) => T
+  onRollback?: (fn: () => void) => void
+  checkpoint?: (mode?: 'PASSIVE' | 'FULL' | 'RESTART' | 'TRUNCATE') => void
   prep: (sql: string) => MindStmt
   snapshot: (target: string) => void
   bytes: () => Buffer

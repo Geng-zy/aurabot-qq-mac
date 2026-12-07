@@ -31,6 +31,7 @@ const KNOWLEDGE = new Set(['semantic', 'fact', 'hearsay', 'belief', 'noted'])
  *   random?: () => number,
  *   sleepQuality?: () => number,
  *   nightly?: () => Array<[string, (ctx: { quality: number, since: number }) => Promise<unknown>]>,
+ *   prunePerception?: (retentionDays: number) => number,
  * }} deps
  */
 export function createSleep(mem, deps) {
@@ -306,8 +307,10 @@ export function createSleep(mem, deps) {
     await step('soften', () => soften(since))
     await step('archive', () => archive())
     await step('dream', () => dream({ wokenUp }))
+    await step('prunePerception', () => deps.prunePerception?.(Number(S('perceptionRetentionDays'))) ?? 0)
     // 睡觉时别的部分也整理一下（人格走不走一步、关系变淡、自我故事）：由心智入口接上
     for (const [n, fn] of deps.nightly?.() || []) await step(n, () => fn({ quality, since }))
+    store.checkpoint?.('PASSIVE')
     store.set('sleep.lastAt', now())
     store.set('sleep.lastReport', { at: now(), quality, report })
     log.info('睡觉整理：', JSON.stringify(report).slice(0, 400))

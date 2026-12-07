@@ -31,7 +31,16 @@ export function createPanel({ store, now, place, rOf, levelOf, levels, shareSour
     /** @type {unknown[]} */
     const args = [status]
     if (kind) { where.push('kind = ?'); args.push(String(kind)) }
-    if (q) { where.push("(gist LIKE ? ESCAPE '\\' OR detail LIKE ? ESCAPE '\\' OR json LIKE ? ESCAPE '\\')"); args.push(like(q), like(q), like(q)) }
+    const needle = String(q || '').trim()
+    if (needle) {
+      if ([...needle].length >= 3) {
+        where.push('rowid IN (SELECT rowid FROM episodes_fts WHERE episodes_fts MATCH ?)')
+        args.push('"' + needle.replace(/"/g, '""') + '"')
+      } else {
+        where.push("(gist LIKE ? ESCAPE '\\' OR detail LIKE ? ESCAPE '\\')")
+        args.push(like(needle), like(needle))
+      }
+    }
     const rows = store.prep(`SELECT * FROM episodes WHERE ${where.join(' AND ')} ORDER BY at DESC, id DESC LIMIT ? OFFSET ?`).all(...args, limit, offset)
     return rows.map((r) => {
       const e = /** @type {MindEpisode} */ ({ ...r, data: JSON.parse(String(r.json || '{}')) })

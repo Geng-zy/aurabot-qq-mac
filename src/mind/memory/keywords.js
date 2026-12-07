@@ -9,9 +9,10 @@ import { keywords } from './words.js'
  *   visibleForRecall?: unknown,
  *   visibleForAudience: (e: MindEpisode | null | undefined, audienceWindow: string | null | undefined) => boolean,
  *   row: (id: unknown) => MindEpisode | null,
+ *   rows?: (ids: unknown[]) => Map<string, MindEpisode>,
  * }} deps
  */
-export function createKeywordHits({ store, visibleIn: _visibleIn, visibleForRecall: _visibleForRecall, visibleForAudience, row }) {
+export function createKeywordHits({ store, visibleIn: _visibleIn, visibleForRecall: _visibleForRecall, visibleForAudience, row, rows }) {
   const ftsQ = () => store.prep("SELECT e.id FROM episodes_fts f JOIN episodes e ON e.rowid = f.rowid WHERE episodes_fts MATCH ? AND e.status = 'live' LIMIT 30")
   const likeQ = () => store.prep("SELECT id FROM episodes WHERE status = 'live' AND (gist LIKE ? ESCAPE '\\' OR detail LIKE ? ESCAPE '\\') ORDER BY at DESC LIMIT 30")
   /** @param {string} text @param {string | null} [audienceWindow] */
@@ -19,7 +20,7 @@ export function createKeywordHits({ store, visibleIn: _visibleIn, visibleForReca
     /** @type {Map<string, number>} */
     const got = new Map()
     /** @type {Array<{ ids: string[], weight: number }>} */
-    const found = []
+    const rawTerms = []
     for (const { w, weight } of keywords(text)) {
       /** @type {string[]} */
       let ids = []
@@ -28,9 +29,21 @@ export function createKeywordHits({ store, visibleIn: _visibleIn, visibleForReca
           ? ftsQ().all('"' + w.replace(/"/g, '""') + '"').map((r) => String(r.id))
           : likeQ().all(...Array(2).fill('%' + w.replace(/[%_\\]/g, (c) => '\\' + c) + '%')).map((r) => String(r.id))
       } catch {}
-      if (audienceWindow !== undefined) ids = ids.filter((id) => visibleForAudience(row(id), audienceWindow))
-      found.push({ ids: [...new Set(ids)], weight: ids.length >= 30 ? weight * 0.25 : weight })
+      rawTerms.push({ ids: [...new Set(ids)], weight })
     }
+    /** @type {Map<string, MindEpisode>} */
+    let rowMap = new Map()
+    if (audienceWindow !== undefined) {
+      const allIds = [...new Set(rawTerms.flatMap((t) => t.ids))]
+      if (rows) rowMap = rows(allIds)
+      else for (const id of allIds) { const e = row(id); if (e) rowMap.set(id, e) }
+    }
+    const found = rawTerms.map(({ ids, weight }) => {
+      const filtered = audienceWindow !== undefined
+        ? ids.filter((id) => visibleForAudience(rowMap.get(id) ?? null, audienceWindow))
+        : ids
+      return { ids: filtered, weight: filtered.length >= 30 ? weight * 0.25 : weight }
+    })
     const hit = found.filter((t) => t.ids.length)
     if (!hit.some((t) => t.ids.length < 30)) return got
     const total = hit.reduce((n, t) => n + t.weight, 0)

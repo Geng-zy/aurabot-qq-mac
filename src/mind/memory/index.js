@@ -108,6 +108,23 @@ export function createMemory(deps) {
     const cleanGist = sanitizeMemoryGist(r.gist)
     return /** @type {MindEpisode} */ ({ ...r, gist: cleanGist || String(r.gist || ''), data: JSON.parse(String(r.json || '{}')) })
   }
+  /** 批量按 id 取回记忆（消除召回/关键词筛选中的 N+1 查询）。 @param {unknown[]} ids @returns {Map<string, MindEpisode>} */
+  function rows(ids) {
+    const unique = [...new Set((ids || []).map((x) => String(x || '')).filter(Boolean))]
+    /** @type {Map<string, MindEpisode>} */
+    const out = new Map()
+    if (!unique.length) return out
+    for (let i = 0; i < unique.length; i += 500) {
+      const chunk = unique.slice(i, i + 500)
+      const list = store.prep(`SELECT * FROM episodes WHERE id IN (${chunk.map(() => '?').join(', ')})`).all(...chunk)
+      for (const r of list) {
+        const cleanGist = sanitizeMemoryGist(r.gist)
+        const e = /** @type {MindEpisode} */ ({ ...r, gist: cleanGist || String(r.gist || ''), data: JSON.parse(String(r.json || '{}')) })
+        out.set(e.id, e)
+      }
+    }
+    return out
+  }
   const privacyText = createPrivacyText({
     store, deps, place, getOwnerPrivate: () => ownerPrivate, getTouchAudience: () => touchAudience,
   })
@@ -245,10 +262,10 @@ export function createMemory(deps) {
   const encodePending = createEncodePending({ store, now, deps, log, dayKey, encodeWindow, pendingWindows, cursorOf })
 
   // ---------- 关键词 ----------
-  const keywordHits = createKeywordHits({ store, visibleIn, visibleForRecall, visibleForAudience, row })
+  const keywordHits = createKeywordHits({ store, visibleIn, visibleForRecall, visibleForAudience, row, rows })
 
   const render = createRender({ memorySummary, pendingLabel, KINDS })
-  const recall = createRecall({ store, now, S, getState: () => state(), embedText, vectors, embedModel, keywordHits, row, visibleIn, visibleForRecall, visibleForAudience, rOf, levelOf, levels, getRerank: () => rerank, log, deps, render, hasSecretScope })
+  const recall = createRecall({ store, now, S, getState: () => state(), embedText, vectors, embedModel, keywordHits, row, rows, visibleIn, visibleForRecall, visibleForAudience, rOf, levelOf, levels, getRerank: () => rerank, log, deps, render, hasSecretScope })
 
   /** 想起来的被加强；隔得越久想起，加得越多。按设置的概率排进睡觉时的改写。 */
   const strengthen = createStrengthen({ store, now, S, row, rOf, save, queueJob, state, random })
@@ -300,6 +317,6 @@ export function createMemory(deps) {
   return {
     connect, encodeWindow, encodeThrough, encodePending, pendingThrough, pendingWindows, recall, recallMore, strengthen, workingMemory, visibleIn, visibleForRecall, visibleForAudience, sourceVisible, protectedText, sharesIn, sharedText, restrictedShareText, privacyCandidates,
     dueIntentions, completeIntention, noteSaid, specialDays, dueNow, pendingReminders, setReminderDelivery, dueFollowups, closeFollowup, followups, remember, topicScore, deleteEpisode, deleteEpisodeRaw, applyDeletions, boost, setPrivateOnly, shareEpisode, revokeShare, audienceRevision, touchAudience, notePrivacyContext, list, sourceCounts, related, counts,
-    embedEpisodes, staleVectorIds, vectorProgress, embedModel, canEmbed, canThink: () => Boolean(think), queueJob, takeJobs, doneJob, ask, row, save, rOf, vectors, insert,
+    embedEpisodes, staleVectorIds, vectorProgress, embedModel, canEmbed, canThink: () => Boolean(think), queueJob, takeJobs, doneJob, ask, row, rows, save, rOf, vectors, insert,
   }
 }

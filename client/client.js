@@ -2034,6 +2034,7 @@ window.__ModuleLoader__.load({
               timer2 = null;
               alive = false;
             }
+          } catch {
           } finally {
             inFlight = false;
           }

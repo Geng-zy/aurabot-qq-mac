@@ -98,5 +98,16 @@ export function createPerception({ store, now, canon, notePerson, isOwner, isOwn
   }
 
 
-  return { perceive, noteAddressed, lastOwnerMessageAt, said, history, audienceOf }
+  /** 按保留天数温和分批裁剪过旧的原始消息（设 0 关闭）。 @param {number} [retentionDays] @param {{ batchLimit?: number }} [opts] */
+  function prune(retentionDays = 180, { batchLimit = 2000 } = {}) {
+    const days = Number(retentionDays)
+    if (!Number.isFinite(days) || days <= 0) return 0
+    const cutoff = now() - days * 86400000
+    const limit = Math.max(1, Math.min(10_000, Number(batchLimit) || 2000))
+    const r = store.prep('DELETE FROM perception WHERE id IN (SELECT id FROM perception WHERE at < ? ORDER BY at ASC LIMIT ?)')
+      .run(cutoff, limit)
+    return Number(r.changes || 0)
+  }
+
+  return { perceive, noteAddressed, lastOwnerMessageAt, said, history, audienceOf, prune }
 }

@@ -29,24 +29,30 @@ export function createDeletion({ store, now, S, deps, vectors, row, save, queueJ
     removeOne(e, record)
     return true
   }
-  /** @param {MindEpisode} e @param {boolean} record */
-  function removeOne(e, record) {
+  /** @param {MindEpisode} e @param {boolean} record @param {Set<string>} [deleted] */
+  function removeOne(e, record, deleted = new Set()) {
+    if (deleted.has(e.id)) return
+    deleted.add(e.id)
     store.prep('DELETE FROM episodes WHERE id = ?').run(e.id)
     vectors.remove(e.id)
     store.prep('DELETE FROM links WHERE a = ? OR b = ?').run(e.id, e.id)
     store.prep('DELETE FROM jobs WHERE ref = ?').run(e.id)
     if (record) deps.recordDeletion(e.id, 'episode')
     deps.onDeleted?.(e)
-    // 由它整理出来的知道的事：来源都没了就一起删，还有别的来源就排进重算
-    for (const r of store.prep("SELECT * FROM episodes WHERE instr(json, ?) > 0").all(JSON.stringify(e.id))) {
-      const f = row(String(r.id))
-      if (!f) continue
-      if (f.data.publicSource === e.id) { removeOne(f, record); continue }
+    // 由它整理出来的知道的事：直接在单次查询中反序列化，消除逐条 row(r.id) 的 N+1 查询
+    const candidates = store.prep("SELECT id, at, window, gist, detail, strength, stability, last_recall, status, json FROM episodes WHERE id != ? AND instr(json, ?) > 0").all(e.id, JSON.stringify(e.id))
+    for (const r of candidates) {
+      const fid = String(r.id)
+      if (deleted.has(fid)) continue
+      /** @type {MindEpisode} */
+      let f
+      try { f = /** @type {MindEpisode} */ ({ ...r, data: JSON.parse(String(r.json || '{}')) }) } catch { continue }
+      if (f.data.publicSource === e.id) { removeOne(f, record, deleted); continue }
       if (Array.isArray(f.data.from) && f.data.from.includes(e.id)) {
         if (f.data.period && f.data.day) {
           queueJob('review', f.data.kind + ':' + f.data.day, { type: String(f.data.kind || '').split('-')[0], key: f.data.day, range: f.data.period })
         }
-        if (row(f.id)) removeOne(f, record)
+        removeOne(f, record, deleted)
         continue
       }
       const derived = Array.isArray(f.data.derivedFrom) && f.data.derivedFrom.includes(e.id)
@@ -54,8 +60,8 @@ export function createDeletion({ store, now, S, deps, vectors, row, save, queueJ
       const outdated = f.data.outdated?.by === e.id
       const rewritten = f.data.rewrittenWith === e.id
       if (f.data.kind === 'semantic' && (derived || inPrompt)) {
-        const left = (f.data.derivedFrom || []).filter((id) => id !== e.id && row(id))
-        if (!left.length) removeOne(f, record)
+        const left = (f.data.derivedFrom || []).filter((id) => id !== e.id && !deleted.has(id) && row(id))
+        if (!left.length) removeOne(f, record, deleted)
         else {
           f.data.derivedFrom = left
           f.data.needsRecompute = true

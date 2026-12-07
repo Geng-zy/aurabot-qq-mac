@@ -30,6 +30,8 @@ export function usePolling(
           timer = null
           alive = false
         }
+      } catch {
+        // 轮询回调异常不产生未捕获 Promise rejection
       } finally {
         inFlight = false
       }

@@ -13,6 +13,7 @@ const DAY = 86400000
  *   embedModel: () => string,
  *   keywordHits: (text: string, audienceWindow?: string | null) => Map<string, number>,
  *   row: (id: string) => MindEpisode | null,
+ *   rows?: (ids: unknown[]) => Map<string, MindEpisode>,
  *   visibleIn?: unknown,
  *   visibleForRecall?: unknown,
  *   visibleForAudience: (e: MindEpisode | null | undefined, audienceWindow?: string | null) => boolean,
@@ -26,7 +27,15 @@ const DAY = 86400000
  *   hasSecretScope: (e: MindEpisode) => boolean,
  * }} deps
  */
-export function createRecall({ store, now, S, getState, embedText, vectors, embedModel, keywordHits, row, visibleIn: _visibleIn, visibleForRecall: _visibleForRecall, visibleForAudience, rOf, levelOf, levels, getRerank, log, deps, render, hasSecretScope }) {
+export function createRecall({ store, now, S, getState, embedText, vectors, embedModel, keywordHits, row, rows, visibleIn: _visibleIn, visibleForRecall: _visibleForRecall, visibleForAudience, rOf, levelOf, levels, getRerank, log, deps, render, hasSecretScope }) {
+  /** @param {string[]} ids */
+  const batchRows = (ids) => {
+    if (rows) return rows(ids)
+    /** @type {Map<string, MindEpisode>} */
+    const map = new Map()
+    for (const id of ids) { const e = row(id); if (e) map.set(id, e) }
+    return map
+  }
   // ---------- 想起 ----------
   /**
    * 按线索想起（period：{ start, end } 只想这段时间里的事（end 不含）；deliberate：她自己在使劲想，线索门槛放低一点）。
@@ -86,8 +95,9 @@ export function createRecall({ store, now, S, getState, embedText, vectors, embe
     }
     /** @type {Array<{ e: MindEpisode, r: number, sim: number, level: 'clear' | 'vague' | 'tip', score: number, associated?: boolean, hop?: number }>} */
     const scored = []
+    const candMap = batchRows([...cand.keys()])
     for (const [id, sim] of cand) {
-      const e = row(id)
+      const e = candMap.get(id) || null
       const historicalReview = e?.status === 'archived' && archivedReviews.has(id)
       if (!e || (e.status !== 'live' && !historicalReview) || !visibleForAudience(e, audienceWindow)) continue
       if (!inPeriod(e)) continue
@@ -141,26 +151,33 @@ export function createRecall({ store, now, S, getState, embedText, vectors, embe
       let frontier = top.filter((x) => x.level !== 'tip').slice(0, 2).map((x) => ({ id: x.e.id, act: 1 }))
       const linksOf = store.prep('SELECT b AS id, weight FROM links WHERE a = ? UNION SELECT a AS id, weight FROM links WHERE b = ? ORDER BY weight DESC LIMIT 4')
       for (let hop = 1; hop <= hops && frontier.length && found.length < cap; hop++) {
-        /** @type {Array<{ id: string, act: number }>} */
-        const next = []
+        /** @type {Array<{ lid: string, act: number }>} */
+        const candidates = []
         for (const f of frontier) {
           for (const l of linksOf.all(f.id, f.id)) {
             const lid = String(l.id)
             if (seen.has(lid)) continue
             const act = f.act * Math.max(0, Math.min(1, Number(l.weight) || 0)) * decay
             if (act < 0.2) continue
-            const e = row(lid)
-            if (!e || e.status !== 'live' || !visibleForAudience(e, audienceWindow) || (e.data.kind === 'intention' && e.data.done)) continue
-            if (!deliberate && e.data.kind === 'pending' && !cueHits.has(e.id) && !contextHits.has(e.id)) continue
-            seen.add(lid)
-            const r = rOf(e, at)
-            let level = levelOf(r, 1, levels())
-            if (!level || level === 'tip') continue
-            // 想得越远越淡：两步以外的只记得个大概
-            if (hop >= 2 && level === 'clear') level = 'vague'
-            next.push({ id: lid, act })
-            found.push({ e, r, sim: act, level, score: 0, associated: true, hop })
+            candidates.push({ lid, act })
           }
+        }
+        const hopMap = batchRows(candidates.map((c) => c.lid))
+        /** @type {Array<{ id: string, act: number }>} */
+        const next = []
+        for (const { lid, act } of candidates) {
+          if (seen.has(lid)) continue
+          const e = hopMap.get(lid) || null
+          if (!e || e.status !== 'live' || !visibleForAudience(e, audienceWindow) || (e.data.kind === 'intention' && e.data.done)) continue
+          if (!deliberate && e.data.kind === 'pending' && !cueHits.has(e.id) && !contextHits.has(e.id)) continue
+          seen.add(lid)
+          const r = rOf(e, at)
+          let level = levelOf(r, 1, levels())
+          if (!level || level === 'tip') continue
+          // 想得越远越淡：两步以外的只记得个大概
+          if (hop >= 2 && level === 'clear') level = 'vague'
+          next.push({ id: lid, act })
+          found.push({ e, r, sim: act, level, score: 0, associated: true, hop })
         }
         frontier = next.sort((a, b) => b.act - a.act).slice(0, 3)
       }
