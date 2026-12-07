@@ -44,13 +44,16 @@ const cleanUrl = (r) => `https://gitee.com/${r.owner}/${r.repo}.git`
  * 命令行、不进 .git/config；顺带关掉凭据管理器与终端交互提示，防止 token 被存到别处。
  * @param {string} token
  */
-function gitEnv(token) {
+export function gitEnv(token) {
   /** @type {Record<string, string | undefined>} */
-  const env = { ...process.env, GIT_TERMINAL_PROMPT: '0', GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: devNull, GIT_CONFIG_COUNT: '2' }
+  const env = { ...process.env, GIT_TERMINAL_PROMPT: '0', GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: devNull, GIT_CONFIG_COUNT: '3' }
   env.GIT_CONFIG_KEY_0 = 'credential.helper'
   env.GIT_CONFIG_VALUE_0 = '' // 清空凭据助手链，别让 git 把令牌写进系统凭据库
   env.GIT_CONFIG_KEY_1 = 'http.extraheader'
   env.GIT_CONFIG_VALUE_1 = 'AUTHORIZATION: basic ' + Buffer.from(`oauth2:${token}`).toString('base64')
+  env.GIT_CONFIG_KEY_2 = 'credential.helper'
+  env.GIT_CONFIG_VALUE_2 = '!f() { case "$1" in get) printf "username=oauth2\\npassword=%s\\n" "$AURABOT_GIT_TOKEN";; *) :;; esac; }; f'
+  env.AURABOT_GIT_TOKEN = token
   return env
 }
 

@@ -188,6 +188,7 @@ export function Diary({ st, draft, setDraft, toast, go }: { st: PanelState; draf
       {compat}
       <Card title="空间日记" right={f.sw('diary.enabled')} desc="她用可公开的经历和当前心情写说说。普通日记只在「仅自己可见」时自动从当天的画作或表情包里配图。">
         <Row label="每天自动发布上限" hint="设为 0 可暂停自动发布">{f.num('diary.timesPerDay', { min: 0, max: 6 })}</Row>
+        <Row label="日界线" hint="凌晨算前一天还是新的一天；默认 04:00，填 00:00 按自然日统计">{f.text('diary.dayStart', { size: 'sm', placeholder: '04:00' })}</Row>
         <Row label="自动发布时段" hint="按心智时区，空闲且有动力时才写">{f.text('diary.windowStart', { size: 'sm' })}<span className="ab-muted">到</span>{f.text('diary.windowEnd', { size: 'sm' })}</Row>
         <Row label="自动发布最短间隔">{f.num('diary.minGapMinutes', { min: 0 })}<span className="ab-muted">分钟</span></Row>
         <Row label="字数">{f.num('diary.minChars', { min: 10 })}<span className="ab-muted">到</span>{f.num('diary.maxChars', { min: 20 })}<span className="ab-muted">字</span></Row>

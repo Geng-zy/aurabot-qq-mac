@@ -33,6 +33,7 @@ import { currentPersonaText } from '../persona/personas.js'
  * @param {() => string} deps.ownerCall
  * @param {(chatId: string, text: string, note?: string, opts?: DynamicRecord) => Promise<unknown>} deps.backgroundText
  * @param {() => { dispose: () => void }} deps.getBackupScheduler
+ * @param {{ dispose: () => void }} [deps.disconnectAlerts]
  * @param {string} deps.version
  */
 export function createSafetyAndLifecycle({
@@ -51,6 +52,7 @@ export function createSafetyAndLifecycle({
   ownerCall,
   backgroundText,
   getBackupScheduler,
+  disconnectAlerts,
   version,
 }) {
   const isOwnedSession = /** @type {((id: string) => boolean) | undefined} */ (hub.isOwnedSession)
@@ -198,6 +200,7 @@ export function createSafetyAndLifecycle({
     unloaded = true
     clearTimeout(firstWatch)
     getBackupScheduler()?.dispose()
+    disconnectAlerts?.dispose()
     dangerGuard?.dispose()
     approvalRelay?.dispose()
     for (const ch of listChannels()) {

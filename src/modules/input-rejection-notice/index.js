@@ -1,15 +1,7 @@
 import { parseChat } from '../../core/ids.js'
+import { isInputRejection } from '../../core/input-rejection.js'
 
-// 通用内容拒收不区分具体某条消息或附件；连续失败时通知管理员，不自动清空历史或重试。
-/** @param {Record<string, unknown>} event */
-export function isInputRejection(event) {
-  const data = /** @type {{ reason?: { kind?: string, error?: { code?: string, message?: string }, failure?: { code?: string, message?: string } } } | undefined} */ (event?.data)
-  const reason = data?.reason
-  if (event?.type !== 'turn/end' || reason?.kind !== 'error') return false
-  const error = reason.error || reason.failure
-  return Boolean(error?.code && ['INVALID_REQUEST', 'PI_AI_ERROR'].includes(error.code) &&
-    /\bSensitiveContentDetected\b/.test(error.message || ''))
-}
+export { isInputRejection }
 
 export default {
   id: 'input-rejection-notice',

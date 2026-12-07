@@ -1,4 +1,6 @@
 // 把一段聊天交给模型整理成经历并提交。
+import { isContentRejectionError } from '../../core/input-rejection.js'
+import { sanitizeMemoryGist } from './text.js'
 const DAY = 86400000
 
 /**
@@ -60,6 +62,7 @@ export function createEncodeBatch({ store, now, S, deps, log, cursorOf, sourceDa
     })
     /** @type {EncodedParsed | null} */
     let parsed
+    let contentRejected = false
     try {
       let extra = ''
       if (!recovery) try { extra = String(getEncodeExtra()(window) || '') } catch {}
@@ -67,10 +70,32 @@ export function createEncodeBatch({ store, now, S, deps, log, cursorOf, sourceDa
       parsed = /** @type {EncodedParsed | null} */ (parseJson(await ask('record', system, `聊天：${window}\n${lines.join('\n')}`, extra ? 2500 : 1500)))
     } catch (error) {
       if (error && typeof error === 'object' && 'code' in error && error.code === 'BUDGET') return { encoded: 0, budget: true }
-      throw error
+      if (isContentRejectionError(error)) {
+        contentRejected = true
+        parsed = null
+        log.warn(`记 ${window} 时触发内容安全拦截，优雅降级并推进游标以免阻塞后续记忆`)
+      } else {
+        throw error
+      }
     }
     // 等模型时原话可能被删除、合并身份或修改，提交前检查同一批原话仍然有效。
     const unchanged = () => (recovery || cursorOf(window) === cursor) && JSON.stringify(select.all(window, cursor, through, rows.length)) === JSON.stringify(rows)
+    // 内容被网关 400 / sensitive 拒收时直接跳出本批（写进 encode.skipped 并推游标），避免整段会话死锁
+    if (contentRejected) return store.tx(() => {
+      if (!unchanged()) return { encoded: 0, changed: true }
+      const skipped = { window, after: cursor, through: last.id, reason: 'sensitive' }
+      if (recovery) {
+        const tasks = store.get('encode.recovery', /** @type {RecoveryTask[]} */ ([]))
+        const [, ...rest] = tasks
+        store.set('encode.recovery.failed', [...store.get('encode.recovery.failed', /** @type {RecoveryTask[]} */ ([])), skipped])
+        store.set('encode.recovery', last.id < through ? [{ window, after: last.id, through }, ...rest] : rest)
+      } else {
+        store.del('encode.fail.' + window)
+        store.set('encode.skipped', [...store.get('encode.skipped', /** @type {RecoveryTask[]} */ ([])), skipped])
+        store.set('encode.cursor.' + window, last.id)
+      }
+      return { encoded: 0, rejected: true, skipped: rows.length }
+    })
     // 模型没按格式回（不是 JSON、没有 episodes）：这段先不算记过，下次再记；连着三次都不行才跳过，免得卡死
     if (!parsed || typeof parsed !== 'object' || (parsed.episodes !== undefined && !Array.isArray(parsed.episodes)) || (!Array.isArray(parsed.episodes) && !('self' in parsed) && !('rel' in parsed) && !('habit' in parsed) && !('knowledge' in parsed))) return store.tx(() => {
       if (!unchanged()) return { encoded: 0, changed: true }
@@ -117,7 +142,7 @@ export function createEncodeBatch({ store, now, S, deps, log, cursorOf, sourceDa
       // 已在指定群聊提过的分享仍只属于那个群，不能靠重新整理变成别处的经历。
       const audienceShares = [...new Set(rows.flatMap((r) => rowJson.get(r.id)?.audienceShares || []))]
       for (const ep of Array.isArray(validParsed.episodes) ? validParsed.episodes : []) {
-        const gist = String(ep?.gist || '').trim()
+        const gist = sanitizeMemoryGist(ep?.gist)
         if (!gist) continue
         const src = (Array.isArray(ep.sources) ? ep.sources : []).map((n) => rows[Number(n) - 1]).filter(Boolean).sort((a, b) => a.at - b.at || a.id - b.id)
         if (recovery && !src.length) continue

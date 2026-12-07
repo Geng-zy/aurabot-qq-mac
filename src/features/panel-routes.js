@@ -5,6 +5,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { validMemberFilter } from '../core/member-filter.js'
+import { applyPluginUpdate, checkPluginUpdate } from '../core/update.js'
 
 // 面板核心：概览、用量、保存设置、调试会话和首次向导完成。
 
@@ -147,11 +148,32 @@ export function registerPanelMiscRoutes({
     return { ok: true, private: privates, groups }
   })
 
-  // 版本更新交给 DSH 插件管理器；这里只保留只读的更新说明。
   route('/changelog', async () => {
     let text = ''
     try { text = readFileSync(join(root, 'CHANGELOG.md'), 'utf8') } catch {}
     return { ok: true, version, notes: changelogSection(text, version) }
+  })
+
+  route('/update/check', async (req) => {
+    const body = await readBody(req).catch(() => /** @type {Record<string, unknown>} */ ({}))
+    const cfgMirror = /** @type {{ update?: { mirror?: unknown } }} */ (getConfig()).update?.mirror
+    try {
+      return await checkPluginUpdate({ root, currentVersion: version, mirror: body.mirror ?? cfgMirror })
+    } catch (error) {
+      return { ok: false, message: errMsg(error) }
+    }
+  })
+
+  route('/update/apply', async (req) => {
+    const body = await readBody(req).catch(() => /** @type {Record<string, unknown>} */ ({}))
+    const cfgMirror = /** @type {{ update?: { mirror?: unknown } }} */ (getConfig()).update?.mirror
+    try {
+      const result = await applyPluginUpdate({ root, currentVersion: version, mirror: body.mirror ?? cfgMirror })
+      if (result.ok && 'updated' in result && result.updated) log.info(result.message)
+      return result
+    } catch (error) {
+      return { ok: false, message: errMsg(error) }
+    }
   })
 
   route('/workspace/move', async (req) => {

@@ -105,7 +105,7 @@ export const DEFAULTS = {
   },
   persona: { current: 'dafeiyu' },
   // 管理员私聊里问起群里的事：把最近 24 小时的群聊流水补进这一轮（默认关，开启前先把群加进白名单）
-  group: { ...DEFAULT_GROUP_POLICY, overrides: {}, ownerTools: 'off', ownerToolsGroups: [] },
+  group: { ...DEFAULT_GROUP_POLICY, memoryExtract: false, overrides: {}, ownerTools: 'off', ownerToolsGroups: [] },
   // 按群头衔不回：勾选的群里，专属头衔正好是 title 的成员（一般是别的机器人）说话、戳她都不理。没勾群就不起作用
   titleFilter: { enabled: true, groups: [], title: '大肥鱼' },
   // 群成员触发限制：observe = 仅禁止触发（保留上下文与图片背景）；ignore = 完全忽略
@@ -201,6 +201,7 @@ export const DEFAULTS = {
     enabled: true,
     qzoneWebCompat: false, // 日记与空间互动共用；只在明确开启后走 QZone Web CGI
     timesPerDay: 2,
+    dayStart: '04:00', // 日界线：04:00 之前算前一天；设 00:00 按自然日
     windowStart: '10:00',
     windowEnd: '23:30',
     minGapMinutes: 180,
@@ -259,7 +260,7 @@ export const DEFAULTS = {
   // everyStep：一轮里她分几段说就发几条（默认关 = 只发最后一段）
   // rescueFromThinking：整轮一段正文都没写时，从思考里捞出她自己定稿的那段（默认关，捞不到就不发）
   // turnTimeoutMinutes：一轮跑超过这么多分钟就强制放开（模型 / 工具卡死时私聊会一直不理人）；0 = 不兜底
-  chat: { seedHistory: false, seedHistoryCount: 20, everyStep: false, rescueFromThinking: false, thinkingGuard: true, replyMarker: false, shareRecentWithModules: false, turnTimeoutMinutes: 30, clicheFilters: [], secretary: { enabled: false, provider: '', model: '', maxRecent: 20, groups: {} } },
+  chat: { seedHistory: false, seedHistoryCount: 20, everyStep: false, rescueFromThinking: false, thinkingGuard: true, replyMarker: false, shareRecentWithModules: false, turnTimeoutMinutes: 30, clicheFilters: [], compaction: { triggerRatio: 0.25, keepRatio: 0.05 }, secretary: { enabled: false, provider: '', model: '', maxRecent: 20, groups: {} } },
   // 聊天流水 chatlog/ 留多久（记忆本身在心智核心里）
   memory: { keepChatlogDays: 7, keepChatlogSet: false },
   song: {
@@ -323,6 +324,20 @@ export const DEFAULTS = {
     embedBackend: 'remote', // remote | local
     embedKey: '', // 向量接口的密钥（默认 SiliconFlow）；第一次从旧记忆模块的设置里带过来
   },
+  // 断线告警：QQ 网关从 connected 掉线并超过防抖秒数后，通过 Telegram / QQBot / HTTPS Webhook 通知管理员。
+  alerts: {
+    disconnect: {
+      enabled: false,
+      debounceSec: 30,
+      cooldownMin: 30,
+      telegramChatId: '',
+      qqbotTarget: '',
+      webhookUrl: '',
+      webhookSecret: '',
+    },
+  },
+  // 更新与 GitHub 镜像加速（gh-proxy / ghfast / custom，默认 direct 直连）
+  update: { mirror: { mode: 'direct', customUrl: '' } },
   // Bilibili 模块配置（扫码登录 Cookie 单独存于 modules-data/bili/bili-auth.json 0o600，绝不写进 config.json）
   bili: {
     enabled: false,

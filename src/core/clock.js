@@ -55,6 +55,47 @@ export function dayKey(at, tz) {
   return `${p.year}-${String(p.month).padStart(2, '0')}-${String(p.day).padStart(2, '0')}`
 }
 
+/**
+ * 按跨午夜日界线（如 '04:00'）计算业务日期键：dayStart 之前的凌晨归入前一天。
+ * @param {number | Date | string} at
+ * @param {string} [tz]
+ * @param {string} [dayStart]
+ * @returns {string}
+ */
+export function shiftedDayKey(at, tz, dayStart = '00:00') {
+  const startMin = parseHm(dayStart)
+  const p = localParts(at, tz)
+  if (startMin === null || startMin === 0 || p.hour * 60 + p.minute >= startMin) {
+    return `${p.year}-${String(p.month).padStart(2, '0')}-${String(p.day).padStart(2, '0')}`
+  }
+  const prev = new Date(Date.UTC(p.year, p.month - 1, p.day - 1))
+  return `${prev.getUTCFullYear()}-${String(prev.getUTCMonth() + 1).padStart(2, '0')}-${String(prev.getUTCDate()).padStart(2, '0')}`
+}
+
+/**
+ * 返回 at 所属逻辑日（由 dayStart 界定）的起始毫秒时间戳（精确对齐到 :00 秒）。
+ * @param {number | Date | string} at
+ * @param {string} [tz]
+ * @param {string} [dayStart]
+ * @returns {number}
+ */
+export function dayStartEpoch(at, tz, dayStart = '04:00') {
+  const key = shiftedDayKey(at, tz, dayStart)
+  const [y, m, d] = key.split('-').map(Number)
+  const startMin = parseHm(dayStart) ?? 240
+  const targetH = Math.floor(startMin / 60)
+  const targetM = startMin % 60
+  let guess = Date.UTC(y, m - 1, d, targetH, targetM, 0)
+  for (let i = 0; i < 2; i++) {
+    const lp = localParts(guess, tz)
+    const diffDays = Math.round((Date.UTC(y, m - 1, d) - Date.UTC(lp.year, lp.month - 1, lp.day)) / 86_400_000)
+    const diffMin = diffDays * 1440 + (targetH - lp.hour) * 60 + (targetM - lp.minute)
+    if (diffMin === 0) break
+    guess += diffMin * 60_000
+  }
+  return guess - localParts(guess, tz).second * 1000
+}
+
 /** 一天里第几分钟（0～1439），按她的时区。 @param {number | Date | string} at @param {string} [tz] */
 export function minuteOfDay(at, tz) {
   const p = localParts(at, tz)

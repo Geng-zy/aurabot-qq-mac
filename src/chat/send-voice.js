@@ -45,7 +45,10 @@ export function createVoiceSender({
       const split = splitSpeakable(text)
       extras = split.extras
       transcript = split.spoken
-      if (!split.spoken) throw new Error('这条语音里只有表情/符号，没有能念的字')
+      if (!split.spoken) {
+        if (!extras) return false
+        throw new Error('这条语音里只有表情/符号，没有能念的字')
+      }
       const voice = await tts.speak(split.spoken)
       engine = voice.engine
       b64 = readFileSync(voice.file).toString('base64')

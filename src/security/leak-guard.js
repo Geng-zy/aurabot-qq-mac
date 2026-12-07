@@ -1,5 +1,6 @@
 // 出口清洗使用的提示词指纹与原文区间；这里只做识别，不负责投递。
 import { AsyncLocalStorage } from 'node:async_hooks'
+import { codeRanges, insideCode } from './tool-text-guard.js'
 
 /** @typedef {{ system: Map<string, string>, context?: string, memory?: string[], userText?: string }} PromptCaptureStore */
 export const PROMPT_MATCH_LENGTH = 20 // 归一化后连续 20 个字符相同才算复读
@@ -67,6 +68,15 @@ const isInjectionLine = (line) => TIME_CONTEXT_LINE.test(line) || MEMSEARCH_LINE
 // 模型抄系统提醒块时有时会把前面的 user 引导词一起带出来，用 lookbehind 防止误伤 superuser 与跨行正常句。
 const OUTBOUND_SCAFFOLD_HEAD = /(?:(?<=\S)[ \t]*(?:(?<![A-Za-z0-9_])user[ \t]*)?|(?:^|(?<=\n))[ \t]*(?<![A-Za-z0-9_])user[ \t]*)【系统提醒[^】\n]*】/g
 const OUTBOUND_ROOM_HEAD = /【你在自己家里[^】\n]*】/g
+const SYSTEM_REMINDER_BLOCK = /<(?:system-reminder|local-command-caveat)\b[^>]*>[\s\S]*?(?:<\/(?:system-reminder|local-command-caveat)\s*>|$)/gi
+const APPROVAL_DISABLED_LINE = /(?:^|\n)[ \t]*Approval prompts are disabled[^\n]*/gi
+const DIARY_PROMPT_HEADER = /(?:^|\n)[ \t]*【(?:写空间日记|空间图文日记)】[^\n]*(?:\n(?:可以写进公开日记的经历|请用你自己的口吻|不要分条|[-•]\s)[^\n]*)*/g
+const INTERNAL_PROMPT_HEADER = /(?:^|\n)[ \t]*【(?:做动作时|贴代码[/／]命令行时|心情|身体|此刻的感受|你现在的心情|内心活动|动力|需要|生图(?:规则|指南|说明)|画画(?:规则|指南)|反机器人|本轮回应要求|本条来源)[^】\n]*】[^\n]*/g
+const INTERNAL_NOTE_BLOCK = /(?:^|\n)[ \t]*(?:#{1,6}[ \t]*)?「内部备忘」[^\n]*(?:\n[ \t]*(?:[-*•]|\d+[.)、]|[一二三四五六七八九十]+[、.)]|[\p{Script=Han}A-Za-z0-9_]{1,20}[：:])[^\n]*)*/gu
+const INTERNAL_PAREN_CUES = /(?:^|\n)[ \t]*（[^）\n]*(?:不用主动报(?:身体|心情)状态|自己感受，写出来别人也看不到)[^）\n]*）/g
+const IMAGEGEN_RULE_LINE = /(?:^|\n)[ \t]*你会画画，可以用 (?:draw_image|qq_draw_image)[^\n]*/g
+const ROLEPLAY_CONTINUATION = /\n[ \t]*(?:---+[ \t]*\n[ \t]*)?(?:User|Human|Assistant|System|群友)\s*[:：][\s\S]*|\n[ \t]*【(?:私聊|群聊)】[^\n]+\([A-Za-z0-9_-]+\)[：:][\s\S]*/g
+const FAKE_RECORD_LINE = /(?:^|\n)[ \t]*(?:\d{4}-\d{2}-\d{2}[ T])?\d{2}:\d{2}(?::\d{2})?[ \t]+\[(?:qq:(?:private|group):|private:|group:|system:)[^\]]+\][^\n]*|(?:^|\n)[ \t]*【(?:聊天流水|历史记录|对话记录|记忆记录)】[\s\S]*/g
 
 /** @param {string} text @param {number} start */
 function runtimeContextEnd(text, start) {
@@ -97,17 +107,35 @@ function timeContextEnd(text, start) {
  */
 export function contextInjectionRanges(text, { toEndOfText = false } = {}) {
   const raw = String(text ?? '')
+  /** @type {Array<{ start: number, end: number }>} */
   const ranges = []
-  for (const m of raw.matchAll(OUTBOUND_SCAFFOLD_HEAD)) ranges.push({ start: m.index, end: raw.length })
-  for (const m of raw.matchAll(OUTBOUND_ROOM_HEAD)) ranges.push({ start: m.index, end: raw.length })
-  for (const m of raw.matchAll(new RegExp(TIME_CONTEXT_HEAD_SOURCE, 'gm'))) {
-    ranges.push({ start: m.index, end: toEndOfText ? raw.length : timeContextEnd(raw, m.index) })
+  const code = codeRanges(raw)
+  /** @param {number} start @param {number} end @param {boolean} [consumeLineBreak] */
+  const push = (start, end, consumeLineBreak = false) => {
+    if (end <= start || insideCode(code, start, end)) return
+    let adjEnd = end
+    if (consumeLineBreak && start === 0 && raw[adjEnd] === '\n') adjEnd++
+    else if (consumeLineBreak && raw[start] === '\n' && adjEnd < raw.length && raw[adjEnd] !== '\n') {
+      // 保留前方内容后面的换行符，避免把 `\nLINE\nNEXT` 拼成同一行
+      if (start > 0 && raw[start - 1] !== '\n') return ranges.push({ start: start + 1, end: adjEnd + 1 })
+    }
+    ranges.push({ start, end: adjEnd })
   }
+  for (const m of raw.matchAll(SYSTEM_REMINDER_BLOCK)) push(m.index, m.index + m[0].length)
+  for (const m of raw.matchAll(OUTBOUND_SCAFFOLD_HEAD)) push(m.index, raw.length)
+  for (const m of raw.matchAll(OUTBOUND_ROOM_HEAD)) push(m.index, raw.length)
+  for (const m of raw.matchAll(new RegExp(TIME_CONTEXT_HEAD_SOURCE, 'gm'))) {
+    push(m.index, toEndOfText ? raw.length : timeContextEnd(raw, m.index))
+  }
+  for (const re of [APPROVAL_DISABLED_LINE, DIARY_PROMPT_HEADER, INTERNAL_PROMPT_HEADER, INTERNAL_NOTE_BLOCK, INTERNAL_PAREN_CUES, IMAGEGEN_RULE_LINE, FAKE_RECORD_LINE]) {
+    for (const m of raw.matchAll(re)) push(m.index, m.index + m[0].length, true)
+  }
+  for (const m of raw.matchAll(ROLEPLAY_CONTINUATION)) push(m.index, raw.length)
   if (toEndOfText) return ranges
   let offset = 0
   for (const line of raw.split('\n')) {
     const end = Math.min(offset + line.length + 1, raw.length)
-    if (isInjectionLine(line.trim()) && !ranges.some((r) => r.start <= offset && end <= r.end)) {
+    if (isInjectionLine(line.trim()) && !insideCode(code, offset, end) && !ranges.some((r) => r.start <= offset && end <= r.end)) {
       ranges.push({ start: offset, end })
     }
     offset += line.length + 1

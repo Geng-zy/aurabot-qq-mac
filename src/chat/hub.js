@@ -193,7 +193,7 @@ export function createHub(options) {
     getLastOwner: () => ({ at: runtime.getLastOwnerChatAt(), chatId: runtime.getLastOwnerChatId() }),
     runSubagentTurn: (/** @type {Parameters<typeof runSubagentTurn>} */ ...a) => runSubagentTurn(...a),
   })
-  const { turnSessionCurrent, rememberFinished, recoverReply, requestReplyRewrite, markRunning, clearRunning, isBusy, turnCurrent } = createTurnState({
+  const { turnSessionCurrent, rememberFinished, recoverReply, requestEmptyFollowup, requestReplyRewrite, markRunning, clearRunning, isBusy, turnCurrent } = createTurnState({
     BUSY_MAX_MS, CHAT_STYLE_INSTRUCTION, MARKER_INSTRUCTION, SOURCE_KIND,
     archiveQuietly: (/** @type {string} */ sid) => archiveQuietly(sid), askModel, audienceRevision, busy: runtime.busy, checkAllowed,
     createSession: (c, l, a) => createSession(c, l, a),
@@ -219,7 +219,7 @@ export function createHub(options) {
     map: runtime.map, audienceRevision, release: runtime.release, rememberFinished, slowNoticeSent: runtime.slowNoticeSent,
     clearSlowNotices: runtime.clearSlowNotices, clearRunning, stopTyping: media.typingIndicator.stopTyping, rescueFromThinking, isSilence,
     requestReplyRewrite, completedTurn: (d) => Boolean(d?.reason && d.reason.kind === 'completed'),
-    redact, recoverReply, debugWaiters: runtime.debugWaiters, turnSessionCurrent, outputSources: runtime.outputSources, turnEpochs: runtime.turnEpochs, sendChain: runtime.sendChain,
+    redact, recoverReply, requestEmptyFollowup, discardRejectedInputs, debugWaiters: runtime.debugWaiters, turnSessionCurrent, outputSources: runtime.outputSources, turnEpochs: runtime.turnEpochs, sendChain: runtime.sendChain,
   })
   const onMessage = createOnMessageHandler({
     LEGACY_PLATFORM,
@@ -359,7 +359,7 @@ export function createHub(options) {
     outputSources: runtime.outputSources, randomUUID,
     withPromptCapture: /** @type {Parameters<typeof createPushToSession>[0]['withPromptCapture']} */ (withPromptCapture),
     markRunning, ownerPrivateChat, sessionTarget: runtime.sessionTarget,
-    recoverReply, release: runtime.release, isSessionBackoff, resolveChatModel,
+    recoverReply, release: runtime.release, isSessionBackoff, resolveChatModel, discardRejectedInputs,
   })
   const receiveOwnerMessage = createOwnerIntake({
     getConfig, assertActive: runtime.assertActive, map: runtime.map, ownerLabel, checkAllowed,

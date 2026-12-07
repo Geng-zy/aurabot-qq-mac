@@ -85,9 +85,28 @@ export default {
         return { ok: true, image: buf.toString('base64'), message: '本地试画成功。' }
       } catch (error) { return { ok: false, message: errMsg(error) } }
     }), panelOnly)
-    api.rule?.(() => api.config().imageGen.provider === 'local' && gen.enabled()
-      ? '你会画画，可以用 draw_image（兼容 qq_draw_image）在当前聊天发图。是否能画由生图权限决定。'
+    api.rule?.(() => gen.enabled()
+      ? '你会画画，可以用 draw_image（兼容 qq_draw_image）在当前聊天发图。是否能画由生图权限决定；普通闲聊不要主动提或滥用。'
       : '')
+    const drawIntentRe = /(?:画[一两张幅个点]|画画|画图|生图|生成图|绘图|配图|改图|重画|换头像|Q版|立绘|壁纸|海报|插画|动图|gif|自拍|draw|paint|sketch|selfie)/i
+    api.on?.('prompt', (/** @type {unknown} */ content, /** @type {{ chat?: { chatId: string, kind?: string }, senderId?: unknown } | undefined} */ info) => {
+      if (!Array.isArray(content) || !gen.enabled() || !info?.chat?.chatId) return undefined
+      const cfg = api.config()
+      const targetChat = info.chat
+      const canDraw = drawChatAllowed(cfg, targetChat.chatId)
+        || (targetChat.kind === 'private' && Boolean(info.senderId) && isOwner(cfg, info.senderId, targetChat.chatId))
+      if (!canDraw) return undefined
+      const plain = content.filter((b) => b && typeof b === 'object' && /** @type {{ type?: unknown }} */ (b).type === 'text')
+        .map((b) => String(/** @type {{ text?: unknown }} */ (b).text || '')).join('\n')
+      if (!plain || plain.includes('【生图指南】') || !drawIntentRe.test(plain)) return undefined
+      return [
+        ...content,
+        {
+          type: 'text',
+          text: '【生图指南】仅看图问答/评论时直接看上下文图片，不要调 draw_image；确定要创作新图或改图时才调 draw_image（改聊天的图传 image="last" 或 "quote"，画自己传 self=true，本轮需马上查看或存表情时填 background=false）。',
+        },
+      ]
+    })
 
     // ---------- 她的形象：管理员导入的几张参考图，她画自己时照着画 ----------
     // 创建与那 7 条路由都在 features/appearance-routes.js，这里只把依赖接上。
@@ -127,7 +146,7 @@ export default {
     /** @param {string} toolName @param {import('../aurabot.d.ts').Chat} chat @param {string} sessionId */
     const buildDrawTool = (toolName, chat, sessionId) => (gen.enabled() && chat.kind !== 'system' ? /** @type {import('../aurabot.d.ts').Tool} */ (defineTool({
       name: toolName,
-      description: '画一张图并发到当前聊天里。prompt 详细描述画面；可以用 image 参考当前聊天最近收到的图（last）、引用消息里的图（quote）或自己画作的文件名来改画；shape 可按用途选择方图、竖图、横图或宽幅；size 可显式指定常用尺寸（含 2K/4K），不填就沿用 shape / 面板默认。画好会直接发出去，并给你一个画作编号（换头像、收成表情时用这个编号）。回复里用自己的话简单说一句。对方先发图然后让你画这个，用 last。引用带图的消息，用 quote。想重画同一角色时具体描述新的构图，并设置 redraw；局部改图不用 redraw。任务排队时只能说正在画，以成品实际发出为准。',
+      description: '画一张图并发到当前聊天里。注意：仅查看或评价对方发的图时直接看消息附图，不要调用本工具；仅当需要创作新图或基于参考图改画时才调用。prompt 详细描述画面；可以用 image 参考当前聊天最近收到的图（last）、引用消息里的图（quote）或自己画作的文件名来改画；shape 可按用途选择方图、竖图、横图或宽幅；size 可显式指定常用尺寸（含 2K/4K），不填就沿用 shape / 面板默认。画好会直接发出去，并给你一个画作编号（换头像、收成表情时用这个编号）。回复里用自己的话简单说一句。对方先发图然后让你画这个，用 last。引用带图的消息，用 quote。想重画同一角色时具体描述新的构图，并设置 redraw；局部改图不用 redraw。任务排队时只能说正在画，以成品实际发出为准。',
       properties: {
         prompt: str('画面描述，保留对方说的角色原名'),
         format: { type: 'string', enum: ['static', 'gif'], description: '默认 static 静态图。只有对方明确要求 GIF、动图或让画面动起来时才用 gif（需面板开启），并在 prompt 描述动作和循环。普通画画、动态姿势仍用静态' },

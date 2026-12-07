@@ -42,6 +42,7 @@ const SECRETS = [
   ['voice', 'fish', 'keys'],
   ['backup', 'remote', 'token'],
   ['backup', 'remote', 'webdav', 'password'],
+  ['alerts', 'disconnect', 'webhookSecret'],
 ]
 /** @typedef {Record<string, unknown>} DynRec */
 /** @type {Map<string, string[]>} */

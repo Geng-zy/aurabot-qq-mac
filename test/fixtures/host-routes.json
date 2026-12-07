@@ -139,6 +139,8 @@
   "/aurabot/api/setup/done",
   "/aurabot/api/state",
   "/aurabot/api/test-send",
+  "/aurabot/api/update/apply",
+  "/aurabot/api/update/check",
   "/aurabot/api/usage",
   "/aurabot/api/workspace/move"
 ]

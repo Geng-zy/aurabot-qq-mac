@@ -1,6 +1,8 @@
 // 批量导入：把旧数据 / 别的系统搬过来 —— 整批一个事务、同一个 tag 只导一次、重复 id 自动跳过。
 // 从 mind/index.js 抽出来：那边是心智各层的装配与对外接口，本文件只碰库与几个小工具。
 
+import { sanitizeMemoryGist } from './memory/text.js'
+
 /**
  * @typedef {import('../../types/aurabot-mind.d.ts').MindPerson & { imported?: Record<string, unknown> }} ImportPersonRecord
  * @param {{
@@ -38,10 +40,11 @@ export function createImport({ store, person, savePerson: _savePerson, now, log 
       }
       const eIns = store.prep('INSERT OR IGNORE INTO episodes (id, at, window, gist, detail, strength, stability, last_recall, status, json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
       for (const e of bundle.episodes || []) {
-        if (!e.id || !String(e.gist || '').trim()) continue
+        const cleanGist = sanitizeMemoryGist(e.gist)
+        if (!e.id || !cleanGist) continue
         const strength = Math.min(1, Math.max(0, Number(e.strength ?? 0.5)))
         const stability = Math.max(0.1, Number(e.stability ?? 1))
-        const r = eIns.run(String(e.id), Number(e.at) || 0, e.window ? String(e.window) : null, String(e.gist), e.detail ? String(e.detail) : null, strength, stability, e.lastRecall ? Number(e.lastRecall) : null, String(e.status || 'live'), JSON.stringify({ ...(typeof e.data === 'object' && e.data ? e.data : null), source: tag }))
+        const r = eIns.run(String(e.id), Number(e.at) || 0, e.window ? String(e.window) : null, cleanGist, e.detail ? String(e.detail) : null, strength, stability, e.lastRecall ? Number(e.lastRecall) : null, String(e.status || 'live'), JSON.stringify({ ...(typeof e.data === 'object' && e.data ? e.data : null), source: tag }))
         c.episodes += r.changes
       }
       for (const p of bundle.people || []) {
@@ -91,8 +94,10 @@ export function createImport({ store, person, savePerson: _savePerson, now, log 
   }
   /** @param {unknown} id */
   function episode(id) {
-    const r = /** @type {({ json: string } & Record<string, unknown>) | undefined} */ (store.prep('SELECT * FROM episodes WHERE id = ?').get(String(id)))
-    return r ? { ...r, data: /** @type {Record<string, unknown>} */ (JSON.parse(r.json)) } : null
+    const r = /** @type {({ gist?: unknown, json: string } & Record<string, unknown>) | undefined} */ (store.prep('SELECT * FROM episodes WHERE id = ?').get(String(id)))
+    if (!r) return null
+    const cleanGist = sanitizeMemoryGist(r.gist)
+    return { ...r, gist: cleanGist || String(r.gist || ''), data: /** @type {Record<string, unknown>} */ (JSON.parse(r.json)) }
   }
 
 

@@ -18,9 +18,10 @@
  *   getInner: () => { doing: () => { id: string, label: string, at: number } | null },
  *   getRelationContext: () => (chat: { chatId: string, kind?: string, userId?: string } | null | undefined) => string,
  *   getPendingShares: () => () => string,
+ *   getConfig?: () => { chat?: { compaction?: { keepRatio?: unknown } } } | undefined,
  * }} deps
  */
-export function createContextAssembly({ mind, mem, windowOf, keywords, dayKey, personIn, shortId, speakersOf, isOwnerChat, debug, isFoodTopic, elsewhere, getTurnContext, getInner, getRelationContext, getPendingShares }) {
+export function createContextAssembly({ mind, mem, windowOf, keywords, dayKey, personIn, shortId, speakersOf, isOwnerChat, debug, isFoodTopic, elsewhere, getTurnContext, getInner, getRelationContext, getPendingShares, getConfig }) {
   /**
    * 换新会话后接上之前的话：取这个窗口最近的原话。
    * 这一轮要她看的新消息不重复放：current 是这一轮发给她的正文，刚到的（batchMs 以内）、
@@ -29,7 +30,11 @@ export function createContextAssembly({ mind, mem, windowOf, keywords, dayKey, p
    * @param {string} chatId
    * @param {{ current?: string, query?: string, limit?: number, maxChars?: number, batchMs?: number, allowLine?: (r: HistoryLine) => boolean }} [options]
    */
-  function carryOver(chatId, { current = '', query = '', limit = 40, maxChars = Number(mind.setting('memory.workingChars')) || 4000, batchMs = 10 * 60000, allowLine = () => true } = {}) {
+  function carryOver(chatId, { current = '', query = '', limit = 40, maxChars: explicitMaxChars, batchMs = 10 * 60000, allowLine = () => true } = {}) {
+    const baseWorkingChars = Number(mind.setting('memory.workingChars')) || 4000
+    const keepRatio = Number(getConfig?.()?.chat?.compaction?.keepRatio)
+    const ratioScale = Number.isFinite(keepRatio) && keepRatio > 0 ? Math.min(0.5, Math.max(0.01, keepRatio)) / 0.05 : 1
+    const maxChars = explicitMaxChars ?? Math.max(800, Math.min(20000, Math.round(baseWorkingChars * ratioScale)))
     const window = windowOf(chatId)
     const terms = limit > 2 && query && mem.pendingThrough(window) ? keywords(query) : []
     const rows = /** @type {HistoryLine[]} */ (mind.history(window, { limit: limit + (terms.length ? 120 : 20), audienceWindow: window })).filter(allowLine)
@@ -51,6 +56,14 @@ export function createContextAssembly({ mind, mem, windowOf, keywords, dayKey, p
       const who = r.dir === 'out' ? '你' : (mind.person(r.who)?.name || r.who)
       return `${dayKey(r.at, tz)} ${who}：${String(r.text).replace(/\s+/g, ' ').slice(0, 200)}`
     }
+    const seenTexts = new Set()
+    /** @param {HistoryLine} r */
+    const markSeen = (r) => {
+      const norm = `${r.dir}:${String(r.text || '').replace(/\s+/g, ' ').trim()}`
+      if (!r.text || seenTexts.has(norm)) return false
+      seenTexts.add(norm)
+      return true
+    }
     /** @type {string[]} */
     const earlier = []
     let total = 0
@@ -59,6 +72,7 @@ export function createContextAssembly({ mind, mem, windowOf, keywords, dayKey, p
         row, score: terms.reduce((score, { w, weight }) => row.text.includes(w) ? score + weight : score, 0),
       })).filter(({ score }) => score >= 1).sort((a, b) => b.score - a.score || b.row.at - a.row.at)
       for (const { row } of matches.slice(0, 2).reverse()) {
+        if (!markSeen(row)) continue
         const line = format(row)
         if (total + line.length > maxChars / 3) continue
         total += line.length
@@ -69,6 +83,7 @@ export function createContextAssembly({ mind, mem, windowOf, keywords, dayKey, p
     /** @type {string[]} */
     const lines = []
     for (let i = picked.length - 1; i >= 0; i--) {
+      if (!markSeen(picked[i])) continue
       const line = format(picked[i])
       if (total + line.length > maxChars && lines.length) break
       total += line.length

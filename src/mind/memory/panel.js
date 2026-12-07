@@ -1,4 +1,6 @@
 // 面板查询：列表、来源统计、关联、展开一条回忆。
+import { sanitizeMemoryGist } from './text.js'
+
 /**
  * @typedef {import('../../../types/aurabot-mind.d.ts').MindEpisode} MindEpisode
  * @param {{
@@ -34,7 +36,8 @@ export function createPanel({ store, now, place, rOf, levelOf, levels, shareSour
     return rows.map((r) => {
       const e = /** @type {MindEpisode} */ ({ ...r, data: JSON.parse(String(r.json || '{}')) })
       const rv = rOf(e, at)
-      return { id: e.id, at: e.at, window: e.window, platform: place(e.window).platform || '', gist: e.gist, detail: e.detail, kind: e.data.kind, r: rv, level: levelOf(rv, 1, levels()), stability: e.stability, original: e.data.original || null, emotion: e.data.emotion || null, outdated: e.data.outdated || null, toldTo: e.data.toldTo || null, privateOnly: e.data.privateOnly === true, canShare: Boolean(shareSourceAllowed(e)), shareWith: e.data.shareWith || null }
+      const gist = sanitizeMemoryGist(e.gist) || e.gist
+      return { id: e.id, at: e.at, window: e.window, platform: place(e.window).platform || '', gist, detail: e.detail, kind: e.data.kind, r: rv, level: levelOf(rv, 1, levels()), stability: e.stability, original: e.data.original || null, emotion: e.data.emotion || null, outdated: e.data.outdated || null, toldTo: e.data.toldTo || null, privateOnly: e.data.privateOnly === true, canShare: Boolean(shareSourceAllowed(e)), shareWith: e.data.shareWith || null }
     })
   }
   /** @param {string} status */

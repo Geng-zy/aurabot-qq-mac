@@ -1,3 +1,5 @@
+import { VOICE_TAG_INNER_RE, VOICE_TAG_SPLIT_RE } from '../core/tags.js'
+
 const OPEN = /(?:⟦|\[\[|【)\s*REPLY\s*(?:⟧|\]\]|】)/gi
 const CLOSE = /(?:⟦|\[\[|【)\s*\/\s*REPLY\s*(?:⟧|\]\]|】)/gi
 
@@ -65,9 +67,29 @@ function stripPlanningPrefix(text) {
   return removed ? '' : text
 }
 
+/** 剥掉 `<draft>...</draft>`（含落单 `</draft>` 前的草稿），并解包 `<say>...</say>` 防止被草稿吞掉。
+ * @param {string} value
+ */
+export function unwrapDraftAndSay(value) {
+  let text = String(value || '')
+  const hadDraftClose = /<\/draft\s*>/i.test(text)
+  text = text.replace(/<draft\b[^>]*>[\s\S]*?<\/draft\s*>/gi, '')
+  if (/<\/draft\s*>/i.test(text)) text = text.replace(/^[\s\S]*?<\/draft\s*>/i, '')
+  text = text.replace(/<draft\b[^>]*>[\s\S]*$/gi, '')
+  if (/<\/?say\b/i.test(text)) {
+    const sayBlocks = [...text.matchAll(/<say\b[^>]*>([\s\S]*?)<\/say\s*>/gi)].map((m) => m[1].trim()).filter(Boolean)
+    if (sayBlocks.length && (hadDraftClose || DRAFT.test(text))) {
+      text = sayBlocks.join('\n')
+    } else {
+      text = text.replace(/<say\b[^>]*>([\s\S]*?)<\/say\s*>/gi, '$1').replace(/<\/?say\b[^>]*>/gi, '')
+    }
+  }
+  return text
+}
+
 /** @param {string} value */
 function guardProse(value) {
-  let text = value.replace(/<think\b[^>]*>[\s\S]*?(?:<\/think\s*>|$)/gi, '')
+  let text = unwrapDraftAndSay(value.replace(/<think\b[^>]*>[\s\S]*?(?:<\/think\s*>|$)/gi, ''))
   const meta = [...text.slice(0, 600).matchAll(EN_SENTENCE)].filter((m) => {
     if (!META.test(m[0])) return false
     const prefix = text.slice(0, m.index)
@@ -75,9 +97,10 @@ function guardProse(value) {
   }).at(-1)
   if (meta) text = text.slice(meta.index + meta[0].length).replace(/^\s*(?:Silence|One line|\d+ lines? only)[.!?]\s*/i, '')
   if (META_ZH.test(text.trim()) || DRAFT.test(text) || /(?:^|\n)\s*(?:Reply|Plan|Note)\s*:[^\n]*\n\s*(?:Careful|Draft|Final|Plan)\s*:/i.test(text)) return ''
-  return text.replace(OPEN, '').replace(CLOSE, '').split(/(<voice>[\s\S]*?<\/voice>)/gi).map((part, i) => {
+  return text.replace(OPEN, '').replace(CLOSE, '').split(VOICE_TAG_SPLIT_RE).map((part, i) => {
     if (i % 2 === 0) return stripPlanningPrefix(part)
-    const spoken = stripPlanningPrefix(part.slice(7, -8))
+    const inner = VOICE_TAG_INNER_RE.exec(part)?.[1] ?? ''
+    const spoken = stripPlanningPrefix(inner)
     return spoken.trim() ? `<voice>${spoken}</voice>` : ''
   }).join('')
 }

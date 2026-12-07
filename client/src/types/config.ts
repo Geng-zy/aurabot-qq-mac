@@ -114,6 +114,7 @@ export interface GroupOverrideConfig {
   mustMaxPerHour?: number
   ignoreAtOthers?: boolean
   crossRead?: string
+  memoryExtract?: boolean
 }
 
 export interface GroupConfig {
@@ -135,6 +136,7 @@ export interface GroupConfig {
   ownerToolsGroups: string[]
   ignoreAtOthers: boolean
   crossRead: string
+  memoryExtract?: boolean
 }
 
 export interface TitleFilterConfig {
@@ -339,6 +341,7 @@ export interface StickersConfig {
 export interface DiaryConfig {
   enabled: boolean
   timesPerDay: number
+  dayStart?: string
   windowStart: string
   windowEnd: string
   minGapMinutes: number
@@ -505,6 +508,7 @@ export interface AurabotConfig {
     shareRecentWithModules: boolean
     turnTimeoutMinutes: number
     clicheFilters: string[]
+    compaction?: { triggerRatio: number; keepRatio: number }
     secretary: ChatSecretaryConfig
   }
   memory: { keepChatlogDays: number; keepChatlogSet?: boolean }
@@ -517,6 +521,19 @@ export interface AurabotConfig {
   usage: { pricing: Record<string, unknown> }
   bridge: { dshTools: boolean; http: boolean; token: string; allowTargets: string; tokenSet?: boolean }
   mind: { embedBackend: string; embedKey: string; embedKeySet?: boolean; embedUrl?: string; embedModel?: string }
+  alerts?: {
+    disconnect?: {
+      enabled: boolean
+      debounceSec: number
+      cooldownMin: number
+      telegramChatId: string
+      qqbotTarget: string
+      webhookUrl: string
+      webhookSecret: string
+      webhookSecretSet?: boolean
+    }
+  }
+  update?: { mirror?: { mode: string; customUrl: string } }
   bili?: BiliConfig
 }
 

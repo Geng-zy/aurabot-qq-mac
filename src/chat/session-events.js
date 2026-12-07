@@ -1,3 +1,5 @@
+import { isContentRejectionError } from '../core/input-rejection.js'
+
 /**
  * @typedef {{ id?: unknown }} EventSession
  * @typedef {{ turn?: number, step?: number, interrupted?: boolean, usage?: Record<string, unknown>, message?: { content?: Array<{ type?: string } & Record<string, unknown>> }, source?: { kind?: string }, name?: unknown, reason?: { kind?: string, error?: { code?: unknown, message?: unknown }, failure?: { code?: unknown, message?: unknown } } }} SessionEventData
@@ -25,7 +27,7 @@
  *   extractReply: (v: unknown, opts?: { includeFeel?: boolean }) => string | null,
  *   guardReply: (v: unknown) => string,
  *   chainSend: (chatId: string, fn: () => Promise<unknown>, label: string) => void,
- *   deliver: (chatId: string, text: string, opts?: Record<string, unknown>) => Promise<{ delivered?: boolean } | null | undefined>,
+ *   deliver: (chatId: string, text: string, opts?: Record<string, unknown>) => Promise<{ delivered?: boolean, queued?: number, simulated?: number, failed?: number, unconfirmed?: number } | null | undefined>,
  *   map: () => { chats: Record<string, { sessionId?: string, mode?: string, privacyRevision?: Record<string, string> }> },
  *   audienceRevision: (chatId: string) => string,
  *   release: (chatId: string, token?: number) => void,
@@ -40,6 +42,8 @@
  *   completedTurn: (d: SessionEventData | undefined) => boolean,
  *   redact: (text: string) => string,
  *   recoverReply: (chatId: string, key: string, st: HandlerTurnState, token: number | undefined, opts?: { timedOut?: boolean }) => boolean,
+ *   requestEmptyFollowup?: (chatId: string, key: string, st: HandlerTurnState) => boolean,
+ *   discardRejectedInputs?: (sessionId: string, events: Array<{ data?: { id?: unknown, source?: { contextEntryIds?: unknown[] } } }>) => void,
  *   debugWaiters: Map<string, (text: string) => void>,
  *   turnSessionCurrent: (chatId: string, key: string) => boolean,
  *   outputSources: Map<string, import('./privacy-cleaning.js').PromptSources>,
@@ -53,21 +57,30 @@ export function createSessionEventHandler({
   cleaningFor, blockSessionPrivacy, log, getConfig, getMind, noteUsage, takeInterim, extractReply,
   guardReply, chainSend, deliver, map, audienceRevision, release, rememberFinished,
   slowNoticeSent, clearSlowNotices, clearRunning, stopTyping, rescueFromThinking, isSilence,
-  requestReplyRewrite, completedTurn, redact, recoverReply, debugWaiters, turnSessionCurrent,
+  requestReplyRewrite, completedTurn, redact, recoverReply, requestEmptyFollowup, discardRejectedInputs, debugWaiters, turnSessionCurrent,
   outputSources, turnEpochs, sendChain,
 }) {
   /** @param {EventSession | null | undefined} session @param {SessionEvent | null | undefined} event */
   return function onSessionEvent(session, event) {
     const mind = getMind()
     const key = sessionKey(session && session.id)
-    // 回合结束时内存映射可能已空（刚重启），退回持久化的映射，别把这一轮丢了（#159）。
-    // 中间段也一样要兜底：重启后第一段正文可能早于 turn/end 到达，拿不到 chatId 就整段丢了。
-    const chatId = sessionToChat.get(key) || chatOfSession(key)
-    if (!chatId || !event) return
     /** @type {HandlerTurnState} */
     const st = turnState.get(key) || { lastTurn: -1, text: '', senders: new Set() }
+    const dTurn = event?.data?.turn
+    // 回合开始时给该 turn 快照 chatId；即使中途改绑或换线，turn/end 仍精确寻址到原聊天。
+    const resolvedChat = sessionToChat.get(key) || chatOfSession(key) || st.activeChatId || ''
+    const chatId = (dTurn != null ? st.turnChats?.get(dTurn) : '') || resolvedChat
+    if (!chatId || !event) return
     turnState.set(key, st)
-    const dTurn = event.data?.turn
+    if (dTurn != null && event.type === 'turn/start') {
+      st.turnChats ??= new Map()
+      st.turnChats.set(dTurn, chatId)
+      if (st.turnChats.size > 16) {
+        const first = st.turnChats.keys().next().value
+        if (first !== undefined) st.turnChats.delete(first)
+      }
+      st.activeChatId = chatId
+    }
     if (dTurn != null && st.finishedTurns?.has(dTurn) && ['turn/start', 'assistant/message', 'turn/end', 'tool/call'].includes(event.type)) return
     if (event.type === 'turn/start' || event.type === 'assistant/message' || event.type === 'tool/call') {
       if (st.runToken !== undefined && st.activeTurn != null && st.finishedTurns?.has(/** @type {number} */ (st.activeTurn))
@@ -167,6 +180,7 @@ export function createSessionEventHandler({
       if (token !== undefined && !turnCurrent(chatId, key, token)) return
       if (st.activeTurn != null && d.turn != null && st.activeTurn !== d.turn) return
       rememberFinished(st, d.turn)
+      if (d.turn != null) st.turnChats?.delete(d.turn)
       slowNoticeSent.delete(key)
       clearSlowNotices(key)
       clearRunning(chatId)
@@ -230,11 +244,19 @@ export function createSessionEventHandler({
         const detail = String(failure?.message || '').replace(/\s+/g, ' ').slice(0, 180)
         const kind = d.reason?.kind || '?'
         log.warn(`${chatId} 这一轮没正常结束（${kind}${code ? ' ' + code : ''}${detail ? '：' + redact(detail) : ''}），不发`)
+        if (isContentRejectionError(event.data?.reason)) {
+          discardRejectedInputs?.(String(session?.id ?? key), [{ data: { id: st.lastInputMessageId, source: { contextEntryIds: st.lastContextEntryIds } } }])
+          if (st.retry) st.retry = { ...st.retry, text: '（上一条内容触发了安全限制，请礼貌自然地回应或换个话题，不要重复刚才的词句。）' }
+          if (recoverReply(chatId, key, st, token)) return
+          release(chatId, token)
+          return
+        }
         if (code !== 'TOOL_ACTIVATION_FAILED' && ['error', 'failed', 'max-tokens'].includes(kind) && recoverReply(chatId, key, st, token)) return
         release(chatId, token)
         return
       }
       if (chatId.startsWith('system:')) return // 已超时的后台轮次不能误发到 QQ
+      if (!text && st.retry && requestEmptyFollowup?.(chatId, key, st)) return
       if ((!text || (st.retry?.mustReply && isSilence(text))) && recoverReply(chatId, key, st, token)) return
       // 面板里的调试对话在等这一轮：把她说的话交回去（调试模式下照常只进日志，不发 QQ）
       const waiter = debugWaiters.get(chatId)
@@ -250,8 +272,17 @@ export function createSessionEventHandler({
       const sources = captured && { ...captured, system: new Map(captured.system), memory: [...(captured.memory || [])] }
       const receipt = st.deliveryReceipt
       const sendLast = () => deliver(chatId, text, { wantVoice, autoReply, userText, own: true, isCurrent, sources, confirmDelivery: Boolean(receipt), feed })
-        .then((result) => receipt?.(result?.delivered === true))
-        .catch((error) => log.warn('发送出错：', error instanceof Error ? error.message : String(error)))
+        .then((result) => {
+          if (!receipt) return
+          if (result?.delivered) receipt(true, { status: 'delivered' })
+          else if (!result) receipt(false, { status: 'silent' })
+          else if (result.unconfirmed || result.queued) receipt(false, { status: 'unknown' })
+          else receipt(false, { status: 'not-sent' })
+        })
+        .catch((error) => {
+          log.warn('发送出错：', error instanceof Error ? error.message : String(error))
+          receipt?.(false, { status: 'not-sent' })
+        })
         .finally(() => { if (turnEpochs.get(chatId)?.token === token) release(chatId, token) })
       const pending = sendChain.get(chatId)
       if (pending) {

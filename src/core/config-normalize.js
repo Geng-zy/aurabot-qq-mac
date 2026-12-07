@@ -7,6 +7,7 @@ import { LEVELS, PROFILE_PERM_KEYS, PROFILE_PERM_LEVELS, profilePermDefault } fr
 import { normalizeChatModels } from './chat-model.js'
 import { normalizeChatAndSystemConfig } from './config-normalize-chat.js'
 import { normalizeMediaConfig } from './config-normalize-media.js'
+import { normalizeMirrorConfig } from './github-mirror.js'
 
 /**
  * 判断值是否为非数组普通对象。
@@ -208,7 +209,7 @@ function normalizePlatformsAndAllow(c, raw) {
  */
 export function normalize(rawInput) {
   const raw = isObj(rawInput) ? rawInput : {}
-  /** @typedef {Omit<typeof DEFAULTS, 'browser' | 'cost' | 'files' | 'profilePerms' | 'security'> & { adultChat?: unknown, gateway: string, browser: { useDshSidebar?: boolean }, cost: { offPeak: boolean, offPeakHolidays: string[] }, files: { enabled: boolean, maxMB: number, imageByPath: boolean, relay: boolean, relayHost: string, dirs: string[] }, profilePerms: Record<string, unknown>, security: { dangerConfirm: boolean, ssrfMode: string, panelRemoteAccess: boolean, trustedProxy: string, publicHostname: string } } & Record<string, unknown>} ConfigDraft */
+  /** @typedef {Omit<typeof DEFAULTS, 'browser' | 'cost' | 'files' | 'profilePerms' | 'security' | 'alerts' | 'update'> & { adultChat?: unknown, gateway: string, browser: { useDshSidebar?: boolean }, cost: { offPeak: boolean, offPeakHolidays: string[] }, files: { enabled: boolean, maxMB: number, imageByPath: boolean, relay: boolean, relayHost: string, dirs: string[] }, profilePerms: Record<string, unknown>, security: { dangerConfirm: boolean, ssrfMode: string, panelRemoteAccess: boolean, trustedProxy: string, publicHostname: string }, alerts?: Record<string, unknown>, update?: { mirror?: unknown } } & Record<string, unknown>} ConfigDraft */
   const c = /** @type {ConfigDraft} */ (/** @type {unknown} */ (deepMerge(DEFAULTS, raw)))
   // 手改/旧备份可能把整段写成字符串；先把对象段恢复成默认对象，否则后面一赋值就崩在启动阶段。
   for (const [k, v] of Object.entries(DEFAULTS)) if (isObj(v) && !isObj(c[k])) c[k] = structuredClone(v)
@@ -268,6 +269,21 @@ export function normalize(rawInput) {
   c.files.dirs = (Array.isArray(c.files.dirs) ? c.files.dirs : String(c.files.dirs || '').split(/[\n,，;；]+/)).map((s) => String(s).trim()).filter((s) => s.startsWith('/')).slice(0, 20)
 
   const prim = { BIG, isObj, num, bool, qqList, hhmm, defaults: DEFAULTS }
+  if (!isObj(c.alerts)) c.alerts = {}
+  const alertsObj = /** @type {Record<string, unknown>} */ (c.alerts)
+  const rawDisc = isObj(alertsObj.disconnect) ? alertsObj.disconnect : {}
+  const rawHook = String(rawDisc.webhookUrl || '').trim()
+  alertsObj.disconnect = {
+    enabled: bool(rawDisc.enabled, false),
+    debounceSec: num(rawDisc.debounceSec, 30, 0, 3600),
+    cooldownMin: num(rawDisc.cooldownMin, 30, 0, 1440),
+    telegramChatId: String(rawDisc.telegramChatId || '').trim(),
+    qqbotTarget: String(rawDisc.qqbotTarget || '').trim(),
+    webhookUrl: /^https:\/\//i.test(rawHook) ? rawHook : '',
+    webhookSecret: String(rawDisc.webhookSecret || '').trim(),
+  }
+  const rawUpdate = isObj(c.update) ? /** @type {Record<string, unknown>} */ (c.update) : {}
+  c.update = { mirror: normalizeMirrorConfig(rawUpdate.mirror) }
   normalizeChatAndSystemConfig(c, raw, prim)
   normalizeMediaConfig(c, raw, prim)
   return c

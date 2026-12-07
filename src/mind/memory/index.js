@@ -26,8 +26,8 @@ import { createWorking } from './working.js'
 import { createPanel } from './panel.js'
 import { createPrivacyText } from './privacy-text.js'
 
-import { anchorDates, relativeDayWords, pendingLabel, parseJson, KINDS } from './text.js'
-export { parseJson, KINDS } from './text.js'
+import { anchorDates, relativeDayWords, pendingLabel, parseStrictMemoryJson, sanitizeMemoryGist, KINDS } from './text.js'
+export { parseJson, parseStrictMemoryJson, sanitizeMemoryGist, KINDS } from './text.js'
 const DAY = 86400000
 /** @param {unknown} s */
 const hash = (s) => createHash('sha1').update(String(s)).digest('hex').slice(0, 16)
@@ -104,7 +104,9 @@ export function createMemory(deps) {
   /** @param {unknown} id @returns {MindEpisode | null} */
   function row(id) {
     const r = store.prep('SELECT * FROM episodes WHERE id = ?').get(String(id))
-    return r ? /** @type {MindEpisode} */ ({ ...r, data: JSON.parse(String(r.json || '{}')) }) : null
+    if (!r) return null
+    const cleanGist = sanitizeMemoryGist(r.gist)
+    return /** @type {MindEpisode} */ ({ ...r, gist: cleanGist || String(r.gist || ''), data: JSON.parse(String(r.json || '{}')) })
   }
   const privacyText = createPrivacyText({
     store, deps, place, getOwnerPrivate: () => ownerPrivate, getTouchAudience: () => touchAudience,
@@ -181,8 +183,9 @@ export function createMemory(deps) {
     })
     const data = { kind, importance: clamp01(importance), emotion, about, speaker, who, sources, ...(due ? { due } : {}), moodAtEncoding: st.valence ?? 0, hits: 0, ...extra }
     const eid = id || 'm:' + hash([at, window, gist, random()].join('|'))
+    const cleanGist = sanitizeMemoryGist(gist) || String(gist || '').trim()
     store.prep('INSERT OR IGNORE INTO episodes (id, at, window, gist, detail, strength, stability, last_recall, status, json) VALUES (?, ?, ?, ?, ?, ?, ?, NULL, ?, ?)')
-      .run(eid, at, window || null, String(gist), detail ? String(detail) : null, clamp01(importance), stability, 'live', JSON.stringify(data))
+      .run(eid, at, window || null, cleanGist, detail ? String(detail) : null, clamp01(importance), stability, 'live', JSON.stringify(data))
     // 不管从哪来的（聊天、整理出来的、梦、模块交来的）都要有向量，才能按意思想起来；算过的会自动跳过
     queueJob('embed', eid)
     return eid
@@ -234,7 +237,7 @@ export function createMemory(deps) {
   }
 
   const encodeBatch = createEncodeBatch({
-    store, now, S, deps, log, cursorOf, sourceDay, publicQuote, insert, ask, parseJson,
+    store, now, S, deps, log, cursorOf, sourceDay, publicQuote, insert, ask, parseJson: parseStrictMemoryJson,
     anchorDates, parseBirthday, zonedToEpoch, dayKey, shortTime, clamp01, embedEpisodes,
     encodeSystem: ENCODE_SYSTEM, getEncodeExtra: () => encodeExtra, getOnEncoded: () => onEncoded,
   })

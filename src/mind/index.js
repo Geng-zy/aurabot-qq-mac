@@ -25,7 +25,7 @@ export { PARAMS, GROUPS, paramOf } from './params.js'
 export { effortForScene, speechScene } from './conversation.js'
 export { wantsMeal, wantsOwnerChat } from './motivation/index.js'
 export { createEmbedClient, createRerankClient } from './memory/embed-client.js'
-export { parseJson } from './memory/text.js'
+export { parseJson, sanitizeMemoryGist } from './memory/text.js'
 export { placeOf, shortId } from './place.js'
 
 /** @type {import('../../types/aurabot-mind.d.ts').MindLog} */

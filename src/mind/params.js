@@ -50,6 +50,7 @@ export const PARAMS = [
   { key: 'body.stayUpMinutes', group: 'body', label: '和管理员聊着就熬着不睡', def: 20, min: 0, max: 120, step: 5, unit: '分钟', source: '设计决定', hint: '和你聊天后这么久之内她不会自己去睡，代价是第二天更困。0 = 不熬夜。' },
   { key: 'body.groggyMinutes', group: 'body', label: '刚醒迷糊多久', def: 20, min: 0, max: 90, step: 5, unit: '分钟', source: 'Tassi & Muzet 2000（睡眠惯性一般 15～30 分钟）', hint: '被叫醒或刚睡醒时反应慢、迷迷糊糊。', advanced: true },
   { key: 'body.jetLag', group: 'body', label: '换时区要倒时差', def: true, source: 'Waterhouse 等 2007（大约一天调一个时区，往西快一些）', hint: '改了时区以后，她的生物钟几天才跟上。关掉就立刻切换。' },
+  { key: 'body.weekdayMaxShiftHours', group: 'body', label: '工作日最大偏移上限', def: 24, min: 0, max: 72, step: 1, unit: '小时', source: '设计决定', hint: '限制工作日生物钟相对默认作息的最大偏移小时数；0 = 不限制（关闭偏移封顶）。' },
   { key: 'body.energyPerTurn', group: 'body', label: '每轮聊天消耗精力', def: 0.01, min: 0, max: 0.1, step: 0.005, source: EXP, hint: '精力 0～1；越大越容易聊累。', advanced: true },
 
   // ---------- 注意与意识流 ----------
@@ -117,6 +118,7 @@ export const PARAMS = [
   { key: 'motivation.actThreshold', group: 'motivation', label: '去做事的动力门槛', def: 0.5, min: 0.1, max: 0.95, step: 0.05, source: 'Steel 2007（时间动机理论的结构；门槛为经验值）', hint: '动力超过这个值才会真的去做；越高越容易犯懒。' },
   { key: 'motivation.pickTemperature', group: 'motivation', label: '在几件想做的事之间摇摆', def: 0.35, min: 0, max: 1, step: 0.05, source: EXP, hint: '几件事动力接近时，她有多可能在它们之间临时改主意；0 = 永远选最高分，1 = 更随性。' },
   { key: 'motivation.dailyOutreachCap', group: 'motivation', label: '每天最多主动找人几次', def: 0, min: 0, max: 50, step: 1, source: '设计决定', hint: '0 表示不设上限，由她自己拿捏分寸。' },
+  { key: 'motivation.speakUp', group: 'motivation', label: '会主动找管理员聊天', def: true, source: '设计决定', hint: '关闭后不在私聊里主动发起想念/搭话（已约定的定时提醒和权限询问不受影响）。' },
   { key: 'motivation.quietHours', group: 'motivation', label: '主动找你的勿扰时段', def: '', source: '设计决定', hint: '例如 00:00-08:00；留空表示不设，她按对你作息的了解自己判断。' },
   { key: 'motivation.rewardLearning', group: 'motivation', label: '从结果里学的快慢', def: 0.2, min: 0, max: 1, step: 0.05, source: 'Lefebvre 等 2017；2021 Scientific Reports（具体学习率待查，暂取中等）', hint: '一次结果比预想好/坏，对以后想不想做的影响有多大。' },
   { key: 'motivation.distractibility', group: 'motivation', label: '容易分心', def: 1, min: 0.2, max: 3, step: 0.1, source: 'Steel 2007（时间动机理论：容易分心 × 回报要等多久，越大越拖延）；以后由性格里的尽责性决定', hint: '越大，回报要等越久的事越容易拖着不做。' },
@@ -212,7 +214,16 @@ export function resolveSettings(saved = {}) {
 /** @param {Param} p @param {unknown} value @returns {ParamValue} */
 export function clampParam(p, value) {
   if (value === null) return null
-  if (typeof p.def === 'boolean') return Boolean(value)
+  if (typeof p.def === 'boolean') {
+    if (typeof value === 'boolean') return value
+    if (typeof value === 'number') return value !== 0
+    if (typeof value === 'string') {
+      const normalized = value.trim().toLowerCase()
+      if (['false', '0', 'off', 'no'].includes(normalized)) return false
+      if (['true', '1', 'on', 'yes'].includes(normalized)) return true
+    }
+    return p.def
+  }
   if (typeof p.def === 'number' || (p.def === null && typeof p.min === 'number')) {
     const n = Number(value)
     if (!Number.isFinite(n)) return p.def

@@ -7,6 +7,7 @@ import { createChannelManager } from '../channels/manager.js'
 import { createPlatformChannels, getPlatformMeta } from '../channels/registry.js'
 import { scopeQrForModule } from '../core/module-code.js'
 import { modelReasoning, modelVision } from '../core/llm.js'
+import { createDisconnectAlerts } from './disconnect-alert.js'
 
 /** @typedef {Record<string, unknown>} DynamicRecord */
 /** @typedef {ReturnType<typeof import('../chat/hub.js').createHub>} HostHub */
@@ -43,6 +44,11 @@ export function createHostChannels({
   /** @type {Map<string, (req: DynamicRecord) => Promise<{ status: number, contentType?: string, body: unknown }>>} */
   const webhookHandlers = new Map()
   const channels = createChannelManager({ log: logger.child('platforms'), getMeta: getPlatformMeta })
+  const disconnectAlerts = createDisconnectAlerts({
+    getConfig,
+    channels,
+    log: logger.child('断线告警'),
+  })
   for (const channel of createPlatformChannels({
     getConfig,
     log: logger,
@@ -81,7 +87,10 @@ export function createHostChannels({
     const mods = getMods()
     if (e.type === 'state') {
       mods?.emit('platform/state', { platform: e.platform, state: e.state })
-      if (e.platform === 'qq') mods?.emit('onebot/state', e.state)
+      if (e.platform === 'qq') {
+        mods?.emit('onebot/state', e.state)
+        disconnectAlerts.handleStateEvent(/** @type {{ platform?: unknown, state?: unknown, problem?: unknown, detail?: unknown }} */ (/** @type {unknown} */ (e)))
+      }
       return
     }
     if (e.type === 'raw') {
@@ -161,6 +170,7 @@ export function createHostChannels({
     qq,
     onebot,
     outbox: qq.outbox,
+    disconnectAlerts,
     listModels,
     availableModels: () => modelCache,
     getWebhookHandler: (/** @type {string} */ platform) => webhookHandlers.get(String(platform || '').trim()) || null,

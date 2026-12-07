@@ -1,6 +1,8 @@
 // @ts-check
 // 会话入队与轮次调度：提示词钩子、视觉裁剪、心智前置、历史补全、图片准入、steer/followup 与错误恢复。
 
+import { isContentRejectionError } from '../core/input-rejection.js'
+
 /**
  * @typedef {Record<string, unknown>} DynamicRecord
  * @typedef {import('./hub-runtime.js').TurnStateEntry} TurnStateEntry
@@ -50,6 +52,7 @@
  * @param {(chatId: string, token?: number) => void} deps.release
  * @param {(err: unknown) => boolean} deps.isSessionBackoff
  * @param {(cfg: DynamicRecord, chat: DynamicRecord & { kind: string, userId?: string, groupId?: string }) => { reasoningEffort?: string } | null} deps.resolveChatModel
+ * @param {(sessionId: string, events: Array<{ data?: { id?: unknown, source?: { contextEntryIds?: unknown[] } } }>) => void} [deps.discardRejectedInputs]
  */
 export function createPushToSession(deps) {
   const {
@@ -59,6 +62,7 @@ export function createPushToSession(deps) {
     saidElsewhere, cleanContent, sendChain, turnEpochs, applyTurnToolGate, seedHistoryOnce,
     admit, memoryPromptRanges, startTyping, outputSources, randomUUID, withPromptCapture,
     markRunning, ownerPrivateChat, sessionTarget, recoverReply, release, isSessionBackoff, resolveChatModel,
+    discardRejectedInputs,
   } = deps
 
   /**
@@ -182,8 +186,11 @@ export function createPushToSession(deps) {
       },
     }
     st.lastInputMessageId = message.id
+    st.lastContextEntryIds = Array.isArray(opts.contextEntryIds) ? [...opts.contextEntryIds] : []
+    st.activeChatId = chat.chatId
+    if (!opts.steer) st.emptyFollowupTried = false
     outputSources.set(chat.chatId, sources)
-    /** @type {Promise<{ delivered: boolean, tokens: number }> | undefined} */
+    /** @type {Promise<{ delivered: boolean, status: string, tokens: number }> | undefined} */
     let receipt
     if (opts.steer && typeof agent.steer === 'function') {
       st.retry = null
@@ -197,13 +204,14 @@ export function createPushToSession(deps) {
       if (opts.confirmDelivery) {
         receipt = new Promise((resolve) => {
           st.deliveryTokens = 0
-          /** @param {boolean} delivered */
-          const finish = (delivered) => {
+          /** @param {boolean} delivered @param {{ status?: string }} [detail] */
+          const finish = (delivered, detail) => {
             clearTimeout(receiptTimer)
-            resolve({ delivered, tokens: st.deliveryTokens || 0 })
+            const status = detail?.status || (delivered ? 'delivered' : 'unknown')
+            resolve({ delivered: status === 'delivered', status, tokens: st.deliveryTokens || 0 })
           }
           st.deliveryReceipt = finish
-          receiptTimer = setTimeout(() => finish(false), BUSY_MAX_MS)
+          receiptTimer = setTimeout(() => finish(false, { status: 'unknown' }), BUSY_MAX_MS)
           receiptTimer.unref?.()
         })
       }
@@ -230,6 +238,14 @@ export function createPushToSession(deps) {
       } catch (err) {
         if (turnEpochs.get(chat.chatId)?.token !== token) return
         const errCode = /** @type {{ code?: string } | undefined} */ (err)?.code
+        if (isContentRejectionError(err)) {
+          log.warn(`${chat.chatId}：请求触发内容安全拦截，优雅降级并撤回本轮输入`)
+          discardRejectedInputs?.(sessionId, [{ data: { id: st.lastInputMessageId, source: { contextEntryIds: st.lastContextEntryIds } } }])
+          if (st.retry) st.retry = { ...st.retry, text: '（上一条内容触发了安全限制，请礼貌自然地回应或换个话题，不要重复刚才的词句。）' }
+          if (recoverReply(chat.chatId, key, st, token)) return
+          release(chat.chatId, token)
+          return
+        }
         if (errCode !== 'TOOL_ACTIVATION_FAILED' && !isSessionBackoff(err) && recoverReply(chat.chatId, key, st, token)) return
         release(chat.chatId, token)
         const error = err instanceof Error ? err : new Error(String(err))

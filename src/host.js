@@ -248,7 +248,8 @@ export function apply(ctx) {
 
   safety = createSafetyAndLifecycle({
     ctx, logger, log, getConfig, setConfig, hub, channels, tasks, qr, mods, bridge, mind, ownerCall,
-    backgroundText, getBackupScheduler: () => /** @type {{ dispose: () => void }} */ (backupScheduler), version: VERSION,
+    backgroundText, getBackupScheduler: () => /** @type {{ dispose: () => void }} */ (backupScheduler),
+    disconnectAlerts: channelRuntime.disconnectAlerts, version: VERSION,
   })
   core.dangerGuard = safety.dangerGuard
 

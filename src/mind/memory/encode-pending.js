@@ -13,9 +13,11 @@
  * }} deps
  */
 export function createEncodePending({ store, now, deps, log, dayKey, encodeWindow, pendingWindows, cursorOf }) {
-  return async function encodePending({ force = false } = {}) {
+  /** @param {{ force?: boolean, filter?: (window: string) => boolean }} [opts] */
+  return async function encodePending({ force = false, filter } = {}) {
     let n = 0
     for (const w of pendingWindows()) {
+      if (typeof filter === 'function' && !filter(w.window)) continue
       try {
         for (let i = 0; i < 20; i++) {
           const r = await encodeWindow(w.window, { force })
@@ -30,6 +32,7 @@ export function createEncodePending({ store, now, deps, log, dayKey, encodeWindo
       if (store.get('budget.unlimitedDay') !== dayKey(now(), deps.tz())) break
       const recovery = store.get('encode.recovery', /** @type {RecoveryItem[]} */ ([]))[0]
       if (!recovery) break
+      if (typeof filter === 'function' && !filter(recovery.window)) break
       const r = await encodeWindow(recovery.window, { recovery, through: recovery.through, force: true })
       n += r.encoded || 0
       if (r.budget || r.changed) break

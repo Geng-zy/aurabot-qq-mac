@@ -11,9 +11,10 @@
  *   personIn: (chatId: string, userId: string) => string,
  *   refOfChat: (chatId: string) => string,
  *   windowOf: (chatId: string) => string,
+ *   getConfig?: () => { chat?: { compaction?: { triggerRatio?: unknown } } } | undefined,
  * }} deps
  */
-export function createTurnPolicy({ mind, now, debug, isOwnerChat, ownerOf, notRemembered, parseChat, personIn, refOfChat, windowOf }) {
+export function createTurnPolicy({ mind, now, debug, isOwnerChat, ownerOf, notRemembered, parseChat, personIn, refOfChat, windowOf, getConfig }) {
   /** @param {string} chatId @param {string} senderId */
   function canSeedHistory(chatId, senderId) {
     const chat = parseChat(chatId)
@@ -33,7 +34,10 @@ export function createTurnPolicy({ mind, now, debug, isOwnerChat, ownerOf, notRe
   }
 
   function shouldRotate({ lastInput = 0, lastAt = 0, contextWindow = 0 } = {}) {
-    const ratio = Number(mind.setting('session.rotateRatio')) || 0.5
+    const cfgRatio = Number(getConfig?.()?.chat?.compaction?.triggerRatio)
+    const ratio = Number.isFinite(cfgRatio) && cfgRatio > 0
+      ? Math.min(0.9, Math.max(0.1, cfgRatio))
+      : (Number(mind.setting('session.rotateRatio')) || 0.5)
     const limit = Math.floor((contextWindow > 0 ? contextWindow : 128000) * ratio)
     if (lastInput > 0 && lastInput >= limit) return `上下文到了 ${lastInput} tokens（换新线 ${limit}）`
     const idleH = Number(mind.setting('session.idleNewSceneHours')) || 6

@@ -36,6 +36,11 @@ function normalizeGroupAndFilter(c, { BIG, isObj, num, bool, qqList }) {
   if (!Array.isArray(g.quietHours) || g.quietHours.length !== 2) g.quietHours = DEFAULT_GROUP_POLICY.quietHours
   g.quietHours = (/** @type {unknown[]} */ (g.quietHours)).map((h) => num(h, 0, 0, 23))
   if (!isObj(g.overrides)) g.overrides = {}
+  g.memoryExtract = bool(g.memoryExtract, false)
+  for (const [gid, ov] of Object.entries(/** @type {Record<string, unknown>} */ (g.overrides))) {
+    if (!isObj(ov)) { delete (/** @type {Record<string, unknown>} */ (g.overrides))[gid]; continue }
+    if (ov.memoryExtract !== undefined) ov.memoryExtract = bool(ov.memoryExtract, false)
+  }
   delete g.ownerBrief // 「管理员私聊：群聊摘要」换成了心智核心的「别的聊天里刚发生了什么」
   // 群里的本机工具：默认关；只有明确写了 owner 才开（原项目删掉了「谁问都行」一档，74eece2）
   g.ownerTools = g.ownerTools === 'owner' ? 'owner' : 'off'
@@ -99,6 +104,11 @@ export function normalizeChatAndSystemConfig(c, raw, p) {
   chat.turnTimeoutMinutes = num(chat.turnTimeoutMinutes, 30, 0, 180)
   chat.clicheFilters = (Array.isArray(chat.clicheFilters) ? chat.clicheFilters : String(chat.clicheFilters || '').split(/[\n,，;；]+/))
     .map((s) => String(s).trim()).filter(Boolean).slice(0, 100)
+  const rawCompaction = isObj(chat.compaction) ? chat.compaction : {}
+  const triggerRatio = Math.round(num(rawCompaction.triggerRatio, 0.25, 0.1, 0.9) * 1000) / 1000
+  const rawKeepRatio = Math.round(num(rawCompaction.keepRatio, 0.05, 0.01, 0.5) * 1000) / 1000
+  const keepRatio = Math.min(rawKeepRatio, Math.max(0.01, Math.round((triggerRatio - 0.01) * 1000) / 1000))
+  chat.compaction = { triggerRatio, keepRatio }
 
   // 老版本的 0 是当时的默认值，不是谁选的：升级后改成留 7 天，以后面板里再选 0 才算数
   const mem = /** @type {Record<string, unknown>} */ (c.memory)

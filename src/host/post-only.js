@@ -40,6 +40,8 @@ export const POST_ONLY = new Set([
   '/modules/fork',
   '/modules/simulate',
   '/modules/tool',
-  // 通知开关
+  // 通知开关与更新检查
   '/notice/toggle',
+  '/update/check',
+  '/update/apply',
 ])

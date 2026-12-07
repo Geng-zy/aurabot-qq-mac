@@ -13,6 +13,7 @@ import { httpSynth as httpSynthImpl, parseHeaderText, pickAudioFromJson } from '
 import { doubaoSynth } from './doubao.js'
 import { fishSynth } from './fish.js'
 import { edgeInstalled, edgeSynth, installEdge as installEdgeImpl } from './edge.js'
+import { cleanSpeechForTts } from '../core/tags.js'
 
 // edge 后端的环境与安装入口在 voice/edge.js；对外导出面保持不变。
 /** 兜底用的系统语音叫什么（写日志 / 提示用）。 */
@@ -328,7 +329,7 @@ export const voiceConverters = []
  * @returns {Promise<{file:string, engine:string}>}
  */
 export async function textToSpeech(text, opt = {}, log) {
-  const clean = String(text || '').trim()
+  const clean = cleanSpeechForTts(text)
   if (!clean) throw new Error('没有要念的文字')
   let file = ''
   let engine = ''

@@ -222,6 +222,7 @@ export function normalizeMediaConfig(c, raw, p) {
   const dy = /** @type {Record<string, unknown>} */ (c.diary)
   dy.qzoneWebCompat = dy.qzoneWebCompat === true
   dy.timesPerDay = num(dy.timesPerDay, 2, 0, 48)
+  dy.dayStart = hhmm(dy.dayStart, '04:00')
   dy.windowStart = hhmm(dy.windowStart, '10:00')
   dy.windowEnd = hhmm(dy.windowEnd, '23:30')
   dy.minGapMinutes = num(dy.minGapMinutes, 180, 0, BIG)

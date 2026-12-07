@@ -64,7 +64,10 @@ export default {
       getConfig: api.config, onebot, hub, log: api.log,
       timezone: api.mind?.timezone,
       actionBudget: api.mind?.actionBudget,
-      pickImage: async () => pickDiaryImage() || undefined,
+      pickImage: async () => pickDiaryImage({
+        tz: api.mind?.timezone?.(),
+        dayStart: String(api.config()?.diary?.dayStart || '04:00'),
+      }) || undefined,
       composeDiary: media.compose,
       publicExperiences: () => (api.mind?.recent?.({ hours: 24, limit: 8, publicOnly: true }) || []).map(({ text }) => text),
       // 写过的空间日记是她自己发过的东西：以后聊到相关的事，她会想起自己那天写过什么

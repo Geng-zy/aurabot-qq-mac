@@ -4,11 +4,30 @@ const FACE_TAG = /<face:\s*([^>]{1,12}?)\s*>(?:\s*<\/face>)?|[[［【]表情[ \t
 /** @param {RegExpExecArray | RegExpMatchArray} match */
 export const faceTagName = (match) => (match[1] ?? match[2]).trim()
 
+/** 统一的 `<voice>...</voice>` 标签匹配模式（大小写不敏感，容许属性和闭合空白）。 */
+export const VOICE_TAG_SOURCE = '<voice\\b[^>]*>([\\s\\S]*?)<\\/voice\\s*>'
+export const VOICE_TAG_SPLIT_RE = /(<voice\b[^>]*>[\s\S]*?<\/voice\s*>)/gi
+export const VOICE_TAG_INNER_RE = /^<voice\b[^>]*>([\s\S]*?)<\/voice\s*>$/i
+
 /** 去掉系统表情标签（平台关闭小黄脸时用）。 @param {unknown} text */
 export const stripFaceTags = (text) => String(text ?? '').replace(FACE_TAG, '').replace(/[ \t]{2,}/g, ' ').trim()
 
+/**
+ * 清理待朗读文本：剥离 `<voice>` 标签、`<at:...>` 标签及非邮箱的裸 `@`。
+ * @param {unknown} s
+ * @returns {string}
+ */
+export function cleanSpeechForTts (s) {
+  return String(s ?? '')
+    .replace(/<\/?voice\b[^>]*>/gi, '')
+    .replace(/<at:\s*[^>]*\s*>(?:\s*<\/at>)?/gi, '')
+    .replace(/(?<![A-Za-z0-9._%+-])@+/g, '')
+    .replace(/[ \t]{2,}/g, ' ')
+    .trim()
+}
+
 /** @param {unknown} s */
-const tidySpeech = (s) => String(s).replace(/<\/?voice>/g, '').replace(/[ \t]{2,}/g, ' ').trim()
+const tidySpeech = (s) => cleanSpeechForTts(s)
 
 /** 把一条语音拆成「要念的」和「只剩表情/符号的」两半。 @param {unknown} text */
 export function splitSpeakable (text) {

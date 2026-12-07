@@ -51,7 +51,21 @@ export function takeInterim(st, { turn, step, text }) {
  * 宁可不发，也不把草稿或内心独白当话发出去。
  */
 const FINAL_MARK_RE = /(?:^|\n)[ \t]*(?:最终(?:回复)?|定稿|Final|(?:[0-9０-９]+|[一二三四五六七八九十两]+)[ \t]*(?:lines?|行))[ \t]*[:：]/gi
-const TRAILING_RE = /\n[ \t]*(?:Careful|Note|Watch|Beware|自检|注意|注意点)[ \t]*[:：]/i
+const TRAILING_RE = /\n[ \t]*(?:Careful|Note|Watch|Beware|Draft|Analysis|Outline|自检|注意|注意点|分析|思路|大纲|步骤|总结|备注)[ \t]*[:：]/i
+const OUTLINE_LINE_RE = /^[ \t]*(?:#{1,6}\s+|[一二三四五六七八九十两]+、|（[一二三四五六七八九十两]+）|第[一二三四五六七八九十两0-9]+[步条点部分节章][：:\s])/
+const OUTLINE_LABEL_RE = /^[ \t]*(?:分析|思路|大纲|步骤|要点|规划|结构|自检|草稿|内心独白|回复提纲|注意事项)[ \t]*[：:]/
+const NUMBERED_HEADING_RE = /^[ \t]*\d+[.)]\s+[^\n]{1,36}[：:]\s*$/
+
+/** @param {string} body */
+function looksLikeThinkingOutline(body) {
+  const lines = body.split('\n').map((l) => l.trim()).filter(Boolean)
+  if (!lines.length) return true
+  if (OUTLINE_LABEL_RE.test(lines[0])) return true
+  if (lines.some((l) => /^#{1,6}\s+/.test(l))) return true
+  const outlineHits = lines.filter((l) => OUTLINE_LINE_RE.test(l) || NUMBERED_HEADING_RE.test(l)).length
+  if (outlineHits >= 2 || (lines.length >= 1 && outlineHits === lines.length)) return true
+  return false
+}
 
 /** @param {unknown} thinking */
 export function rescueFromThinking(thinking) {
@@ -65,5 +79,6 @@ export function rescueFromThinking(thinking) {
   const body = s.slice(last.index + last[0].length)
   // 定稿后面还跟着新一段自检/旁白时截掉——那不是要说的话
   const cut = body.search(TRAILING_RE)
-  return (cut >= 0 ? body.slice(0, cut) : body).trim()
+  const out = (cut >= 0 ? body.slice(0, cut) : body).trim()
+  return looksLikeThinkingOutline(out) ? '' : out
 }

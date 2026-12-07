@@ -9,7 +9,7 @@ import type {
   MindGraphNode, MindPeopleGraphResponse, MindPeopleResponse, MindPerson, MindPersonFollowup,
   MindTextTag,
 } from '../types'
-import { Btn, Card, Row, Seg, Select } from '../components/Primitives'
+import { Btn, Card, Row, Seg, Select, Switch } from '../components/Primitives'
 import { Empty, ErrorBlock, Skeleton } from '../components/StateViews'
 import { notify } from '../components/FormKit'
 
@@ -177,6 +177,7 @@ export function MindPeople({ toast, go }: { toast: ToastFn; go?: GoFn }) {
   const [redeemCode, setRedeemCode] = useState('')
   const [redeemOther, setRedeemOther] = useState('')
   const [crossBusy, setCrossBusy] = useState(false)
+  const [followupEnabled, setFollowupEnabled] = useState<boolean | null>(null)
   const confirm = useConfirm()
 
   const load = () => {
@@ -186,6 +187,14 @@ export function MindPeople({ toast, go }: { toast: ToastFn; go?: GoFn }) {
     setLoadErr('')
     void get<{ list?: MindForgottenPerson[] }>('/mind/people/forgotten').then((r) => setGone((r && r.list) || [])).catch(() => {})
     void get<MindFollowupsResponse>('/mind/followups').then((r) => setFollows((r && r.list) || [])).catch(() => {})
+    void get<{ values?: Record<string, unknown> }>('/mind/settings').then((r) => {
+      if (r && r.values && typeof r.values['memory.followup'] === 'boolean') setFollowupEnabled(Boolean(r.values['memory.followup']))
+    }).catch(() => {})
+  }
+  const toggleFollowup = async (next: boolean) => {
+    setFollowupEnabled(next)
+    const r = await post('/mind/settings/save', { patch: { 'memory.followup': next } })
+    notify(toast, r)
   }
   const stopAsking = async (f: MindPersonFollowup) => { const r = await post('/mind/followups/close', { id: f.id }); notify(toast, r); load() }
   useEffect(() => { load() }, [])
@@ -425,6 +434,11 @@ export function MindPeople({ toast, go }: { toast: ToastFn; go?: GoFn }) {
   return (
     <div className="ab-people">
       <Card desc={d && (d.exclusive ? '「专一」已开启，亲密、激情和承诺只对管理员。' : '「专一」已关闭，她也可能慢慢喜欢上别人。')}>
+        {followupEnabled !== null ? (
+          <Row label="惦记别人的事（自然追问）" hint="对方提过还没出结果的事（面试、体检、考试等），她会在聊天时自然问一句">
+            <Switch on={followupEnabled} label="惦记别人的事" onChange={(v) => void toggleFollowup(v)} />
+          </Row>
+        ) : null}
         <div className="ab-people-tools">
           <label className="ab-people-search">
             {navIcon('find')}

@@ -11,7 +11,8 @@
 
 
 // 出站文本清洗在 chat/outbound-clean.js（纯字符串处理）；这里保留解析与投递，并把清洗接口原样再导出。
-import { codeFences } from './output-guard.js'
+import { codeFences, unwrapDraftAndSay } from './output-guard.js'
+import { VOICE_TAG_SOURCE, cleanSpeechForTts, splitSpeakable } from './tags.js'
 import { cleanOutboundText, codeRanges, insideCode, isSilence, stripMarkdown, stripModelArtifacts } from './outbound-clean.js'
 export { SILENCE, stripMarkdown, stripModelArtifacts, isSilence, stripToolText, cleanOutboundText, cleanOutboundSegments, capOutboundText } from './outbound-clean.js'
 
@@ -32,11 +33,11 @@ export function parseReply(text, options) {
   let prefix = '\uE000code'
   while (sanitized.includes(prefix)) prefix += 'x'
   for (const span of codeFences(sanitized)) {
-    masked += sanitized.slice(cursor, span.start) + prefix + fenced.length + '\uE001'
+    masked += unwrapDraftAndSay(sanitized.slice(cursor, span.start)) + prefix + fenced.length + '\uE001'
     fenced.push(sanitized.slice(span.start, span.end))
     cursor = span.end
   }
-  const cleaned = stripModelArtifacts(masked + sanitized.slice(cursor))
+  const cleaned = stripModelArtifacts(masked + unwrapDraftAndSay(sanitized.slice(cursor)))
   const code = codeRanges(cleaned)
   const raw = cleaned.replace(/<br\s*\/?>/gi, (tag, offset) => insideCode(code, offset, offset + tag.length) ? tag : '\n').trim()
   if (isSilence(raw)) return { silent: true, items: /** @type {ReplyItem[]} */ ([]) }
@@ -54,7 +55,7 @@ export function parseReply(text, options) {
     const part = bubble.trim()
     if (!part) continue
     // 依次切出 reply / voice / sticker / markdown 图片，其余是文字
-    const re = /<poke\s*\/?>|<reply:\s*(\d+)\s*>|<voice>([\s\S]*?)<\/voice>|<sticker:([^>]+?)>(?:\s*<\/sticker>)?|!\[[^\]]*\]\(\s*([^)\s]+)\s*\)/g
+    const re = new RegExp(`<poke\\s*\\/?>|<reply:\\s*(\\d+)\\s*>|${VOICE_TAG_SOURCE}|<sticker:([^>]+?)>(?:\\s*<\\/sticker>)?|!\\[[^\\]]*\\]\\(\\s*([^)\\s]+)\\s*\\)`, 'gi')
     let last = 0
     let m
     while ((m = re.exec(part)) !== null) {
@@ -62,13 +63,13 @@ export function parseReply(text, options) {
       pushText(items, part.slice(last, m.index))
       attach(from)
       from = items.length
-      if (m[0].startsWith('<poke')) {
+      if (m[0].toLowerCase().startsWith('<poke')) {
         if (!items.some((i) => i.kind === 'poke')) items.push({ kind: 'poke', value: '' })
       } else if (m[1] !== undefined) {
         replyTo = m[1]
       } else if (m[2] !== undefined) {
         const v = stripMarkdown(m[2])
-        if (v) items.push({ kind: 'voice', value: v })
+        if (v && (cleanSpeechForTts(v) || splitSpeakable(v).extras)) items.push({ kind: 'voice', value: v })
       } else if (m[3] !== undefined) {
         const v = m[3].trim()
         if (v) items.push({ kind: 'sticker', value: v })

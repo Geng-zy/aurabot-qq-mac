@@ -100,6 +100,28 @@ function CostCard({ draft, setDraft, st }: { draft: AurabotConfig; setDraft: Dra
   )
 }
 
+function CompactionCard({ draft, setDraft }: { draft: AurabotConfig; setDraft: DraftSetter }) {
+  const f = useField(draft, setDraft)
+  const triggerRatio = Number(getPath(draft, 'chat.compaction.triggerRatio') ?? 0.25)
+  const keepRatio = Number(getPath(draft, 'chat.compaction.keepRatio') ?? 0.05)
+  return (
+    <Card
+      fold="qq-compaction"
+      title="长会话压缩与换线阈值"
+      desc="聊天上下文用到一定比例时，自动归档旧会话、另开新线并只带回近期衔接对话；避免长对话越聊越慢或被底层截断。"
+    >
+      <Row label="触发换线比例" hint="达到模型上下文窗口的该比例时自动换新线（默认 0.25，范围 0.10–0.90）">
+        {f.num('chat.compaction.triggerRatio', { min: 0.1, max: 0.9, step: 0.05 })}
+        <span className="ab-small ab-muted ab-ml-2">{`约 ${Math.round(triggerRatio * 100)}% 窗口`}</span>
+      </Row>
+      <Row label="保留衔接比例" hint="换新线时保留最近上下文的相对比例（需小于触发比例，默认 0.05，范围 0.01–0.50）">
+        {f.num('chat.compaction.keepRatio', { min: 0.01, max: 0.5, step: 0.01 })}
+        <span className="ab-small ab-muted ab-ml-2">{`约 ${Math.round(keepRatio * 100)}% 预算`}</span>
+      </Row>
+    </Card>
+  )
+}
+
 export function Model({ draft, setDraft, toast, st }: { draft: AurabotConfig; setDraft: DraftSetter; toast: ToastFn; st: PanelState }) {
   const [list, setList] = useState<HostModelItem[] | null>(null)
   const [ping, setPing] = useState<Record<string, string>>({})
@@ -172,6 +194,7 @@ export function Model({ draft, setDraft, toast, st }: { draft: AurabotConfig; se
         </Row>
       </Card>
       <ChatModels draft={draft} setDraft={setDraft} list={list} />
+      <CompactionCard draft={draft} setDraft={setDraft} />
       <CostCard draft={draft} setDraft={setDraft} st={st} />
       <Card fold="qq-model-speed" title="模型列表与测速" desc="点「测速」会真的问一次模型（花一点点额度），看它回一句话要多久。">
         {list === null ? <Empty icon="⏳" text="加载中…" /> : list.length === 0 ? <Empty text="DSH 没有列出模型" /> : (

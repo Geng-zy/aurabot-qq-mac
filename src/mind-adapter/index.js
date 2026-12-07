@@ -72,6 +72,7 @@ export { windowOf, personOf }
  *   ownerQQ?: string,
  *   ownerName?: string,
  *   mind?: { embedBackend?: string, [key: string]: unknown },
+ *   chat?: { compaction?: { triggerRatio?: unknown, keepRatio?: unknown }, [key: string]: unknown },
  *   [key: string]: unknown,
  * }} AdapterConfig
  * @param {{
@@ -153,7 +154,7 @@ export function createMindAdapter(opts) {
   const notRemembered = (person) => Boolean(person) && mind.person(person)?.noMemory === true
   const social = createSocial({ mind, mem, opts, now, windowOf, refOfChat, dayKey, shortTime, LEGACY_TAG, log })
   const { elsewhere, importLegacySocial } = social
-  const turnPolicy = createTurnPolicy({ mind, now, debug, isOwnerChat, ownerOf, notRemembered, parseChat, personIn, refOfChat, windowOf })
+  const turnPolicy = createTurnPolicy({ mind, now, debug, isOwnerChat, ownerOf, notRemembered, parseChat, personIn, refOfChat, windowOf, getConfig: opts.getConfig })
   const { canSeedHistory, recentUserMessages, shouldRotate, attention, effects } = turnPolicy
 
 
@@ -184,7 +185,7 @@ export function createMindAdapter(opts) {
   const contextAssembly = createContextAssembly({
     mind, mem, windowOf, keywords, dayKey, personIn, shortId, speakersOf, isOwnerChat, debug,
     isFoodTopic: (/** @type {unknown} */ text) => isFoodTopic(String(text || '')), elsewhere, getTurnContext: () => turnContext, getInner: () => inner,
-    getRelationContext: () => relationContext, getPendingShares: () => pendingShares,
+    getRelationContext: () => relationContext, getPendingShares: () => pendingShares, getConfig: opts.getConfig,
   })
   const { carryOver, contextFor } = contextAssembly
 
@@ -267,7 +268,17 @@ export function createMindAdapter(opts) {
   })
 
   // ---------- 记忆：聊天停下来就记；夜里睡觉整理 ----------
-  const encoding = createEncoding({ mem, log, opts, windowOf, isClosed: () => closed, debug })
+  /** @param {string} window */
+  const canEncodeWindow = (window) => {
+    const p = parseChat(window)
+    if (!p || p.kind !== 'group') return true
+    const g = /** @type {{ memoryExtract?: boolean, overrides?: Record<string, { memoryExtract?: boolean }> } | undefined} */ (opts.getConfig()?.group)
+    if (!g) return true
+    const over = g.overrides?.[p.id] || g.overrides?.[window]
+    if (typeof over?.memoryExtract === 'boolean') return over.memoryExtract
+    return g.memoryExtract === undefined ? true : g.memoryExtract === true
+  }
+  const encoding = createEncoding({ mem, log, opts, windowOf, isClosed: () => closed, debug, canEncodeWindow })
   const { encodeTick, encodeChat } = encoding
 
   const body = createBody({

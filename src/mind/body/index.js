@@ -77,6 +77,16 @@ export function createBody(deps) {
   /** @param {number} S @param {number} C */
   const propensity = (S, C) => clamp(0.6 * S + 0.4 * (C + 1) / 2)
 
+  /** @param {BodyRecord} s @param {number} at */
+  function clampWeekdayShift(s, at) {
+    const cap = Number(B('weekdayMaxShiftHours'))
+    if (!Number.isFinite(cap) || cap <= 0) return
+    const { weekday } = localParts(at, deps.tz())
+    if (weekday >= 1 && weekday <= 5 && Math.abs(s.shift || 0) > cap) {
+      s.shift = Math.sign(s.shift || 0) * cap
+    }
+  }
+
   /** 时区改了：身体的钟不会马上跟上。 @param {BodyRecord} s @param {number} at */
   function followTimezone(s, at) {
     const tz = deps.tz()
@@ -85,11 +95,15 @@ export function createBody(deps) {
       s.shift = 0
       return
     }
-    if (s.tz === tz) return
+    if (s.tz === tz) {
+      clampWeekdayShift(s, at)
+      return
+    }
     if (s.tz) {
       try { s.shift = (s.shift || 0) + (tzOffsetHours(at, tz) - tzOffsetHours(at, s.tz)) } catch { s.shift = 0 }
     } else s.shift = 0
     s.tz = tz
+    clampWeekdayShift(s, at)
   }
 
   /**

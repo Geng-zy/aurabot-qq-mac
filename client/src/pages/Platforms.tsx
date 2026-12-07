@@ -291,6 +291,29 @@ export function Connect({ st, draft, setDraft, toast, reload, openWizard }: {
         <OneBotFields draft={draft} f={f} />
         <Row label="机器人 QQ 号">{f.text('platforms.qq.botQQ')}</Row>
       </Card>
+      <Card fold="qq-disconnect-alert" title="断线多渠道告警" desc="QQ 网关从已连接状态意外断开时，在防抖等待后自动通过 Telegram、QQ 官方 Bot 或 HTTPS Webhook 通知你；试运行或调试模式不发告警。">
+        <Row label="开启断线告警" hint="仅总开关开启且非试运行/调试时生效">
+          {f.sw('alerts.disconnect.enabled')}
+        </Row>
+        <Row label="防抖等待（秒）" hint="断线后等几秒再发（在此期间重连成功则取消，默认 30 秒）">
+          {f.num('alerts.disconnect.debounceSec', { min: 0, max: 3600 })}
+        </Row>
+        <Row label="冷却时间（分钟）" hint="两次告警最短间隔，避免网络抖动刷屏（默认 30 分钟）">
+          {f.num('alerts.disconnect.cooldownMin', { min: 0, max: 1440 })}
+        </Row>
+        <Row label="Telegram 接收 ID" hint="留空则沿用 Telegram 管理员账号；填数字 ID 或 telegram:private:xxx">
+          {f.text('alerts.disconnect.telegramChatId', { placeholder: '123456789' })}
+        </Row>
+        <Row label="QQ 官方 Bot 接收目标" hint="留空则沿用 QQ 官方 Bot 管理员账号；填 openid 或 qqbot:private:xxx">
+          {f.text('alerts.disconnect.qqbotTarget', { placeholder: 'openid' })}
+        </Row>
+        <Row label="HTTPS Webhook 地址" hint="只接受 https:// 地址，走严格 SSRF 校验">
+          {f.text('alerts.disconnect.webhookUrl', { size: 'wide', placeholder: 'https://hooks.example.com/qq-alert' })}
+        </Row>
+        <Row label="Webhook 签名密钥" hint="可选，填了会在请求头附带 HMAC-SHA256 x-aurabot-signature">
+          {f.secret('alerts.disconnect.webhookSecret', { savedText: '已保存' })}
+        </Row>
+      </Card>
       <Card fold="qq-workspace" title="工作区与会话维护" desc="每个 QQ 私聊 / 群都是 DSH 里「Aurabot · QQ」工作区下的一个会话，ta在会话里读写文件也在这个文件夹。改了以后新开的会话放到新位置；已有的会话还在原来的地方，想全部换成新会话，可在下方点「重新开始所有 QQ 会话」。">
         <Row label="工作区文件夹" hint={'填完整路径（比如 ' + exPath('Aurabot/qq-chats') + '）；留空 = 使用全局/默认位置'}>
           {f.text('platforms.qq.workspaceDir', { size: 'wide', placeholder: st.config.platforms?.qq?.workspaceDir || st.workspaceDir || '' })}

@@ -7,15 +7,16 @@
  *   windowOf: (chatId: string) => string,
  *   isClosed: () => boolean,
  *   debug: () => boolean,
+ *   canEncodeWindow?: (window: string) => boolean,
  * }} deps
  */
-export function createEncoding({ mem, log, opts, windowOf, isClosed, debug }) {
+export function createEncoding({ mem, log, opts, windowOf, isClosed, debug, canEncodeWindow = () => true }) {
   /** @type {Promise<unknown> | null} */
   let encodingP = null
 
   async function encodeTick() {
     if (encodingP || isClosed() || !opts.ask || debug()) return
-    encodingP = mem.encodePending().catch((error) => log.warn('记经历出错：', error instanceof Error ? error.message : String(error))).finally(() => { encodingP = null })
+    encodingP = mem.encodePending({ filter: canEncodeWindow }).catch((error) => log.warn('记经历出错：', error instanceof Error ? error.message : String(error))).finally(() => { encodingP = null })
     await encodingP
   }
 
@@ -23,6 +24,7 @@ export function createEncoding({ mem, log, opts, windowOf, isClosed, debug }) {
   async function encodeChat(chatId) {
     if (isClosed() || !opts.ask || debug()) return 0
     const window = windowOf(chatId)
+    if (!canEncodeWindow(window)) return 0
     const through = mem.pendingThrough(window)
     if (!through) return 0
     while (encodingP) await encodingP.catch(() => {})

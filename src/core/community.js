@@ -14,6 +14,7 @@ import { dirname, join, resolve, sep } from 'node:path'
 import { dataDir } from './store.js'
 import { API_VERSION, builtinDir, userDir } from './modules.js'
 import { readZipStrict, safeRelativePath } from './zip.js'
+import { fetchWithMirrorFallback } from './github-mirror.js'
 
 export const REGISTRY_URL = 'https://raw.githubusercontent.com/aureth-labs/dsh-aurabot-qq-mods/registry/index.json'
 // 这个 macOS 分叉自己的模块库：只有装了分叉的人看得到。和原项目同 id 的模块以这里为准（已经配合心智核心）
@@ -128,8 +129,9 @@ export function createCommunity({ mods, getConfig, setConfig, log, version, aliv
 
   /** 读一个模块库的索引。 @param {string} url @returns {Promise<ModuleIndex>} */
   async function fetchIndex(url) {
+    const mirror = /** @type {{ update?: { mirror?: unknown } }} */ (getConfig?.() || {}).update?.mirror
     const index = await withRetry(async () => {
-      const r = await fetcher(url, { signal: AbortSignal.timeout(20_000), cache: 'no-store' })
+      const { response: r } = await fetchWithMirrorFallback(url, { mirror, timeoutMs: 20_000, cache: 'no-store' }, fetcher)
       if (!r.ok) throw new Error(`读不到社区模块索引（HTTP ${r.status}）`)
       return /** @type {Promise<ModuleIndex>} */ (r.json())
     }, retryMs)
@@ -217,10 +219,11 @@ export function createCommunity({ mods, getConfig, setConfig, log, version, aliv
   async function download(index, e) {
     const url = String(e.assetsBase ?? index.assetsBase ?? '') + e.path
     if (!url.startsWith('https://')) throw new Error('下载地址不对')
+    const mirror = /** @type {{ update?: { mirror?: unknown } }} */ (getConfig?.() || {}).update?.mirror
     const buf = await withRetry(async () => {
       const p = { id: e.id, name: e.name, stage: 'download', received: 0, total: 0 }
       progress = p
-      const r = await fetcher(url, { signal: AbortSignal.timeout(120_000), redirect: 'follow' })
+      const { response: r } = await fetchWithMirrorFallback(url, { mirror, timeoutMs: 120_000, redirect: 'follow' }, fetcher)
       if (!r.ok) throw new Error(`下载失败（HTTP ${r.status}）`)
       p.total = Number(r.headers?.get?.('content-length')) || 0
       return readBody(r, (received) => { p.received = received })

@@ -133,6 +133,38 @@ export function createTurnState({ BUSY_MAX_MS, CHAT_STYLE_INSTRUCTION, MARKER_IN
     return true
   }
 
+  /** 当整轮正文完全为空时，在原会话内最多补问 1 次，避免直接丢失上下文或走无工具兜底。
+   * @param {string} chatId @param {string} key @param {TurnMachineState} st
+   */
+  function requestEmptyFollowup(chatId, key, st) {
+    if (st.emptyFollowupTried || st.rewriting) return false
+    const agent = mounted.get(key)?.agent
+    if (!agent?.followup) return false
+    st.emptyFollowupTried = true
+    busy.set(chatId, Date.now())
+    st.text = ''
+    st.lastTurn = -1
+    st.interimTurn = null
+    st.interimText = ''
+    const token = markRunning(chatId, st)
+    const followup = agent.followup.bind(agent)
+    const request = {
+      id: randomUUID(),
+      role: 'user',
+      content: [{ type: 'text', text: '刚才那一轮没有写出正文回复。请直接写出你要回复给对方的简短正文；确实不需要说话只回 [沉默]。不要再调用工具。' }],
+      source: { kind: SOURCE_KIND, speaker: { role: 'none' } },
+    }
+    Promise.resolve().then(() => {
+      if (turnCurrent(chatId, key, token)) return withPromptCapture(sourcesFor(chatId), () => followup(request))
+    }).catch((error) => {
+      if (!turnCurrent(chatId, key, token)) return
+      const msg = error && typeof error === 'object' && 'message' in error ? String(error.message || '') : '会话不可用'
+      log.debug('空回合补问未完成：', msg || '会话不可用')
+      release(chatId, token)
+    })
+    return true
+  }
+
   /** @param {string} chatId @param {string} key @param {TurnMachineState} st */
   function requestReplyRewrite(chatId, key, st) {
     st.rewriting = true
@@ -197,5 +229,5 @@ export function createTurnState({ BUSY_MAX_MS, CHAT_STYLE_INSTRUCTION, MARKER_IN
     return t !== undefined && Date.now() - t < BUSY_MAX_MS
   }
 
-  return { turnSessionCurrent, rememberFinished, recoverReply, requestReplyRewrite, markRunning, clearRunning, isBusy, turnCurrent }
+  return { turnSessionCurrent, rememberFinished, recoverReply, requestEmptyFollowup, requestReplyRewrite, markRunning, clearRunning, isBusy, turnCurrent }
 }

@@ -1,4 +1,6 @@
 // 约定提醒：到点后像闹钟一样叫她起来，用自己的话在私聊里提醒对方。
+import { join } from 'node:path'
+import { classifyDeliveryReceipt, clearAtomicPendingMarker, writeAtomicPendingMarker } from './delivery-receipt.js'
 /**
  * 统一的私聊提醒权限判定，供闹钟投递与显式提醒工具复用。
  * @param {{
@@ -32,9 +34,11 @@ export function isReminderTargetAllowed({ isClosed, cfg, debug = false, ignoreDr
  *   mind: ReturnType<typeof import('../mind/index.js').createMind>,
  *   mem: ReturnType<typeof import('../mind/index.js').createMind>['memory'],
  *   opts: {
+ *     dir?: string,
+ *     memoryDb?: boolean,
  *     ask?: unknown,
  *     getConfig: () => ({ enabled?: boolean, dryRun?: boolean } & Record<string, unknown>) | null | undefined,
- *     deliverReminder?: (o: { chatId: string, text: string, isCurrent: () => boolean }) => Promise<boolean>,
+ *     deliverReminder?: (o: { chatId: string, text: string, isCurrent: () => boolean }) => Promise<boolean | { status?: string, delivered?: boolean, uncertain?: boolean }>,
  *   },
  *   log: import('../../types/aurabot-mind.d.ts').MindLog,
  *   now: () => number,
@@ -132,19 +136,36 @@ export function createReminders({ mind, mem, opts, log, now, isClosed, debug, ow
       const text = cached?.due === due && cached.gist === e.gist ? cached.text : await reminderText(e, target.chatId)
       if (!isCurrent()) continue
       reminderDrafts.set(e.id, { due, gist: e.gist, text })
-      // 投递中断且结果未知时，重启后也不补发可能已经送达的消息。
+      // 投递中断且结果未知时，重启后也不补发可能已经送达的消息；同时落盘 fsync 原子标记。
       if (!mem.setReminderDelivery(e.id, 'sending')) continue
+      const markerFile = !opts.memoryDb && opts.dir ? join(opts.dir, `reminder-pending-${String(e.id).replace(/[^a-zA-Z0-9._-]/g, '_')}.json`) : ''
+      writeAtomicPendingMarker(markerFile, { id: e.id, chatId: target.chatId, due, at: now(), status: 'sending' })
       try {
-        const sent = await opts.deliverReminder?.({ chatId: target.chatId, text, isCurrent })
-        if (!isClosed()) mem.setReminderDelivery(e.id, sent === true ? 'sent' : 'retry')
-        if (sent === true) {
+        const raw = await opts.deliverReminder?.({ chatId: target.chatId, text, isCurrent })
+        const classified = classifyDeliveryReceipt(raw)
+        if (!isClosed()) {
+          if (classified.status === 'unknown') mem.setReminderDelivery(e.id, 'uncertain')
+          else mem.setReminderDelivery(e.id, classified.status === 'delivered' ? 'sent' : 'retry')
+        }
+        if (classified.status === 'delivered') {
+          clearAtomicPendingMarker(markerFile)
           reminderDrafts.delete(e.id)
           n++
+        } else if (classified.status === 'unknown') {
+          writeAtomicPendingMarker(markerFile, { id: e.id, chatId: target.chatId, due, at: now(), status: 'unknown' })
+          reminderDrafts.delete(e.id)
+        } else {
+          clearAtomicPendingMarker(markerFile)
         }
       } catch (error) {
         const uncertain = Boolean(error && typeof error === 'object' && 'uncertain' in error && error.uncertain)
         if (!isClosed()) mem.setReminderDelivery(e.id, uncertain ? 'uncertain' : 'retry')
-        if (uncertain) reminderDrafts.delete(e.id)
+        if (uncertain) {
+          writeAtomicPendingMarker(markerFile, { id: e.id, chatId: target.chatId, due, at: now(), status: 'unknown' })
+          reminderDrafts.delete(e.id)
+        } else {
+          clearAtomicPendingMarker(markerFile)
+        }
         log.debug('约定提醒投递未确认：', error instanceof Error ? error.message : String(error))
       }
     }

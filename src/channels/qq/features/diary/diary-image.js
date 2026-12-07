@@ -4,12 +4,13 @@
 import { listPaintings, paintingPath } from '../../../../features/paintings.js'
 import { loadLibrary, stickerPath } from '../../../../features/sticker-library.js'
 
-/** @param {Date} d */
-const startOfDay = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()
+import { dayStartEpoch } from '../../../../core/clock.js'
 
-/** 给一篇日记挑一张配图（本地文件路径）；没有合适的返回 ''。 */
-export function pickDiaryImage ({ now = new Date() } = {}) {
-  const t0 = startOfDay(now)
+/** 给一篇日记挑一张配图（本地文件路径）；没有合适的返回 ''。
+ * @param {{ now?: Date | number, tz?: string, dayStart?: string }} [o]
+ */
+export function pickDiaryImage ({ now = new Date(), tz, dayStart = '04:00' } = {}) {
+  const t0 = dayStartEpoch(now, tz, dayStart)
   // 1) 今天她画的图：最新一张（自己画的图最贴合「她今天干了什么」）
   try {
     const paintings = listPaintings({ limit: 20 }).items.filter((/** @type {Record<string, unknown>} */ p) => Number(p.at) >= t0)

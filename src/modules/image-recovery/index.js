@@ -1,5 +1,8 @@
 import { randomUUID } from 'node:crypto'
 import { parseChat } from '../../core/ids.js'
+import { isInputRejection } from '../../core/input-rejection.js'
+
+export { isInputRejection }
 
 /**
  * @typedef {import('../aurabot.d.ts').DshSessionHandle} SessionHandle
@@ -49,15 +52,7 @@ export function imageTargets(session, events, cutoff) {
   return targets
 }
 
-// 通用整轮输入拒收：仅撤回仍未产生任何回复的失败轮次输入，保留表面节点之外的原始档案。
-/** @param {RecoveryEvent | null | undefined} event */
-export function isInputRejection(event) {
-  const reason = event?.data?.reason
-  const error = reason?.error || reason?.failure
-  return Boolean(event?.type === 'turn/end' && reason?.kind === 'error' &&
-    error?.code && ['INVALID_REQUEST', 'PI_AI_ERROR'].includes(error.code) &&
-    /\bSensitiveContentDetected\b/.test(error.message || ''))
-}
+// 通用整轮输入拒收由 core/input-rejection.js 统一判定。
 
 /** @param {SessionHandle} session @param {RecoveryEvent[]} events @param {RecoveryEvent} failure */
 export function rejectedInputPlan(session, events, failure) {

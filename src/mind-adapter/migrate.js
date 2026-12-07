@@ -6,6 +6,7 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { createHash } from 'node:crypto'
+import { sanitizeMemoryGist } from '../mind/index.js'
 import { normChat as windowOf, normPerson as personOf } from '../channels/ids.js'
 
 export const LEGACY_TAG = 'aurabot-legacy-v1'
@@ -42,7 +43,7 @@ export function memoryItemToEpisode(j) {
     id: 'aurabot:mem:' + j.id,
     at: Number(j.saidAt || j.at) || 0,
     window: j.chatId ? windowOf(String(j.chatId)) : undefined,
-    gist: String(j.text || ''),
+    gist: sanitizeMemoryGist(j.text),
     strength: Number.isFinite(Number(j.importance)) ? Number(j.importance) : 0.5,
     // 被想起过的天数越多越牢；第二阶段按遗忘曲线重算，这里只给个起点
     stability: 1 + (Number(j.hitDays) || 0),

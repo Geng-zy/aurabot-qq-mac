@@ -4,7 +4,7 @@ import { dataDir, readJson, writeJson } from '../../../../core/store.js'
 import { fetchImage } from '../../../../core/net.js'
 import { resolveAudience } from './qzone-audience.js'
 import { cleanOutboundText } from '../../../../security/outbound-clean.js'
-import { dayKey, inRange, minuteOfDay, parseRange } from '../../../../core/clock.js'
+import { shiftedDayKey, inRange, minuteOfDay, parseRange } from '../../../../core/clock.js'
 import { createQzoneOneBot } from '../../qzone-web.js'
 
 /**
@@ -36,6 +36,7 @@ import { createQzoneOneBot } from '../../qzone-web.js'
  *     rich?: { enabled?: boolean },
  *     visibility?: string,
  *     timesPerDay?: number,
+ *     dayStart?: string,
  *     windowStart?: string,
  *     windowEnd?: string,
  *     minGapMinutes?: number,
@@ -87,7 +88,16 @@ export function createQzone({ getConfig, onebot: rawOnebot, hub, log, onDiary, p
   const onebot = createQzoneOneBot({ onebot: rawOnebot, getConfig, log })
   const file = () => dataDir('diary.json')
   /** @returns {{ history: QzoneHistoryEntry[] }} */
-  const state = () => /** @type {{ history: QzoneHistoryEntry[] }} */ (readJson(file(), () => ({ history: [] })))
+  const state = () => {
+    const raw = readJson(file(), () => ({ history: [] }))
+    const list = Array.isArray(raw) ? raw : (raw && typeof raw === 'object' && Array.isArray(raw.history) ? raw.history : [])
+    return {
+      history: list.map((/** @type {QzoneHistoryEntry & { time?: unknown }} */ item) => ({
+        ...item,
+        at: Number(item?.at ?? item?.time ?? 0) || 0,
+      })),
+    }
+  }
   /** @param {{ history: QzoneHistoryEntry[] }} s */
   const save = (s) => writeJson(file(), s)
   let busy = false
@@ -318,11 +328,11 @@ export function createQzone({ getConfig, onebot: rawOnebot, hub, log, onDiary, p
    */
   function automaticStatus(at = Date.now(), { checkBudget = true } = {}) {
     const cfg = getConfig()
-    const { timesPerDay: limit = 0, windowStart = '00:00', windowEnd = '00:00', minGapMinutes } = cfg.diary
+    const { timesPerDay: limit = 0, dayStart = '04:00', windowStart = '00:00', windowEnd = '00:00', minGapMinutes } = cfg.diary
     const tz = timezone()
-    const today = dayKey(at, tz)
+    const today = shiftedDayKey(at, tz, dayStart)
     const published = state().history.filter((entry) => entry.ok && !entry.dryRun && entry.at <= at)
-    const count = published.filter((entry) => dayKey(entry.at, tz) === today).length
+    const count = published.filter((entry) => shiftedDayKey(entry.at, tz, dayStart) === today).length
     const waitUntil = Math.max(0, ...published.map((entry) => entry.at)) + (minGapMinutes ?? 180) * 60000
     const range = parseRange(`${windowStart}-${windowEnd}`)
     let reason = ''
