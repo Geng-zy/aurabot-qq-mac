@@ -5,7 +5,9 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { homedir, release, tmpdir, totalmem } from 'node:os'
 import { join } from 'node:path'
 import { randomInt } from 'node:crypto'
-import { CN_PYPI, PY_VERSION, sharedUv, shouldUseCnMirror, uvBaseEnv } from '../core/python.js'
+// 注：mflux==0.22.0 强制要求 huggingface-hub<2.0,>=1.1.6，而心智小模型 local-requirements.txt 锁定 huggingface-hub==2.4.0，
+// 两者存在真实 PyPI 版本冲突故保持 venv 隔离，但共用 ~/Aurabot/cache/uv 与 ~/Aurabot/cache/hf 消除重复缓存。
+import { CN_PYPI, PY_VERSION, sharedHfHome, sharedUv, sharedUvCacheDir, shouldUseCnMirror, uvBaseEnv } from '../core/python.js'
 import { mimeOf } from '../core/image-info.js'
 
 const MODEL = 'qwen-image-2.1'
@@ -82,7 +84,7 @@ export function createLocalImage({
   const legacyPython = join(legacy, 'venv', 'bin', 'python')
   const managedMark = join(envDir, 'bin', 'mflux-generate-qwen-2.1-edit')
   const legacyMark = join(legacy, 'venv', 'bin', 'mflux-generate-qwen-2.1-edit')
-  const hfEnv = { HF_HOME: join(root, 'hf-home'), HF_HUB_DISABLE_TELEMETRY: '1', HF_HUB_DISABLE_IMPLICIT_TOKEN: '1' }
+  const hfEnv = { HF_HOME: sharedHfHome(), HF_HUB_DISABLE_TELEMETRY: '1', HF_HUB_DISABLE_IMPLICIT_TOKEN: '1' }
   const offline = { ...hfEnv, HF_HUB_OFFLINE: '1', TRANSFORMERS_OFFLINE: '1' }
   const lifetime = new AbortController()
   /** @type {{ running: boolean, step: string, message: string, ok: boolean | null }} */
@@ -134,7 +136,7 @@ export function createLocalImage({
           const cn = await shouldUseCnMirror(mirror())
           /** @param {boolean} useMirror */
           const prepare = async (useMirror) => {
-            const env = uvBaseEnv({ cache: join(root, 'uv-cache'), cn: useMirror })
+            const env = uvBaseEnv({ cache: sharedUvCacheDir(), cn: useMirror })
             const index = useMirror ? ['--default-index', CN_PYPI] : []
             if (!existsSync(python)) await runImpl(tool, ['venv', '--allow-existing', '--python', PY_VERSION, envDir], { env, signal })
             await runImpl(tool, ['pip', 'install', '--python', python, `mflux==${MFLUX}`, 'Pillow==12.3.0', 'mlx==0.32.4', ...index], { env, signal, timeout: 45 * 60_000 })

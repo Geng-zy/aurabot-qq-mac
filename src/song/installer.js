@@ -4,11 +4,12 @@
 //
 // 依赖全部注入，因此可以喂假 run/fetch 测「装到哪一步失败、错误怎么翻译成人话」。
 
-import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync } from 'node:fs'
+import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { join, dirname } from 'node:path'
-import { CN_PYPI, shouldUseCnMirror, ensurePinnedUv, extractZip, findFile, sharedUvDir, sharedPythonDir, uvBaseEnv, PY_VERSION } from '../core/python.js'
+import { CN_PYPI, shouldUseCnMirror, ensurePinnedUv, extractZip, findFile, sharedUvDir, sharedPythonDir, sharedUvCacheDir, uvBaseEnv, PY_VERSION } from '../core/python.js'
+import { installManagedFfmpeg } from '../core/tools-managed.js'
 import { PIPELINE_MODELS } from './pipeline.js'
-import { MAC_STACK } from './stack.js'
+import { MAC_STACK, filterApplioRequirements } from './stack.js'
 import { run } from './run.js'
 import { APPLIO_COMMIT } from './repo.js'
 import {
@@ -31,9 +32,11 @@ const PREREQS = [
  *   log: import('../../types/aurabot-core.d.ts').Logger,
  *   installRef: { value: InstallState },
  *   findFfmpeg: (p?: string) => string,
+ *   runImpl?: typeof run,
+ *   installManagedFfmpegImpl?: typeof installManagedFfmpeg,
  * }} deps
  */
-export function createInstaller({ getConfig, log, installRef, findFfmpeg }) {
+export function createInstaller({ getConfig, log, installRef, findFfmpeg, runImpl = run, installManagedFfmpegImpl = installManagedFfmpeg }) {
   const cfg = () => getConfig().song || {}
   const getInstall = () => installRef.value
   const setInstall = (/** @type {InstallState} */ v) => { installRef.value = v }
@@ -62,8 +65,8 @@ export function createInstaller({ getConfig, log, installRef, findFfmpeg }) {
       log.info('翻唱安装：' + name)
       await fn()
     }
-    // 这次安装的下载缓存放在安装目录里：一来能统计下载了多少（给面板看进度），二来装完删掉不占地方
-    const cacheDir = join(p.root, 'uv-cache')
+    // 统一下载缓存目录到 ~/Aurabot/cache/uv，与心智核心 / 语音 / 生图共享 wheel，避免多套重复缓存
+    const cacheDir = sharedUvCacheDir()
     const cn = await shouldUseCnMirror(String(cfg().pypiMirror || 'auto'))
     if (cn) note(cfg().pypiMirror === 'cn' ? '用国内镜像下载' : '官方源连得慢，自动改用国内镜像下载')
     // Python 用共用的那份（心智核心目录里），环境建在翻唱安装目录里
@@ -113,10 +116,24 @@ export function createInstaller({ getConfig, log, installRef, findFfmpeg }) {
           const venv = join(p.applio, '.venv')
           const vpy = join(venv, 'bin', 'python')
           if (!(existsSync(vpy) && await canImport(vpy, ['torch', 'faiss', 'librosa', 'soundfile']))) {
-            note('  建 Applio 自己的环境（Applio/.venv，和 Applio 官方 Mac 安装方式一样）')
-            if (!existsSync(vpy)) await run(uv, ['venv', '-q', venv, '--python', PY_VERSION], { log, onLine: note, env: uvEnv, timeoutMs: 30 * 60_000 })
-            await run(uv, ['pip', 'install', '--python', vpy, ...MAC_STACK.applioExtras, '-r', join(p.applio, 'requirements.txt'), ...mirror],
-              { log, onLine: note, env: uvEnv, timeoutMs: 120 * 60_000 })
+            note('  建 Applio 自己的环境（Applio/.venv，仅保留 RVC 推理必需依赖）')
+            if (!existsSync(vpy)) await runImpl(uv, ['venv', '-q', venv, '--python', PY_VERSION], { log, onLine: note, env: uvEnv, timeoutMs: 30 * 60_000 })
+            const rawReq = join(p.applio, 'requirements.txt')
+            let reqFile = rawReq
+            let tmpReq = ''
+            try {
+              if (existsSync(rawReq)) {
+                const filtered = filterApplioRequirements(readFileSync(rawReq, 'utf8'))
+                mkdirSync(join(p.root, 'downloads'), { recursive: true })
+                tmpReq = join(p.root, 'downloads', 'applio-requirements.trimmed.txt')
+                writeFileSync(tmpReq, filtered, 'utf8')
+                reqFile = tmpReq
+              }
+              await runImpl(uv, ['pip', 'install', '--python', vpy, ...MAC_STACK.applioExtras, '-r', reqFile, ...mirror],
+                { log, onLine: note, env: uvEnv, timeoutMs: 120 * 60_000 })
+            } finally {
+              if (tmpReq) try { rmSync(tmpReq, { force: true }) } catch {}
+            }
           } else note('  Applio 的环境已经能用，跳过')
           if (!(await canImport(p.python, ['audio_separator', 'imageio_ffmpeg']))) {
             note('  人声分离环境（env/）只装人声分离')
@@ -170,8 +187,9 @@ export function createInstaller({ getConfig, log, installRef, findFfmpeg }) {
           }
         }
       })
-      // 下载缓存用完删掉（几个 GB）；环境里的文件是硬链接 / 复制过去的，删缓存不影响
-      try { rmSync(cacheDir, { recursive: true, force: true }) } catch {}
+      // 清理历史孤立缓存目录并按需修剪共享 uv 缓存中的未引用包
+      try { rmSync(join(p.root, 'uv-cache'), { recursive: true, force: true }) } catch {}
+      try { await runImpl(uv, ['cache', 'prune'], { log, env: uvEnv, timeoutMs: 60_000 }) } catch {}
       setInstall({ ...getInstall(), running: false, ok: true, step: '', progress: null, message: `装好了，用时 ${Math.round((Date.now() - (getInstall().startedAt || Date.now())) / 60000)} 分钟` })
       log.info('翻唱环境装好了')
     } catch (error) {
@@ -246,14 +264,24 @@ export function createInstaller({ getConfig, log, installRef, findFfmpeg }) {
     rmSync(join(p.root, 'downloads'), { recursive: true, force: true })
   }
 
-  /** 把 imageio-ffmpeg 带的 ffmpeg 复制成 bin/ffmpeg（人声分离要在 PATH 里找到 ffmpeg）。 */
+  /** 优先复用现有 ffmpeg（config.local.ffmpegPath → ~/Aurabot/bin/ffmpeg → PATH → Homebrew），全缺失时再托管安装或提取 imageio-ffmpeg。 */
   async function setupFfmpeg() {
-    // 和原版一样总是放一份进安装目录的 bin/（看的是 bin/ 本身，不看系统里有没有）；
-    // 系统 ffmpeg 只在复制不成时兜底（withSystemFfmpeg）
     const p = pathsOf(cfg().root || defaultRoot())
     if (existsSync(p.ffmpeg)) return
+    const existing = findFfmpeg(getConfig().local?.ffmpegPath || '')
+    if (existing) {
+      log.info?.('已复用现有 ffmpeg：' + existing)
+      return
+    }
     try {
-      const out = await run(p.python, ['-c', 'import imageio_ffmpeg;print(imageio_ffmpeg.get_ffmpeg_exe())'], { log })
+      const managed = await installManagedFfmpegImpl()
+      if (managed.ok && managed.path) {
+        log.info?.('已托管安装共用 ffmpeg：' + managed.path)
+        return
+      }
+    } catch {}
+    try {
+      const out = await runImpl(p.python, ['-c', 'import imageio_ffmpeg;print(imageio_ffmpeg.get_ffmpeg_exe())'], { log })
       const src = out.trim().split(/\r?\n/).pop() || ''
       mkdirSync(p.bin, { recursive: true })
       copyFileSync(src, p.ffmpeg)
@@ -265,5 +293,5 @@ export function createInstaller({ getConfig, log, installRef, findFfmpeg }) {
   }
 
 
-  return { canImport, runInstall }
+  return { canImport, runInstall, setupFfmpeg }
 }

@@ -17,6 +17,10 @@ export const PY_VERSION = '3.13.18'
 export const sharedRoot = () => process.env.AURABOT_PYTHON_ROOT || join(homedir(), 'Aurabot', 'mind')
 export const sharedPythonDir = () => join(sharedRoot(), 'python')
 export const sharedUvDir = () => join(sharedRoot(), 'bin')
+/** 共用缓存根目录（uv wheel 缓存 + Hugging Face 模型缓存），默认 ~/Aurabot/cache。 */
+export const sharedCacheRoot = () => process.env.AURABOT_CACHE_ROOT || (process.env.AURABOT_PYTHON_ROOT ? join(process.env.AURABOT_PYTHON_ROOT, 'cache') : join(homedir(), 'Aurabot', 'cache'))
+export const sharedUvCacheDir = () => process.env.AURABOT_UV_CACHE_DIR || join(sharedCacheRoot(), 'uv')
+export const sharedHfHome = () => process.env.AURABOT_HF_HOME || join(sharedCacheRoot(), 'hf')
 
 /**
  * 先发 SIGTERM 优雅停止子进程（或进程组），超过宽限期仍未退出再发 SIGKILL，杜绝孤儿占端口。
@@ -79,7 +83,7 @@ function run(cmd, args, { env, log, timeoutMs = 30 * 60_000 } = {}) {
  * 每个功能跑 uv 时都带上的环境变量：Python 装在共用目录、连快捷方式也不往 ~/.local/bin 放、只用 uv 自己装的 Python。
  * @param {{ cache?: string, cn?: boolean, downloads?: 'automatic'|'manual'|'never' }} [o]
  */
-export function uvBaseEnv({ cache, cn = false, downloads } = {}) {
+export function uvBaseEnv({ cache = sharedUvCacheDir(), cn = false, downloads } = {}) {
   return {
     UV_CACHE_DIR: cache,
     UV_HTTP_TIMEOUT: '300',

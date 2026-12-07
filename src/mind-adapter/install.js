@@ -12,7 +12,8 @@ import { existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { LOCAL_DEFAULT } from './index.js'
 import { hasLocalModel } from './local-runner.js'
-import { ensurePinnedUv, shouldUseCnMirror, CN_PYPI, uvBaseEnv, sharedUvDir, sharedPythonDir, PY_VERSION, terminateChild } from '../core/python.js'
+// 注：mflux==0.22.0 锁定 huggingface-hub<2.0,>=1.1.6，与 local-image 无法单环境合并；但两者共用 ~/Aurabot/cache/uv 与 ~/Aurabot/cache/hf 缓存。
+import { ensurePinnedUv, shouldUseCnMirror, CN_PYPI, uvBaseEnv, sharedUvDir, sharedPythonDir, sharedUvCacheDir, sharedHfHome, PY_VERSION, terminateChild } from '../core/python.js'
 import { moveToTrashSafe } from '../core/store.js'
 
 export const LOCAL_STACK = {
@@ -68,8 +69,8 @@ export function createLocalInstaller(o) {
     models: join(root, 'models'),
     model: join(root, 'models', LOCAL_STACK.name),
     official: join(root, 'downloads', LOCAL_STACK.name.replace('-mlx4', '-official')),
-    cache: join(root, 'uv-cache'),
-    hfHome: join(root, 'hf-home'),
+    cache: sharedUvCacheDir(),
+    hfHome: sharedHfHome(),
   })
 
   /** 已经装好了没有。 */

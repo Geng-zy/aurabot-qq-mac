@@ -8,3 +8,32 @@ export const MAC_STACK = {
   // 语音页「安装语音组件」装的 edge-tts（2026-11-09 在 Python 3.13.18 上实测装好并念出语音）
   edgeTts: 'edge-tts==7.3.1',
 }
+
+/** Applio/.venv 运行时不需要的 WebUI / 监控 / 实时采集包（仅 RVC 离线推理不需要它们）。 */
+export const APPLIO_PRUNED_PACKAGES = new Set([
+  'gradio',
+  'gradio-client',
+  'tensorboard',
+  'pypresence',
+  'uvicorn',
+  'fastapi',
+  'sounddevice',
+  'webrtcvad-wheels',
+])
+
+/**
+ * 过滤 Applio `requirements.txt`，移除 WebUI / TensorBoard / Discord RPC 等非推理依赖以瘦身 `.venv`。
+ * @param {string} raw
+ * @returns {string}
+ */
+export function filterApplioRequirements(raw) {
+  return String(raw || '')
+    .split(/\r?\n/)
+    .filter((line) => {
+      const code = line.replace(/#.*$/, '').trim()
+      if (!code) return true
+      const pkg = code.split(/[\s[=<>~!@;]/, 1)[0].toLowerCase().replace(/_/g, '-')
+      return !APPLIO_PRUNED_PACKAGES.has(pkg)
+    })
+    .join('\n')
+}
