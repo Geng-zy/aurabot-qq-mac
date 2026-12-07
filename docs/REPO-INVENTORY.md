@@ -4,13 +4,13 @@
 事实（行数、依赖、被依赖、测试引用）来自 `git ls-files` + 源码解析；结论来自 `docs/repo-audit/*.json`。
 口径见 [REFACTOR-PLAN.md](REFACTOR-PLAN.md)；宿主兼容判定见 [HOST-COMPAT.md](HOST-COMPAT.md)。
 
-纳入清单的文件：**1070**（受版本控制 + 未提交的新文件）；其中自有代码（src / client/src / 脚本）**506**。
+纳入清单的文件：**1072**（受版本控制 + 未提交的新文件）；其中自有代码（src / client/src / 脚本）**507**。
 
 | 结论 | 文件数 |
 |---|---|
-| 保留 | 769 |
+| 保留 | 770 |
 | 待审 | 214 |
-| 保留·生成物 | 43 |
+| 保留·生成物 | 44 |
 | 保留·补文档 | 37 |
 | 第三方 | 7 |
 
@@ -144,6 +144,7 @@
 | `docs/repo-audit/p2a-additions.json` | doc | docs | — | 0 | 0 | 保留·生成物 | audit | 审计数据（本清单的输入）；由 scripts/repo-inventory.mjs 读取，test/repo-inventory.test.js 校验结构。 |
 | `docs/repo-audit/p2b1-additions.json` | doc | docs | — | 0 | 0 | 保留·生成物 | audit | 审计数据（本清单的输入）；由 scripts/repo-inventory.mjs 读取，test/repo-inventory.test.js 校验结构。 |
 | `docs/repo-audit/p2b2-additions.json` | doc | docs | — | 0 | 0 | 保留·生成物 | audit | 审计数据（本清单的输入）；由 scripts/repo-inventory.mjs 读取，test/repo-inventory.test.js 校验结构。 |
+| `docs/repo-audit/p2c1-additions.json` | doc | docs | — | 0 | 0 | 保留·生成物 | audit | 审计数据（本清单的输入）；由 scripts/repo-inventory.mjs 读取，test/repo-inventory.test.js 校验结构。 |
 | `docs/repo-audit/tests-scripts-config.json` | doc | docs | — | 0 | 0 | 保留·生成物 | audit | 审计数据（本批由子代理产出），被 scripts/repo-inventory.mjs 与 test/repo-inventory.test.js 读取；路径 tests-scripts-config.json。 |
 | `docs/repo-audit/tooling.json` | doc | docs | — | 0 | 0 | 保留·生成物 | audit | 审计数据（本清单的输入）；由 scripts/repo-inventory.mjs 读取，test/repo-inventory.test.js 校验结构。 |
 | `docs/REPO-INVENTORY.md` | doc | docs | — | 0 | 0 | 保留·生成物 | docs | 随发布更新（行数见清单「行」列）：生成物，由 scripts/repo-inventory.mjs --write 产出；手改会被下次生成覆盖。 |
@@ -410,6 +411,7 @@
 | `scripts/replay-mind.js` | script | scripts | 24 | 0 | 1 | 保留·补文档 | tooling-replay | 24 行；package.json 的 scripts.mind:replay + files[] 白名单；import src/mind/replay.js 的 replayMind/exampleMindReplay（L3）与 ./mind-replay-report.js 的 renderMindReplay（L4）；0 个测试覆盖（test/ 下 grep replay-mind 无命中），文档只有 --help 文本与 src/mind/README.md:58-59；建议补 `--help` 与空输入的 smoke test；与 replay-privacy.js 职责不重叠（前者回放心智曲线并出 HTML，后者只统计隐私泄漏）。T5 补 3 条：--help 用法、默认样例产出可解析报告（天数/检查点/每日字段）、--input/--html/--cost-per-million 全链路与负数单价拒绝。 |
 | `scripts/replay-privacy.js` | script | scripts | 63 | 0 | 1 | 保留·补文档 | tooling-replay | 63 行；package.json 的 scripts.mind:privacy + files[]；import src/mind/index.js 的 createMind（L3），在内联 12 条合成样例（L10 起）上跑 encodeWindow/recallMore 统计泄漏；0 个测试覆盖（test/ 下 grep replay-privacy 无命中）；同类隐私契约由 test/mind-design.test.js 的 6 个分享/私密用例覆盖，脚本只做人工统计；建议补 --input 分支 smoke 断言；与 replay-mind.js 不重叠（只统计分享/泄漏，不产报告）。T5 补 3 条：默认合成样例的泄漏**恰好只有一条**（「毫无可观察线索的暗语」，已知限制，钉住防止恶化）、--owner-only 时普通话题也不再分享、输入不是数组时明确报错。 |
 | `scripts/repo-inventory.mjs` | script | scripts | — | 2 | 1 | 保留·补文档 | tooling-audit | 随发布更新（行数见清单「行」列）：工作区未提交（git status ?? scripts/repo-inventory.mjs），package.json 无对应 script 入口；只被 docs/REFACTOR-PLAN.md:67、test/repo-inventory.test.js 与本次审计引用；gitFiles() 在 L36 同时读 `git ls-files -z` 与 `--others --exclude-standard`（行数/import/被依赖由此算），模式开关在 L227（--tsv/--md/--write/summary）；建议先入库并加 `npm run inventory`；与 check-syntax/lint 不重叠（只生成清单与合并结论，不改源码） |
+| `scripts/run-tests.mjs` | script | scripts | — | 0 | 0 | 保留 | test-runner | P2-C1 Task 0 新增测试分组运行器，按 4 并发运行独立单测并保持 test/e2e.test.js 串行隔离，经 package.json 的 test/test:fast 脚本覆盖。 |
 | `scripts/ui-preview.mjs` | script | scripts | — | 0 | 1 | 保留 | client-panel | 面板预览服务：用 client/client.js 的真组件 + 真机快照（docs/ui-baseline/state.live.json、api-fixtures.json）渲染整块工作台，桩掉宿主 primitives 与 /aurabot/api/*，支持 page/state/mode/theme 参数。不连宿主、不连 QQ，供 Playwright 截图与断言。 |
 | `scripts/ui-shot.mjs` | script | scripts | — | 0 | 2 | 保留 | client-panel | UI 截图与断言脚本（.mjs）：拉起 scripts/ui-preview.mjs（随机端口）→ 28 页正常态、5 个代表页 × 加载/错误/空态、深色与窄屏；任一断言失败退出码非 0。产出 docs/ui-baseline/ 下 28 + 15 张截图。 |
 | `scripts/verify-release.mjs` | script | scripts | — | 0 | 1 | 保留 | tooling-release | 95 行；终验脚本：① 复算全仓清单并要求 0 待审；② 把 docs/ACCEPTANCE-LOG.md 里 19 个版本的 sha256 与 GitHub Release 资产 digest 逐条比对；③ 校验 package.json 版本 = 最近 tag。只读不改仓库，任一项失败以非 0 退出；--skip-remote 可离线跑。 |

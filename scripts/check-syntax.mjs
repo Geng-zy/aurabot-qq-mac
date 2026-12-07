@@ -1,10 +1,13 @@
-// 全仓语法检查：node --check 每个 .js / .mjs 源文件。
+// 全仓语法检查：并发 node --check 每个 .js / .mjs / .cjs 源文件。
 // 用法：node scripts/check-syntax.mjs
+import { execFile } from 'node:child_process'
 import { existsSync, readdirSync, statSync } from 'node:fs'
+import { cpus } from 'node:os'
 import { join, relative } from 'node:path'
-import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
+import { promisify } from 'node:util'
 
+const execFileAsync = promisify(execFile)
 const ROOT = join(fileURLToPath(new URL('.', import.meta.url)), '..')
 const TARGETS = ['src', 'scripts', 'client', 'test']
 const SKIP = new Set(['node_modules', '.git', 'models', 'assets'])
@@ -19,23 +22,34 @@ function* walk(dir) {
   }
 }
 
-let failed = 0
-let checked = 0
+const files = []
 for (const folder of TARGETS) {
-  // 目录可能不存在（安装包里没有 test/、临时树里没有 client/）：walk 是生成器，
-  // 用 try/catch 包住「创建」是抓不到错误的 —— 得在遍历时才兜，否则会拿一个 ENOENT 堆栈当结论。
   if (!existsSync(join(ROOT, folder))) continue
-  for (const file of walk(join(ROOT, folder))) {
-    checked += 1
-    const result = spawnSync(process.execPath, ['--check', file], { encoding: 'utf8' })
-    if (result.status !== 0) {
+  for (const file of walk(join(ROOT, folder))) files.push(file)
+}
+
+const workers = Math.max(2, Math.min(16, cpus().length || 4))
+let idx = 0
+let failed = 0
+const errors = []
+
+async function runWorker() {
+  while (idx < files.length) {
+    const file = files[idx++]
+    try {
+      await execFileAsync(process.execPath, ['--check', file], { encoding: 'utf8' })
+    } catch (err) {
       failed += 1
-      console.error(`✖ ${relative(ROOT, file)}\n${result.stderr || result.stdout}`)
+      const e = /** @type {{ stderr?: string, stdout?: string, message?: string }} */ (err)
+      errors.push(`✖ ${relative(ROOT, file)}\n${e.stderr || e.stdout || e.message || ''}`)
     }
   }
 }
+
+await Promise.all(Array.from({ length: Math.min(workers, Math.max(1, files.length)) }, () => runWorker()))
+for (const msg of errors) console.error(msg)
 if (failed) {
-  console.error(`\n${failed} 个文件语法检查失败（共 ${checked} 个）`)
+  console.error(`\n${failed} 个文件语法检查失败（共 ${files.length} 个）`)
   process.exit(1)
 }
-console.log(`✓ ${checked} 个文件语法检查通过`)
+console.log(`✓ ${files.length} 个文件语法检查通过`)

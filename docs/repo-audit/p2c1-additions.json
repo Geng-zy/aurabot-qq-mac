@@ -1,0 +1,9 @@
+[
+  {
+    "path": "scripts/run-tests.mjs",
+    "area": "script",
+    "owner": "test-runner",
+    "verdict": "keep",
+    "evidence": "P2-C1 Task 0 新增测试分组运行器，按 4 并发运行独立单测并保持 test/e2e.test.js 串行隔离，经 package.json 的 test/test:fast 脚本覆盖。"
+  }
+]

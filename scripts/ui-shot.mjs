@@ -67,13 +67,10 @@ if (ONLY) {
 }
 const WITH_STATES = STATES_ARG === '1'
 
-// 五个代表页 × 三态：空态文案随页面不同
+// 各页面三态：每页只保留一条唯一配置，避免重复覆盖跑两次
 const STATES = [
   { page: 'overview', empty: /还没有接上任何一个平台/ },
-  { page: 'mindsettings', empty: /没有可调参数|心智核心没起来/ },
-  { page: 'voice', empty: /还没有可用的语音引擎|说话（文字转语音）/ },
   { page: 'modules', empty: /模块|还没有/ },
-  { page: 'logs', empty: /没有符合条件的日志/ },
   // B2 心智组
   { page: 'now', empty: /心智核心没起来|她现在/ },
   { page: 'mood', empty: /还没有记下的经历|没有匹配的记忆|心智核心没起来/ },
@@ -106,14 +103,23 @@ const STATES = [
 
 const { chromium } = await loadPlaywright()
 // 端口交给系统分配：写死端口会撞上上一次跑剩下的预览进程，拿到旧页面
-const server = spawn(process.execPath, [join(ROOT, 'scripts/ui-preview.mjs'), '--port', '0'], { stdio: ['ignore', 'pipe', 'ignore'] })
+const server = spawn(process.execPath, [join(ROOT, 'scripts/ui-preview.mjs'), '--port', '0'], { stdio: ['ignore', 'pipe', 'pipe'] })
+let serverStderr = ''
+server.stderr.on('data', (chunk) => {
+  serverStderr += String(chunk)
+  process.stderr.write(chunk)
+})
 const base = await new Promise((resolve, reject) => {
   let buf = ''
-  const timer = setTimeout(() => reject(new Error('预览服务没在 20s 内报出地址')), 20000)
+  const timer = setTimeout(() => reject(new Error(`预览服务没在 20s 内报出地址${serverStderr ? `\n${serverStderr.trim()}` : ''}`)), 20000)
   server.stdout.on('data', (chunk) => {
     buf += String(chunk)
     const m = buf.match(/http:\/\/127\.0\.0\.1:\d+\//)
     if (m) { clearTimeout(timer); resolve(m[0]) }
+  })
+  server.once('exit', (code, sig) => {
+    clearTimeout(timer)
+    reject(new Error(`预览服务提前退出（code=${code}, sig=${sig}）${serverStderr ? `\n${serverStderr.trim()}` : ''}`))
   })
 })
 const wait = (ms) => new Promise((r) => setTimeout(r, ms))
@@ -219,7 +225,9 @@ try {
   // 3) 设置页的字段级校验：超出范围当场标错、不发请求；改回范围内就保存
   await open('page=mindsettings&state=live&mode=normal')
   const num = page.locator('.ab-param-row input[type="number"]').first()
-  if (await num.count()) {
+  const numCount = await num.count()
+  check('设置页：数字参数输入框存在', numCount > 0)
+  if (numCount > 0) {
     const limit = await num.evaluate((el) => ({ min: el.min, max: el.max }))
     const bad = limit.max ? String(Number(limit.max) + 1) : '999999999'
     await num.fill(bad)
@@ -236,7 +244,9 @@ try {
   // 4) B4 三条流程：连接诊断、白名单保存校验、模型选择
   await open('page=connect&state=live&mode=normal')
   const diagBtn = page.getByRole('button', { name: '一键诊断' })
-  if (await diagBtn.count()) {
+  const diagBtnCount = await diagBtn.count()
+  check('连接页：一键诊断按钮存在', diagBtnCount > 0)
+  if (diagBtnCount > 0) {
     await diagBtn.click()
     await wait(500)
     const hasResult = await page.locator('table.ab-table, .ab-errorblock, .ab-skeleton, .ab-skel').count()
@@ -245,7 +255,9 @@ try {
 
   await open('page=access&state=live&mode=normal')
   const allow = page.locator('.ab-listarea textarea').first()
-  if (await allow.count()) {
+  const allowCount = await allow.count()
+  check('白名单：输入框存在', allowCount > 0)
+  if (allowCount > 0) {
     await allow.fill('1234\nnot-a-number')
     await allow.blur()
     await wait(250)
@@ -288,17 +300,22 @@ try {
   check('行内确认：取消返回 false 并收起', sheet.value === false && sheet.closed)
   // 这个输入在折叠区里，先展开
   const fold = page.locator('details').filter({ has: page.locator('input[placeholder*="完整路径"]') }).first()
+  check('备份：导入折叠区存在', (await fold.count()) > 0)
   if (await fold.count()) { await fold.locator('summary').first().click(); await wait(250) }
   const pathInput = page.locator('.ab-content input[placeholder*="完整路径"]').first()
-  if (await pathInput.count()) {
+  const pathCount = await pathInput.count()
+  check('备份：导入路径输入框存在', pathCount > 0)
+  if (pathCount > 0) {
     await pathInput.fill('/tmp/backup.zip')
     await wait(200)
     const importBtn = page.getByRole('button', { name: '导入', exact: true }).first()
+    check('备份：导入按钮存在', (await importBtn.count()) > 0)
     if (await importBtn.count()) {
       await importBtn.click()
       await wait(250)
       check('备份：导入前出现行内二次确认', (await page.locator('.ab-confirm-open').count()) > 0)
       const cancel = page.getByRole('button', { name: '取消', exact: true }).first()
+      check('备份：确认取消按钮存在', (await cancel.count()) > 0)
       if (await cancel.count()) { await cancel.click(); await wait(200) }
       check('备份：取消后确认块收起', (await page.locator('.ab-confirm-open').count()) === 0)
     }
@@ -315,12 +332,14 @@ try {
 
   await open('page=market&state=live&mode=normal')
   const installBtn = page.getByRole('button', { name: /安装/ }).first()
+  check('模块库：安装按钮存在', (await installBtn.count()) > 0)
   if (await installBtn.count()) {
     await installBtn.click()
     await wait(250)
     const confirmCard = (await page.textContent('.ab-content')) || ''
     check('模块库：安装前先说明来源与能力', /来源|能力/.test(confirmCard))
     const cancelBtn = page.getByRole('button', { name: '取消', exact: true }).first()
+    check('模块库：取消安装按钮存在', (await cancelBtn.count()) > 0)
     if (await cancelBtn.count()) { await cancelBtn.click(); await wait(200) }
   }
 

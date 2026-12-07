@@ -58,12 +58,12 @@ export function isGenerated(path) {
 }
 
 function gitFiles() {
-  const out = execFileSync('/usr/bin/git', ['ls-files', '-z'], { cwd: ROOT, maxBuffer: 1 << 28 })
+  const out = execFileSync('git', ['ls-files', '-z'], { cwd: ROOT, maxBuffer: 1 << 28 })
   const tracked = out.toString('utf8').split('\0').filter(Boolean)
   // 还没提交的新文件也算「自有代码」：只读 git ls-files 会漏掉它们（踩过一次）。
   let untracked = []
   try {
-    untracked = execFileSync('/usr/bin/git', ['ls-files', '-z', '--others', '--exclude-standard'], { cwd: ROOT, maxBuffer: 1 << 28 })
+    untracked = execFileSync('git', ['ls-files', '-z', '--others', '--exclude-standard'], { cwd: ROOT, maxBuffer: 1 << 28 })
       .toString('utf8').split('\0').filter(Boolean)
   } catch {}
   return [...tracked, ...untracked.filter((p) => !tracked.includes(p))].sort()
@@ -193,15 +193,18 @@ export function buildInventory() {
   const files = gitFiles()
   const records = []
   const byAbs = new Map()
+  const testContents = new Map()
   for (const rel of files) {
     const abs = join(ROOT, rel)
     let text = ''
     if (TEXT_EXT.has(extOf(rel)) && !rel.startsWith('models/')) {
       try { text = readFileSync(abs, 'utf8') } catch {}
     }
+    const kind = kindOf(rel)
+    if (kind === 'test' && text) testContents.set(rel, text)
     const rec = {
       path: rel,
-      kind: kindOf(rel),
+      kind,
       area: areaOf(rel),
       // 清单自己的行数也不记：它是自我指涉的（记了行数 → 行数变化 → 清单再变一次），
       // 每轮生成都可能翻一位数字，于是发布资产与仓库永远差一行（2026-11-29 实测 1045 vs 1046）。
@@ -227,15 +230,13 @@ export function buildInventory() {
       }
     }
   }
-  // 测试覆盖：测试文件里出现该模块的名字（含路径片段）就算引用，供审计时核对，不当作覆盖率
+  // 测试覆盖：一次性复用缓存的测试文本，避免内循环重复 readFileSync
   const tests = records.filter((r) => r.kind === 'test')
   for (const rec of records) {
     if (rec.kind === 'test' || !['source', 'client-src', 'script'].includes(rec.kind)) { rec.tests = []; continue }
     const stem = rec.path.replace(/\.[^.]+$/, '')
     const tail = stem.split('/').slice(-2).join('/')
-    rec.tests = tests.filter((t) => {
-      try { return readFileSync(join(ROOT, t.path), 'utf8').includes(tail) } catch { return false }
-    }).map((t) => t.path)
+    rec.tests = tests.filter((t) => (testContents.get(t.path) || '').includes(tail)).map((t) => t.path)
   }
   return { records, byAbs }
 }
