@@ -1,8 +1,11 @@
 // @ts-check
 // 平台连接管理器装配、入站事件串行分发与宿主模型列表缓存（从 src/host.js 拆出）。
 
+import { mkdirSync } from 'node:fs'
+import { join } from 'node:path'
 import { createChannelManager } from '../channels/manager.js'
 import { createPlatformChannels, getPlatformMeta } from '../channels/registry.js'
+import { scopeQrForModule } from '../core/module-code.js'
 import { modelReasoning, modelVision } from '../core/llm.js'
 
 /** @typedef {Record<string, unknown>} DynamicRecord */
@@ -20,6 +23,9 @@ import { modelReasoning, modelVision } from '../core/llm.js'
  * @param {() => HostMods | null} deps.getMods
  * @param {() => { handleReply: (chatId: string, userId: string, text: string) => boolean } | null} deps.getDangerGuard
  * @param {() => { handleReply: (chatId: string, userId: string, text: string) => boolean } | null} deps.getApprovalRelay
+ * @param {unknown} [deps.qr]
+ * @param {(...parts: string[]) => string} [deps.dataDir]
+ * @param {() => string} [deps.getFfmpegPath]
  */
 export function createHostChannels({
   ctx,
@@ -30,12 +36,31 @@ export function createHostChannels({
   getMods,
   getDangerGuard,
   getApprovalRelay,
+  qr,
+  dataDir,
+  getFfmpegPath,
 }) {
+  /** @type {Map<string, (req: DynamicRecord) => Promise<{ status: number, contentType?: string, body: unknown }>>} */
+  const webhookHandlers = new Map()
   const channels = createChannelManager({ log: logger.child('platforms'), getMeta: getPlatformMeta })
   for (const channel of createPlatformChannels({
     getConfig,
     log: logger,
     canReplayDelivery: (item) => getHub()?.canReplayDelivery?.(/** @type {Parameters<HostHub['canReplayDelivery']>[0]} */ (item)) === true,
+    dataDir: (platform, ...parts) => {
+      if (typeof dataDir !== 'function') return join(...parts)
+      const root = dataDir('platforms', String(platform || ''))
+      mkdirSync(root, { recursive: true })
+      return join(root, ...parts)
+    },
+    qrFor: (platform) => (qr ? scopeQrForModule(/** @type {Parameters<typeof scopeQrForModule>[0]} */ (qr), String(platform || '')) : undefined),
+    getFfmpegPath: typeof getFfmpegPath === 'function' ? getFfmpegPath : () => '',
+    registerWebhook: (platform, handler) => {
+      const key = String(platform || '').trim()
+      if (!key || typeof handler !== 'function') return () => {}
+      webhookHandlers.set(key, /** @type {(req: DynamicRecord) => Promise<{ status: number, contentType?: string, body: unknown }>} */ (handler))
+      return () => { if (webhookHandlers.get(key) === handler) webhookHandlers.delete(key) }
+    },
   })) {
     channels.add(channel)
   }
@@ -71,12 +96,14 @@ export function createHostChannels({
       if (!msg) return
       const dangerGuard = getDangerGuard()
       if (dangerGuard && msg.kind === 'private' && !msg.recovered) {
+        const normalizedText = typeof msg.text === 'string' ? msg.text : ''
         const raw = /** @type {{ message?: Array<{ type?: string, data?: { text?: unknown } }> } | undefined} */ (msg.raw)
-        const text = Array.isArray(raw?.message)
+        const onebotText = Array.isArray(raw?.message)
           ? raw.message.filter((seg) => seg && seg.type === 'text').map((seg) => String(seg.data?.text || '')).join('')
           : ''
-        if (dangerGuard.handleReply(msg.chatId, msg.userId, text)) return
-        if (getApprovalRelay()?.handleReply(msg.chatId, msg.userId, text)) return
+        const text = normalizedText || onebotText
+        if (text && dangerGuard.handleReply(msg.chatId, msg.userId, text)) return
+        if (text && getApprovalRelay()?.handleReply(msg.chatId, msg.userId, text)) return
       }
       const key = msg.chatId
       const previous = inboundChains.get(key) || Promise.resolve()
@@ -136,6 +163,7 @@ export function createHostChannels({
     outbox: qq.outbox,
     listModels,
     availableModels: () => modelCache,
+    getWebhookHandler: (/** @type {string} */ platform) => webhookHandlers.get(String(platform || '').trim()) || null,
   }
 }
 

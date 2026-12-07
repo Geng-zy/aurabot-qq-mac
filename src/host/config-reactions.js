@@ -108,16 +108,24 @@ export function applyConfigTransitions({
     else if (qq.state() !== 'stopped') qq.restart()
   } else if (turnedOn) qq.start()
 
-  const beforeTg = beforePlatforms?.telegram || {}
-  const afterTg = afterPlatforms?.telegram || {}
-  const tgChanged = ['enabled', 'token', 'apiBase'].some((k) => beforeTg[k] !== afterTg[k])
-  const tg = /** @type {{ stop: () => void, restart: () => Promise<void>, start: () => Promise<void> } | undefined} */ (channels.get('telegram'))
-  if (turnedOff) tg?.stop()
-  else if (tgChanged) {
-    if (!afterTg.enabled || !afterTg.token) tg?.stop()
-    else tg?.restart().catch((err) => log.warn('Telegram 重启失败：', err instanceof Error ? err.message : String(err)))
-  } else if (turnedOn && afterTg.enabled && afterTg.token) {
-    tg?.start().catch((err) => log.warn('Telegram 启动失败：', err instanceof Error ? err.message : String(err)))
+  const platformKeys = new Set([
+    ...Object.keys(beforePlatforms || {}),
+    ...Object.keys(afterPlatforms || {}),
+  ])
+  for (const key of platformKeys) {
+    if (key === 'qq') continue
+    const beforeP = beforePlatforms?.[key] || {}
+    const afterP = afterPlatforms?.[key] || {}
+    const changed = JSON.stringify(beforeP) !== JSON.stringify(afterP)
+    const ch = /** @type {{ stop?: () => void, restart?: () => Promise<void>, start?: () => Promise<void>, state?: () => string } | undefined} */ (channels.get(key))
+    if (!ch) continue
+    if (turnedOff || !afterP.enabled) {
+      try { ch.stop?.() } catch {}
+    } else if (changed) {
+      Promise.resolve(ch.restart ? ch.restart() : ch.start?.()).catch((err) => log.warn(`${key} 重启失败：`, err instanceof Error ? err.message : String(err)))
+    } else if (turnedOn && afterP.enabled && ch.state?.() === 'stopped') {
+      Promise.resolve(ch.start?.()).catch((err) => log.warn(`${key} 启动失败：`, err instanceof Error ? err.message : String(err)))
+    }
   }
 
   const bridge = getBridge()

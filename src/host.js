@@ -33,6 +33,7 @@ import { downloadWebdavBackup, listWebdavBackups, pushBackup } from './core/back
 import { createBridge } from './core/bridge.js'
 import { setSsrpMode } from './core/net.js'
 import { createQrSessionManager } from './core/qr.js'
+import { probeFfmpegStatus } from './core/tools-managed.js'
 import { BUILTINS } from './modules/index.js'
 import { createKnowledge } from './features/knowledge.js'
 import { createMind } from './host/mind.js'
@@ -124,9 +125,12 @@ export function apply(ctx) {
   })
   const tasks = createTasks({ log: logger.child('后台任务') })
   const mutes = createMutes()
+  const qr = createQrSessionManager()
   const channelRuntime = createHostChannels({
     ctx, getConfig, logger, log, getHub: () => hub, getMods: () => mods,
     getDangerGuard: () => safety?.dangerGuard ?? null, getApprovalRelay: () => safety?.approvalRelay ?? null,
+    qr, dataDir,
+    getFfmpegPath: () => probeFfmpegStatus({ configuredPath: String(/** @type {DynamicRecord | undefined} */ (getConfig().local)?.ffmpegPath || '') }).path,
   })
   const { channels, qq, onebot, outbox, listModels, availableModels } = channelRuntime
   /** @param {string} chatId @param {string} text @param {string} [note] @param {DynamicRecord} [opts] */
@@ -195,6 +199,8 @@ export function apply(ctx) {
   const knowledge = createKnowledge()
   const webMount = createWebMount({
     ctx, prefix: PREFIX, getConfig, log, getMods: () => /** @type {NonNullable<typeof mods>} */ (mods),
+    getWebhookHandler: channelRuntime.getWebhookHandler,
+    getChannel: (id) => /** @type {DynamicRecord | null} */ (channels.get(id)),
     getRouteDeps: () => ({
       ...backupApi,
       getConfig, setConfig, getMind: () => mind, getBackupJob: () => backupJob, setBackupJob: (/** @type {DynamicRecord | null} */ next) => { backupJob = next },
@@ -211,8 +217,6 @@ export function apply(ctx) {
       localAudioFile, localImageBuffer, listWebdavBackups, downloadWebdavBackup,
     }),
   })
-
-  const qr = createQrSessionManager()
 
   /** @type {Parameters<typeof createModules>[0]['core'] & DynamicRecord} */
   const core = {

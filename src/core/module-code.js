@@ -60,7 +60,7 @@ function sanitizeQrSnapshot(snap) {
  * @param {Record<string, (...args: unknown[]) => unknown> & { dispose?: () => void } | null | undefined} qr
  * @param {string} id
  */
-function scopeQrForModule(qr, id) {
+export function scopeQrForModule(qr, id) {
   if (!qr || typeof qr !== 'object') return undefined
   const modId = String(id || '').trim()
   const ownsProvider = (/** @type {unknown} */ p) => {

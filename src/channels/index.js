@@ -144,6 +144,7 @@ export const CAP_METHODS = Object.freeze({
 export const OPTIONAL_CHANNEL_METHODS = Object.freeze([
   'restart', 'status', 'selfId', 'state', 'member', 'members', 'user', 'group', 'history', 'getMessage',
   'react', 'poke', 'typing', 'recall', 'call', 'isDefiniteFailure', 'textSegments', 'meta', 'convert',
+  'qrAction', 'dispose',
 ])
 
 /**

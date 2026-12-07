@@ -1,0 +1,30 @@
+[
+  {
+    "path": "src/channels/shared/ws-client.js",
+    "area": "channels",
+    "owner": "channels-shared",
+    "verdict": "keep",
+    "evidence": "Phase 2-B2 任务 1 新增零依赖 Node 24 原生 WebSocket 长连接引擎，封装动态鉴权/地址、心跳、退避重连与错误脱敏，受 test/channels-shared-webhook.test.js 覆盖。"
+  },
+  {
+    "path": "src/channels/shared/webhook-crypto.js",
+    "area": "channels",
+    "owner": "channels-shared",
+    "verdict": "keep",
+    "evidence": "Phase 2-B2 任务 1 新增零依赖 Webhook 统一验签与 AES-256-CBC / Ed25519 加解密模块，受 test/channels-shared-webhook.test.js 覆盖。"
+  },
+  {
+    "path": "src/channels/shared/audio-transcode.js",
+    "area": "channels",
+    "owner": "channels-shared",
+    "verdict": "keep",
+    "evidence": "Phase 2-B2 任务 1 新增基于托管 FFmpeg 的零依赖音频嗅探与转码降级模块，受 test/channels-shared-webhook.test.js 覆盖。"
+  },
+  {
+    "path": "test/channels-shared-webhook.test.js",
+    "area": "test",
+    "owner": "test-channels",
+    "verdict": "keep",
+    "evidence": "Phase 2-B2 任务 1 离线单元测试，覆盖 ws-client、webhook-crypto、audio-transcode、非 QQ 私聊审批与隔离 Webhook / 平台 QR 路由。"
+  }
+]
