@@ -254,6 +254,10 @@ export function createReconnectingWsClient(opts) {
       closeSocketQuiet()
       setState('stopped')
     },
+    restart() {
+      this.stop()
+      this.start()
+    },
     /** @param {string | Uint8Array} data */
     send(data) {
       if (!socket || socket.readyState !== 1) return false

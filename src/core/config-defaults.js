@@ -66,7 +66,13 @@ export const DEFAULTS = {
     wsToken: '',
   },
   // 多平台配置的起点。QQ 的旧字段仍保留在 snowluma，normalize 时两边会同步。
-  platforms: { qq: { label: 'QQ', enabled: true, httpUrl: '', wsUrl: '', httpToken: '', wsToken: '', drawAllow: { private: [], groups: [] } }, telegram: { label: 'Telegram', enabled: false, token: '', apiBase: 'https://api.telegram.org', ownerQQ: '', allow: { private: [], groups: [] } } },
+  platforms: {
+    qq: { label: 'QQ', enabled: true, httpUrl: '', wsUrl: '', httpToken: '', wsToken: '', drawAllow: { private: [], groups: [] } },
+    telegram: { label: 'Telegram', enabled: false, token: '', apiBase: 'https://api.telegram.org', ownerQQ: '', allow: { private: [], groups: [] } },
+    feishu: { label: '飞书 / Lark', enabled: false, mode: 'ws', domain: 'feishu', appId: '', appSecret: '', encryptKey: '', verificationToken: '', ownerQQ: '', allow: { private: [], groups: [] } },
+    qqbot: { label: 'QQ 官方 Bot', enabled: false, mode: 'ws', sandbox: false, appId: '', clientSecret: '', ownerQQ: '', allow: { private: [], groups: [] } },
+    dingtalk: { label: '钉钉', enabled: false, mode: 'stream', clientId: '', clientSecret: '', robotCode: '', ownerQQ: '', allow: { private: [], groups: [] } },
+  },
   model: { provider: '', model: '', reasoningEffort: 'low', vision: 'auto', visionModel: { provider: '', model: '' }, visionReasoningEffort: 'low' }, // 留空 = 跟随 DSH 默认；vision: auto/on/off；visionModel 单独指定看图模型
   // 按聊天选模型（管理员在面板「模型」页设）：私聊 QQ 号 > 群号 > 所有私聊 / 所有群默认 > 上面的全局模型；没写的一级退到下一级
   chatModels: { privateDefault: { provider: '', model: '', reasoningEffort: '' }, groupDefault: { provider: '', model: '', reasoningEffort: '' }, privates: {}, groups: {} },

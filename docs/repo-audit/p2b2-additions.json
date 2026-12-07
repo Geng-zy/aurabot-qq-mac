@@ -26,5 +26,47 @@
     "owner": "test-channels",
     "verdict": "keep",
     "evidence": "Phase 2-B2 任务 1 离线单元测试，覆盖 ws-client、webhook-crypto、audio-transcode、非 QQ 私聊审批与隔离 Webhook / 平台 QR 路由。"
+  },
+  {
+    "path": "src/channels/shared/adapter-helpers.js",
+    "area": "channels",
+    "owner": "channels-shared",
+    "verdict": "keep",
+    "evidence": "Phase 2-B2 任务 2 提取多平台共享深模块（有界去重、白名单、Token 并发刷新缓存、媒体解析与标准入站消息），受 test/channels-feishu-qqbot-dingtalk.test.js 覆盖。"
+  },
+  {
+    "path": "src/channels/feishu/pbbp2.js",
+    "area": "channels",
+    "owner": "channels-feishu",
+    "verdict": "keep",
+    "evidence": "Phase 2-B2 任务 2 零依赖飞书 PBBP2 二进制长连接协议帧编解码，受 test/channels-feishu-qqbot-dingtalk.test.js 覆盖。"
+  },
+  {
+    "path": "src/channels/feishu/index.js",
+    "area": "channels",
+    "owner": "channels-feishu",
+    "verdict": "keep",
+    "evidence": "Phase 2-B2 任务 2 飞书 / Lark 平台适配器（WS 长连接与加密 Webhook 双向收发），在 src/channels/registry.js 注册并受 test/channels-feishu-qqbot-dingtalk.test.js 覆盖。"
+  },
+  {
+    "path": "src/channels/qqbot/index.js",
+    "area": "channels",
+    "owner": "channels-qqbot",
+    "verdict": "keep",
+    "evidence": "Phase 2-B2 任务 2 QQ 官方 Bot 平台适配器（Gateway WS 与 Ed25519 Webhook），在 src/channels/registry.js 注册并受 test/channels-feishu-qqbot-dingtalk.test.js 覆盖。"
+  },
+  {
+    "path": "src/channels/dingtalk/index.js",
+    "area": "channels",
+    "owner": "channels-dingtalk",
+    "verdict": "keep",
+    "evidence": "Phase 2-B2 任务 2 钉钉平台适配器（Stream Mode 长连接与 HMAC Webhook），在 src/channels/registry.js 注册并受 test/channels-feishu-qqbot-dingtalk.test.js 覆盖。"
+  },
+  {
+    "path": "test/channels-feishu-qqbot-dingtalk.test.js",
+    "area": "test",
+    "owner": "test-channels",
+    "verdict": "keep",
+    "evidence": "Phase 2-B2 任务 2 新增离线单元测试（test/channels-feishu-qqbot-dingtalk.test.js），验证飞书、QQ 官方 Bot 与钉钉的 WS/Webhook 收发、签名校验、去重与密钥脱敏。"
   }
 ]

@@ -2,6 +2,9 @@
 // 平台只负责：创建连接、把原始事件转成统一消息、把统一消息发回平台。
 import { createQqAdapter } from './qq/adapter.js'
 import { createTelegramAdapter } from './telegram/index.js'
+import { createFeishuAdapter } from './feishu/index.js'
+import { createQqBotAdapter } from './qqbot/index.js'
+import { createDingTalkAdapter } from './dingtalk/index.js'
 
 /**
  * @typedef {import('./index.js').Channel} Channel
@@ -60,6 +63,45 @@ const adapters = [
     docsHint: '在 @BotFather 创建 Bot 后填写 Token 与白名单 ID',
     defaultL2Caps: { quote: true, markdown: true, threads: true, qrLogin: false, audioNative: false },
     create: ({ getConfig, log }) => /** @type {Channel} */ (/** @type {unknown} */ (createTelegramAdapter({ getConfig, log: log.child('telegram') }))),
+  },
+  {
+    id: 'feishu',
+    label: '飞书 / Lark',
+    description: '优先使用飞书官方 WebSocket 长连接事件订阅（免公网 IP），支持私聊/群聊、引用回复、图片与文件收发。',
+    authType: 'oauth',
+    configPath: 'platforms.feishu',
+    configSection: 'feishu',
+    docsHint: '在飞书开放平台创建企业自建应用，开启机器人并选择「使用长连接接收事件」',
+    defaultL2Caps: { quote: true, markdown: true, threads: true, files: true, qrLogin: false, audioNative: false },
+    create: ({ getConfig, log, registerWebhook }) => /** @type {Channel} */ (/** @type {unknown} */ (createFeishuAdapter({
+      getConfig, log: log.child('feishu'), registerWebhook,
+    }))),
+  },
+  {
+    id: 'qqbot',
+    label: 'QQ 官方 Bot',
+    description: '接入腾讯开放平台 QQ 官方机器人，优先采用 WebSocket Gateway 长连接（或可选 Ed25519 Webhook）。',
+    authType: 'oauth',
+    configPath: 'platforms.qqbot',
+    configSection: 'qqbot',
+    docsHint: '在 QQ 开放平台获取 AppID 与 ClientSecret，开启单聊/群 @ 机器人消息能力',
+    defaultL2Caps: { quote: true, markdown: true, threads: true, files: true, qrLogin: false, audioNative: false },
+    create: ({ getConfig, log, registerWebhook }) => /** @type {Channel} */ (/** @type {unknown} */ (createQqBotAdapter({
+      getConfig, log: log.child('qqbot'), registerWebhook,
+    }))),
+  },
+  {
+    id: 'dingtalk',
+    label: '钉钉',
+    description: '接入钉钉企业内部机器人，优先采用官方 Stream Mode 长连接（或可选加签 Webhook），支持私聊与群 @ 对话。',
+    authType: 'oauth',
+    configPath: 'platforms.dingtalk',
+    configSection: 'dingtalk',
+    docsHint: '在钉钉开放平台创建应用机器人并开启 Stream 模式（或配置 Webhook 加签）',
+    defaultL2Caps: { quote: false, markdown: true, threads: false, files: false, qrLogin: false, audioNative: false },
+    create: ({ getConfig, log, registerWebhook }) => /** @type {Channel} */ (/** @type {unknown} */ (createDingTalkAdapter({
+      getConfig, log: log.child('dingtalk'), registerWebhook,
+    }))),
   },
 ]
 

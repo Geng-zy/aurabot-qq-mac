@@ -103,10 +103,48 @@ function normalizePlatformsAndAllow(c, raw) {
   c.ownerQQ = qqAccount.ownerQQ
   c.allow = qqAccount.allow
   const tg = isObj(platformsMap.telegram) ? platformsMap.telegram : {}
-  const tgAllow = isObj(tg.allow) ? tg.allow : {}
   /** @param {unknown} v */
-  const tgList = (v) => (Array.isArray(v) ? v : String(v ?? '').split(/[\s,，;；]+/)).map((x) => String(x).trim()).filter(Boolean)
-  platformsMap.telegram = { ...tg, label: 'Telegram', enabled: bool(tg.enabled, false), token: String(tg.token || '').trim(), apiBase: String(tg.apiBase || 'https://api.telegram.org').trim().replace(/\/+$/, ''), ownerQQ: String(tg.ownerQQ || '').trim(), allow: { private: tgList(tgAllow.private), groups: tgList(tgAllow.groups) } }
+  const idList = (v) => (Array.isArray(v) ? v : String(v ?? '').split(/[\s,，;；]+/)).map((x) => String(x).trim()).filter(Boolean)
+  /** @param {string} key @param {string} label @param {Record<string, unknown>} fields */
+  const normPlatform = (key, label, fields) => {
+    const rawPlat = isObj(platformsMap[key]) ? platformsMap[key] : {}
+    const rawAllow = isObj(rawPlat.allow) ? rawPlat.allow : {}
+    return {
+      ...rawPlat,
+      ...fields,
+      label,
+      enabled: bool(rawPlat.enabled, false),
+      ownerQQ: String(rawPlat.ownerQQ || '').trim(),
+      allow: { private: idList(rawAllow.private), groups: idList(rawAllow.groups) },
+    }
+  }
+  platformsMap.telegram = normPlatform('telegram', 'Telegram', {
+    token: String(tg.token || '').trim(),
+    apiBase: String(tg.apiBase || 'https://api.telegram.org').trim().replace(/\/+$/, ''),
+  })
+  const fs = isObj(platformsMap.feishu) ? platformsMap.feishu : {}
+  platformsMap.feishu = normPlatform('feishu', '飞书 / Lark', {
+    mode: String(fs.mode || 'ws').trim().toLowerCase() === 'webhook' ? 'webhook' : 'ws',
+    domain: String(fs.domain || 'feishu').trim().toLowerCase() === 'lark' ? 'lark' : 'feishu',
+    appId: String(fs.appId || '').trim(),
+    appSecret: String(fs.appSecret || '').trim(),
+    encryptKey: String(fs.encryptKey || '').trim(),
+    verificationToken: String(fs.verificationToken || '').trim(),
+  })
+  const qb = isObj(platformsMap.qqbot) ? platformsMap.qqbot : {}
+  platformsMap.qqbot = normPlatform('qqbot', 'QQ 官方 Bot', {
+    mode: String(qb.mode || 'ws').trim().toLowerCase() === 'webhook' ? 'webhook' : 'ws',
+    sandbox: bool(qb.sandbox, false),
+    appId: String(qb.appId || '').trim(),
+    clientSecret: String(qb.clientSecret || '').trim(),
+  })
+  const dt = isObj(platformsMap.dingtalk) ? platformsMap.dingtalk : {}
+  platformsMap.dingtalk = normPlatform('dingtalk', '钉钉', {
+    mode: String(dt.mode || 'stream').trim().toLowerCase() === 'webhook' ? 'webhook' : 'stream',
+    clientId: String(dt.clientId || '').trim(),
+    clientSecret: String(dt.clientSecret || '').trim(),
+    robotCode: String(dt.robotCode || '').trim(),
+  })
   const rawDrawAllow = isObj(c.drawAllow) ? c.drawAllow : {}
   const drawablePrivate = new Set(qqList(rawDrawAllow.private))
   const drawableGroups = new Set(qqList(rawDrawAllow.groups))

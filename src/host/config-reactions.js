@@ -31,9 +31,15 @@ export function registerConfigSecrets(cfg) {
   const snowluma = /** @type {Record<string, unknown> | undefined} */ (cfg.snowluma)
   for (const k of ['httpToken', 'wsToken']) registerSecret(/** @type {string | undefined} */ (snowluma?.[k]))
   const platforms = /** @type {Record<string, Record<string, unknown> | undefined> | undefined} */ (cfg.platforms)
-  registerSecret(/** @type {string | undefined} */ (platforms?.qq?.httpToken))
-  registerSecret(/** @type {string | undefined} */ (platforms?.qq?.wsToken))
-  registerSecret(/** @type {string | undefined} */ (platforms?.telegram?.token))
+  for (const [key, fields] of Object.entries({
+    qq: ['httpToken', 'wsToken'],
+    telegram: ['token'],
+    feishu: ['appSecret', 'encryptKey', 'verificationToken'],
+    qqbot: ['clientSecret'],
+    dingtalk: ['clientSecret'],
+  })) {
+    for (const field of fields) registerSecret(/** @type {string | undefined} */ (platforms?.[key]?.[field]))
+  }
   const imageGen = /** @type {{ apiKey?: string, fallbacks?: { apiKey?: string }[] } | undefined} */ (cfg.imageGen)
   registerSecret(imageGen?.apiKey)
   for (const item of imageGen?.fallbacks || []) registerSecret(item.apiKey)

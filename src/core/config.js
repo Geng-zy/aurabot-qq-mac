@@ -10,7 +10,33 @@ import { deepMerge, isObj, normalize } from './config-normalize.js'
 export { DEFAULTS } from './config-defaults.js'
 export { normalize } from './config-normalize.js'
 
-const SECRETS = [['snowluma', 'httpToken'], ['snowluma', 'wsToken'], ['platforms', 'qq', 'httpToken'], ['platforms', 'qq', 'wsToken'], ['platforms', 'telegram', 'token'], ['imageGen', 'apiKey'], ['video', 'minimax', 'apiKey'], ['video', 'custom', 'apiKey'], ['mind', 'embedKey'], ['song', 'neteaseCookie'], ['bridge', 'token'], ['voice', 'asrApi', 'apiKey'], ['voice', 'breeze', 'key'], ['voice', 'breeze', 'password'], ['voice', 'doubao', 'apiKey'], ['voice', 'doubao', 'accessToken'], ['voice', 'fish', 'apiKey'], ['voice', 'fish', 'keys'], ['backup', 'remote', 'token'], ['backup', 'remote', 'webdav', 'password']]
+const SECRETS = [
+  ['snowluma', 'httpToken'],
+  ['snowluma', 'wsToken'],
+  ['platforms', 'qq', 'httpToken'],
+  ['platforms', 'qq', 'wsToken'],
+  ['platforms', 'telegram', 'token'],
+  ['platforms', 'feishu', 'appSecret'],
+  ['platforms', 'feishu', 'encryptKey'],
+  ['platforms', 'feishu', 'verificationToken'],
+  ['platforms', 'qqbot', 'clientSecret'],
+  ['platforms', 'dingtalk', 'clientSecret'],
+  ['imageGen', 'apiKey'],
+  ['video', 'minimax', 'apiKey'],
+  ['video', 'custom', 'apiKey'],
+  ['mind', 'embedKey'],
+  ['song', 'neteaseCookie'],
+  ['bridge', 'token'],
+  ['voice', 'asrApi', 'apiKey'],
+  ['voice', 'breeze', 'key'],
+  ['voice', 'breeze', 'password'],
+  ['voice', 'doubao', 'apiKey'],
+  ['voice', 'doubao', 'accessToken'],
+  ['voice', 'fish', 'apiKey'],
+  ['voice', 'fish', 'keys'],
+  ['backup', 'remote', 'token'],
+  ['backup', 'remote', 'webdav', 'password'],
+]
 /** @typedef {Record<string, unknown>} DynRec */
 /** @type {Map<string, string[]>} */
 const extraSecrets = new Map()
@@ -107,7 +133,7 @@ export function publicConfig(cfg) {
   }
   // 模块未启动/被关掉时，模块自己的 password 字段不会被 registerSecretField 登记；
   // 先按名字兜底脱敏，避免 /state 把明文密钥交出去。
-  const secretName = /(?:password|passwd|pwd|token|apikey|api_key|secret|cookie|authorization)$/i
+  const secretName = /(?:password|passwd|pwd|token|apikey|api_key|secret|cookie|authorization|encryptkey|aeskey)$/i
   /** @param {unknown} value */
   const scrub = (value) => {
     if (!isObj(value)) return
