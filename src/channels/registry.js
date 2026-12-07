@@ -5,6 +5,9 @@ import { createTelegramAdapter } from './telegram/index.js'
 import { createFeishuAdapter } from './feishu/index.js'
 import { createQqBotAdapter } from './qqbot/index.js'
 import { createDingTalkAdapter } from './dingtalk/index.js'
+import { createWeComAdapter } from './wecom/index.js'
+import { createWeChatClawBotAdapter } from './wechat-clawbot/index.js'
+import { createBridgeAdapter } from './bridge/index.js'
 
 /**
  * @typedef {import('./index.js').Channel} Channel
@@ -13,7 +16,12 @@ import { createDingTalkAdapter } from './dingtalk/index.js'
  *   log: import('../../types/aurabot-core.d.ts').LoggerFactory,
  *   canReplayDelivery?: (...a: unknown[]) => boolean,
  *   dataDir?: (platform: string, ...parts: string[]) => string,
- *   qrFor?: (platform: string) => unknown,
+ *   qrFor?: (platform: string) => {
+ *     create: (input: Record<string, unknown>) => Record<string, unknown> | null,
+ *     poll: (id: string) => Promise<Record<string, unknown> | null>,
+ *     cancel: (id: string) => Record<string, unknown> | null,
+ *     dispose?: () => void,
+ *   } | undefined,
  *   getFfmpegPath?: () => string,
  *   registerWebhook?: (platform: string, handler: (req: {
  *     method: string,
@@ -101,6 +109,51 @@ const adapters = [
     defaultL2Caps: { quote: false, markdown: true, threads: false, files: false, qrLogin: false, audioNative: false },
     create: ({ getConfig, log, registerWebhook }) => /** @type {Channel} */ (/** @type {unknown} */ (createDingTalkAdapter({
       getConfig, log: log.child('dingtalk'), registerWebhook,
+    }))),
+  },
+  {
+    id: 'wecom',
+    label: '企业微信',
+    description: '接入企业微信自建应用，支持 AES-256-CBC 加密 Webhook（含 GET echostr 核验）与可选 WS 中继，支持图片和文件。',
+    authType: 'webhook',
+    configPath: 'platforms.wecom',
+    configSection: 'wecom',
+    docsHint: '在企业微信管理后台创建应用并配置接收消息服务器（Token + EncodingAESKey）',
+    defaultL2Caps: { quote: false, markdown: true, threads: false, files: true, qrLogin: false, audioNative: false },
+    create: ({ getConfig, log, registerWebhook }) => /** @type {Channel} */ (/** @type {unknown} */ (createWeComAdapter({
+      getConfig, log: log.child('wecom'), registerWebhook,
+    }))),
+  },
+  {
+    id: 'wechat-clawbot',
+    label: '微信 ClawBot',
+    description: '接入微信 ClawBot / iLink 个人微信号通道：支持扫码登录（0o600 凭据隔离）、长轮询收发与语音优雅降级。',
+    authType: 'qr',
+    configPath: 'platforms.wechat-clawbot',
+    configSection: 'wechat-clawbot',
+    docsHint: '生成二维码并在微信客户端确认授权，无需公网服务器',
+    defaultL2Caps: { quote: true, markdown: false, threads: false, files: true, qrLogin: true, audioNative: false },
+    qrRoutes: {
+      startPath: '/platforms/wechat-clawbot/qr/start',
+      pollPath: '/platforms/wechat-clawbot/qr/poll',
+      cancelPath: '/platforms/wechat-clawbot/qr/cancel',
+      logoutPath: '/platforms/wechat-clawbot/qr/logout',
+    },
+    create: ({ getConfig, log, dataDir, qrFor, getFfmpegPath }) => /** @type {Channel} */ (/** @type {unknown} */ (createWeChatClawBotAdapter({
+      getConfig, log: log.child('wechat-clawbot'), dataDir, qrFor, getFfmpegPath,
+    }))),
+  },
+  {
+    id: 'bridge',
+    label: '通用 Bridge',
+    description: '通过标准 JSON 协议接入任意外部消息网关（支持出站 WebSocket 客户端或 HMAC 签名 Webhook 双向模式）。',
+    authType: 'bridge',
+    configPath: 'platforms.bridge',
+    configSection: 'bridge',
+    docsHint: '适合连接自定义脚本网关或第三方协议桥，支持引用回复、图文与文件',
+    defaultL2Caps: { quote: true, markdown: true, threads: true, files: true, qrLogin: false, audioNative: false },
+    create: ({ getConfig, log, registerWebhook }) => /** @type {Channel} */ (/** @type {unknown} */ (createBridgeAdapter({
+      getConfig, log: log.child('bridge'), registerWebhook,
     }))),
   },
 ]

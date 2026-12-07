@@ -37,6 +37,9 @@ export function registerConfigSecrets(cfg) {
     feishu: ['appSecret', 'encryptKey', 'verificationToken'],
     qqbot: ['clientSecret'],
     dingtalk: ['clientSecret'],
+    wecom: ['secret', 'token', 'encodingAesKey'],
+    'wechat-clawbot': ['botToken'],
+    bridge: ['accessToken', 'webhookSecret'],
   })) {
     for (const field of fields) registerSecret(/** @type {string | undefined} */ (platforms?.[key]?.[field]))
   }

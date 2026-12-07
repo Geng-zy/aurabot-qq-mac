@@ -145,6 +145,30 @@ function normalizePlatformsAndAllow(c, raw) {
     clientSecret: String(dt.clientSecret || '').trim(),
     robotCode: String(dt.robotCode || '').trim(),
   })
+  const wc = isObj(platformsMap.wecom) ? platformsMap.wecom : {}
+  platformsMap.wecom = normPlatform('wecom', '企业微信', {
+    mode: String(wc.mode || 'webhook').trim().toLowerCase() === 'ws' ? 'ws' : 'webhook',
+    corpId: String(wc.corpId || '').trim(),
+    agentId: String(wc.agentId || '').trim(),
+    secret: String(wc.secret || '').trim(),
+    token: String(wc.token || '').trim(),
+    encodingAesKey: String(wc.encodingAesKey || '').trim(),
+    wsUrl: String(wc.wsUrl || '').trim(),
+  })
+  const wx = isObj(platformsMap['wechat-clawbot']) ? platformsMap['wechat-clawbot'] : {}
+  platformsMap['wechat-clawbot'] = normPlatform('wechat-clawbot', '微信 ClawBot', {
+    apiBase: String(wx.apiBase || 'https://ilinkai.weixin.qq.com').trim().replace(/\/+$/, ''),
+    botType: String(wx.botType || '3').trim() || '3',
+    botToken: String(wx.botToken || '').trim(),
+  })
+  const br = isObj(platformsMap.bridge) ? platformsMap.bridge : {}
+  platformsMap.bridge = normPlatform('bridge', '通用 Bridge', {
+    mode: String(br.mode || 'ws').trim().toLowerCase() === 'webhook' ? 'webhook' : 'ws',
+    wsUrl: String(br.wsUrl || '').trim(),
+    httpPostUrl: String(br.httpPostUrl || '').trim(),
+    accessToken: String(br.accessToken || '').trim(),
+    webhookSecret: String(br.webhookSecret || '').trim(),
+  })
   const rawDrawAllow = isObj(c.drawAllow) ? c.drawAllow : {}
   const drawablePrivate = new Set(qqList(rawDrawAllow.private))
   const drawableGroups = new Set(qqList(rawDrawAllow.groups))

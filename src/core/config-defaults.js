@@ -72,6 +72,9 @@ export const DEFAULTS = {
     feishu: { label: '飞书 / Lark', enabled: false, mode: 'ws', domain: 'feishu', appId: '', appSecret: '', encryptKey: '', verificationToken: '', ownerQQ: '', allow: { private: [], groups: [] } },
     qqbot: { label: 'QQ 官方 Bot', enabled: false, mode: 'ws', sandbox: false, appId: '', clientSecret: '', ownerQQ: '', allow: { private: [], groups: [] } },
     dingtalk: { label: '钉钉', enabled: false, mode: 'stream', clientId: '', clientSecret: '', robotCode: '', ownerQQ: '', allow: { private: [], groups: [] } },
+    wecom: { label: '企业微信', enabled: false, mode: 'webhook', corpId: '', agentId: '', secret: '', token: '', encodingAesKey: '', wsUrl: '', ownerQQ: '', allow: { private: [], groups: [] } },
+    'wechat-clawbot': { label: '微信 ClawBot', enabled: false, apiBase: 'https://ilinkai.weixin.qq.com', botType: '3', botToken: '', ownerQQ: '', allow: { private: [], groups: [] } },
+    bridge: { label: '通用 Bridge', enabled: false, mode: 'ws', wsUrl: '', httpPostUrl: '', accessToken: '', webhookSecret: '', ownerQQ: '', allow: { private: [], groups: [] } },
   },
   model: { provider: '', model: '', reasoningEffort: 'low', vision: 'auto', visionModel: { provider: '', model: '' }, visionReasoningEffort: 'low' }, // 留空 = 跟随 DSH 默认；vision: auto/on/off；visionModel 单独指定看图模型
   // 按聊天选模型（管理员在面板「模型」页设）：私聊 QQ 号 > 群号 > 所有私聊 / 所有群默认 > 上面的全局模型；没写的一级退到下一级

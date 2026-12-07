@@ -68,5 +68,33 @@
     "owner": "test-channels",
     "verdict": "keep",
     "evidence": "Phase 2-B2 任务 2 新增离线单元测试（test/channels-feishu-qqbot-dingtalk.test.js），验证飞书、QQ 官方 Bot 与钉钉的 WS/Webhook 收发、签名校验、去重与密钥脱敏。"
+  },
+  {
+    "path": "src/channels/wecom/index.js",
+    "area": "channels",
+    "owner": "channels-wecom",
+    "verdict": "keep",
+    "evidence": "Phase 2-B2 任务 3 企业微信平台适配器（GET echostr 核验、AES-256-CBC 加解密、安全 XML 解析与媒体收发），在 src/channels/registry.js 注册并受 test/channels-wecom-wechat-bridge.test.js 覆盖。"
+  },
+  {
+    "path": "src/channels/wechat-clawbot/index.js",
+    "area": "channels",
+    "owner": "channels-wechat",
+    "verdict": "keep",
+    "evidence": "Phase 2-B2 任务 3 微信 ClawBot / iLink 适配器（core.qr 扫码、0o600 凭据隔离、长轮询与托管 FFmpeg 音频优雅降级），在 src/channels/registry.js 注册并受 test/channels-wecom-wechat-bridge.test.js 覆盖。"
+  },
+  {
+    "path": "src/channels/bridge/index.js",
+    "area": "channels",
+    "owner": "channels-bridge",
+    "verdict": "keep",
+    "evidence": "Phase 2-B2 任务 3 通用 Bridge 双向适配器（出站 WS 与 HMAC-SHA256 防重放 Webhook），在 src/channels/registry.js 注册并受 test/channels-wecom-wechat-bridge.test.js 覆盖。"
+  },
+  {
+    "path": "test/channels-wecom-wechat-bridge.test.js",
+    "area": "test",
+    "owner": "test-channels",
+    "verdict": "keep",
+    "evidence": "Phase 2-B2 任务 3 新增离线单元测试（test/channels-wecom-wechat-bridge.test.js），覆盖企业微信、微信 ClawBot 与 Bridge 及全 8 平台目录契约。"
   }
 ]
