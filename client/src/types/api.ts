@@ -657,3 +657,25 @@ export interface FfmpegStatusResponse {
   platform?: string
   arch?: string
 }
+
+export interface QrLoginSessionSnapshot {
+  id: string
+  provider: string
+  url: string
+  qrDataUrl?: string
+  status: 'pending' | 'scanned' | 'confirmed' | 'expired' | 'cancelled' | 'error' | string
+  message: string
+  createdAt?: number
+  expiresAt?: number
+  pollCount?: number
+  hasCredential?: boolean
+}
+
+export interface QrLoginStartResponse {
+  session?: QrLoginSessionSnapshot
+}
+
+export interface QrLoginPollResponse {
+  session?: QrLoginSessionSnapshot
+  loggedIn?: boolean
+}

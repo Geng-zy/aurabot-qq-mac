@@ -4,6 +4,14 @@ import type { MindCounts, MindParamSpec, MindSleepReport, MindUsageSummary } fro
 import type { ModuleDescriptor } from './modules'
 
 export interface ChannelCaps {
+  text?: boolean
+  reply?: boolean
+  images?: boolean
+  quote?: boolean
+  markdown?: boolean
+  qrLogin?: boolean
+  audioNative?: boolean
+  threads?: boolean
   faces?: boolean
   stickers?: boolean
   voice?: boolean
@@ -21,12 +29,41 @@ export interface ChannelCaps {
   groupAdmin?: boolean
 }
 
+export interface ChannelFeatureCategory {
+  id: string
+  label: string
+  items: Array<{ key: string; label: string; supported: boolean }>
+}
+
+export interface ChannelQrRoutes {
+  startPath: string
+  pollPath: string
+  cancelPath?: string
+  logoutPath?: string
+}
+
+export interface ChannelMeta {
+  id: string
+  label: string
+  description?: string
+  authType?: string
+  configPath?: string
+  configSection?: string
+  navTarget?: string
+  docsHint?: string
+  defaultL2Caps?: Record<string, boolean>
+  qrRoutes?: ChannelQrRoutes | null
+}
+
 export interface ChannelStatus {
   platform: string
   label: string
   state: string
   ready?: boolean
   caps?: ChannelCaps
+  features?: ChannelCaps
+  featureCategories?: ChannelFeatureCategory[]
+  meta?: ChannelMeta | null
   outbox?: { count: number; oldestAt?: number }
   problem?: string
   login?: { uin?: string; nickname?: string; username?: string } | null

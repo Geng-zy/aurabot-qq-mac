@@ -32,6 +32,7 @@ import * as backupApi from './core/backup.js'
 import { downloadWebdavBackup, listWebdavBackups, pushBackup } from './core/backup-push.js'
 import { createBridge } from './core/bridge.js'
 import { setSsrpMode } from './core/net.js'
+import { createQrSessionManager } from './core/qr.js'
 import { BUILTINS } from './modules/index.js'
 import { createKnowledge } from './features/knowledge.js'
 import { createMind } from './host/mind.js'
@@ -211,9 +212,11 @@ export function apply(ctx) {
     }),
   })
 
+  const qr = createQrSessionManager()
+
   /** @type {Parameters<typeof createModules>[0]['core'] & DynamicRecord} */
   const core = {
-    hub: /** @type {Parameters<typeof createModules>[0]['core']['hub']} */ (/** @type {unknown} */ (hub)), onebot, channels, platforms: channels, local, groupRoles, mutes, logger, bridge: undefined, tasks, taskRequesters,
+    hub: /** @type {Parameters<typeof createModules>[0]['core']['hub']} */ (/** @type {unknown} */ (hub)), onebot, channels, platforms: channels, qr, local, groupRoles, mutes, logger, bridge: undefined, tasks, taskRequesters,
     root: ROOT,
     ask: (/** @type {Record<string, unknown>} */ opts) => askModel(ctx, { cfg: getConfig(), text: String(opts.text || ''), ...opts }),
     listModels, defaultModel: () => defaultModel(ctx, { model: {} }), http: webMount.http,
@@ -240,7 +243,7 @@ export function apply(ctx) {
   core.modules = mods
 
   safety = createSafetyAndLifecycle({
-    ctx, logger, log, getConfig, setConfig, hub, channels, tasks, mods, bridge, mind, ownerCall,
+    ctx, logger, log, getConfig, setConfig, hub, channels, tasks, qr, mods, bridge, mind, ownerCall,
     backgroundText, getBackupScheduler: () => /** @type {{ dispose: () => void }} */ (backupScheduler), version: VERSION,
   })
   core.dangerGuard = safety.dangerGuard

@@ -28,6 +28,13 @@ import { scopeCoreForModule, lazyProxy, deepMerge } from './module-code.js'
  *       runSystemTurn: (id: string, title: string, prompt: string, opts?: ApiDynRec) => Promise<unknown>,
  *     },
  *     ask: (opts: ApiDynRec) => Promise<unknown>,
+ *     channels?: {
+ *       of?: (ref: string) => unknown,
+ *       get?: (platform: string) => unknown,
+ *       features?: (ref: string) => ApiDynRec | null,
+ *       can?: (ref: string, cap: string) => boolean,
+ *       require?: (ref: string, cap: string, reason?: string) => unknown,
+ *     },
  *     onebot: { call: (action: string, params?: unknown, opts?: unknown) => Promise<unknown> },
  *     bridge?: { refresh?: () => void },
  *   },
@@ -109,6 +116,22 @@ export function createModuleApi({ state, isDisposed, logger, getConfig, setConfi
       use: (/** @type {string} */ other) => exportsOf(other),
       lazy: (/** @type {string} */ other) => lazyProxy(() => exportsOf(other)),
       has: (/** @type {string} */ other) => live.has(other),
+      features: (/** @type {string} */ ref) => core.channels?.features?.(String(ref || '')) ?? null,
+      can: (/** @type {string} */ ref, /** @type {string} */ cap) => Boolean(core.channels?.can?.(String(ref || ''), String(cap || ''))),
+      require: (/** @type {string} */ ref, /** @type {string} */ cap, /** @type {string} */ reason = '') => {
+        const chApi = core.channels
+        if (typeof chApi?.require === 'function') return chApi.require(String(ref || ''), String(cap || ''), reason)
+        if (!chApi?.can?.(String(ref || ''), String(cap || ''))) {
+          const err = Object.assign(new Error(`平台暂不支持能力「${cap}」${reason ? '：' + reason : ''}`), {
+            name: 'FeatureUnavailableError',
+            platform: String(ref || '').split(':')[0] || '未知平台',
+            capability: String(cap || ''),
+            reason: String(reason || ''),
+          })
+          throw err
+        }
+        return chApi.of?.(String(ref || '')) || chApi.get?.(String(ref || '')) || null
+      },
       core: scopedCore,
       // 心智核心：模块只能往她的经历里添她做过、看过的事，和查她记得的事；不能替她做决定、不能改她
       mind: (() => {

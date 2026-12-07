@@ -43,6 +43,66 @@ export * from './ids.js'
  * @typedef {{ type: 'message', msg: Record<string, unknown> } | { type: 'poke', poke: Record<string, unknown> } | { type: 'notice', notice: Record<string, unknown> } | { type: 'raw', event: Record<string, unknown> } | { type: 'state', state: string } | { type: 'delivered', chatId: string, message: Record<string, unknown>[], note?: string, messageId?: string, system?: boolean }} ChannelEvent
  */
 
+/** L2 能力分类定义（供平台矩阵分组展示）。 */
+export const L2_CATEGORIES = Object.freeze({
+  messaging: '消息与会话',
+  media: '媒体与语音',
+  interaction: '互动与表达',
+  format: '排版与格式',
+  auth: '登录与鉴权',
+  management: '群与账号管理',
+})
+
+/**
+ * 标准化 L2 能力目录：保持原有 15 项 CAPS 向后兼容，补充文本/回复/图片/引用/Markdown/扫码登录/原生音视频/线程。
+ * @type {Record<string, { label: string, category: keyof typeof L2_CATEGORIES, core?: boolean, defaultSupported?: boolean }>}
+ */
+export const L2_CAPS = Object.freeze({
+  text: { label: '纯文本消息', category: 'messaging', core: true, defaultSupported: true },
+  reply: { label: '直接回复', category: 'messaging', core: true, defaultSupported: true },
+  images: { label: '图片收发', category: 'media', core: true, defaultSupported: true },
+  quote: { label: '引用回复', category: 'messaging', defaultSupported: false },
+  markdown: { label: 'Markdown 排版', category: 'format', defaultSupported: false },
+  qrLogin: { label: '扫码登录', category: 'auth', defaultSupported: false },
+  audioNative: { label: '原生音频/语音流', category: 'media', defaultSupported: false },
+  threads: { label: '话题/子线程', category: 'messaging', defaultSupported: false },
+  faces: { label: '系统小表情', category: 'interaction' },
+  stickers: { label: '表情包', category: 'media' },
+  voice: { label: '语音条', category: 'media' },
+  files: { label: '文件收发', category: 'media' },
+  recall: { label: '消息撤回', category: 'management' },
+  poke: { label: '戳一戳', category: 'interaction' },
+  react: { label: '表情回应', category: 'interaction' },
+  typing: { label: '输入状态', category: 'interaction' },
+  history: { label: '历史记录', category: 'messaging' },
+  forward: { label: '合并转发', category: 'messaging' },
+  card: { label: '分享卡片', category: 'interaction' },
+  friendRequests: { label: '好友申请', category: 'management' },
+  groupRequests: { label: '加群申请', category: 'management' },
+  profile: { label: '个人资料管理', category: 'management' },
+  groupAdmin: { label: '群管理', category: 'management' },
+})
+
+/** 当某平台缺少请求的能力时抛出的标准错误，便于上层统一优雅降级与提示。 */
+export class FeatureUnavailableError extends Error {
+  /**
+   * @param {string} platform
+   * @param {string} capability
+   * @param {string} [reason]
+   */
+  constructor(platform, capability, reason = '') {
+    const capMeta = L2_CAPS[capability]
+    const capLabel = capMeta ? capMeta.label : capability
+    const plat = String(platform || '未知平台')
+    const detail = reason ? `：${reason}` : ''
+    super(`平台「${plat}」不支持「${capLabel}」能力（${capability}）${detail}`)
+    this.name = 'FeatureUnavailableError'
+    this.platform = plat
+    this.capability = String(capability || '')
+    this.reason = String(reason || '')
+  }
+}
+
 /** 能力标记。连接里没写的一律当 false。 */
 export const CAPS = {
   faces: '平台自带的小表情（文字里的 <face:名字>）',
@@ -116,10 +176,53 @@ export function validateChannel(channel) {
   return /** @type {Channel} */ (channel)
 }
 
-/** 所有平台的连接。 */
-export function createChannels() {
+/**
+ * 计算某个连接（结合目录元信息）完整的 L2 能力矩阵快照。
+ * @param {Channel} ch
+ * @param {{ defaultL2Caps?: Record<string, boolean>, [k: string]: unknown } | null} [catalogMeta]
+ */
+export function resolveChannelFeatures(ch, catalogMeta = null) {
+  const rawCaps = ch.caps && typeof ch.caps === 'object' ? ch.caps : {}
+  const extraCaps = /** @type {Record<string, unknown> & { l2Caps?: Record<string, unknown> }} */ (/** @type {unknown} */ (ch)).l2Caps || {}
+  const defaults = catalogMeta?.defaultL2Caps && typeof catalogMeta.defaultL2Caps === 'object' ? catalogMeta.defaultL2Caps : {}
+  /** @type {Record<string, boolean>} */
+  const caps = {}
+  for (const [key, meta] of Object.entries(L2_CAPS)) {
+    if (key in extraCaps && extraCaps[key] !== undefined) caps[key] = Boolean(extraCaps[key])
+    else if (key in rawCaps && rawCaps[key] !== undefined) caps[key] = Boolean(rawCaps[key])
+    else if (key in defaults && defaults[key] !== undefined) caps[key] = Boolean(defaults[key])
+    else if (key === 'quote' && typeof /** @type {Record<string, unknown>} */ (/** @type {unknown} */ (ch)).quote === 'function') caps[key] = true
+    else if (key === 'audioNative' && rawCaps.voice === true) caps[key] = true
+    else caps[key] = Boolean(meta.defaultSupported)
+  }
+  return {
+    platform: ch.platform,
+    label: ch.label || ch.platform,
+    state: typeof ch.state === 'function' ? ch.state() : '',
+    ready: typeof ch.ready === 'function' ? Boolean(ch.ready()) : false,
+    caps,
+    categories: Object.entries(L2_CATEGORIES).map(([id, label]) => ({
+      id,
+      label,
+      items: Object.entries(L2_CAPS)
+        .filter(([, def]) => def.category === id)
+        .map(([key, def]) => ({ key, label: def.label, supported: Boolean(caps[key]) })),
+    })),
+    meta: catalogMeta,
+  }
+}
+
+/** 所有平台的连接。 @param {{ getMeta?: (platform: string) => (Record<string, unknown> & { defaultL2Caps?: Record<string, boolean> }) | null }} [opts] */
+export function createChannels({ getMeta } = {}) {
   /** @type {Map<string, Channel>} */
   const map = new Map()
+  /** @param {string} ref */
+  const platformFromRef = (ref) => {
+    const s = String(ref || '').trim()
+    if (!s) return ''
+    if (map.has(s)) return s
+    return parseChat(s)?.platform || parsePerson(s)?.platform || s
+  }
   return {
     /** 加一个连接；同一个平台只能有一个。 @param {Partial<Channel>} channel */
     add(channel) {
@@ -133,15 +236,34 @@ export function createChannels() {
     get: (platform) => map.get(String(platform || '')) || null,
     /** 这个聊天（或人）走哪个连接；旧写法算 QQ。 @param {string} ref */
     of(ref) {
-      const p = parseChat(ref)?.platform || parsePerson(ref)?.platform
+      const s = String(ref || '').trim()
+      if (map.has(s)) return map.get(s) || null
+      const p = parseChat(s)?.platform || parsePerson(s)?.platform
       return (p && map.get(p)) || null
     },
     list: () => [...map.values()],
     platforms: () => [...map.keys()],
-    /** 这个聊天所在的平台能不能做某件事。 @param {string} ref @param {string} cap */
+    /** 查询聊天或平台对应的完整 L2 能力矩阵与元信息；未知平台返回 null。 @param {string} ref */
+    features(ref) {
+      const ch = this.of(ref) || this.get(platformFromRef(ref))
+      if (!ch) return null
+      const meta = getMeta?.(ch.platform) || null
+      return resolveChannelFeatures(ch, meta)
+    },
+    /** 这个聊天（或平台）能不能做某件事（兼容原有 15 项 CAPS 与新增 L2 能力）。 @param {string} ref @param {string} cap */
     can(ref, cap) {
       const ch = this.of(ref)
-      return Boolean(ch && ch.caps && ch.caps[cap])
+      if (!ch) return false
+      if (ch.caps && Object.hasOwn(ch.caps, cap)) return Boolean(ch.caps[cap])
+      return Boolean(this.features(ref)?.caps?.[cap])
+    },
+    /** 断言聊天/平台具备指定能力；不支持时抛出 FeatureUnavailableError 以便清晰降级。 @param {string} ref @param {string} cap @param {string} [reason] */
+    require(ref, cap, reason = '') {
+      const ch = this.of(ref)
+      if (!ch || !this.can(ref, cap)) {
+        throw new FeatureUnavailableError(ch?.platform || platformFromRef(ref), cap, reason)
+      }
+      return ch
     },
     /** 启动所有已注册连接；单个平台失败不阻止其他平台。 */
     startAll() {
@@ -156,14 +278,21 @@ export function createChannels() {
     },
     /** 面板和健康检查用的平台状态；不触发异步网络调用。 */
     status() {
-      return [...map.values()].map((ch) => ({
-        platform: ch.platform,
-        label: ch.label || ch.platform,
-        state: typeof ch.state === 'function' ? ch.state() : '',
-        ready: typeof ch.ready === 'function' ? Boolean(ch.ready()) : false,
-        caps: { ...(typeof ch.caps === 'object' && ch.caps ? ch.caps : null) },
-        outbox: ch.outbox?.status ? ch.outbox.status() : null,
-      }))
+      return [...map.values()].map((ch) => {
+        const meta = getMeta?.(ch.platform) || null
+        const feat = resolveChannelFeatures(ch, meta)
+        return {
+          platform: ch.platform,
+          label: ch.label || ch.platform,
+          state: feat.state,
+          ready: feat.ready,
+          caps: { ...(typeof ch.caps === 'object' && ch.caps ? ch.caps : null) },
+          features: feat.caps,
+          featureCategories: feat.categories,
+          meta,
+          outbox: ch.outbox?.status ? ch.outbox.status() : null,
+        }
+      })
     },
     stopAll() { for (const ch of map.values()) { try { ch.stop() } catch {} } },
   }

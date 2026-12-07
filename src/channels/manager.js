@@ -4,10 +4,10 @@ import { createChannels } from './index.js'
 /**
  * @typedef {import('./index.js').Channel & { dispose?: () => void }} ManagedChannel
  * @typedef {import('./index.js').ChannelEvent & { platform: string }} TaggedChannelEvent
- * @param {{ log?: import('../../types/aurabot-core.d.ts').Logger }} [o]
+ * @param {{ log?: import('../../types/aurabot-core.d.ts').Logger, getMeta?: (platform: string) => (Record<string, unknown> & { defaultL2Caps?: Record<string, boolean> }) | null }} [o]
  */
-export function createChannelManager({ log } = {}) {
-  const registry = createChannels()
+export function createChannelManager({ log, getMeta } = {}) {
+  const registry = createChannels({ getMeta })
   /** @type {Set<(event: TaggedChannelEvent) => void>} */
   const handlers = new Set()
   /** @type {Map<ManagedChannel, () => void>} */
@@ -36,7 +36,9 @@ export function createChannelManager({ log } = {}) {
     list: registry.list,
     platforms: registry.platforms,
     of: registry.of,
+    features: registry.features,
     can: registry.can,
+    require: registry.require,
     status: registry.status,
     startAll() {
       for (const ch of registry.list()) {

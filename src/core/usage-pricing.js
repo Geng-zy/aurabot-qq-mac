@@ -135,7 +135,10 @@ export function moduleOfTool(name) {
 // 工具名 → 模块 id：只收「前缀猜不出来」和「前缀会猜错」的，其余走前缀
 /** @type {Record<string, string>} */
 const TOOL_MODULES = {
+  draw_image: 'imagegen',
   qq_draw_image: 'imagegen',
+  song_cover: 'song',
+  qq_song_cover: 'song',
   qq_generate_video: 'video',
   qq_send_sticker: 'stickers',
   qq_collect_sticker: 'stickers',

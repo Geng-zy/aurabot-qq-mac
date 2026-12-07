@@ -86,7 +86,7 @@ export default {
       } catch (error) { return { ok: false, message: errMsg(error) } }
     }), panelOnly)
     api.rule?.(() => api.config().imageGen.provider === 'local' && gen.enabled()
-      ? '你会画图，可以用 qq_draw_image 在当前聊天发图。是否能画由生图权限决定。'
+      ? '你会画画，可以用 draw_image（兼容 qq_draw_image）在当前聊天发图。是否能画由生图权限决定。'
       : '')
 
     // ---------- 她的形象：管理员导入的几张参考图，她画自己时照着画 ----------
@@ -124,9 +124,10 @@ export default {
       },
     })
 
-    api.tool(({ chat, sessionId }) => (gen.enabled() && chat.kind !== 'system' ? /** @type {import('../aurabot.d.ts').Tool} */ (defineTool({
-      name: 'qq_draw_image',
-      description: '画一张图并发到当前 QQ 聊天里。prompt 详细描述画面；可以用 image 参考当前聊天最近收到的图（last）、引用消息里的图（quote）或自己画作的文件名来改画；shape 可按用途选择方图、竖图、横图或宽幅；size 可显式指定常用尺寸（含 2K/4K），不填就沿用 shape / 面板默认。画好会直接发出去，并给你一个画作编号（换头像、收成表情时用这个编号）。回复里用自己的话简单说一句。对方先发图然后让你画这个，用 last。引用带图的消息，用 quote。想重画同一角色时具体描述新的构图，并设置 redraw；局部改图不用 redraw。任务排队时只能说正在画，以成品实际发出为准。',
+    /** @param {string} toolName @param {import('../aurabot.d.ts').Chat} chat @param {string} sessionId */
+    const buildDrawTool = (toolName, chat, sessionId) => (gen.enabled() && chat.kind !== 'system' ? /** @type {import('../aurabot.d.ts').Tool} */ (defineTool({
+      name: toolName,
+      description: '画一张图并发到当前聊天里。prompt 详细描述画面；可以用 image 参考当前聊天最近收到的图（last）、引用消息里的图（quote）或自己画作的文件名来改画；shape 可按用途选择方图、竖图、横图或宽幅；size 可显式指定常用尺寸（含 2K/4K），不填就沿用 shape / 面板默认。画好会直接发出去，并给你一个画作编号（换头像、收成表情时用这个编号）。回复里用自己的话简单说一句。对方先发图然后让你画这个，用 last。引用带图的消息，用 quote。想重画同一角色时具体描述新的构图，并设置 redraw；局部改图不用 redraw。任务排队时只能说正在画，以成品实际发出为准。',
       properties: {
         prompt: str('画面描述，保留对方说的角色原名'),
         format: { type: 'string', enum: ['static', 'gif'], description: '默认 static 静态图。只有对方明确要求 GIF、动图或让画面动起来时才用 gif（需面板开启），并在 prompt 描述动作和循环。普通画画、动态姿势仍用静态' },
@@ -142,6 +143,9 @@ export default {
       // 能看图时把原图放进工具结果（image 块），她当轮就能看见自己画了什么
       render: drawResultBlocks,
       execute: async ({ prompt, format, shape, image, images, size, self, redraw, background }) => {
+        if (api.core?.channels?.of?.(chat.chatId) && typeof api.require === 'function') {
+          try { api.require(chat.chatId, 'images', '当前平台不支持发送图片') } catch (error) { return { ok: false, message: errMsg(error) } }
+        }
         const cfg = api.config()
         try { drawFormat(format) } catch (error) { return { ok: false, message: errMsg(error) } }
         if (format === 'gif' && !cfg.imageGen?.allowGif) return { ok: false, message: 'GIF 动图还没开启，请管理员在生图设置中打开「允许按需生成 GIF」' }
@@ -304,7 +308,9 @@ export default {
         })
         return scheduled.ok ? { ...scheduled, message: '图片已排队，画好会发到当前聊天。请用你自己的话回应。' } : scheduled
       },
-    })) : []))
+    })) : [])
+    api.tool(({ chat, sessionId }) => buildDrawTool('draw_image', chat, sessionId))
+    api.tool(({ chat, sessionId }) => buildDrawTool('qq_draw_image', chat, sessionId))
     return gen
   },
 }

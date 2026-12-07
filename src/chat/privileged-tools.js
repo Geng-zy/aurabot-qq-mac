@@ -6,7 +6,7 @@ export const PRIVILEGED_QQ_TOOLS = new Set([
   'qq_set_nickname', 'qq_set_signature', 'qq_set_avatar', 'qq_whitelist',
   'qq_handle_friend_request', 'qq_handle_group_request', 'qq_list_group_requests',
   'qq_send_file', 'qq_send_message', 'qq_edit_sticker', 'qq_import_qq_stickers',
-  'qq_read_file', 'qq_send_qzone', 'qq_group_admin', 'mind_change_self',
+  'qq_read_file', 'qq_send_qzone', 'qq_group_admin', 'group_admin', 'mind_change_self',
 ])
 
 /** @param {unknown} name */

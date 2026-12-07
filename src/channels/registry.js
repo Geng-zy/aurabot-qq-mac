@@ -6,7 +6,19 @@ import { createTelegramAdapter } from './telegram/index.js'
 /**
  * @typedef {import('./index.js').Channel} Channel
  * @typedef {{ getConfig: () => import('../../types/aurabot-core.d.ts').ConfigObject, log: import('../../types/aurabot-core.d.ts').LoggerFactory, canReplayDelivery?: (...a: unknown[]) => boolean }} PlatformCtx
- * @typedef {{ id: string, label?: string, create: (ctx: PlatformCtx) => Channel }} PlatformAdapterDef
+ * @typedef {{
+ *   id: string,
+ *   label?: string,
+ *   description?: string,
+ *   authType?: 'onebot-ws' | 'bot-token' | 'qr' | 'webhook' | 'oauth' | 'bridge' | string,
+ *   configPath?: string,
+ *   configSection?: string,
+ *   navTarget?: string,
+ *   docsHint?: string,
+ *   defaultL2Caps?: Record<string, boolean>,
+ *   qrRoutes?: { startPath: string, pollPath: string, cancelPath?: string, logoutPath?: string },
+ *   create: (ctx: PlatformCtx) => Channel,
+ * }} PlatformAdapterDef
  */
 
 /** @type {PlatformAdapterDef[]} */
@@ -14,6 +26,12 @@ const adapters = [
   {
     id: 'qq',
     label: 'QQ',
+    description: '通过 OneBot v11 正向 WebSocket / HTTP 连接 QQ 网关（SnowLuma、NapCat、LLOneBot 等），支持丰富 QQ 交互与空间能力。',
+    authType: 'onebot-ws',
+    configPath: 'platforms.qq',
+    navTarget: 'connect',
+    docsHint: '在「QQ 会话 → 连接」填写 WebSocket / HTTP 地址与访问令牌',
+    defaultL2Caps: { quote: true, audioNative: true, markdown: false, qrLogin: false, threads: false },
     create: ({ getConfig, log, canReplayDelivery }) => /** @type {Channel} */ (/** @type {unknown} */ (createQqAdapter({
       getConfig, log: log.child('onebot'), canReplayDelivery,
     }))),
@@ -21,11 +39,43 @@ const adapters = [
   {
     id: 'telegram',
     label: 'Telegram',
+    description: '长轮询 Bot API，无需公网端口；支持私聊与群聊文本、引用回复与图片收发。',
+    authType: 'bot-token',
+    configPath: 'platforms.telegram',
+    configSection: 'telegram',
+    docsHint: '在 @BotFather 创建 Bot 后填写 Token 与白名单 ID',
+    defaultL2Caps: { quote: true, markdown: true, threads: true, qrLogin: false, audioNative: false },
     create: ({ getConfig, log }) => /** @type {Channel} */ (/** @type {unknown} */ (createTelegramAdapter({ getConfig, log: log.child('telegram') }))),
   },
 ]
 
-/** AstrBot 风格的注册入口：后续平台或扩展模块可以注册自己的适配器。 @param {PlatformAdapterDef} adapter */
+/** 提取不含运行时构造函数的平台元信息，供能力矩阵与前端工作台数据驱动渲染。 @param {PlatformAdapterDef} adapter */
+function serializeMeta(adapter) {
+  return {
+    id: adapter.id,
+    label: adapter.label || adapter.id,
+    description: adapter.description || '',
+    authType: adapter.authType || 'custom',
+    configPath: adapter.configPath || `platforms.${adapter.id}`,
+    configSection: adapter.configSection || '',
+    navTarget: adapter.navTarget || '',
+    docsHint: adapter.docsHint || '',
+    defaultL2Caps: adapter.defaultL2Caps ? { ...adapter.defaultL2Caps } : {},
+    qrRoutes: adapter.qrRoutes ? { ...adapter.qrRoutes } : null,
+  }
+}
+
+/** @param {string} id */
+export function getPlatformMeta(id) {
+  const hit = adapters.find((a) => a.id === String(id || '').trim())
+  return hit ? serializeMeta(hit) : null
+}
+
+export function getPlatformCatalog() {
+  return adapters.map(serializeMeta)
+}
+
+/** AstrBot 风格的注册入口：后续平台或扩展模块可以注册自己的适配器与元信息。 @param {PlatformAdapterDef} adapter */
 export function registerPlatformAdapter(adapter) {
   if (!adapter || typeof adapter !== 'object') throw new Error('平台适配器必须是对象')
   const id = String(adapter.id || '').trim()
@@ -37,7 +87,7 @@ export function registerPlatformAdapter(adapter) {
 }
 
 export function listPlatformAdapters() {
-  return adapters.map(({ id, label }) => ({ id, label: label || id }))
+  return adapters.map(serializeMeta)
 }
 
 /**

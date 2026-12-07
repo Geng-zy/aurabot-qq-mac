@@ -9,8 +9,10 @@ import { defineTool, str, int } from '../../../../tools/tools.js'
  *   core: {
  *     hub: { selfId?: string | (() => string), turnHasOwner: (sid: string) => boolean, groupName: (gid: string) => Promise<string> },
  *     onebot: { call: (action: string, params: GaRec) => Promise<unknown>, selfId?: () => unknown },
+ *     channels?: { of?: (ref: string) => unknown },
  *     groupRoles: GroupRolesSvc,
  *   },
+ *   require?: (ref: string, cap: string, reason?: string) => unknown,
  *   on: (ev: string, fn: (msg: { kind?: string, groupId?: unknown, userId?: unknown, text?: string }) => Promise<boolean>) => void,
  *   isOwner: (uid: unknown) => boolean,
  *   config: () => { dryRun?: boolean, ownerQQ?: string, allow: { groups: string[] }, platforms?: { qq?: { allow?: { groups?: string[] }, ownerQQ?: string } } },
@@ -64,10 +66,11 @@ export default {
     api.rule((kind) => kind === 'social' ? '群管改群名片时，如果管理员没点名要给谁改，默认改机器人自己的群名片；不要反问管理员要机器人的 QQ 号。' : '')
 
     // 工具层校验：这一轮说话的人里要有管理员
-    api.tool(({ chat, level, sessionId }) => {
+    /** @param {string} toolName @param {{ chat: { kind?: string, chatId?: string, groupId?: unknown }, level: string, sessionId: string }} ctx */
+    const buildAdminTool = (toolName, { chat, level, sessionId }) => {
       if (!(chat.kind === 'group' || level === 'full')) return []
       return defineTool({
-        name: 'qq_group_admin',
+        name: toolName,
         description: '群管理：禁言 / 解禁 / 踢人 / 改群名片 / 改头衔 / 发群公告。改自己的群名片/头衔时 user_id 可省略。只有管理员要求时才能用；别人要求会被系统拒绝。',
         properties: {
           action: { type: 'string', enum: ['ban', 'unban', 'kick', 'card', 'title', 'notice'], description: 'ban 禁言，unban 解禁，kick 踢出，card 改群名片，title 改专属头衔，notice 发公告' },
@@ -78,6 +81,10 @@ export default {
         },
         required: ['action'],
         execute: async (/** @type {{ action?: string, group_id?: string, user_id?: string, minutes?: number, text?: string }} */ { action, group_id, user_id, minutes, text }) => {
+          const chatRef = String(chat.chatId || (chat.groupId ? `qq:group:${chat.groupId}` : ''))
+          if (chatRef && api.core.channels?.of?.(chatRef) && typeof api.require === 'function') {
+            try { api.require(chatRef, 'groupAdmin', '当前平台不支持群管理操作') } catch (error) { return { ok: false, message: error instanceof Error ? error.message : String(error) } }
+          }
           // 这一轮里管理员说过话才行；群里别人顺带插话不影响，但谁都不能拿群管对付管理员
           if (!hub.turnHasOwner(sessionId)) return { ok: false, message: '只有管理员能让我做群管操作' }
           const cfg = api.config()
@@ -108,7 +115,9 @@ export default {
           return { ok: true, message: '做好了' }
         },
       })
-    })
+    }
+    api.tool((ctx) => buildAdminTool('group_admin', ctx))
+    api.tool((ctx) => buildAdminTool('qq_group_admin', ctx))
 
     api.route('/groups/roles', async () => {
       const cfg = api.config()

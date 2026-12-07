@@ -384,13 +384,34 @@ export interface Api {
   use<T = Record<string, unknown>>(id: string): T | null
   lazy<T = Record<string, unknown>>(id: string): Partial<T>
   has(id: string): boolean
+  /** 查询指定聊天/平台对应的 L2 能力矩阵；未知平台返回 null。 */
+  features?(ref: string): { platform: string; label: string; caps: Record<string, boolean>; meta?: Record<string, unknown> | null; [key: string]: unknown } | null
+  /** 检查指定聊天/平台是否支持某项 L2 能力。 */
+  can?(ref: string, cap: string): boolean
+  /** 断言指定聊天/平台支持某项 L2 能力，否则抛出 FeatureUnavailableError。 */
+  require?(ref: string, cap: string, reason?: string): unknown
   /** 心智核心（没起来时是 null） */
   mind: MindApi | null
   core: {
     hub: ChatHub
     media: MediaAccess
     onebot: { call(action: string, params?: Record<string, unknown>, opts?: Record<string, unknown>): Promise<unknown>; state: string; [key: string]: unknown }
-    channels: { get(platform: string): Record<string, unknown> | null; list(): Array<Record<string, unknown>>; of(ref: string): { caps?: Record<string, boolean | undefined>; [key: string]: unknown } | null; can(ref: string, cap: string): boolean }
+    channels: {
+      get(platform: string): Record<string, unknown> | null
+      list(): Array<Record<string, unknown>>
+      of(ref: string): { caps?: Record<string, boolean | undefined>; [key: string]: unknown } | null
+      features?(ref: string): { platform: string; label: string; caps: Record<string, boolean>; meta?: Record<string, unknown> | null; [key: string]: unknown } | null
+      can(ref: string, cap: string): boolean
+      require?(ref: string, cap: string, reason?: string): unknown
+    }
+    qr?: {
+      create(input: { id?: string; provider?: string; url: string; qrDataUrl?: string; meta?: Record<string, unknown>; ttlMs?: number; autoPoll?: boolean; pollFn?: (ctx: { id: string; session: Record<string, unknown> }) => Promise<{ status: string; message?: string; credential?: unknown; meta?: Record<string, unknown> }>; onConfirmed?: (res: { status: string; credential?: unknown; session: Record<string, unknown>; [k: string]: unknown }) => unknown }): Record<string, unknown>
+      poll(id: string): Promise<Record<string, unknown>>
+      get(id: string): Record<string, unknown> | null
+      cancel(id: string): Record<string, unknown> | null
+      list(): Array<Record<string, unknown>>
+      dispose(): void
+    }
     local: { call(name: string, args: unknown, opts?: { signal?: AbortSignal }): Promise<unknown>; active(name: string): boolean; [key: string]: unknown }
     groupRoles: Record<string, unknown>
     mutes: { muted(chatId: string): boolean; set(chatId: string, minutes: number): void; clear(chatId: string): void }

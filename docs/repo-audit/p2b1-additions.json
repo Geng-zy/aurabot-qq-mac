@@ -1,0 +1,16 @@
+[
+  {
+    "path": "client/src/components/QrLoginCard.tsx",
+    "area": "client",
+    "owner": "client-ui",
+    "verdict": "keep",
+    "evidence": "Phase 2-B1 任务 1 新增共享扫码登录视图组件，封装发起、2s 自动轮询、取消与登出，供 Platforms.tsx 与 Bili.tsx 共用，受 test/client-build.test.js 与 test/l2-channels-qr.test.js 覆盖。"
+  },
+  {
+    "path": "test/l2-channels-qr.test.js",
+    "area": "test",
+    "owner": "test-channels",
+    "verdict": "keep",
+    "evidence": "Phase 2-B1 任务 1 新增测试（test/l2-channels-qr.test.js）：验证 src/core/qr.js 按模块隔离与 credential 脱敏、src/channels/index.js L2 能力矩阵与 FeatureUnavailableError、跨平台工具别名与 Platforms.tsx 数据驱动契约。"
+  }
+]

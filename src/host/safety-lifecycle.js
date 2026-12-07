@@ -26,6 +26,7 @@ import { currentPersonaText } from '../persona/personas.js'
  * @param {ReturnType<typeof import('../chat/hub.js').createHub>} deps.hub
  * @param {ReturnType<typeof import('../channels/manager.js').createChannelManager>} deps.channels
  * @param {{ dispose: () => void }} deps.tasks
+ * @param {{ dispose?: () => void }} [deps.qr]
  * @param {ReturnType<typeof import('../core/modules.js').createModules>} deps.mods
  * @param {{ refresh: () => void, dispose: () => void }} deps.bridge
  * @param {ReturnType<typeof import('./mind.js').createMind>} deps.mind
@@ -43,6 +44,7 @@ export function createSafetyAndLifecycle({
   hub,
   channels,
   tasks,
+  qr,
   mods,
   bridge,
   mind,
@@ -207,6 +209,7 @@ export function createSafetyAndLifecycle({
       }
     }
     tasks.dispose()
+    try { qr?.dispose?.() } catch {}
     const disposeHub = /** @type {() => void} */ (hub.dispose)
     disposeHub()
     try {

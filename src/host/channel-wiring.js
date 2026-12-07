@@ -2,7 +2,7 @@
 // 平台连接管理器装配、入站事件串行分发与宿主模型列表缓存（从 src/host.js 拆出）。
 
 import { createChannelManager } from '../channels/manager.js'
-import { createPlatformChannels } from '../channels/registry.js'
+import { createPlatformChannels, getPlatformMeta } from '../channels/registry.js'
 import { modelReasoning, modelVision } from '../core/llm.js'
 
 /** @typedef {Record<string, unknown>} DynamicRecord */
@@ -31,7 +31,7 @@ export function createHostChannels({
   getDangerGuard,
   getApprovalRelay,
 }) {
-  const channels = createChannelManager({ log: logger.child('platforms') })
+  const channels = createChannelManager({ log: logger.child('platforms'), getMeta: getPlatformMeta })
   for (const channel of createPlatformChannels({
     getConfig,
     log: logger,

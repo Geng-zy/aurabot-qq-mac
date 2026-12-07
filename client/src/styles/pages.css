@@ -129,6 +129,11 @@ button.ab-bento-item:active{transform:scale(.99)}
 .ab-platform-caps{display:flex;flex-wrap:wrap;gap:4px;flex:1 1 16rem;align-items:center}
 .ab-platform-chip{font-size:11px;line-height:1.8;padding:0 8px;border:1px solid var(--ab-line);border-radius:999px;background:var(--ab-foam);color:var(--ab-sub)}
 .ab-platform-actions{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto}
+.ab-platform-row .ab-param-details{width:100%;flex-basis:100%}
+.ab-cap-groups{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:10px;width:100%}
+.ab-cap-group{padding:10px 12px;border-radius:10px;background:var(--ab-card-2);border:1px solid var(--ab-line);display:grid;gap:6px;align-content:start}
+.ab-qr-box{display:flex;flex-wrap:wrap;gap:14px;align-items:center}
+.ab-qr-img{width:164px;height:164px;border-radius:12px;border:1px solid var(--ab-line);background:var(--ab-card);padding:6px;object-fit:contain;flex:none}
 
 .ab-checks{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px}
 .ab-check{display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:12px;border:1px solid var(--ab-line);background:var(--ab-card-2);color:var(--ab-sub);font-size:12.5px}

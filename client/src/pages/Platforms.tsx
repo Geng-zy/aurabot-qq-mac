@@ -2,10 +2,14 @@ import React, { Fragment, useState } from 'react'
 import { errMsg, exPath, get, post } from '../lib/api'
 import { useConfirm } from '../lib/confirmBus'
 import { cx, type ToastFn } from '../lib/format'
-import type { AurabotConfig, ChannelStatus, DraftSetter, GoFn, OnebotDiagnoseResponse, PanelState } from '../types'
+import type {
+  AurabotConfig, ChannelFeatureCategory, ChannelMeta, ChannelStatus,
+  DraftSetter, GoFn, OnebotDiagnoseResponse, PanelState,
+} from '../types'
 import { Btn, Card, Row } from '../components/Primitives'
 import { Empty, ErrorBlock, Skeleton } from '../components/StateViews'
 import { notify, useField } from '../components/FormKit'
+import { QrLoginCard } from '../components/QrLoginCard'
 
 export function OneBotFields({ draft: _draft, f }: { draft?: AurabotConfig; f: ReturnType<typeof useField> }) {
   return (
@@ -26,64 +30,240 @@ export function OneBotFields({ draft: _draft, f }: { draft?: AurabotConfig; f: R
   )
 }
 
-export function Platforms({ st, go, draft, setDraft }: { st: PanelState; go: GoFn; draft: AurabotConfig; setDraft: DraftSetter }) {
+const STATE_LABELS: Record<string, string> = {
+  connected: '已连接',
+  connecting: '连接中',
+  stopped: '未启动',
+  error: '异常',
+}
+
+const AUTH_LABELS: Record<string, string> = {
+  'onebot-ws': 'OneBot 网关',
+  'bot-token': 'Bot Token',
+  qr: '扫码登录',
+  webhook: 'Webhook 回调',
+  oauth: 'OAuth 授权',
+  bridge: '本地桥接',
+}
+
+const CAP_LABELS: Record<string, string> = {
+  text: '纯文本消息', reply: '直接回复', images: '图片收发', quote: '引用回复', markdown: 'Markdown 排版',
+  qrLogin: '扫码登录', audioNative: '原生音频流', threads: '话题线程',
+  faces: '小黄脸', stickers: '表情包', voice: '语音条', files: '文件收发', recall: '消息撤回',
+  poke: '戳一戳', react: '表情回应', typing: '输入状态', history: '历史记录', forward: '合并转发',
+  card: '分享卡片', friendRequests: '好友申请', groupRequests: '加群申请', profile: '改资料', groupAdmin: '群管理',
+}
+
+/** 兜底元信息表：即使老版状态快照没带 meta 字段，也按数据字典渲染配置区，避免组件内硬编码判断。 */
+const FALLBACK_META: Record<string, ChannelMeta> = {
+  qq: {
+    id: 'qq',
+    label: 'QQ',
+    authType: 'onebot-ws',
+    configPath: 'platforms.qq',
+    navTarget: 'connect',
+    description: '通过 OneBot v11 正向 WebSocket / HTTP 连接 QQ 网关。',
+  },
+  telegram: {
+    id: 'telegram',
+    label: 'Telegram',
+    authType: 'bot-token',
+    configPath: 'platforms.telegram',
+    configSection: 'telegram',
+    description: '长轮询 Bot API，不需要公网端口。先在 @BotFather 创建 Bot，把 Token 填在这里。',
+  },
+}
+
+interface SlotRendererCtx {
+  channel: ChannelStatus
+  meta: ChannelMeta
+  f: ReturnType<typeof useField>
+  toast?: ToastFn
+}
+
+/** 可扩展平台配置渲染插槽表：新平台挂入后只注册卡片渲染或复用通用模板，无需改核心列表逻辑。 */
+const PLATFORM_CONFIG_SLOTS: Record<string, (ctx: SlotRendererCtx) => React.ReactNode> = {
+  telegram: ({ channel, meta, f }) => {
+    const state = channel.state || ''
+    return (
+      <Card
+        key={channel.platform}
+        section={meta.configSection || channel.platform}
+        title={meta.label || channel.label || channel.platform}
+        desc={meta.description}
+        right={<span className={cx('ab-badge', state === 'connected' && 'ok')}>{STATE_LABELS[state] || state || '未启用'}</span>}
+      >
+        <Row label="启用 Telegram">{f.sw('platforms.telegram.enabled')}</Row>
+        <Row label="Bot API 地址" hint="默认 https://api.telegram.org；服务器访问不了 Telegram 时填可用反代">
+          {f.text('platforms.telegram.apiBase', { placeholder: 'https://api.telegram.org' })}
+        </Row>
+        <Row label="Bot Token" hint="只保存在本机配置里">
+          {f.secret('platforms.telegram.token', { savedText: '已保存', fallback: '123456:ABC...' })}
+        </Row>
+        <Row label="管理员 Telegram ID" hint="你的 Telegram 用户 ID，可先用 @userinfobot 查">
+          {f.text('platforms.telegram.ownerQQ')}
+        </Row>
+        <Row label="私聊白名单" hint="允许私聊的 Telegram 用户 ID，一行一个">
+          {f.list('platforms.telegram.allow.private', { placeholder: '每行一个用户 ID' })}
+        </Row>
+        <Row label="群白名单" hint="允许的 Telegram 群 ID，一行一个（群 ID 通常是负数）">
+          {f.list('platforms.telegram.allow.groups', { placeholder: '每行一个群 ID' })}
+        </Row>
+      </Card>
+    )
+  },
+}
+
+function GenericPlatformSlot({ channel, meta, f, toast }: SlotRendererCtx) {
+  const basePath = meta.configPath || `platforms.${channel.platform}`
+  const qrRoutes = meta.qrRoutes
+  const state = channel.state || ''
+  return (
+    <Card
+      key={channel.platform}
+      section={meta.configSection || channel.platform}
+      title={meta.label || channel.label || channel.platform}
+      desc={meta.description || meta.docsHint}
+      right={<span className={cx('ab-badge', state === 'connected' && 'ok')}>{STATE_LABELS[state] || state || '未启用'}</span>}
+    >
+      <Row label={`启用 ${meta.label || channel.label || channel.platform}`}>{f.sw(`${basePath}.enabled`)}</Row>
+      {qrRoutes ? (
+        <Row label="扫码授权" hint="扫码状态通过统一 core.qr 管理，凭据仅保存于本机">
+          <QrLoginCard
+            startPath={qrRoutes.startPath}
+            pollPath={qrRoutes.pollPath}
+            cancelPath={qrRoutes.cancelPath}
+            logoutPath={qrRoutes.logoutPath}
+            loggedIn={Boolean(channel.ready && channel.login)}
+            userLabel={channel.login?.nickname || channel.login?.username || channel.login?.uin || ''}
+            toast={toast}
+          />
+        </Row>
+      ) : null}
+      <Row label="私聊白名单" hint="每行一个账号 ID">
+        {f.list(`${basePath}.allow.private`, { placeholder: '每行一个账号 ID' })}
+      </Row>
+      <Row label="群白名单" hint="每行一个群 ID">
+        {f.list(`${basePath}.allow.groups`, { placeholder: '每行一个群 ID' })}
+      </Row>
+    </Card>
+  )
+}
+
+function summarizeCategories(p: ChannelStatus): ChannelFeatureCategory[] {
+  if (Array.isArray(p.featureCategories) && p.featureCategories.length) return p.featureCategories
+  const merged = { ...p.caps, ...p.features }
+  const supportedKeys = Object.entries(merged).filter(([, v]) => Boolean(v)).map(([key]) => ({
+    key,
+    label: CAP_LABELS[key] || key,
+    supported: true,
+  }))
+  return supportedKeys.length ? [{ id: 'active', label: '已支持能力', items: supportedKeys }] : []
+}
+
+export function Platforms({ st, go, draft, setDraft, toast }: {
+  st: PanelState
+  go: GoFn
+  draft: AurabotConfig
+  setDraft: DraftSetter
+  toast?: ToastFn
+}) {
   const list = st.channels || []
   const f = useField(draft, setDraft)
-  const label = (s: string) => ({ connected: '已连接', connecting: '连接中', stopped: '未启动', error: '异常' }[s] || s || '未知')
-  const capLabel: Record<string, string> = {
-    faces: '小黄脸', stickers: '表情包', voice: '语音', files: '文件', recall: '撤回', poke: '戳一戳',
-    react: '贴表情', typing: '输入状态', history: '历史消息', forward: '合并转发', card: '名片',
-    friendRequests: '好友申请', groupRequests: '入群申请', profile: '改资料', groupAdmin: '群管',
-    text: '文字', reply: '回复', images: '图片',
-  }
   const scrollTo = (id: string) => document.getElementById('ab-section-' + id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-  const tg = list.find((p: ChannelStatus) => p.platform === 'telegram')
+  const resolveMeta = (p: ChannelStatus): ChannelMeta => ({ ...(FALLBACK_META[p.platform] || { id: p.platform, label: p.label || p.platform }), ...p.meta })
+
   const items = list.length ? (
     <div className="ab-list">
-      {list.map((p: ChannelStatus) => (
-        <div key={p.platform} className="ab-li ab-platform-row">
-          <div className="meta">
-            <i className={cx('ab-dot', p.state === 'connected' ? 'ok' : p.state === 'connecting' ? 'warn' : 'err')} />
-            {p.label || p.platform}
-            <span className="ab-muted ab-small">{' · ' + label(p.state) + (p.ready ? ' · 已就绪' : ' · 未就绪')}</span>
+      {list.map((p: ChannelStatus) => {
+        const meta = resolveMeta(p)
+        const featMap = { ...p.caps, ...p.features }
+        const enabledChips = Object.entries(featMap).filter(([, v]) => Boolean(v))
+        const categories = summarizeCategories(p)
+        const targetSection = meta.configSection || (PLATFORM_CONFIG_SLOTS[p.platform] || meta.qrRoutes ? p.platform : '')
+        const authLabel = meta.authType ? (AUTH_LABELS[meta.authType] || meta.authType) : ''
+        return (
+          <div key={p.platform} className="ab-li ab-platform-row">
+            <div className="meta">
+              <i className={cx('ab-dot', p.state === 'connected' ? 'ok' : p.state === 'connecting' ? 'warn' : 'err')} />
+              <span>{p.label || meta.label || p.platform}</span>
+              <span className="ab-muted ab-small">
+                {' · ' + (STATE_LABELS[p.state] || p.state || '未知') + (p.ready ? ' · 已就绪' : ' · 未就绪')}
+              </span>
+              {authLabel ? <span className="ab-upill">{authLabel}</span> : null}
+            </div>
+            <div className="ab-platform-caps">
+              {enabledChips.slice(0, 8).map(([k]) => (
+                <span key={k} className="ab-platform-chip">{CAP_LABELS[k] || k}</span>
+              ))}
+              {enabledChips.length > 8 ? (
+                <span className="ab-platform-chip">{`+${enabledChips.length - 8} 项`}</span>
+              ) : null}
+            </div>
+            <div className="ab-platform-actions">
+              {meta.navTarget ? (
+                <Btn small={true} onClick={() => go(meta.navTarget!)}>{`配置 ${meta.label || p.label || p.platform}`}</Btn>
+              ) : targetSection ? (
+                <Btn small={true} onClick={() => scrollTo(targetSection)}>{`配置 ${meta.label || p.label || p.platform}`}</Btn>
+              ) : null}
+            </div>
+            {categories.length ? (
+              <details className="ab-param-details ab-mt-2">
+                <summary>{`查看 L2 能力矩阵（已启用 ${enabledChips.length} 项）`}</summary>
+                <div className="ab-cap-groups ab-mt-2">
+                  {categories.map((cat) => {
+                    const activeItems = cat.items.filter((it) => it.supported)
+                    if (!activeItems.length) return null
+                    return (
+                      <div key={cat.id} className="ab-cap-group">
+                        <span className="ab-small ab-muted">{cat.label}</span>
+                        <div className="ab-platform-caps">
+                          {activeItems.map((it) => (
+                            <span key={it.key} className="ab-platform-chip">{it.label}</span>
+                          ))}
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+              </details>
+            ) : null}
           </div>
-          <div className="ab-platform-caps">
-            {Object.entries(p.caps || {}).filter(([, v]) => v).map(([k]) => (
-              <span key={k} className="ab-platform-chip">{capLabel[k] || k}</span>
-            ))}
-          </div>
-          <div className="ab-platform-actions">
-            {p.platform === 'qq' ? <Btn small={true} onClick={() => go('connect')}>配置 QQ</Btn> : null}
-            {p.platform === 'telegram' ? <Btn small={true} onClick={() => scrollTo('telegram')}>配置 Telegram</Btn> : null}
-          </div>
-        </div>
-      ))}
+        )
+      })}
     </div>
   ) : (
     <Empty
       icon="🛰️"
-      title="还没有平台适配器"
-      text="至少接一个平台她才能收到消息：QQ 在「QQ 会话 → 连接」里配网关，Telegram 在下面填 Bot Token。"
-      action="去配 QQ"
-      onAction={() => go('connect')}
+      title="还没有挂载消息平台适配器"
+      text="开启任意已注册平台的开关并填好连接凭据或扫码登录后，适配器会自动出现在这个工作台。"
+      action="去模块管理"
+      onAction={() => go('modules')}
     />
   )
+
+  const configCards = list
+    .map((channel) => {
+      const meta = resolveMeta(channel)
+      const slot = PLATFORM_CONFIG_SLOTS[channel.platform]
+      if (slot) return slot({ channel, meta, f, toast })
+      if (!meta.navTarget && (meta.qrRoutes || meta.configSection)) {
+        return <GenericPlatformSlot key={channel.platform} channel={channel} meta={meta} f={f} toast={toast} />
+      }
+      return null
+    })
+    .filter(Boolean)
+
   return (
     <div className="ab-grid">
-      <Card title="平台连接" desc="所有平台的适配器和能力。QQ 的详细参数在「QQ 会话 → 连接」里配置；Telegram 直接在下方填写。">{items}</Card>
       <Card
-        section="telegram"
-        title="Telegram"
-        desc="长轮询 Bot API，不需要公网端口。先在 @BotFather 创建 Bot，把 Token 填在这里。"
-        right={<span className={cx('ab-badge', tg?.state === 'connected' && 'ok')}>{tg ? label(tg.state) : '未启用'}</span>}
+        section="platforms-status"
+        title="平台连接与 L2 能力矩阵"
+        desc="所有消息平台的适配器、鉴权方式与分组能力一览；扩展新平台时只需向注册表提供适配器与元信息插槽。"
       >
-        <Row label="启用 Telegram">{f.sw('platforms.telegram.enabled')}</Row>
-        <Row label="Bot API 地址" hint="默认 https://api.telegram.org；服务器访问不了 Telegram 时填可用反代">{f.text('platforms.telegram.apiBase', { placeholder: 'https://api.telegram.org' })}</Row>
-        <Row label="Bot Token" hint="只保存在本机配置里">{f.secret('platforms.telegram.token', { savedText: '已保存', fallback: '123456:ABC...' })}</Row>
-        <Row label="管理员 Telegram ID" hint="你的 Telegram 用户 ID，可先用 @userinfobot 查">{f.text('platforms.telegram.ownerQQ')}</Row>
-        <Row label="私聊白名单" hint="允许私聊的 Telegram 用户 ID，一行一个">{f.list('platforms.telegram.allow.private', { placeholder: '每行一个用户 ID' })}</Row>
-        <Row label="群白名单" hint="允许的 Telegram 群 ID，一行一个（群 ID 通常是负数）">{f.list('platforms.telegram.allow.groups', { placeholder: '每行一个群 ID' })}</Row>
+        {items}
       </Card>
+      {configCards}
     </div>
   )
 }
