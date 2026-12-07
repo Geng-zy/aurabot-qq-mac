@@ -12369,5 +12369,60 @@
     "supported": true,
     "platform": "darwin",
     "arch": "arm64"
+  },
+  "/bili/status": {
+    "ok": true,
+    "active": true,
+    "videoUnderstandReady": true,
+    "account": {
+      "loggedIn": true,
+      "paused": false,
+      "pauseReason": "",
+      "pausedAt": 0,
+      "mid": "35465902",
+      "uname": "极光小鱼Official",
+      "hasBuvid": true,
+      "updatedAt": 1795853800000
+    },
+    "shotsCount": 3,
+    "maxEntries": 48,
+    "throttleSec": 60,
+    "queueLimit": 1
+  },
+  "/bili/shots": {
+    "ok": true,
+    "items": [
+      {
+        "file": "bili-BV1xx411c7mD-demo1.jpg",
+        "bvid": "BV1xx411c7mD",
+        "title": "Node 24 原生工具链深度剖析",
+        "page": 1,
+        "source": "cover",
+        "bytes": 84210,
+        "createdAt": 1795853000000
+      },
+      {
+        "file": "bili-BV1yy411c7mD-demo2.jpg",
+        "bvid": "BV1yy411c7mD",
+        "title": "Deep Sea Teal 桌面设计实践",
+        "page": 1,
+        "source": "cover",
+        "bytes": 65100,
+        "createdAt": 1795848000000
+      },
+      {
+        "file": "bili-BV1zz411c7mD-demo3.png",
+        "bvid": "BV1zz411c7mD",
+        "title": "macOS 桌面端插件体验优化实录",
+        "page": 2,
+        "source": "cover",
+        "bytes": 91200,
+        "createdAt": 1795830000000
+      }
+    ],
+    "total": 3,
+    "page": 1,
+    "pageSize": 12,
+    "totalPages": 1
   }
 }

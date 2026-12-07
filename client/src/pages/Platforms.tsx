@@ -91,7 +91,7 @@ const PLATFORM_CONFIG_SLOTS: Record<string, (ctx: SlotRendererCtx) => React.Reac
         section={meta.configSection || channel.platform}
         title={meta.label || channel.label || channel.platform}
         desc={meta.description}
-        right={<span className={cx('ab-badge', state === 'connected' && 'ok')}>{STATE_LABELS[state] || state || '未启用'}</span>}
+        right={<span className={cx('ab-badge', state === 'connected' ? 'ok' : state === 'paused' || state === 'error' ? 'warn' : 'dim')}>{STATE_LABELS[state] || state || '未启用'}</span>}
       >
         <Row label="启用 Telegram">{f.sw('platforms.telegram.enabled')}</Row>
         <Row label="Bot API 地址" hint="默认 https://api.telegram.org；服务器访问不了 Telegram 时填可用反代">
@@ -124,7 +124,7 @@ function GenericPlatformSlot({ channel, meta, f, toast }: SlotRendererCtx) {
       section={meta.configSection || channel.platform}
       title={meta.label || channel.label || channel.platform}
       desc={meta.description || meta.docsHint}
-      right={<span className={cx('ab-badge', state === 'connected' && 'ok')}>{STATE_LABELS[state] || state || '未启用'}</span>}
+      right={<span className={cx('ab-badge', state === 'connected' ? 'ok' : state === 'paused' || state === 'error' ? 'warn' : 'dim')}>{STATE_LABELS[state] || state || '未启用'}</span>}
     >
       <Row label={`启用 ${meta.label || channel.label || channel.platform}`}>{f.sw(`${basePath}.enabled`)}</Row>
       {qrRoutes ? (

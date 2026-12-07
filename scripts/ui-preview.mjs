@@ -38,7 +38,28 @@ function fixtures() {
 }
 
 function snapshot() {
-  try { return JSON.parse(readFileSync(join(ROOT, 'docs/ui-baseline/state.live.json'), 'utf8')) } catch { return null }
+  try {
+    const snap = JSON.parse(readFileSync(join(ROOT, 'docs/ui-baseline/state.live.json'), 'utf8'))
+    if (snap && Array.isArray(snap.modules) && !snap.modules.some((m) => m && m.id === 'bili')) {
+      snap.modules = [...snap.modules, { id: 'bili', name: 'Bilibili', running: 'builtin', tab: 'bili' }]
+    }
+    if (snap && snap.config && !snap.config.bili) {
+      snap.config.bili = {
+        enabled: true,
+        ownerOnly: false,
+        allowGroups: true,
+        shareThrottleSec: 60,
+        groupQueueLimit: 1,
+        includeDanmaku: true,
+        includeComments: true,
+        includeSubtitles: true,
+        visualUnderstand: true,
+        galleryMaxEntries: 48,
+        pollPausedNotice: true,
+      }
+    }
+    return snap
+  } catch { return null }
 }
 
 /**
@@ -211,6 +232,8 @@ const boot = async () => {
     '/knowledge/list': { ok: true, list: [] },
     '/diary/history': { ok: true, list: [] },
     '/logs': { ok: true, entries: [] },
+    '/bili/shots': { ok: true, items: [], total: 0, page: 1, pageSize: 12, totalPages: 1 },
+    '/bili/status': { ok: true, active: false, videoUnderstandReady: false, account: { loggedIn: false, paused: false, pauseReason: '', pausedAt: 0, mid: '', uname: '', hasBuvid: false, updatedAt: 0 }, shotsCount: 0, maxEntries: 48, throttleSec: 60, queueLimit: 1 },
   }
   renderPanel()
 }
@@ -238,7 +261,7 @@ const server = createServer((req, res) => {
     const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#2a6856"/><stop offset="100%" stop-color="#14322b"/></linearGradient></defs><rect width="128" height="128" rx="64" fill="url(#g)"/><ellipse cx="64" cy="70" rx="34" ry="24" fill="#d9efe6"/><circle cx="76" cy="64" r="4" fill="#14322b"/><path d="M24 70 L36 60 L36 80 Z" fill="#b7dfd0"/><path d="M58 46 Q66 34 74 46" stroke="#d9efe6" stroke-width="5" stroke-linecap="round" fill="none"/></svg>'
     return send(svg, 'image/svg+xml; charset=utf-8')
   }
-  if (url.pathname.startsWith('/aurabot/api/sticker/image') || url.pathname.startsWith('/aurabot/api/image/')) {
+  if (url.pathname.startsWith('/aurabot/api/sticker/image') || url.pathname.startsWith('/aurabot/api/image/') || url.pathname.startsWith('/aurabot/api/bili/shot')) {
     const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96"><rect width="96" height="96" rx="16" fill="#edf4f0"/><circle cx="48" cy="48" r="24" fill="#327260" opacity=".2"/><circle cx="40" cy="44" r="3" fill="#234e41"/><circle cx="56" cy="44" r="3" fill="#234e41"/><path d="M40 55 Q48 63 56 55" stroke="#234e41" stroke-width="3" stroke-linecap="round" fill="none"/></svg>'
     return send(svg, 'image/svg+xml; charset=utf-8')
   }

@@ -122,7 +122,7 @@ export function QrLoginCard({
   return (
     <div className="ab-grid">
       <div className="ab-flex">
-        <span className={cx('ab-badge', loggedIn && 'ok')}>
+        <span className={cx('ab-badge', loggedIn ? 'ok' : 'dim')}>
           {loggedIn ? `已登录${userLabel ? ` · ${userLabel}` : ''}` : '未登录'}
         </span>
         <Btn small={true} kind="primary" disabled={busy} onClick={startQr}>

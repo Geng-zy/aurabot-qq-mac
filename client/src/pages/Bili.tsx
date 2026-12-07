@@ -166,12 +166,14 @@ export function Bili({ st: _st, draft, setDraft, toast }: {
         <Row label="群分享冷却时间（秒）" hint="同一群两次自动分享之间的最短间隔（0–3600 秒）">
           {f.num('bili.shareThrottleSec', { min: 0, max: 3600 })}
         </Row>
-        <Row label="附加内容解析">
-          <div className="ab-flex">
-            {f.sw('bili.includeSubtitles', { label: '官方字幕' })}
-            {f.sw('bili.includeDanmaku', { label: '热门弹幕' })}
-            {f.sw('bili.includeComments', { label: '热门评论' })}
-          </div>
+        <Row label="解析官方字幕" hint="获取视频官方 CC / AI 字幕要点（自动兼容 WBI 接口）">
+          {f.sw('bili.includeSubtitles', { label: '解析官方字幕' })}
+        </Row>
+        <Row label="附带热门弹幕" hint="抽取代表性弹幕样本，辅助模型把握视频梗点与节奏">
+          {f.sw('bili.includeDanmaku', { label: '附带热门弹幕' })}
+        </Row>
+        <Row label="附带热门评论" hint="私聊解析与分享时补充精选高赞评论摘录">
+          {f.sw('bili.includeComments', { label: '附带热门评论' })}
         </Row>
         <Row label="启用帧视觉理解" hint={status?.videoUnderstandReady ? '已连接 video-understand 管线，支持抽帧多模态摘要' : '未检测到 video-understand 模块时自动降级为元信息摘要'}>
           {f.sw('bili.visualUnderstand')}
