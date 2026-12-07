@@ -62,14 +62,14 @@ DeepSeek Harness (desktop / web / headless)
 | **微信 ClawBot** | iLink 扫码登录（统一 `core.qr` + `0o600` 凭据隔离） | 长轮询收发、引用回复、图文文件、SILK/FFmpeg 语音转码优雅降级、失效自动暂停 | `平台 → 微信 ClawBot` |
 | **通用 Bridge** | 出站 WebSocket / `HMAC-SHA256` Webhook | 标准 JSON 双向桥接协议、禁重定向出站 POST，方便接入自建或第三方网关 | `平台 → 通用 Bridge` |
 
-- 渠道层在原有 15 项基础 `caps` 上扩展 **L2 能力矩阵**（`features` / `can` / `require`），并统一 `draw_image`、`song_cover`、`group_admin` 等跨平台工具别名，能力不足的平台自动优雅降级。
+- 渠道层在原有 15 项基础 `caps` 上扩展 **L2 能力矩阵**（`features` / `can` / `require`），并统一 `draw_image`、`song_cover`、`generate_video`、`group_admin` 等跨平台标准工具名（模块模拟测试器仍向后兼容 `qq_*` 别名），能力不足的平台自动优雅降级。
 
 ### 2. 心智长期记忆（SQLite Schema v4）与跨平台身份绑定
 - **SQLite Schema v4 + 事务加固**：开启 `foreign_keys = ON`、`cache_size = -16000`、`temp_store = MEMORY`；新增 `perception_who_at`、`perception_at`、`versions_kind_id` 及部分表达式索引（`episodes_intention_due` / `episodes_intention_open` / `episodes_pending_followup`）；支持嵌套 `SAVEPOINT` 与向量缓存 LIFO 回滚恢复；快照与停机自动执行 `WAL TRUNCATE` 检查点。
 - **混合检索与精排**：3 字符以上自动路由至 `episodes_fts`（FTS5 全文索引）并与单语句 `json_each` 批量取回配合；支持远程兼容向量/精排或随包离线中文向量模型；内置 180 天 `perception` 可配留存裁剪。
 - **身体、情绪、性格与关系星图**：睡眠生物钟与虚拟投喂、情绪随半衰期消退、19 维性格演化（含影子模式与人格版本回退）、关系档案与力导向星图、夜间整理与做梦。
-- **主动搭话与显式提醒**：`set_reminder` / `close_reminder` 工具配合私聊白名单隔离与勿扰预算；长会话支持自动压缩与无缝换线（`Model → 长会话压缩与换线阈值`）。
-- **跨平台身份绑定**：支持「设置 → 关系」10 分钟高熵绑定码（单次消费、防爆破锁定、防接管）或人工关联/事务级解绑，将 QQ 与其他平台同一联系人的记忆与关系合并延续，并保持私聊隐私隔离。
+- **主动搭话与显式提醒**：`set_reminder` / `close_reminder` 工具配合私聊白名单隔离与勿扰预算；长会话支持自动压缩与无缝换线（`会话 → 聊天模型` 长会话压缩阈值）。
+- **跨平台身份绑定**：支持「心智 → 关系」10 分钟高熵绑定码（单次消费、防爆破锁定、防接管）或人工关联/事务级解绑，将 QQ 与其他平台同一联系人的记忆与关系合并延续，并保持私聊隐私隔离。
 
 ### 3. Bilibili 模块与多后端视频理解 / 生成
 - **Bilibili 内置模块（`bili`）**：统一 `core.qr` 扫码登录（`0o600` 本地存储，遇到 `-101/-111/-352/-412` 自动暂停保护）、WBI 签名与官方域名白名单 SSRF 防护（含 `b23.tv` 短链展开）、`bili_inspect_video` / `bili_search` / `bili_share` / `bili_dynamic` 工具、字幕/热门弹幕/热评提取、群聊单队列冷却防刷屏及分页截图相册。
@@ -195,7 +195,7 @@ aurabot-qq-mac/
     src/                      全量严格 TypeScript + React TSX + 现代 CSS（tokens / container queries / nesting）
     client.js                 esbuild 单文件打包产物（外部化 react 与宿主 primitives）
   scripts/                    build-client、run-tests、check-syntax、repo-inventory、ui-preview、ui-shot、verify-release
-  test/                       230 个并行单测模块 + 串行 E2E（全离线 mock / SQLite 实测）
+  test/                       230 个并行单测模块 + 串行 E2E（共 1949 个离线用例，含 mind-replay / privacy 回放测试）
   docs/                       用户手册、架构设计、模块开发教程、UI 基线与审计清单
 ```
 
@@ -218,8 +218,8 @@ npm test                 # 并行单测（--test-concurrency）+ 串行 E2E（te
 离线心智回放与 UI 自动化基线验证：
 
 ```bash
-npm run mind:replay      # 心智离线巩固与关联回放
-npm run mind:privacy     # 跨会话/私密记忆隐私边界校验
+npm run mind:replay      # 心智离线巩固与关联回放（test/mind-replay.test.js 等）
+npm run mind:privacy     # 跨会话/私密记忆隐私边界校验（test/privacy-gate.test.js 等）
 node scripts/ui-shot.mjs # 无头 Chrome 跑全量页面断言（图落临时目录；加 --write-baseline 同步更新基线与文档截图）
 node scripts/verify-release.mjs --skip-remote
 ```

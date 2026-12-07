@@ -5923,4 +5923,4 @@ GUI 会话恢复后 open -a 一次成功（此前失败纯因停在登录界面�
 - **全仓门禁**：`npm run build:client && npm run typecheck && npm run lint && npm run arch:check && npm run check && npm run inventory` 全绿（`0 errors / 0 warnings / 0 arch violations / 0 待审`）。
 - **测试套件**：并行单测 230 文件 1839 用例 + 串行 E2E 110 用例全部通过（1949 pass / 0 fail / 0 skipped）。
 - **Schema v4 执行计划实测**：`intention_due`、`pending_followup`、`perception_who_at`、`episodes_fts`、`json_each` 均经 `EXPLAIN QUERY PLAN` 验证命中索引。
-- **UI 基线重拍**：无头 Chrome 重跑 `node scripts/ui-shot.mjs --write-baseline`，26 页 + 25 态（含 `qq` 统一页、`bili`、`+ 添加平台` 弹窗、`model` 会话压缩卡、`security` 浏览器开关、明/暗双主题、620px 窄屏）全部通过。
+- **UI 基线重拍**：无头 Chrome 重跑 `node scripts/ui-shot.mjs --write-baseline`，28 张页面基线截图（26 主页 + `qq` 统一页 + `+ 添加平台` 弹窗）+ 78 张三态截图（26 页 × 加载/错误/空态，含 `bili`、`qq`、`model` 会话压缩卡、`security` 浏览器开关、明/暗双主题、620px 窄屏）全部通过。

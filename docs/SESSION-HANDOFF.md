@@ -109,14 +109,15 @@ npm run lint
 
 ```text
 typecheck              0 errors
-arch:check             0 violations（463 modules, 1303 dependencies）
-check-syntax           614 个文件语法检查通过
-oxlint                 0 errors / 0 warnings（451 files）
+arch:check             0 violations（503 modules, 1540 dependencies）
+check-syntax           669 个文件语法检查通过
+oxlint                 0 errors / 0 warnings（491 files）
+inventory              0 待审
 ```
 
 ### 0.5 不要做的事
 
-- 不要因为“测试全过”就认为所有本地工作已穷尽；剩余 warning 和小函数拆分属于低收益项。
+- 不要在未确认前把工作区零散变动混进发版提交；始终保持 `0 errors / 0 warnings` 与 `0 typecheck errors`。
 - 不要为了消 lint 去删 `mentions/tags/reply` 的必要正则转义。已经踩过一次 60 秒正则回溯卡死。
 - 不要只替换 `node_modules/dsh-aurabot-qq` 目录就以为 Mac mini 升级完成。profile 依赖的是 `/tmp/dsh-aurabot-qq-final21.tgz`。
 - 不要在没有跑全量的情况下发布。
@@ -392,35 +393,13 @@ tar -tzf /tmp/dsh-aurabot-qq-1.6.49.tgz | wc -l
 
 ### 3.1 Node
 
-不要依赖系统 `node`。使用 DSH 自带运行时：
+常用全量门禁与单测入口：
 
 ```bash
-export PATH="/Users/geng/.dsh/dsh-runtimes/dsh-primary-runtime/dependencies/node/bin:$PATH"
-node -v
+npm run build:client && npm run typecheck && npm run lint && npm run arch:check && npm run check && npm run inventory && npm test
 ```
 
-### 3.2 Bun
-
-打包用：
-
-```text
-/Users/geng/.bun/bin/bun
-```
-
-### 3.3 常用脚本
-
-```bash
-npm test          # node --test
-npm run check     # scripts/check-syntax.mjs
-npm run lint      # oxlint src client
-npm run build:client
-```
-
-实际测试命令建议手写带 `caffeinate` 和并发 1 的版本，见第 0 节。
-
-### 3.4 仓库不安装宿主依赖
-
-插件依赖由 DSH 宿主提供。源仓库离线跑测试使用 fake DSH / fake OneBot，不需要先装 QQ 网关、模型或媒体环境。
+单测跑在各测试文件自己的临时目录，不碰 `~/.dsh/plugins-data/aurabot`。只有真实联调才连外部进程。
 
 ---
 
@@ -433,7 +412,7 @@ src/host.js                 DSH 插件入口、组合根、生命周期、平台
 src/host/                   host 内部工具（overview/panel-save/http 等）
 src/features/               面板 API 路由、功能路由
 src/core/                   配置、备份、模块系统、任务、日志、模型等
-src/channels/               QQ/OneBot、Telegram 适配
+src/channels/               ChannelManager、L2 能力矩阵与 8 平台适配器（qq/telegram/feishu/qqbot/dingtalk/wecom/wechat-clawbot/bridge）
 src/chat/                   QQ 聊天中枢及拆分模块
 src/mind/                   心智核心（身体/情绪/关系/记忆/人格/动机/内心）
 src/mind-adapter/           心智与聊天/DSH 的对接层
@@ -447,7 +426,7 @@ src/persona/                人格卡
 
 ### 4.2 聊天中枢拆分
 
-`src/chat/hub.js` 从 3952 行降到 1471 行；主体拆到：
+已深模块拆分至 `src/chat/hub.js`（430 行）；核心流程拆到：
 
 ```text
 src/chat/on-message.js          320  收消息主流程
@@ -572,7 +551,7 @@ grep "Aurabot v" ~/.dsh/plugins-data/aurabot/logs/aurabot-$(date +%F).log | tail
 ```text
 config.json
 sessions.json
-mind/*.db
+mind/mind.sqlite（及快照 mind/snapshots/）
 chatlog/
 logs/
 backups/
@@ -752,9 +731,9 @@ test/browser-panel.test.js
 indexOf('function A') < indexOf('function B')
 ```
 
-### 7.6 期望值不是永远 1562
+### 7.6 期望值动态核对
 
-新增测试后数字会变。以当前 `package.json` 版本对应的实际全量输出为准；不要为了凑数字删测试。
+新增测试后数字会变。以当前 `package.json` 版本对应的实际全量输出为准（当前基线 `230` 单测文件 `1839` 用例 + `110` E2E = `1949` 用例）；不要为了凑数字删测试。
 
 ---
 
@@ -783,7 +762,7 @@ npm run arch:check
 已清掉：
 
 ```text
-436 → 165
+436 → 0（已全部清零）
 未使用 import
 未使用变量
 空 catch 绑定
@@ -792,7 +771,7 @@ npm run arch:check
 部分三元副作用
 ```
 
-不要为了把 165 清零去改 API 形状或正则。先判断是否真的是问题。
+保持全仓 `oxlint` `0 warnings / 0 errors`。
 
 ---
 
@@ -1175,12 +1154,11 @@ const pending = new Map()
 ### 13.1 本地还能做
 
 ```text
-165 条 warning
-  ～
-hub.js 1471 行
-  主要是组合根和小工具
-client.template.js 280 行
-  入口包装/React/primitives/export
+oxlint: 0 errors / 0 warnings（全仓 491 文件）
+typecheck: 0 errors / 0 any
+arch:check: 0 violations / 0 circular
+src/chat/hub.js: 430 行（深模块拆分完成）
+client/src/**: 全量 TypeScript + TSX + 现代 CSS，由 esbuild 打包为 client/client.js
 ```
 
 建议优先级：
@@ -1315,7 +1293,7 @@ CHANGELOG.md                     版本变更
 
 - [ ] `git status` 明确，未提交文件知道是什么
 - [ ] `package.json` / CHANGELOG / README 版本一致
-- [ ] 全量 1562（或当前数量）通过
+- [ ] 全量离线测试通过（如当前 `1949` 用例，0 fail / 0 skipped）
 - [ ] 语法检查通过
 - [ ] lint 0 errors
 - [ ] client build 已重新生成

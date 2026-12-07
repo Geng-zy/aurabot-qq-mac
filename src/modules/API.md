@@ -333,15 +333,15 @@ return function Panel({ settings, save, toast }) {
 |---|---|---|
 | `stickers` | 表情包 | `library()` `match(名字)` `pickForReply(文字)` `collect(消息段, chatId)` `addFromBuffer(buf, { name, tags })` `rename(md5, 名字, 标签)` `remove(md5)` `segmentFor(item)` |
 | `voice` | 语音 | `speak(文字) → { file, engine }`、`edgeInstalled()` |
-| `imagegen` | 生图 | `enabled()` `generate(描述) → Buffer`（工具提供跨平台别名 `draw_image` 与 `qq_draw_image`） |
-| `song` | 翻唱 | `request({ song, pitch, chatId })` `search(关键词)` `status()` `install()`（工具提供跨平台别名 `song_cover` 与 `qq_song_cover`） |
+| `imagegen` | 生图 | `enabled()` `generate(描述) → Buffer`（注册 `draw_image` 工具；模块模拟测试器兼容 `qq_draw_image` 别名） |
+| `song` | 翻唱 | `request({ song, pitch, chatId })` `search(关键词)` `status()` `install()`（注册 `song_cover` 工具；模拟测试器兼容 `qq_song_cover` 别名） |
 | `video-understand` | 视频理解 | `understand(input)` `extractFrames(opts)` `clearCache()` `stats()` |
-| `video` | 生视频 | 挂载跨平台工具 `generate_video` / `qq_generate_video`（local / MiniMax Hailuo / 自定义 HTTP + 确认门控 + 4 帧自检） |
+| `video` | 生视频 | 注册 `generate_video` 工具（local / MiniMax Hailuo / 自定义 HTTP + 确认门控 + 4 帧自检；模拟测试器兼容 `qq_generate_video` 别名） |
 | `bili` | Bilibili | `status()` `inspectVideo(idOrUrl)` `client` `gallery` `formatDurationSec` `canonicalVideoUrl`（工具：`bili_inspect_video`/`bili_search`/`bili_share`/`bili_dynamic`） |
-| `image-recovery` | 图片补偿 | 无对外导出；图片理解失败或降级时的自动恢复提示 |
-| `input-rejection-notice` | 拒绝回执 | 无对外导出；白名单/安全拦截时的礼貌提示 |
+| `image-recovery` | 图片上下文恢复 | `status()` `recoverInput(session, event)`；图片拒收或整轮输入被拒时保留文字与原记录，防止会话死锁 |
+| `input-rejection-notice` | 连续输入拒绝提醒 | `status()`；同一会话连续两轮出现 `SensitiveContentDetected` 输入拒绝时提醒管理员 |
 | `diary` | 空间日记 | QQ 渠道模块：`writeDiary()` `post(正文, { images, visibility })` `remove(tid)` `history()` `nextTime()` |
-| `group-admin` | 群管 | QQ 渠道模块：无对外导出；注册跨平台别名 `group_admin` / `qq_group_admin` 工具、群身份上下文与 `/groups/roles` |
+| `group-admin` | 群管 | QQ 渠道模块：无对外导出；注册 `group_admin` 工具（模拟测试器兼容 `qq_group_admin`）、群身份上下文与 `/groups/roles` |
 
 > 群管 `group-admin` 默认优先内置版：老数据目录里残留的同名模块不会覆盖它。要改群管，请在「模块管理」点「复制一份来改」，生成的用户版会优先于内置版。
 

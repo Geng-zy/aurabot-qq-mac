@@ -62,14 +62,14 @@ Platforms are added on demand via **"+ Add Platform"**, keeping unused adapters 
 | **WeChat ClawBot** | iLink QR login (`core.qr` + `0o600` credential store) | Long-polling send/receive, quotes, files, SILK/FFmpeg voice fallback, auto-pause on expiry | `Platforms → WeChat ClawBot` |
 | **Generic Bridge** | Outbound WebSocket / `HMAC-SHA256` Webhook | Standard bidirectional JSON bridge with redirect-disabled outbound POST | `Platforms → Generic Bridge` |
 
-- Extends the 15 canonical `CAPS` keys with an **L2 capability matrix** (`features`, `can`, `require`), unified cross-platform tool aliases (`draw_image`, `song_cover`, `group_admin`), and graceful degradation across platforms.
+- Extends the 15 canonical `CAPS` keys with an **L2 capability matrix** (`features`, `can`, `require`), unified cross-platform canonical tool names (`draw_image`, `song_cover`, `generate_video`, `group_admin`, with legacy `qq_*` aliases supported in the module simulator), and graceful degradation across platforms.
 
 ### 2. Long-Term Mind (SQLite Schema v4) & Cross-Platform Identity
 - **SQLite Schema v4 & Transactional Safety**: Enables `foreign_keys = ON`, `cache_size = -16000`, `temp_store = MEMORY`; adds `perception_who_at`, `perception_at`, `versions_kind_id`, and partial expression indexes (`episodes_intention_due`, `episodes_intention_open`, `episodes_pending_followup`); supports nested `SAVEPOINT` with LIFO `onRollback` vector cache restoration and `TRUNCATE`/`PASSIVE` WAL checkpoints.
 - **Hybrid Search & Retention**: Queries of `>= 3` code points route through `episodes_fts` (FTS5); `rows(ids)` uses a single cached `json_each(?)` statement to eliminate N+1 reads; supports remote or bundled offline Chinese embeddings + rerank, and configurable 180-day `perception` pruning.
 - **Body, Mood, 19-Trait Personality & Relationship Graph**: Simulated energy/hunger/sleep cycles, decaying multi-emotion state, reversible personality evolution with shadow mode, interactive relationship constellation graph, night consolidation & dreaming.
-- **Proactive Outreach, Reminders & Compaction**: `set_reminder` / `close_reminder` tools with owner/private allowlist isolation; configurable long-session auto-compaction thresholds (`Model → Compaction`).
-- **Cross-Platform Identity Binding**: 10-minute high-entropy binding codes (single-use, brute-force lock, takeover guard) and transactional `unlinkPerson` to carry shared memories cleanly across platforms while keeping private chats isolated.
+- **Proactive Outreach, Reminders & Compaction**: `set_reminder` / `close_reminder` tools with owner/private allowlist isolation; configurable long-session auto-compaction thresholds (`Sessions → Chat Model`).
+- **Cross-Platform Identity Binding**: 10-minute high-entropy binding codes (single-use, brute-force lock, takeover guard) and transactional `unlinkPerson` in `Mind → Relationships` to carry shared memories cleanly across platforms while keeping private chats isolated.
 
 ### 3. Bilibili Module & Multi-Backend Video
 - **Bilibili Built-in Module (`bili`)**: Unified `core.qr` login (`0o600` persistence, `-101/-111/-352/-412` auto-pause), strict official-host SSRF allowlist & `b23.tv` expansion, WBI request signing, `bili_inspect_video` / `bili_search` / `bili_share` / `bili_dynamic` tools, subtitle/danmaku/top-comment extraction, per-group queue & cooldown limits, and paginated screenshot gallery.

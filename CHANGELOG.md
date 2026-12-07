@@ -2526,7 +2526,7 @@
 - 改善订阅生图错误和任务状态提示。只有可识别的错误码会显示具体原因。模型、订阅账号和工作区决定后端能力。
 - 减少开场套话和与话题无关的饥饿提示。管理员主动发来的私聊即使在角色疲劳时也能进入正常回复流程。
 - 调整 QQ 表情和引用处理。收紧宿主维护工具的权限，权限撤回后已有会话也会在对应调用点重新核验。
-- 新增[功能、设计与实现](docs/FEATURES-AND-IMPLEMENTATION.md)与[维护交接](docs/HANDOFF.md)。
+- 新增[功能、设计与实现](docs/FEATURES-AND-IMPLEMENTATION.md)与维护交接（原 `docs/HANDOFF.md`，后并入 [SESSION-HANDOFF](docs/SESSION-HANDOFF.md)）。
 
 ## 1.5.6
 
