@@ -201,7 +201,7 @@ textarea.ab-input{height:auto;min-height:84px;resize:vertical}
 
 .ab-chip{
   border:1px dashed var(--ab-line-2);background:transparent;color:var(--ab-sub);border-radius:999px;padding:3px 12px;
-  font:inherit;font-size:12px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;
+  font:inherit;font-size:12px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;flex-shrink:0;
   transition:border-color 120ms ease,color 120ms ease,background-color 120ms ease,transform 100ms var(--ab-ease);
 }
 .ab-chip:hover{border-color:var(--ab-sea);color:var(--ab-deep);background:var(--ab-foam)}

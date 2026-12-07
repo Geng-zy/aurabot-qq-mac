@@ -330,7 +330,7 @@ try {
   check('模块管理：模块列表渲染出来', moduleCards > 0, `卡片 ${moduleCards}`)
 
   await open('page=market&state=live&mode=normal')
-  const installBtn = page.getByRole('button', { name: /安装/ }).first()
+  const installBtn = page.getByRole('button', { name: '安装', exact: true }).first()
   check('模块库：安装按钮存在', (await installBtn.count()) > 0)
   if (await installBtn.count()) {
     await installBtn.click()
