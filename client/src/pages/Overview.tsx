@@ -14,6 +14,7 @@ import { avatarSrc, get, post } from '../lib/api'
 import { PANEL_CACHE } from '../lib/cache'
 import { cx, fmtCost, fmtTokens, chatLabel, isEnterSubmit, runMode, type ToastFn } from '../lib/format'
 import { modOn, navIcon } from '../lib/navData'
+import { isPlatformAdded } from '../lib/platforms'
 import { Btn, Card } from '../components/Primitives'
 import { Empty, ErrorBlock, Skeleton } from '../components/StateViews'
 import { notify } from '../components/FormKit'
@@ -139,6 +140,8 @@ export function Overview({ st, toast, go, connection, displayName = '大肥鱼',
   const cfg = st.config
   const s = st.stats || {}
   const conn = st.onebot.state === 'connected' && !st.onebot.problem
+  const anyConn = conn || (st.channels || []).some((c) => c && (c.state === 'connected' || c.ready === true))
+  const qqAdded = isPlatformAdded(cfg, st, 'qq')
   const quick = (p: string, body?: unknown) => async () => { notify(toast, await post(p, body)) }
   const model = models.find((m) => m.provider === cfg.model.provider && m.model === cfg.model.model)
   const vision = cfg.model.vision === 'off' ? '仅文字提示'
@@ -271,14 +274,14 @@ export function Overview({ st, toast, go, connection, displayName = '大肥鱼',
     </Card>
   )
 
-  const noChannel = !(st.channels || []).some((c) => c && (c.state === 'connected' || c.ready === true))
+  const noChannel = !anyConn
   const emptyHint = noChannel ? (
     <Empty
       icon="🔌"
       title="还没有接上任何一个平台"
-      text="先把 QQ 网关接上，她才能收到消息；接好以后这一页会显示连接状态、用量和最近日志。"
-      action="去接网关"
-      onAction={() => go('connect')}
+      text="先把 QQ、飞书、Telegram 或微信等任意平台接上，她才能收到消息；接好以后这一页会显示连接状态、用量和最近日志。"
+      action="去接入平台"
+      onAction={() => go('platforms')}
       secondary="看接入说明"
       onSecondary={() => go('about')}
     />
@@ -305,8 +308,8 @@ export function Overview({ st, toast, go, connection, displayName = '大肥鱼',
           </div>
         </div>
         <div className="ab-hero-actions">
-          <button type="button" className="ab-hero-cta" onClick={() => go(conn ? 'now' : 'connect')}>
-            {conn ? '查看她现在' : '检查 QQ 连接'}
+          <button type="button" className="ab-hero-cta" onClick={() => go(anyConn ? 'now' : 'platforms')}>
+            {anyConn ? '查看她现在' : '检查平台连接'}
             {navIcon('next')}
           </button>
           <button type="button" className="ab-hero-cta-sub" onClick={() => go('selfmind')}>
@@ -315,8 +318,8 @@ export function Overview({ st, toast, go, connection, displayName = '大肥鱼',
         </div>
       </section>
       {emptyHint}
-      {cfg.enabled && !conn ? <div className="ab-note err">{st.onebot.problem || 'QQ 网关未就绪。请检查 OneBot 连接。'}</div> : null}
-      {st.outbox?.count ? <div className="ab-note warn">{`${st.outbox.count} 条消息待补发，QQ 网关恢复后会继续发送。`}</div> : null}
+      {cfg.enabled && qqAdded && !conn && !anyConn ? <div className="ab-note err">{st.onebot.problem || 'QQ 网关未就绪。请检查 OneBot 连接。'}</div> : null}
+      {st.outbox?.count ? <div className="ab-note warn">{`${st.outbox.count} 条消息待补发，平台连接恢复后会继续发送。`}</div> : null}
       {cfg.enabled && cfg.debug ? (
         <Card
           title="调试对话"
@@ -359,7 +362,7 @@ export function Overview({ st, toast, go, connection, displayName = '大肥鱼',
       <div className="ab-bento-grid">
         <section className="ab-bento-card">
           <div className="ab-bento-head">
-            <h2>QQ 接收能力</h2>
+            <h2>消息接收能力</h2>
             <span className="ab-badge">{sessionCount + ' 个会话'}</span>
           </div>
           <ul className="ab-bento-list">

@@ -22,12 +22,20 @@ import { Model } from '../pages/Model'
 import { Modules } from '../pages/Modules'
 import { Mood } from '../pages/Mood'
 import { Overview } from '../pages/Overview'
-import { Connect, Platforms } from '../pages/Platforms'
+import { Connect, PlatformDetail, Platforms, QqPlatform } from '../pages/Platforms'
 import { Security } from '../pages/Security'
 import { Song } from '../pages/Song'
 import { Stickers } from '../pages/Stickers'
 import { Video } from '../pages/Video'
 import { Voice } from '../pages/Voice'
+import { PLATFORM_CATALOG, platformNavId } from './platforms'
+
+const platformTabs = Object.fromEntries(
+  PLATFORM_CATALOG.map((p) => [
+    platformNavId(p.id),
+    (p.id === 'qq' ? QqPlatform : PlatformDetail) as React.ComponentType<TabPageProps>,
+  ]),
+)
 
 export const TAB_CONTENT: Record<string, React.ComponentType<TabPageProps>> = {
   overview: Overview,
@@ -39,6 +47,8 @@ export const TAB_CONTENT: Record<string, React.ComponentType<TabPageProps>> = {
   selfmind: Identity,
   mindsettings: MindSettings,
   platforms: Platforms,
+  'platform:qq': QqPlatform,
+  ...platformTabs,
   connect: Connect,
   group: Group,
   model: Model,
@@ -61,11 +71,22 @@ export const TAB_CONTENT: Record<string, React.ComponentType<TabPageProps>> = {
   market: Market,
 }
 
+const platformKeys = Object.fromEntries(
+  PLATFORM_CATALOG.map((p) => [
+    platformNavId(p.id),
+    p.id === 'qq'
+      ? ['platforms.qq', 'snowluma', 'botQQ', 'workspaceDir', 'diary', 'qzoneSocial']
+      : [`platforms.${p.id}`],
+  ]),
+)
+
 export const TAB_KEYS: Record<string, string[]> = {
   connect: ['platforms', 'snowluma', 'botQQ', 'workspaceDir'],
   platforms: ['platforms'],
+  ...platformKeys,
   access: [
-    'platforms', 'ownerQQ', 'ownerName', 'ownerLevel', 'freedom', 'approvalNotify',
+    'platforms.qq.ownerQQ', 'platforms.qq.allow', 'platforms.qq.drawAllow',
+    'ownerQQ', 'ownerName', 'ownerLevel', 'freedom', 'approvalNotify',
     'notice', 'approvalViaQQ', 'qqApi', 'longTasks', 'profilePerms', 'allow',
     'drawAllow', 'subagentBackground', 'files', 'group.ownerTools', 'group.ownerToolsGroups',
   ],

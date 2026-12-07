@@ -9,6 +9,7 @@ import { PANEL_CACHE } from '../lib/cache'
 import { clone } from '../lib/format'
 import { FIND_SECTIONS, navIcon, visibleTabs } from '../lib/navData'
 import { buildPageModel } from '../lib/pageModel'
+import { isPlatformAdded, platformNavId } from '../lib/platforms'
 import { isMacLike, primitives } from '../lib/primitives'
 import { TAB_CONTENT } from '../lib/tabContent'
 import { AB_TOAST } from '../lib/toastBus'
@@ -17,6 +18,13 @@ import { ExtPage } from './Modules'
 import { Wizard } from './Wizard'
 
 export { TAB_CONTENT }
+
+function normalizeTabRoute(id: string, target?: JumpTarget): { id: string; target?: JumpTarget } {
+  if (id === 'character') return { id: 'selfmind', target }
+  if (id === 'connect') return { id: 'platform:qq', target: { ...target, subTab: 'connect' } }
+  if (id === 'diary') return { id: 'platform:qq', target: { ...target, subTab: 'diary' } }
+  return { id, target }
+}
 
 export function AurabotPage() {
   useStyle()
@@ -38,11 +46,17 @@ export function AurabotPage() {
         if (localStorage.getItem('aurabot.tab') === 'character') localStorage.setItem('aurabot.tab', 'selfmind')
         localStorage.setItem('aurabot.persona-tab-v2', '1')
       }
-      return localStorage.getItem('aurabot.tab') || 'overview'
+      const raw = localStorage.getItem('aurabot.tab') || 'overview'
+      return normalizeTabRoute(raw).id
     } catch { return 'overview' }
   })
   const [toastMsg, setToastMsg] = useState<{ text: string; kind: ToastKind } | null>(null)
-  const [jump, setJump] = useState<JumpTarget | null>(null)
+  const [jump, setJump] = useState<JumpTarget | null>(() => {
+    try {
+      const raw = localStorage.getItem('aurabot.tab') || ''
+      return normalizeTabRoute(raw).target || null
+    } catch { return null }
+  })
   const [collapsedGroup, setCollapsedGroup] = useState<string | null>(null)
   const [wizardOpen, setWizardOpen] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -130,11 +144,13 @@ export function AurabotPage() {
   }, [reload])
   const go = (id: string, target?: JumpTarget) => {
     if (id === 'character') id = 'selfmind'
-    setTab(id)
+    const resolved = normalizeTabRoute(id, target)
+    setTab(resolved.id)
     setCollapsedGroup(null)
-    setJump(target?.section || target?.setting ? { ...target } : null)
-    if (!target?.section) scrollRef.current?.scrollTo(0, 0)
-    try { localStorage.setItem('aurabot.tab', id) } catch {}
+    const nextJump = resolved.target?.section || resolved.target?.setting || resolved.target?.subTab ? { ...resolved.target } : null
+    setJump(nextJump)
+    if (!resolved.target?.section) scrollRef.current?.scrollTo(0, 0)
+    try { localStorage.setItem('aurabot.tab', resolved.id) } catch {}
   }
   useEffect(() => {
     if (!jump?.section) return
@@ -234,10 +250,24 @@ export function AurabotPage() {
     )
   }
   const cfg = st.config
-  const conn = st.onebot.state === 'connected' && !st.onebot.problem
-  const connection: ConnectionSummary = conn
+  const qqConn = st.onebot.state === 'connected' && !st.onebot.problem
+  const connectedChannels = (st.channels || []).filter((c) => c.ready === true || c.state === 'connected')
+  const anyConn = qqConn || connectedChannels.length > 0
+  const connection: ConnectionSummary = qqConn
     ? { ok: true, cls: 'ok', text: 'QQ 已连接', detail: '' }
-    : { ok: false, cls: cfg.enabled && st.onebot.state === 'connecting' ? 'warn' : cfg.enabled ? 'err' : '', text: cfg.enabled ? 'QQ 未就绪' : 'QQ 未连接', detail: '' }
+    : connectedChannels.length > 0
+      ? {
+          ok: true,
+          cls: 'ok',
+          text: connectedChannels.length === 1 ? `${connectedChannels[0]!.label} 已连接` : `${connectedChannels.length} 个平台已连接`,
+          detail: '',
+        }
+      : {
+          ok: false,
+          cls: cfg.enabled && st.onebot.state === 'connecting' ? 'warn' : cfg.enabled ? 'err' : '',
+          text: cfg.enabled ? (isPlatformAdded(cfg, st, platformNavId('qq').slice(9)) ? '平台未就绪' : '等待接入平台') : '平台未连接',
+          detail: '',
+        }
   const persona = (st.personas || []).find((p) => p.id === cfg.persona.current)
   const displayName = st.onebot.login?.nickname || persona?.name || '大肥鱼'
   const props: TabPageProps = {
@@ -258,7 +288,7 @@ export function AurabotPage() {
   const showWizard = !cfg.setupDone || wizardOpen
 
   const mods = st.modules || []
-  const tabs = visibleTabs(st)
+  const tabs = visibleTabs(st, cfg)
   const { embeddedModules, groups, current, group, body: Body, tabDirty } = buildPageModel({
     mods,
     tabs,
@@ -269,6 +299,7 @@ export function AurabotPage() {
     tabContent: TAB_CONTENT,
     extPage: ExtPage,
   })
+  void anyConn
   if (showWizard) {
     return (
       <div className="ab-root" ref={scrollRef}>
@@ -316,7 +347,7 @@ export function AurabotPage() {
             {current.id === 'overview' || current.id === 'now' ? null : <h1 className="ab-page-title">{current.label}</h1>}
             {err ? <ErrorBlock title="读不到插件状态" message={err} hint="插件可能正在重载；也可以看一下日志页。" onRetry={() => reload()} /> : null}
             <TabBoundary key={current.id} onHome={() => go('overview')}>
-              {Body ? <Body {...props} mod={current.ext} slot={current.id === 'video' ? 'video' : undefined} /> : null}
+              {Body ? <Body {...props} mod={current.ext} platformId={current.platformId} slot={current.id === 'video' ? 'video' : undefined} /> : null}
             </TabBoundary>
             {(embeddedModules[current.id] || []).map((m) => (
               <Card key={m.id} fold={'module-' + m.id} title={m.name}>

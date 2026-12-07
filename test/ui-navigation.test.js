@@ -13,10 +13,14 @@ test('人格卡与自我合并成一个入口，旧 character 页自动落到 se
   assert.match(source, /id === ["']character["']\)\s*id = ["']selfmind["']/)
 })
 
-test('平台入口独立存在，QQ 仍在 QQ 会话下', () => {
-  assert.match(source, /id:\s*["']platforms["'],\s*label:\s*["']平台["']/)
+test('平台总览按需添加平台，统一 QQ 页兼容旧 connect/diary 入口，QQ 会话改名为会话', () => {
+  assert.match(source, /id:\s*["']platforms["'],\s*label:\s*["']平台总览["']/)
+  assert.match(source, /id:\s*["']qq["'],\s*label:\s*["']会话["']/)
   assert.match(source, /function Platforms\(/)
-  assert.match(source, /go\(["']connect["']\)/)
+  assert.match(source, /function QqPlatform\(/)
+  assert.match(source, /function PlatformPickerDialog\(/)
+  assert.match(source, /normalizeTabRoute\(/)
+  assert.match(source, /platform:qq/)
 })
 
 test('设置按模型、预算、本地模型和会话分开', () => {

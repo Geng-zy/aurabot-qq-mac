@@ -43,7 +43,7 @@ mkdirSync(STATE_DIR, { recursive: true })
 
 const PAGES = [
   'overview', 'now', 'mood', 'knowledge', 'persona', 'inner', 'selfmind', 'mindsettings', 'platforms',
-  'connect', 'access', 'group', 'model', 'asr', 'diary', 'voice', 'stickers', 'imagegen', 'song', 'video',
+  'access', 'group', 'model', 'asr', 'voice', 'stickers', 'imagegen', 'song', 'video', 'bili',
   'logs', 'backup', 'security', 'browser', 'local', 'about', 'modules', 'market',
 ]
 
@@ -83,12 +83,11 @@ const STATES = [
   // B3 自我与设置
   { page: 'selfmind', empty: /心智核心没起来|性格（19 项）|人格与自我/ },
   { page: 'mindsettings', empty: /没有可调参数|心智核心没起来|没有找到匹配的设置/ },
-  // B4 QQ 会话组
-  { page: 'connect', empty: /还没填 QQ 网关地址|连接状态/ },
+  // B4 平台与会话组
+  { page: 'platforms', empty: /还没有接入任何消息平台/ },
   { page: 'access', empty: /白名单|私聊与群白名单/ },
   { page: 'model', empty: /还没有可用模型|聊天用的模型/ },
   { page: 'asr', empty: /听语音|语音转文字/ },
-  { page: 'diary', empty: /还没写过日记|空间日记/ },
   { page: 'group', empty: /群聊|回应/ },
   // B5 表达与创作
   { page: 'voice', empty: /还没有可用的语音引擎|说话（文字转语音）/ },

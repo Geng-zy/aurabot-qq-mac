@@ -66,6 +66,7 @@ export interface ChannelStatus {
   meta?: ChannelMeta | null
   outbox?: { count: number; oldestAt?: number }
   problem?: string
+  lastError?: string
   login?: { uin?: string; nickname?: string; username?: string } | null
   endpoint?: { httpUrl?: string; wsUrl?: string }
   counts?: { friends?: number; groups?: number }
@@ -146,6 +147,7 @@ export interface ConnectionSummary {
 
 export interface JumpTarget {
   section?: string
+  subTab?: string
   setting?: MindParamSpec
 }
 
@@ -177,6 +179,7 @@ export interface TabPageProps {
   openWizard: () => void
   pageState: PageLoadState
   mod?: string
+  platformId?: string
   slot?: string
   embedded?: boolean
 }

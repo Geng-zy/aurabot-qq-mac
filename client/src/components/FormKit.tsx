@@ -87,9 +87,12 @@ export function useField(draft: AurabotConfig, setDraft: DraftSetter) {
     list: (path: string, props?: { placeholder?: string; numbers?: boolean }) => (
       <ListArea value={strList(getPath(draft, path))} placeholder={props && props.placeholder} numbers={props && props.numbers} onChange={(v) => setDraft(setPath(draft, path, v))} />
     ),
-    select: <T extends string | number = string>(path: string, options: SelectOption<T>[], props?: { width?: number; placeholder?: string }) => (
-      <Select<T> value={(getPath(draft, path) ?? '') as T} options={options} onChange={(v) => setDraft(setPath(draft, path, v))} {...(props || {})} />
-    ),
+    select: <T extends string | number = string>(path: string, options: SelectOption<T>[], props?: { width?: number; placeholder?: string; defaultValue?: T }) => {
+      const { defaultValue, ...rest } = props || {}
+      return (
+        <Select<T> value={(getPath(draft, path) ?? defaultValue ?? '') as T} options={options} onChange={(v) => setDraft(setPath(draft, path, v))} {...rest} />
+      )
+    },
     choices: <T extends string | number | boolean = string>(path: string, options: Array<{ value: T; label: string; desc?: string; icon?: React.ReactNode }>) => (
       <Choices<T> value={getPath(draft, path) as T} options={options} onChange={(v) => setDraft(setPath(draft, path, v))} />
     ),

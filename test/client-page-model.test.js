@@ -93,3 +93,23 @@ test('脏标记：只认本页关心的键；扩展页比整块 ext；没有改�
   assert.equal(dirty.tabDirty('ext:solo'), true, '扩展自己的 ext 变了 → 那个扩展页脏')
   assert.equal(dirty.tabDirty('ext:other'), false)
 })
+
+test('动态平台接入模型：未保存新平台不污染侧栏，仅已接入平台进平台分组', () => {
+  const unaddedCfg = { platforms: { qq: { enabled: true }, feishu: { enabled: false }, wecom: { enabled: false } } }
+  assert.equal(panel.isPlatformAdded(unaddedCfg, null, 'qq'), true)
+  assert.equal(panel.isPlatformAdded(unaddedCfg, null, 'feishu'), false)
+
+  const dynTabs = panel.visibleTabs({ modules: [], config: unaddedCfg })
+  const pendingModel = panel.buildPageModel({
+    mods: [],
+    tabs: dynTabs,
+    tab: 'platform:feishu',
+    draft: unaddedCfg,
+    cfg: unaddedCfg,
+    dirty: false,
+  })
+  assert.equal(pendingModel.current.id, 'platform:feishu', '正在添加的平台能打开独立配置页')
+  assert.equal(typeof pendingModel.body, 'function', '对应配置页组件可渲染')
+  const sidebarPlatformIds = [...pendingModel.groups.find((g) => g.id === 'platforms').pages].map((p) => p.id)
+  assert.deepEqual(sidebarPlatformIds, ['platforms', 'platform:qq'], '取消或保存前侧栏只保留已接入平台')
+})

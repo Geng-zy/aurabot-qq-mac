@@ -73,11 +73,11 @@ function emptyState() {
     clone.channels = []
     clone.stats = {}
     clone.sessions = {}
-    clone.onebot = { ...clone.onebot, state: 'idle', login: null, problem: '' }
+    clone.onebot = { ...clone.onebot, state: 'idle', endpoint: { wsUrl: '', httpUrl: '' }, login: null, problem: '' }
     clone.voice = { ...clone.voice, edgeInstalled: false, custom: {} }
     if (clone.mind) clone.mind = { ...clone.mind, groups: [], diary: [], thoughts: [] }
     if (clone.voice) clone.voice = { ...clone.voice, edgeInstalled: false, custom: {} }
-    if (clone.config) clone.config = { ...clone.config, enabled: false }
+    if (clone.config) clone.config = { ...clone.config, enabled: false, botQQ: '', snowluma: {}, platforms: {} }
     return clone
   }
   return {
@@ -202,13 +202,39 @@ window.fetch = async (url, init) => {
   if (path.startsWith('/modules')) return JSON_OK({ ok: true, list: live.modules || [] })
   if (path.startsWith('/mind/settings')) return JSON_OK(state === 'empty' ? { ok: true, groups: [] } : { ok: true, groups: [] })
   if (path.startsWith('/image/gallery')) return JSON_OK({ ok: true, items: [], total: 0, dir: '' })
+  if (path === '/save') {
+    let body = {}
+    if (init && init.body) { try { body = JSON.parse(String(init.body)) || {} } catch {} }
+    const nextCfg = JSON.parse(JSON.stringify(live.config || {}))
+    if (body && typeof body === 'object') {
+      if (body.platforms && typeof body.platforms === 'object') nextCfg.platforms = { ...(nextCfg.platforms || {}), ...body.platforms }
+      if ('enabled' in body) nextCfg.enabled = Boolean(body.enabled)
+      if ('debug' in body) nextCfg.debug = Boolean(body.debug)
+      if ('dryRun' in body) nextCfg.dryRun = Boolean(body.dryRun)
+      if ('botQQ' in body) nextCfg.botQQ = String(body.botQQ || '')
+      if (body.snowluma && typeof body.snowluma === 'object') nextCfg.snowluma = { ...(nextCfg.snowluma || {}), ...body.snowluma }
+    }
+    live.config = nextCfg
+    window.__PREVIEW_STATE__ = live
+    return JSON_OK({ ...live, ok: true, config: nextCfg, message: '预览已更新' })
+  }
+  if (path.startsWith('/platforms/') && path.includes('/qr/')) {
+    const action = path.split('/').pop()
+    if (action === 'logout') return JSON_OK({ ok: true, loggedIn: false })
+    if (action === 'cancel') return JSON_OK({ ok: true, session: { id: 'qr-prev', provider: 'wechat-clawbot', url: '', status: 'cancelled', message: '已取消扫码' } })
+    return JSON_OK({
+      ok: true,
+      loggedIn: false,
+      session: { id: 'qr-prev', provider: 'wechat-clawbot', url: 'https://ilinkai.weixin.qq.com/qr/demo', status: 'pending', message: '等待微信扫码确认' },
+    })
+  }
   return JSON_OK({ ok: true, list: [], entries: [], items: [] })
 }
 
 const renderPanel = () => {
   const mod = window.__PANEL__
   const { TABS } = mod.__panelTest
-  const meta = TABS.find((t) => t.id === page) || TABS[0]
+  const meta = TABS.find((t) => t.id === page) || (page.startsWith('platform:') || page === 'connect' || page === 'diary' ? { id: page, label: page } : TABS[0])
   document.title = 'Aurabot · ' + meta.label
   // 工作台按 localStorage 记住的页签打开；预览用它直接落到指定页
   try { localStorage.setItem('aurabot.tab', meta.id); localStorage.setItem('aurabot.persona-tab-v2', '1') } catch (e) {}

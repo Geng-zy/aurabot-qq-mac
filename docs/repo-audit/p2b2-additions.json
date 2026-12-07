@@ -96,5 +96,19 @@
     "owner": "test-channels",
     "verdict": "keep",
     "evidence": "Phase 2-B2 任务 3 新增离线单元测试（test/channels-wecom-wechat-bridge.test.js），覆盖企业微信、微信 ClawBot 与 Bridge 及全 8 平台目录契约。"
+  },
+  {
+    "path": "client/src/lib/platforms.ts",
+    "area": "client-ui",
+    "owner": "panel-platforms",
+    "verdict": "keep",
+    "evidence": "Phase 2-B2 任务 4 提取 8 平台目录元信息、按需接入判定与移除清零纯辅助模块，由 client/src/pages/Platforms.tsx 与 client/src/lib/navData.tsx 引用并受 test/client-page-model.test.js 覆盖。"
+  },
+  {
+    "path": "client/src/components/PlatformForms.tsx",
+    "area": "client-ui",
+    "owner": "panel-platforms",
+    "verdict": "keep",
+    "evidence": "Phase 2-B2 任务 4 新增按需「+ 添加平台」原生 dialog 选择器及全 8 平台独立凭据配置表单与 Webhook 地址复制行，由 client/src/pages/Platforms.tsx 挂载，引用 client/src/components/QrLoginCard.tsx。"
   }
 ]

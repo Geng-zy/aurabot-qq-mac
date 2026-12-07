@@ -1,7 +1,7 @@
 import type { AurabotConfig } from '../types'
 import { clipboard } from './api'
 
-export const clone = <T>(o: T): T => JSON.parse(JSON.stringify(o)) as T
+export const clone = <T>(o: T): T => (o === undefined ? o : JSON.parse(JSON.stringify(o)) as T)
 
 export const getPath = (obj: unknown, path: string): unknown =>
   path.split('.').reduce<unknown>((o, k) => (o && typeof o === 'object' ? (o as Record<string, unknown>)[k] : undefined), obj)

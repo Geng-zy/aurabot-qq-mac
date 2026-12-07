@@ -1,15 +1,26 @@
-import React, { Fragment, useState } from 'react'
+import React, { Fragment, useEffect, useState } from 'react'
 import { errMsg, exPath, get, post } from '../lib/api'
 import { useConfirm } from '../lib/confirmBus'
 import { cx, type ToastFn } from '../lib/format'
+import { modOn } from '../lib/navData'
+import {
+  AUTH_LABELS, PLATFORM_CATALOG, STATE_LABELS, addedPlatformItems,
+  buildAddedPlatformDraft, buildClearedPlatformDraft, findChannelStatus,
+  isPlatformAdded, platformNavId, resolvePlatformMeta, restorePlatformDraft,
+  unaddedPlatformItems, type PlatformCatalogItem,
+} from '../lib/platforms'
 import type {
-  AurabotConfig, ChannelFeatureCategory, ChannelMeta, ChannelStatus,
-  DraftSetter, GoFn, OnebotDiagnoseResponse, PanelState,
+  AurabotConfig, ChannelFeatureCategory, ChannelStatus, DraftSetter,
+  GoFn, OnebotDiagnoseResponse, PanelState, TabPageProps,
 } from '../types'
-import { Btn, Card, Row } from '../components/Primitives'
-import { Empty, ErrorBlock, Skeleton } from '../components/StateViews'
 import { notify, useField } from '../components/FormKit'
+import { PlatformCredentialCard, PlatformPickerDialog, renderStateBadge } from '../components/PlatformForms'
+import { Btn, Card, Row } from '../components/Primitives'
 import { QrLoginCard } from '../components/QrLoginCard'
+import { Empty, ErrorBlock, Skeleton } from '../components/StateViews'
+import { Diary } from './Diary'
+
+export { QrLoginCard }
 
 export function OneBotFields({ draft: _draft, f }: { draft?: AurabotConfig; f: ReturnType<typeof useField> }) {
   return (
@@ -30,29 +41,6 @@ export function OneBotFields({ draft: _draft, f }: { draft?: AurabotConfig; f: R
   )
 }
 
-const STATE_LABELS: Record<string, string> = {
-  connected: '已连接',
-  connecting: '连接中',
-  stopped: '未启动',
-  paused: '已暂停',
-  disconnected: '已断开',
-  error: '异常',
-}
-
-function renderStateBadge(state: string) {
-  const tone = state === 'connected' ? 'ok' : state === 'error' ? 'err' : state === 'paused' || state === 'connecting' ? 'warn' : 'dim'
-  return <span className={cx('ab-badge', tone)}>{STATE_LABELS[state] || state || '未启用'}</span>
-}
-
-const AUTH_LABELS: Record<string, string> = {
-  'onebot-ws': 'OneBot 网关',
-  'bot-token': 'Bot Token',
-  qr: '扫码登录',
-  webhook: 'Webhook 回调',
-  oauth: 'OAuth 授权',
-  bridge: '本地桥接',
-}
-
 const CAP_LABELS: Record<string, string> = {
   text: '纯文本消息', reply: '直接回复', images: '图片收发', quote: '引用回复', markdown: 'Markdown 排版',
   qrLogin: '扫码登录', audioNative: '原生音频流', threads: '话题线程',
@@ -61,109 +49,9 @@ const CAP_LABELS: Record<string, string> = {
   card: '分享卡片', friendRequests: '好友申请', groupRequests: '加群申请', profile: '改资料', groupAdmin: '群管理',
 }
 
-/** 兜底元信息表：即使老版状态快照没带 meta 字段，也按数据字典渲染配置区，避免组件内硬编码判断。 */
-const FALLBACK_META: Record<string, ChannelMeta> = {
-  qq: {
-    id: 'qq',
-    label: 'QQ',
-    authType: 'onebot-ws',
-    configPath: 'platforms.qq',
-    navTarget: 'connect',
-    description: '通过 OneBot v11 正向 WebSocket / HTTP 连接 QQ 网关。',
-  },
-  telegram: {
-    id: 'telegram',
-    label: 'Telegram',
-    authType: 'bot-token',
-    configPath: 'platforms.telegram',
-    configSection: 'telegram',
-    description: '长轮询 Bot API，不需要公网端口。先在 @BotFather 创建 Bot，把 Token 填在这里。',
-  },
-}
-
-interface SlotRendererCtx {
-  channel: ChannelStatus
-  meta: ChannelMeta
-  f: ReturnType<typeof useField>
-  toast?: ToastFn
-  reload?: () => void
-}
-
-/** 可扩展平台配置渲染插槽表：新平台挂入后只注册卡片渲染或复用通用模板，无需改核心列表逻辑。 */
-const PLATFORM_CONFIG_SLOTS: Record<string, (ctx: SlotRendererCtx) => React.ReactNode> = {
-  telegram: ({ channel, meta, f }) => {
-    const state = channel.state || ''
-    return (
-      <Card
-        key={channel.platform}
-        section={meta.configSection || channel.platform}
-        title={meta.label || channel.label || channel.platform}
-        desc={meta.description}
-        right={renderStateBadge(state)}
-      >
-        <Row label="启用 Telegram">{f.sw('platforms.telegram.enabled', { label: '启用 Telegram' })}</Row>
-        <Row label="Bot API 地址" hint="默认 https://api.telegram.org；服务器访问不了 Telegram 时填可用反代">
-          {f.text('platforms.telegram.apiBase', { placeholder: 'https://api.telegram.org' })}
-        </Row>
-        <Row label="Bot Token" hint="只保存在本机配置里">
-          {f.secret('platforms.telegram.token', { savedText: '已保存', fallback: '123456:ABC...' })}
-        </Row>
-        <Row label="管理员 Telegram ID" hint="你的 Telegram 用户 ID，可先用 @userinfobot 查">
-          {f.text('platforms.telegram.ownerQQ')}
-        </Row>
-        <Row label="私聊白名单" hint="允许私聊的 Telegram 用户 ID，一行一个">
-          {f.list('platforms.telegram.allow.private', { placeholder: '每行一个用户 ID' })}
-        </Row>
-        <Row label="群白名单" hint="允许的 Telegram 群 ID，一行一个（群 ID 通常是负数）">
-          {f.list('platforms.telegram.allow.groups', { placeholder: '每行一个群 ID' })}
-        </Row>
-      </Card>
-    )
-  },
-}
-
-function GenericPlatformSlot({ channel, meta, f, toast, reload }: SlotRendererCtx) {
-  const basePath = meta.configPath || `platforms.${channel.platform}`
-  const qrRoutes = meta.qrRoutes
-  const state = channel.state || ''
-  const titleLabel = meta.label || channel.label || channel.platform
-  return (
-    <Card
-      key={channel.platform}
-      section={meta.configSection || channel.platform}
-      title={titleLabel}
-      desc={meta.description || meta.docsHint}
-      right={renderStateBadge(state)}
-    >
-      <Row label={`启用 ${titleLabel}`}>{f.sw(`${basePath}.enabled`, { label: `启用 ${titleLabel}` })}</Row>
-      {qrRoutes ? (
-        <Row label="扫码授权" hint="扫码状态通过统一 core.qr 管理，凭据仅保存于本机">
-          <QrLoginCard
-            startPath={qrRoutes.startPath}
-            pollPath={qrRoutes.pollPath}
-            cancelPath={qrRoutes.cancelPath}
-            logoutPath={qrRoutes.logoutPath}
-            loggedIn={Boolean(channel.ready && (channel.login || state === 'connected'))}
-            userLabel={channel.login?.nickname || channel.login?.username || channel.login?.uin || ''}
-            toast={toast}
-            onLoggedIn={reload}
-            onLoggedOut={reload}
-          />
-        </Row>
-      ) : null}
-      <Row label="私聊白名单" hint="每行一个账号 ID">
-        {f.list(`${basePath}.allow.private`, { placeholder: '每行一个账号 ID' })}
-      </Row>
-      <Row label="群白名单" hint="每行一个群 ID">
-        {f.list(`${basePath}.allow.groups`, { placeholder: '每行一个群 ID' })}
-      </Row>
-    </Card>
-  )
-}
-
-function summarizeCategories(p: ChannelStatus): ChannelFeatureCategory[] {
-  if (Array.isArray(p.featureCategories) && p.featureCategories.length) return p.featureCategories
-  const merged = { ...p.caps, ...p.features }
+function summarizeCategories(p: ChannelStatus | undefined, meta: PlatformCatalogItem): ChannelFeatureCategory[] {
+  if (p && Array.isArray(p.featureCategories) && p.featureCategories.length) return p.featureCategories
+  const merged = p ? { ...p.caps, ...p.features } : (meta.defaultL2Caps || {})
   const supportedKeys = Object.entries(merged).filter(([, v]) => Boolean(v)).map(([key]) => ({
     key,
     label: CAP_LABELS[key] || key,
@@ -172,7 +60,16 @@ function summarizeCategories(p: ChannelStatus): ChannelFeatureCategory[] {
   return supportedKeys.length ? [{ id: 'active', label: '已支持能力', items: supportedKeys }] : []
 }
 
-export function Platforms({ st, go, draft, setDraft, toast, reload }: {
+function enabledCapChips(p: ChannelStatus | undefined, meta: PlatformCatalogItem): string[] {
+  if (p) {
+    const merged = { ...p.caps, ...p.features }
+    const keys = Object.entries(merged).filter(([, v]) => Boolean(v)).map(([k]) => CAP_LABELS[k] || k)
+    if (keys.length) return keys
+  }
+  return meta.capPreview
+}
+
+export function Platforms({ st, go, setDraft }: {
   st: PanelState
   go: GoFn
   draft: AurabotConfig
@@ -180,48 +77,51 @@ export function Platforms({ st, go, draft, setDraft, toast, reload }: {
   toast?: ToastFn
   reload?: () => void
 }) {
-  const list = st.channels || []
-  const f = useField(draft, setDraft)
-  const scrollTo = (id: string) => document.getElementById('ab-section-' + id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-  const resolveMeta = (p: ChannelStatus): ChannelMeta => ({ ...(FALLBACK_META[p.platform] || { id: p.platform, label: p.label || p.platform }), ...p.meta })
+  const [pickerOpen, setPickerOpen] = useState(false)
+  const added = addedPlatformItems(st.config, st)
+  const available = unaddedPlatformItems(st.config, st)
 
-  const items = list.length ? (
+  const handlePickPlatform = (id: string) => {
+    setPickerOpen(false)
+    setDraft((prev) => buildAddedPlatformDraft(prev, id))
+    go(platformNavId(id))
+  }
+
+  const listView = added.length ? (
     <div className="ab-list">
-      {list.map((p: ChannelStatus) => {
-        const meta = resolveMeta(p)
-        const featMap = { ...p.caps, ...p.features }
-        const enabledChips = Object.entries(featMap).filter(([, v]) => Boolean(v))
-        const categories = summarizeCategories(p)
-        const targetSection = meta.configSection || (PLATFORM_CONFIG_SLOTS[p.platform] || meta.qrRoutes ? p.platform : '')
-        const authLabel = meta.authType ? (AUTH_LABELS[meta.authType] || meta.authType) : ''
+      {added.map((meta) => {
+        const runtime = findChannelStatus(st, meta.id)
+        const runtimeState = runtime?.state || (meta.id === 'qq' ? st.onebot?.state : 'stopped') || 'stopped'
+        const ready = Boolean(runtime?.ready || (meta.id === 'qq' && st.onebot?.state === 'connected'))
+        const chips = enabledCapChips(runtime, meta)
+        const categories = summarizeCategories(runtime, meta)
+        const authLabel = meta.authType ? (AUTH_LABELS[meta.authType] || meta.authType) : meta.badge
+        const loginLabel = runtime?.login?.nickname || runtime?.login?.username || runtime?.login?.uin || ''
         return (
-          <div key={p.platform} className="ab-li ab-platform-row">
+          <div key={meta.id} className="ab-li ab-platform-row">
             <div className="meta">
-              <i className={cx('ab-dot', p.state === 'connected' ? 'ok' : p.state === 'connecting' || p.state === 'paused' ? 'warn' : 'err')} aria-hidden={true} />
-              <span>{p.label || meta.label || p.platform}</span>
+              <i className={cx('ab-dot', runtimeState === 'connected' ? 'ok' : runtimeState === 'connecting' || runtimeState === 'paused' ? 'warn' : 'err')} aria-hidden={true} />
+              <span>{meta.label}</span>
               <span className="ab-muted ab-small">
-                {' · ' + (STATE_LABELS[p.state] || p.state || '未知') + (p.ready ? ' · 已就绪' : ' · 未就绪')}
+                {' · ' + (STATE_LABELS[runtimeState] || runtimeState) + (ready ? ' · 已就绪' : ' · 待配置/未连线')}
               </span>
               {authLabel ? <span className="ab-upill">{authLabel}</span> : null}
+              {loginLabel ? <span className="ab-badge ok">{loginLabel}</span> : null}
             </div>
             <div className="ab-platform-caps">
-              {enabledChips.slice(0, 8).map(([k]) => (
-                <span key={k} className="ab-platform-chip">{CAP_LABELS[k] || k}</span>
+              {chips.slice(0, 6).map((label) => (
+                <span key={label} className="ab-platform-chip">{label}</span>
               ))}
-              {enabledChips.length > 8 ? (
-                <span className="ab-platform-chip">{`+${enabledChips.length - 8} 项`}</span>
+              {chips.length > 6 ? (
+                <span className="ab-platform-chip">{`+${chips.length - 6} 项`}</span>
               ) : null}
             </div>
             <div className="ab-platform-actions">
-              {meta.navTarget ? (
-                <Btn small={true} onClick={() => go(meta.navTarget!)}>{`配置 ${meta.label || p.label || p.platform}`}</Btn>
-              ) : targetSection ? (
-                <Btn small={true} onClick={() => scrollTo(targetSection)}>{`配置 ${meta.label || p.label || p.platform}`}</Btn>
-              ) : null}
+              <Btn small={true} onClick={() => go(platformNavId(meta.id))}>{`配置 ${meta.label}`}</Btn>
             </div>
             {categories.length ? (
               <details className="ab-param-details ab-mt-2">
-                <summary>{`查看 L2 能力矩阵（已启用 ${enabledChips.length} 项）`}</summary>
+                <summary>{`查看 L2 能力矩阵（已启用 ${chips.length} 项）`}</summary>
                 <div className="ab-cap-groups ab-mt-2">
                   {categories.map((cat) => {
                     const activeItems = cat.items.filter((it) => it.supported)
@@ -247,35 +147,33 @@ export function Platforms({ st, go, draft, setDraft, toast, reload }: {
   ) : (
     <Empty
       icon="🛰️"
-      title="还没有挂载消息平台适配器"
-      text="开启任意已注册平台的开关并填好连接凭据或扫码登录后，适配器会自动出现在这个工作台。"
-      action="去模块管理"
-      onAction={() => go('modules')}
+      title="还没有接入任何消息平台"
+      text={`支持 ${PLATFORM_CATALOG.length} 大通讯平台按需接入；添加后才会出现在左侧栏「平台」菜单与本总览页，保持界面清爽。`}
+      action="+ 添加平台"
+      onAction={() => setPickerOpen(true)}
     />
   )
-
-  const configCards = list
-    .map((channel) => {
-      const meta = resolveMeta(channel)
-      const slot = PLATFORM_CONFIG_SLOTS[channel.platform]
-      if (slot) return slot({ channel, meta, f, toast, reload })
-      if (!meta.navTarget && (meta.qrRoutes || meta.configSection)) {
-        return <GenericPlatformSlot key={channel.platform} channel={channel} meta={meta} f={f} toast={toast} reload={reload} />
-      }
-      return null
-    })
-    .filter(Boolean)
 
   return (
     <div className="ab-grid">
       <Card
         section="platforms-status"
-        title="平台连接与 L2 能力矩阵"
-        desc="所有消息平台的适配器、鉴权方式与分组能力一览；扩展新平台时只需向注册表提供适配器与元信息插槽。"
+        title="已接入平台与 L2 能力矩阵"
+        desc={`按需管理已接入的消息通道（${added.length}/${PLATFORM_CATALOG.length}）；未使用的平台隐藏在「+ 添加平台」中，互不干扰。`}
+        right={added.length === 0 ? null : available.length ? (
+          <Btn small={true} kind="primary" onClick={() => setPickerOpen(true)}>+ 添加平台</Btn>
+        ) : (
+          <span className="ab-badge ok">8/8 已全部接入</span>
+        )}
       >
-        {items}
+        {listView}
       </Card>
-      {configCards}
+      <PlatformPickerDialog
+        open={pickerOpen}
+        available={available}
+        onClose={() => setPickerOpen(false)}
+        onPick={handlePickPlatform}
+      />
     </div>
   )
 }
@@ -417,6 +315,199 @@ export function Connect({ st, draft, setDraft, toast, reload, openWizard }: {
           if (r.ok) reload()
         }}>重新开始所有 QQ 会话</Btn>
       </Card>
+      {confirm.node}
+    </div>
+  )
+}
+
+function PlatformDetailHeader({
+  meta,
+  channel,
+  isAdded,
+  onBack,
+  onCancelPending,
+  onRemove,
+}: {
+  meta: PlatformCatalogItem
+  channel?: ChannelStatus
+  isAdded: boolean
+  onBack: () => void
+  onCancelPending: () => void
+  onRemove: () => void
+}) {
+  const state = channel?.state || 'stopped'
+  return (
+    <Fragment>
+      <div className="ab-plat-head-bar">
+        <div className="ab-flex ab-gap-2">
+          <Btn small={true} kind="ghost" onClick={onBack}>← 平台总览</Btn>
+          <span className="ab-upill">{AUTH_LABELS[meta.authType || ''] || meta.badge}</span>
+          {renderStateBadge(state)}
+        </div>
+        <div className="ab-flex ab-gap-2">
+          {!isAdded ? (
+            <Btn small={true} kind="ghost" onClick={onCancelPending}>取消添加</Btn>
+          ) : (
+            <Btn small={true} kind="danger" onClick={onRemove}>移除平台</Btn>
+          )}
+        </div>
+      </div>
+      {!isAdded ? (
+        <div className="ab-note">
+          {`正在配置新接入平台「${meta.label}」：填写下方参数后点击页面底部「保存」即可加入左侧栏「平台」菜单与总览；放弃或点「取消添加」不会留下残留设置。`}
+        </div>
+      ) : null}
+      {channel?.problem || channel?.lastError ? (
+        <div className="ab-note warn">{channel.problem || channel.lastError}</div>
+      ) : null}
+    </Fragment>
+  )
+}
+
+export function QqPlatform(props: TabPageProps & { defaultSubTab?: 'connect' | 'diary' }) {
+  const { st, draft, setDraft, save, toast, reload, go, jump, openWizard, defaultSubTab = 'connect' } = props
+  const confirm = useConfirm()
+  const [subTab, setSubTab] = useState<'connect' | 'diary'>(() => (
+    jump?.subTab === 'diary' || jump?.section?.startsWith('diary-') ? 'diary' : defaultSubTab
+  ))
+
+  useEffect(() => {
+    if (jump?.subTab === 'diary' || jump?.section?.startsWith('diary-')) setSubTab('diary')
+    else if (jump?.subTab === 'connect' || jump?.section?.startsWith('qq-')) setSubTab('connect')
+  }, [jump])
+
+  const meta = resolvePlatformMeta('qq', st)
+  const channel = findChannelStatus(st, 'qq')
+  const added = isPlatformAdded(st.config, st, 'qq')
+  const diaryOn = modOn(st, 'diary') || modOn(st, 'qzone-social')
+
+  const handleCancelPending = () => {
+    setDraft((prev) => restorePlatformDraft(prev, st.config, 'qq'))
+    go('platforms')
+  }
+
+  const handleRemove = async () => {
+    if (!(await confirm.ask('确认移除「QQ」平台？', {
+      hint: '将清空已填写的 OneBot 网关地址与令牌并停用 QQ 接入；白名单和记忆数据不会删除，可随时在「+ 添加平台」重新接回。',
+      confirmLabel: '确认移除',
+    }))) return
+    const next = buildClearedPlatformDraft(st.config, 'qq')
+    const ok = await save({ platforms: next.platforms, botQQ: '', snowluma: next.snowluma }, true)
+    if (ok) {
+      toast('已移除 QQ 平台，可随时从「+ 添加平台」重新接入', 'ok')
+      go('platforms')
+    }
+  }
+
+  return (
+    <div className="ab-grid">
+      <PlatformDetailHeader
+        meta={meta}
+        channel={channel}
+        isAdded={added}
+        onBack={() => go('platforms')}
+        onCancelPending={handleCancelPending}
+        onRemove={handleRemove}
+      />
+      <div className="ab-seg" role="tablist" aria-label="QQ 平台功能分区">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={subTab === 'connect'}
+          className={subTab === 'connect' ? 'on' : undefined}
+          onClick={() => setSubTab('connect')}
+        >
+          OneBot 连接
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={subTab === 'diary'}
+          className={subTab === 'diary' ? 'on' : undefined}
+          onClick={() => setSubTab('diary')}
+        >
+          {diaryOn ? 'QQ 空间' : 'QQ 空间（未启用）'}
+        </button>
+      </div>
+      {subTab === 'diary' ? (
+        <Diary st={st} draft={draft} setDraft={setDraft} toast={toast} go={go} />
+      ) : (
+        <Connect st={st} draft={draft} setDraft={setDraft} toast={toast} reload={reload} openWizard={openWizard} />
+      )}
+      {confirm.node}
+    </div>
+  )
+}
+
+export function PlatformDetail(props: TabPageProps) {
+  const { st, draft, setDraft, save, toast, reload, go, platformId = 'telegram' } = props
+  if (platformId === 'qq') return <QqPlatform {...props} />
+
+  const f = useField(draft, setDraft)
+  const confirm = useConfirm()
+  const meta = resolvePlatformMeta(platformId, st)
+  const channel = findChannelStatus(st, platformId)
+  const added = isPlatformAdded(st.config, st, platformId)
+  const categories = summarizeCategories(channel, meta)
+
+  const handleCancelPending = () => {
+    setDraft((prev) => restorePlatformDraft(prev, st.config, platformId))
+    go('platforms')
+  }
+
+  const handleRemove = async () => {
+    if (!(await confirm.ask(`确认移除「${meta.label}」平台？`, {
+      hint: '将清空本平台已保存的密钥、令牌、回调地址与白名单并停用；随时可以从「+ 添加平台」重新接入。',
+      confirmLabel: '确认移除',
+    }))) return
+    const next = buildClearedPlatformDraft(st.config, platformId)
+    const ok = await save({ platforms: next.platforms }, true)
+    if (ok) {
+      toast(`已移除 ${meta.label}`, 'ok')
+      go('platforms')
+    }
+  }
+
+  return (
+    <div className="ab-grid">
+      <PlatformDetailHeader
+        meta={meta}
+        channel={channel}
+        isAdded={added}
+        onBack={() => go('platforms')}
+        onCancelPending={handleCancelPending}
+        onRemove={handleRemove}
+      />
+      <PlatformCredentialCard
+        platformId={platformId}
+        meta={meta}
+        channel={channel}
+        draft={draft}
+        f={f}
+        go={go}
+        toast={toast}
+        reload={reload}
+      />
+      {categories.length ? (
+        <Card fold={`plat-caps-${platformId}`} title="L2 能力矩阵与接入说明" desc={meta.docsHint || meta.description}>
+          <div className="ab-cap-groups">
+            {categories.map((cat) => {
+              const activeItems = cat.items.filter((it) => it.supported)
+              if (!activeItems.length) return null
+              return (
+                <div key={cat.id} className="ab-cap-group">
+                  <span className="ab-small ab-muted">{cat.label}</span>
+                  <div className="ab-platform-caps">
+                    {activeItems.map((it) => (
+                      <span key={it.key} className="ab-platform-chip">{it.label}</span>
+                    ))}
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        </Card>
+      ) : null}
       {confirm.node}
     </div>
   )

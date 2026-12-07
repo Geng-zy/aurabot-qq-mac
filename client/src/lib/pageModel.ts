@@ -2,6 +2,7 @@ import type React from 'react'
 import type { AurabotConfig, ModuleDescriptor, TabPageProps } from '../types'
 import { getPath } from './format'
 import { NAV_GROUPS, TABS, moduleSearchText, type NavPage } from './navData'
+import { resolvePlatformMeta } from './platforms'
 import { TAB_CONTENT, TAB_KEYS } from './tabContent'
 
 export type TabComponent = React.ComponentType<TabPageProps>
@@ -42,9 +43,20 @@ export function buildPageModel({
     .map((m) => ({ id: 'ext:' + m.id, label: m.name, ext: m.id, group: 'extensions', search: moduleSearchText(m) }))
   const groups = NAV_GROUPS.map((g) => ({ ...g, pages: [...tabs, ...extTabs].filter((t) => t.group === g.id) }))
   const firstTab = tabs[0]!
-  const current = [...tabs, ...extTabs].find((t) => t.id === tab) || firstTab
+  const pendingPlatformPage = (): NavPage | null => {
+    if (!tab.startsWith('platform:')) return null
+    const pid = tab.slice('platform:'.length)
+    if (!pid) return null
+    const meta = resolvePlatformMeta(pid)
+    return { id: tab, label: meta.label, group: 'platforms', platformId: pid, search: meta.search }
+  }
+  const current = [...tabs, ...extTabs].find((t) => t.id === tab) || pendingPlatformPage() || firstTab
   const group = groups.find((g) => g.id === current.group) || groups[0]!
-  const body = current.ext ? extPage : tabContent[current.id]
+  const body = current.ext
+    ? extPage
+    : current.platformId
+      ? (tabContent[current.id] || tabContent[current.platformId === 'qq' ? 'connect' : 'platforms'])
+      : tabContent[current.id]
   const tabDirty = (id: string) => {
     if (!dirty) return false
     const differs = (a: unknown, b: unknown) => JSON.stringify(a) !== JSON.stringify(b)

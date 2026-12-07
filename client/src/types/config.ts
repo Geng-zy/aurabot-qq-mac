@@ -51,6 +51,47 @@ export interface PlatformTelegramConfig {
   tokenSet?: boolean
 }
 
+export interface PlatformGenericConfig {
+  label?: string
+  enabled?: boolean
+  mode?: string
+  domain?: string
+  sandbox?: boolean
+  appId?: string
+  appSecret?: string
+  appSecretSet?: boolean
+  encryptKey?: string
+  encryptKeySet?: boolean
+  verificationToken?: string
+  verificationTokenSet?: boolean
+  clientId?: string
+  clientSecret?: string
+  clientSecretSet?: boolean
+  robotCode?: string
+  corpId?: string
+  agentId?: string
+  secret?: string
+  secretSet?: boolean
+  token?: string
+  tokenSet?: boolean
+  encodingAesKey?: string
+  encodingAesKeySet?: boolean
+  wsUrl?: string
+  httpPostUrl?: string
+  apiBase?: string
+  botType?: string
+  botToken?: string
+  botTokenSet?: boolean
+  accessToken?: string
+  accessTokenSet?: boolean
+  webhookSecret?: string
+  webhookSecretSet?: boolean
+  ownerQQ?: string
+  allow?: AllowListConfig
+}
+
+export type PlatformEntryConfig = PlatformQQConfig | PlatformTelegramConfig | PlatformGenericConfig
+
 export interface SnowlumaConfig {
   httpUrl?: string
   wsUrl?: string
@@ -415,7 +456,13 @@ export interface AurabotConfig {
   platforms: {
     qq?: PlatformQQConfig
     telegram?: PlatformTelegramConfig
-    [key: string]: PlatformQQConfig | PlatformTelegramConfig | undefined
+    feishu?: PlatformGenericConfig
+    qqbot?: PlatformGenericConfig
+    dingtalk?: PlatformGenericConfig
+    wecom?: PlatformGenericConfig
+    'wechat-clawbot'?: PlatformGenericConfig
+    bridge?: PlatformGenericConfig
+    [key: string]: PlatformEntryConfig | undefined
   }
   model: ModelRef
   chatModels: ChatModelsConfig

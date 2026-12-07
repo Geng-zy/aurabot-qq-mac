@@ -4,6 +4,7 @@ import { get } from '../lib/api'
 import { cx, isEnterSubmit, runMode } from '../lib/format'
 import { isMacLike } from '../lib/primitives'
 import { FIND_SECTIONS, modOn, moduleSearchText, navIcon, pageNavId, unsavedDot, type NavGroup, type NavPage } from '../lib/navData'
+import { platformNavId, unaddedPlatformItems } from '../lib/platforms'
 import { Switch } from './Primitives'
 import { WhaleIcon } from './WhaleIcon'
 
@@ -117,6 +118,7 @@ interface CatalogEntry {
   path: string
   search?: string
   section?: string
+  subTab?: string
   aliases?: string[]
   setting?: MindParamSpec
 }
@@ -183,13 +185,24 @@ export function FeatureFinder({ groups, go, st, embeddedModules }: {
 
   const query = (find || '').trim().toLowerCase()
   const words = query.split(/\s+/).filter(Boolean)
-  const catalog: CatalogEntry[] = open ? groups.flatMap((g) => g.pages.flatMap((t) => {
+  const visibleCatalog: CatalogEntry[] = open ? groups.flatMap((g) => g.pages.flatMap((t) => {
     const path = g.label + ' / ' + t.label
-    const sections: CatalogEntry[] = (FIND_SECTIONS[t.id] || []).flatMap(([section, label, search]) => {
-      if (section === 'qq-group-admin' && !modOn(st, 'group-admin')) return []
-      if (section.startsWith('diary-') && !modOn(st, section === 'diary-social' ? 'qzone-social' : 'diary')) return []
-      return [{ id: section, tab: t.id, label, path, search, section }]
-    })
+    const sectionKeys = t.id === 'platform:qq' ? ['connect', 'diary'] : [t.id]
+    const sections: CatalogEntry[] = sectionKeys.flatMap((sk) =>
+      (FIND_SECTIONS[sk] || []).flatMap(([section, label, search]) => {
+        if (section === 'qq-group-admin' && !modOn(st, 'group-admin')) return []
+        if (section.startsWith('diary-') && !modOn(st, section === 'diary-social' ? 'qzone-social' : 'diary')) return []
+        return [{
+          id: section,
+          tab: t.id,
+          label,
+          path,
+          search,
+          section,
+          subTab: sk === 'diary' ? 'diary' : sk === 'connect' ? 'connect' : undefined,
+        }]
+      }),
+    )
     const settings: CatalogEntry[] = t.id === 'mindsettings' ? (params || []).map((p) => ({
       id: p.key,
       tab: t.id,
@@ -205,6 +218,14 @@ export function FeatureFinder({ groups, go, st, embeddedModules }: {
     })
     return [{ id: t.id, tab: t.id, label: t.label, path: g.label, search: t.search }, ...sections, ...settings, ...embedded]
   })) : []
+  const unaddedCatalog: CatalogEntry[] = open ? unaddedPlatformItems(st.config, st).map((p) => ({
+    id: 'add-' + p.id,
+    tab: platformNavId(p.id),
+    label: `+ 添加 ${p.label}`,
+    path: '平台 / 按需接入',
+    search: [p.label, p.badge, p.description, p.search].filter(Boolean).join(' '),
+  })) : []
+  const catalog: CatalogEntry[] = [...visibleCatalog, ...unaddedCatalog]
   const hits = words.length ? catalog.flatMap((entry) => {
     const title = entry.label.toLowerCase()
     const haystack = [title, entry.path, entry.search, entry.id, ...(entry.aliases || [])].join(' ').toLowerCase()
@@ -212,7 +233,7 @@ export function FeatureFinder({ groups, go, st, embeddedModules }: {
     const rank = title === query ? 10 : entry.aliases?.includes(query) ? 9 : title.startsWith(query) ? 8 : title.includes(query) ? 6 : entry.search?.toLowerCase().includes(query) ? 4 : 2
     return [{ entry, rank: rank + (entry.section || entry.setting ? 0.5 : 0) }]
   }).sort((a, b) => b.rank - a.rank).slice(0, 32).map(({ entry }) => entry)
-    : ['connect', 'qq-allowlist', 'group', 'model', 'memory-vectors', 'mindsettings'].flatMap((id) => catalog.filter((entry) => entry.id === id))
+    : ['platforms', 'platform:qq', 'qq-allowlist', 'group', 'model', 'memory-vectors', 'mindsettings'].flatMap((id) => catalog.filter((entry) => entry.id === id))
   const pick = (entry: CatalogEntry) => { close(); go(entry.tab, entry) }
   return (
     <div className="ab-find" ref={box}>
