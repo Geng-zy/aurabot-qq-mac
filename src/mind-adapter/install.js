@@ -8,11 +8,12 @@
 // 下载的官方原版权重（约 18 GB）转换完就移到废纸篓，不直接删。
 
 import { spawn } from 'node:child_process'
-import { existsSync, mkdirSync, readFileSync, renameSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { LOCAL_DEFAULT } from './index.js'
 import { hasLocalModel } from './local-runner.js'
-import { ensurePinnedUv, shouldUseCnMirror, CN_PYPI, uvBaseEnv, sharedUvDir, sharedPythonDir, PY_VERSION } from '../core/python.js'
+import { ensurePinnedUv, shouldUseCnMirror, CN_PYPI, uvBaseEnv, sharedUvDir, sharedPythonDir, PY_VERSION, terminateChild } from '../core/python.js'
+import { moveToTrashSafe } from '../core/store.js'
 
 export const LOCAL_STACK = {
   python: PY_VERSION,
@@ -39,7 +40,8 @@ function run(cmd, args, { env, onLine, timeoutMs = 60 * 60_000, spawnImpl = spaw
     }
     p.stdout?.on('data', take)
     p.stderr?.on('data', take)
-    const timer = setTimeout(() => { try { p.kill('SIGTERM') } catch {} ; reject(new Error('超时')) }, timeoutMs)
+    const timer = setTimeout(() => { terminateChild(p); reject(new Error('超时')) }, timeoutMs)
+    timer.unref?.()
     p.on('error', (e) => { clearTimeout(timer); reject(e) })
     p.on('close', (code) => { clearTimeout(timer); if (code === 0) resolve(tail); else reject(new Error(tail.trim().split('\n').slice(-3).join(' ') || '退出码 ' + code)) })
   })
@@ -138,9 +140,8 @@ export function createLocalInstaller(o) {
         if (!hasLocalModel(p.model)) throw new Error('转换结束后没有找到模型权重')
         // 官方原版权重用完了：移到废纸篓（不直接删），约 18 GB
         if (existsSync(p.official) && o.trashDir) {
-          mkdirSync(o.trashDir, { recursive: true })
-          renameSync(p.official, join(o.trashDir, `${LOCAL_STACK.name.replace('-mlx4', '-official')}-${Date.now()}`))
-          note('  官方原版权重已移到废纸篓（约 18 GB），确认能用后可以自己清空')
+          const mv = moveToTrashSafe(p.official, join(o.trashDir, `${LOCAL_STACK.name.replace('-mlx4', '-official')}-${Date.now()}`))
+          note(mv.moved ? '  官方原版权重已移到废纸篓（约 18 GB），确认能用后可以自己清空' : '  废纸篓无权限，已直接清理官方原版权重')
         }
       })
       if (!reusedPython && !await checkPython(p.python)) throw new Error('Python 环境未能加载 MLX，请重新安装')

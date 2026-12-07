@@ -442,7 +442,7 @@ export function createQqBotChannel(deps = {}) {
           onError: (msg) => { lastError = msg },
           onState: (next) => {
             // Gateway 需要等到 READY 事件才算真正 ready/connected
-            if (next === 'stopped') setState('stopped')
+            if (next === 'stopped' || next === 'reconnecting') setState(next)
             else if (next === 'connecting') setState('connecting')
           },
         })

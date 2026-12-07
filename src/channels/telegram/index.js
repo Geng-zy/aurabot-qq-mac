@@ -234,9 +234,15 @@ export function createTelegramChannel({ getConfig, log = {}, fetchImpl = globalT
   /** @param {AbortController} ctl @param {number} gen */
   async function pollLoop(ctl, gen) {
     const current = () => running && generation === gen && !ctl.signal.aborted
+    let consecutiveFailures = 0
     while (current()) {
       try {
         const updates = /** @type {Array<{ update_id?: number, message?: TgRawMessage }>} */ (await call('getUpdates', { offset, timeout: 25, allowed_updates: ['message', 'edited_message'] }, { signal: ctl.signal, timeoutMs: 35000 }))
+        if (consecutiveFailures > 0 || state !== 'connected') {
+          consecutiveFailures = 0
+          lastError = ''
+          setState('connected')
+        }
         for (const update of updates || []) {
           if (!current()) break
           const delivered = await dispatchUpdate(update, { signal: ctl.signal, current })
@@ -245,8 +251,15 @@ export function createTelegramChannel({ getConfig, log = {}, fetchImpl = globalT
         }
       } catch (error) {
         if (!current()) break
-        log.warn?.('Telegram 轮询失败：', errMsg(error))
-        await sleep(3000)
+        consecutiveFailures += 1
+        lastError = errMsg(error)
+        if (consecutiveFailures >= 2) setState('reconnecting')
+        log.warn?.(`Telegram 轮询失败（第 ${consecutiveFailures} 次）：`, lastError)
+        const waitMs = Math.min(30_000, 3000 * (2 ** Math.min(consecutiveFailures - 1, 4)))
+        await new Promise((resolve) => {
+          const t = setTimeout(resolve, waitMs)
+          ctl.signal.addEventListener('abort', () => { clearTimeout(t); resolve(undefined) }, { once: true })
+        })
       }
     }
     if (generation === gen) setState('stopped')
@@ -305,7 +318,7 @@ export function createTelegramChannel({ getConfig, log = {}, fetchImpl = globalT
     },
     watch() {
       if (manualStop) return
-      if (state === 'connecting') return
+      if (state === 'connecting' || state === 'reconnecting') return
       if (!getConfig?.()?.enabled || !cfg().enabled || !token()) { if (state !== 'stopped') this.stop(); return }
       if (state === 'stopped') this.start().catch(() => {})
     },

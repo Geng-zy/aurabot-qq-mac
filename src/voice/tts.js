@@ -14,6 +14,7 @@ import { doubaoSynth } from './doubao.js'
 import { fishSynth } from './fish.js'
 import { edgeInstalled, edgeSynth, installEdge as installEdgeImpl } from './edge.js'
 import { cleanSpeechForTts } from '../core/tags.js'
+import { terminateChild } from '../core/python.js'
 
 // edge 后端的环境与安装入口在 voice/edge.js；对外导出面保持不变。
 /** 兜底用的系统语音叫什么（写日志 / 提示用）。 */
@@ -91,9 +92,10 @@ function run(cmd, args, { timeoutMs = 60000, input, env } = {}) {
       return
     }
     const t = setTimeout(() => {
-      try { child.kill() } catch {}
+      terminateChild(child, { graceMs: 2000 })
       err += '\n超时'
     }, timeoutMs)
+    t.unref?.()
     child.stdout.on('data', (d) => { out += d })
     child.stderr.on('data', (d) => { err += d })
     child.on('error', (e) => { err += e.message })
@@ -129,8 +131,10 @@ export function pickMacVoice(list) {
   return zh.find((v) => /^Tingting\b/i.test(v)) || zh[0] || ''
 }
 
-/** @type {string | null} */
-let macVoice = null
+/** @type {string} */
+let macVoice = ''
+let macVoiceAt = 0
+const MAC_VOICE_RETRY_MS = 300_000
 
 /** macOS 自带语音：say 念成 AIFF，再用 afconvert 转成 24 kHz 16 位 WAV（两个都是系统自带命令）。
  * @param {string} text
@@ -140,8 +144,12 @@ async function macSynth(text) {
   const id = randomUUID()
   const aiff = join(outDir(), `${id}.aiff`)
   const file = join(outDir(), `${id}.wav`)
-  // 系统装了哪些声音只查一次（每次都跑 say -v ? 要多等几百毫秒）
-  if (macVoice === null) macVoice = pickMacVoice((await run('say', ['-v', '?'], { timeoutMs: 15000 })).out)
+  // 命中过中文音色后直接缓存；首次探测失败时按冷却间隔重试，不再永久缓存空串
+  if (!macVoice && Date.now() - macVoiceAt > MAC_VOICE_RETRY_MS) {
+    macVoiceAt = Date.now()
+    const probed = await run('say', ['-v', '?'], { timeoutMs: 15000 })
+    if (probed.code === 0) macVoice = pickMacVoice(probed.out)
+  }
   const voice = macVoice
   const r = await run('say', [...(voice ? ['-v', voice] : []), '-o', aiff, '-f', '-'], { timeoutMs: 60000, input: text })
   // say 失败时照样会留下一个只有文件头的 AIFF，只查 existsSync 会漏掉，必须看退出码

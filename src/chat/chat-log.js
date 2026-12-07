@@ -1,8 +1,8 @@
 // 聊天流水：近几天的工作文件（完整经历在心智核心）。
 // 按天 JSONL 落盘；超过「聊天流水留多久」的按天移到废纸篓，不直接删。
-import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync } from 'node:fs'
+import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
-import { dataDir } from '../core/store.js'
+import { dataDir, moveToTrashSafe } from '../core/store.js'
 import { redact } from '../core/redact.js'
 import { normChat, parseChat } from '../channels/index.js'
 import { isOwner } from './access.js'
@@ -62,8 +62,7 @@ export function createChatLog({ getConfig, log, trashDir, mind, hooks, cleaningF
       if (day >= limit || day === today) continue
       try {
         const trash = join(trashDir, 'aurabot-chatlog')
-        mkdirSync(trash, { recursive: true })
-        renameSync(join(dataDir('chatlog'), `${day}.jsonl`), join(trash, `${day}-${Date.now()}.jsonl`))
+        moveToTrashSafe(join(dataDir('chatlog'), `${day}.jsonl`), join(trash, `${day}-${Date.now()}.jsonl`))
         moved += 1
       } catch (error) { log.debug('移走旧聊天流水失败：', error instanceof Error ? error.message : String(error)) }
     }

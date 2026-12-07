@@ -1,6 +1,6 @@
 // 数据目录、JSON 读写（UTF-8 无 BOM、先写临时文件再改名）。
 
-import { readFileSync, writeFileSync, mkdirSync, renameSync, openSync, closeSync, fsyncSync, unlinkSync } from 'node:fs'
+import { readFileSync, writeFileSync, mkdirSync, renameSync, openSync, closeSync, fsyncSync, unlinkSync, cpSync, rmSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join, dirname } from 'node:path'
 
@@ -76,5 +76,36 @@ export function writeJson(file, value, { durable = false } = {}) {
   } catch (error) {
     try { unlinkSync(tmp) } catch {}
     throw error
+  }
+}
+
+/**
+ * 移入废纸篓；遇到跨卷 EXDEV 自动 copy+remove，遇到 macOS TCC 权限拒绝（EPERM/EACCES）时回退安全清理，避免抛未捕获异常。
+ * @param {string} src
+ * @param {string} dest
+ * @returns {{ ok: boolean, moved: boolean, fallback?: 'cross-device' | 'direct-remove' }}
+ */
+export function moveToTrashSafe(src, dest) {
+  try {
+    ensureDir(dirname(dest))
+    renameSync(src, dest)
+    return { ok: true, moved: true }
+  } catch (error) {
+    const code = error && typeof error === 'object' && 'code' in error ? String(error.code) : ''
+    if (code === 'EXDEV') {
+      try {
+        ensureDir(dirname(dest))
+        cpSync(src, dest, { recursive: true, force: true })
+        rmSync(src, { recursive: true, force: true })
+        return { ok: true, moved: true, fallback: 'cross-device' }
+      } catch (copyErr) {
+        const c2 = copyErr && typeof copyErr === 'object' && 'code' in copyErr ? String(copyErr.code) : ''
+        if (c2 !== 'EPERM' && c2 !== 'EACCES') throw copyErr
+      }
+    } else if (code !== 'EPERM' && code !== 'EACCES') {
+      throw error
+    }
+    rmSync(src, { recursive: true, force: true })
+    return { ok: true, moved: false, fallback: 'direct-remove' }
   }
 }

@@ -144,6 +144,8 @@ export async function installManagedFfmpeg({
         const { stdout } = await execFileAsync('/usr/bin/unzip', ['-p', stageZip, 'ffmpeg'], {
           encoding: 'buffer',
           maxBuffer: MAX_FFMPEG_ARCHIVE_BYTES,
+          timeout: 30_000,
+          killSignal: 'SIGKILL',
         })
         binaryBuf = Buffer.isBuffer(stdout) ? stdout : Buffer.from(String(stdout || ''))
         if (!binaryBuf.length) throw new Error('压缩包中未找到 ffmpeg 可执行文件')

@@ -17,6 +17,56 @@ import { createStickerStash } from './sticker-stash.js'
 
 const ENGAGE_MS = 3 * 60_000
 
+/**
+ * 固定容量 LRU Map：长跑 24/7 时自动淘汰最久未写入键，防止无限膨胀。
+ * @template K, V
+ * @extends {Map<K, V>}
+ */
+class BoundedMap extends Map {
+  /** @param {number} maxEntries */
+  constructor(maxEntries) {
+    super()
+    this.maxEntries = maxEntries
+  }
+
+  /** @param {K} key @param {V} value @returns {this} */
+  set(key, value) {
+    if (this.has(key)) this.delete(key)
+    super.set(key, value)
+    while (this.size > this.maxEntries) {
+      const oldest = this.keys().next().value
+      if (oldest === undefined) break
+      this.delete(oldest)
+    }
+    return this
+  }
+}
+
+/**
+ * 固定容量 FIFO Set。
+ * @template T
+ * @extends {Set<T>}
+ */
+class BoundedSet extends Set {
+  /** @param {number} maxEntries */
+  constructor(maxEntries) {
+    super()
+    this.maxEntries = maxEntries
+  }
+
+  /** @param {T} value @returns {this} */
+  add(value) {
+    if (this.has(value)) this.delete(value)
+    super.add(value)
+    while (this.size > this.maxEntries) {
+      const oldest = this.values().next().value
+      if (oldest === undefined) break
+      this.delete(oldest)
+    }
+    return this
+  }
+}
+
 /** @param {unknown} gid */
 export const topicKey = (gid) => {
   const c = parseChat(gid)
@@ -92,7 +142,7 @@ export function createHubRuntime({ dsh, getConfig, log, channels: initialChannel
   /** @type {Map<string, string>} */
   const sessionToChat = new Map()
   /** @type {Map<string, { provider: string, model: string }>} */
-  const sessionTarget = new Map()
+  const sessionTarget = new BoundedMap(1000)
   /** @type {Map<string, TurnStateEntry>} */
   const turnState = new Map()
   /** @type {Map<string, SystemTurnRecord>} */
@@ -120,7 +170,7 @@ export function createHubRuntime({ dsh, getConfig, log, channels: initialChannel
   /** @type {Map<string, number>} */
   const groupEngagedRun = new Map()
   /** @type {Map<string, string>} */
-  const groupNames = new Map()
+  const groupNames = new BoundedMap(500)
   /** @type {Map<string, string>} */
   const privateSources = new Map()
   const recentMediaFactory = /** @type {(opts: Record<string, unknown>) => ReturnType<typeof createRecentMedia>} */ (createRecentMedia)
@@ -167,7 +217,7 @@ export function createHubRuntime({ dsh, getConfig, log, channels: initialChannel
   /** @type {Map<string, number[]>} */
   const reactStamps = new Map()
   /** @type {Map<string, { at: number, list: unknown[] }>} */
-  const groupMembers = new Map()
+  const groupMembers = new BoundedMap(500)
   /** @type {Map<string, string[]>} */
   const noticesFor = new Map()
   /** @type {Map<string, { at: number, text: string }[]>} */
@@ -180,16 +230,16 @@ export function createHubRuntime({ dsh, getConfig, log, channels: initialChannel
   /** @type {Map<string, (text: string) => void>} */
   const debugWaiters = new Map()
   /** @type {Set<string>} */
-  const sentIds = new Set()
+  const sentIds = new BoundedSet(500)
   const stats = { received: 0, sent: 0, voice: 0, stickers: 0, errors: 0, day: new Date().toDateString() }
   /** @type {Map<string, number>} */
-  const lastPrivateAt = new Map()
+  const lastPrivateAt = new BoundedMap(1000)
   /** @type {Map<string, string>} */
-  const lastPoker = new Map()
+  const lastPoker = new BoundedMap(1000)
   /** @type {Map<string, string>} */
-  const lastSpeaker = new Map()
+  const lastSpeaker = new BoundedMap(1000)
   /** @type {Map<string, number>} */
-  const pokeAt = new Map()
+  const pokeAt = new BoundedMap(1000)
   /** @type {AsyncLocalStorage<unknown[]>} */
   const captureStore = new AsyncLocalStorage()
   /** @type {AsyncLocalStorage<string[]>} */
@@ -395,8 +445,10 @@ export function createHubRuntime({ dsh, getConfig, log, channels: initialChannel
     attentionRetryTimers.clear()
     hooks.closeSubsystems()
     mounted.clear()
+    mounts.clear()
     toolDisposers.clear()
     sessionToChat.clear()
+    sessionTarget.clear()
     for (const st of turnState.values()) st.deliveryReceipt?.(false)
     turnState.clear()
     outputSources.clear()
@@ -405,10 +457,12 @@ export function createHubRuntime({ dsh, getConfig, log, channels: initialChannel
     systemFailures.clear()
     privateSources.clear()
     busy.clear()
+    flushing.clear()
+    sentIds.clear()
     for (const collection of [
       groupBuf, recentFiles, sendChain, turnSendLocks, reactStamps, noticesFor,
       saidElsewhere, groupSaid, groupInterjects, groupMusts, groupRefs, groupEngaged,
-      groupEngagedRun, groupNames, lastPoker, lastSpeaker, pokeAt, lastPrivateAt,
+      groupEngagedRun, groupNames, groupMembers, lastPoker, lastSpeaker, pokeAt, lastPrivateAt,
       attentionQueue, debugWaiters, handoffEncodings, sessionFailures, sessionCreating,
     ]) {
       collection.clear()

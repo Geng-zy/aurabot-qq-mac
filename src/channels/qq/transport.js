@@ -43,22 +43,40 @@ const notConnected = (error) => {
  * @param {(state: string, detail?: string) => void} [o.onState]
  * @param {import('../../../types/aurabot-core.d.ts').Logger} o.log
  * @param {number[]} [o.retryDelays]
+ * @param {number} [o.heartbeatIntervalMs]
+ * @param {number} [o.livenessTimeoutMs]
+ * @param {number} [o.sleepJumpMs]
+ * @param {() => number} [o.now]
  */
-export function createOneBotClient({ endpoint, onEvent, onState, log, retryDelays = RETRY_DELAYS }) {
+export function createOneBotClient({ endpoint, onEvent, onState, log, retryDelays = RETRY_DELAYS, heartbeatIntervalMs = 25_000, livenessTimeoutMs = 60_000, sleepJumpMs, now = () => Date.now() }) {
   /** @type {WebSocket | null} */
   let ws = null
   let stopped = true
   /** @type {ReturnType<typeof setTimeout> | null} */
   let timer = null
+  /** @type {ReturnType<typeof setTimeout> | null} */
+  let openTimer = null
+  /** @type {ReturnType<typeof setInterval> | null} */
+  let hbTimer = null
+  /** @type {ReturnType<typeof setTimeout> | null} */
+  let probeTimer = null
   let backoff = RECONNECT_MIN
   let state = 'stopped'
   let echoSeq = 0
   let stopGeneration = 0
   let explicitlyStopped = false // 初次 start 前仍允许调用，stop 后须重新 start
+  let lastActivityAt = now()
+  let lastTickAt = now()
   /** @type {Map<string, PendingReq>} */
   const pending = new Map()
   /** @type {Set<() => void>} */
   const retryWaits = new Set()
+
+  function clearOpenTimer() { if (openTimer) { clearTimeout(openTimer); openTimer = null } }
+  function clearHbTimers() {
+    if (hbTimer) { clearInterval(hbTimer); hbTimer = null }
+    if (probeTimer) { clearTimeout(probeTimer); probeTimer = null }
+  }
 
   /** @param {string} message */
   function clearPending(message) {
@@ -176,8 +194,44 @@ export function createOneBotClient({ endpoint, onEvent, onState, log, retryDelay
     })
   }
 
+  /** @param {WebSocket} sock @param {string} reason */
+  function dropZombieSocket(sock, reason) {
+    if (stopped || ws !== sock) return
+    log.warn(`OneBot WS ${reason}，关闭半开连接并重连`)
+    clearHbTimers()
+    clearOpenTimer()
+    ws = null
+    clearPending(reason)
+    try { sock.close() } catch {}
+    setState('disconnected', reason)
+    schedule()
+  }
+
+  /** @param {WebSocket} sock */
+  function sendProbe(sock) {
+    if (stopped || ws !== sock || sock.readyState !== 1) return
+    const probeAt = now()
+    try {
+      const echo = `ab-hb-${probeAt}-${++echoSeq}`
+      sock.send(JSON.stringify({ action: 'get_status', params: {}, echo }))
+    } catch {
+      dropZombieSocket(sock, '心跳发送失败')
+      return
+    }
+    if (!probeTimer) {
+      const grace = Math.min(8000, Math.max(2000, Math.floor((livenessTimeoutMs || 32000) / 4)))
+      probeTimer = setTimeout(() => {
+        probeTimer = null
+        if (lastActivityAt < probeAt) dropZombieSocket(sock, '心跳探测无响应')
+      }, grace)
+      probeTimer.unref?.()
+    }
+  }
+
   function connect() {
     if (stopped) return
+    clearHbTimers()
+    clearOpenTimer()
     const ep = endpoint()
     if (!ep.wsUrl) {
       setState('unconfigured', '没有 WS 地址')
@@ -197,10 +251,8 @@ export function createOneBotClient({ endpoint, onEvent, onState, log, retryDelay
       return
     }
     ws = sock
-    /** @type {ReturnType<typeof setTimeout> | null} */
-    let openTimer = null
-    const clearOpenTimer = () => { if (openTimer) { clearTimeout(openTimer); openTimer = null } }
     openTimer = setTimeout(() => {
+      openTimer = null
       if (ws !== sock || sock.readyState === 1) return
       log.warn('WS 连接超时，准备重连')
       try { sock.close() } catch {}
@@ -211,14 +263,38 @@ export function createOneBotClient({ endpoint, onEvent, onState, log, retryDelay
       clearOpenTimer()
       if (ws !== sock) return
       backoff = RECONNECT_MIN
+      lastActivityAt = now()
+      lastTickAt = lastActivityAt
+      clearHbTimers()
+      if (heartbeatIntervalMs > 0) {
+        const hbMs = Math.max(1000, heartbeatIntervalMs)
+        const jumpMs = typeof sleepJumpMs === 'number' && sleepJumpMs > 0 ? sleepJumpMs : hbMs + 15_000
+        hbTimer = setInterval(() => {
+          if (stopped || ws !== sock || sock.readyState !== 1) return
+          const cur = now()
+          const elapsed = cur - lastTickAt
+          lastTickAt = cur
+          if (elapsed > jumpMs || (livenessTimeoutMs > 0 && cur - lastActivityAt >= hbMs)) {
+            if (livenessTimeoutMs > 0 && cur - lastActivityAt > livenessTimeoutMs && elapsed <= jumpMs) {
+              dropZombieSocket(sock, '连接活跃超时')
+              return
+            }
+            sendProbe(sock)
+          }
+        }, hbMs)
+        hbTimer.unref?.()
+      }
       setState('connected')
       log.info('已连上 QQ 网关（WS）')
     }
     sock.onmessage = (ev) => {
       if (ws !== sock) return
+      lastActivityAt = now()
+      if (probeTimer) { clearTimeout(probeTimer); probeTimer = null }
       /** @type {Record<string, unknown>} */
       let data
       try { data = JSON.parse(typeof ev.data === 'string' ? ev.data : Buffer.from(ev.data).toString('utf8')) } catch { return }
+      if (data && typeof data.echo === 'string' && data.echo.startsWith('ab-hb-')) return
       if (data && typeof data.echo === 'string' && pending.has(data.echo)) {
         const p = pending.get(data.echo)
         pending.delete(data.echo)
@@ -234,6 +310,7 @@ export function createOneBotClient({ endpoint, onEvent, onState, log, retryDelay
     }
     sock.onclose = (ev) => {
       clearOpenTimer()
+      clearHbTimers()
       if (ws !== sock) return
       ws = null
       clearPending('连接断开')
@@ -266,7 +343,9 @@ export function createOneBotClient({ endpoint, onEvent, onState, log, retryDelay
       explicitlyStopped = true
       stopGeneration++
       for (const done of retryWaits) done()
-      if (timer) clearTimeout(timer)
+      if (timer) { clearTimeout(timer); timer = null }
+      clearOpenTimer()
+      clearHbTimers()
       const sock = ws
       ws = null
       clearPending('QQ 网关客户端已停止')

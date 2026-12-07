@@ -5,6 +5,7 @@
 import { spawn as nodeSpawn } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { terminateChild } from '../core/python.js'
 
 /** @param {unknown} error */
 const errMsg = (error) => (error instanceof Error ? error.message : String(error))
@@ -104,7 +105,7 @@ export function createLocalModel(o) {
         }
         if (revision !== generation) return false
         log.info('启动本地小模型…')
-        const child = spawn(py, ['-m', 'mlx_lm', 'server', '--model', dir, '--host', '127.0.0.1', '--port', String(port), '--chat-template-args', '{"enable_thinking":false}', '--log-level', 'WARNING'], { stdio: ['ignore', 'ignore', 'pipe'], env: { ...process.env, HF_HUB_OFFLINE: '1' } })
+        const child = spawn(py, ['-m', 'mlx_lm', 'server', '--model', dir, '--host', '127.0.0.1', '--port', String(port), '--chat-template-args', '{"enable_thinking":false}', '--log-level', 'WARNING'], { stdio: ['ignore', 'ignore', 'pipe'], detached: !o.spawn, env: { ...process.env, HF_HUB_OFFLINE: '1' } })
         const current = { child, modelDir: dir, python: py }
         proc = current
         let err = ''
@@ -165,7 +166,7 @@ export function createLocalModel(o) {
   function stopProcess() {
     const p = proc
     proc = null
-    if (p) { try { p.child.kill('SIGTERM') } catch {} }
+    if (p) terminateChild(p.child, { graceMs: 3000, group: true })
   }
 
   function stop() { generation++; stopProcess() }

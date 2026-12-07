@@ -5,7 +5,7 @@
 // 不往 ~/.local/share/uv、~/.local/bin、~/.cache/uv 放任何东西。
 
 import { spawn } from 'node:child_process'
-import { existsSync, mkdirSync, readdirSync, statSync, writeFileSync, readFileSync, rmSync, copyFileSync, chmodSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, statSync, writeFileSync, readFileSync, rmSync, copyFileSync, chmodSync, renameSync, cpSync } from 'node:fs'
 import { join, basename, dirname, resolve as resolvePath, sep } from 'node:path'
 import { homedir } from 'node:os'
 import { createHash } from 'node:crypto'
@@ -18,6 +18,38 @@ export const sharedRoot = () => process.env.AURABOT_PYTHON_ROOT || join(homedir(
 export const sharedPythonDir = () => join(sharedRoot(), 'python')
 export const sharedUvDir = () => join(sharedRoot(), 'bin')
 
+/**
+ * 先发 SIGTERM 优雅停止子进程（或进程组），超过宽限期仍未退出再发 SIGKILL，杜绝孤儿占端口。
+ * @param {import('node:child_process').ChildProcess | null | undefined} child
+ * @param {{ graceMs?: number, group?: boolean }} [opts]
+ */
+export function terminateChild(child, { graceMs = 3000, group = false } = {}) {
+  if (!child || child.exitCode !== null || child.signalCode !== null) return
+  let done = false
+  /** @type {ReturnType<typeof setTimeout> | null} */
+  let killTimer = null
+  const clear = () => {
+    if (done) return
+    done = true
+    if (killTimer) { clearTimeout(killTimer); killTimer = null }
+  }
+  child.once('exit', clear)
+  child.once('close', clear)
+  /** @param {'SIGTERM' | 'SIGKILL'} sig */
+  const send = (sig) => {
+    if (done) return
+    if (group && child.pid) {
+      try { process.kill(-child.pid, sig); return } catch {}
+    }
+    try { child.kill(sig) } catch {}
+  }
+  send('SIGTERM')
+  if (graceMs > 0) {
+    killTimer = setTimeout(() => { killTimer = null; send('SIGKILL') }, graceMs)
+    killTimer.unref?.()
+  }
+}
+
 /** 跑一个命令（给本文件里装 uv 用）。 @param {string} cmd @param {string[]} args @param {{ env?: Record<string, string | undefined>, log?: { debug?: (...a: unknown[]) => void }, timeoutMs?: number }} [opts] @returns {Promise<string>} */
 function run(cmd, args, { env, log, timeoutMs = 30 * 60_000 } = {}) {
   return new Promise((resolve, reject) => {
@@ -27,10 +59,13 @@ function run(cmd, args, { env, log, timeoutMs = 30 * 60_000 } = {}) {
     const feed = (buf) => { tail = (tail + String(buf)).slice(-4000) }
     child.stdout.on('data', feed)
     child.stderr.on('data', feed)
-    const timer = setTimeout(() => { try { child.kill() } catch {} }, timeoutMs)
+    let timedOut = false
+    const timer = setTimeout(() => { timedOut = true; terminateChild(child) }, timeoutMs)
+    timer.unref?.()
     child.on('error', (e) => { clearTimeout(timer); reject(e) })
     child.on('exit', (code) => {
       clearTimeout(timer)
+      if (timedOut) { reject(new Error(`${basename(cmd)} 超时（${Math.round(timeoutMs / 1000)}s）`)); return }
       if (code === 0) resolve(tail)
       else {
         log?.debug?.(`${basename(cmd)} 失败（code ${code}）：${tail.slice(-800)}`)

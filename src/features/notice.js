@@ -35,6 +35,7 @@ export function createNoticeRelay({ getConfig, workspaceOf, compose, log, window
   /** @type {ReturnType<typeof setTimeout> | null} */
   let timer = null
   let retry = 0
+  let disposed = false
 
   /** 这个会话的这一类事要不要上报：先看总开关，再看工作区覆盖。没配管理员号就不报（发不出去）。
    * @param {'approval' | 'question'} kind
@@ -77,6 +78,7 @@ export function createNoticeRelay({ getConfig, workspaceOf, compose, log, window
    * 重试到上限还不成就 warn 一条放弃——至少日志里能看见「这几条没报出去」。
    */
   async function flush() {
+    if (disposed) return false
     const items = take()
     if (!items.length) return false
     let ok = false
@@ -105,6 +107,7 @@ export function createNoticeRelay({ getConfig, workspaceOf, compose, log, window
    * @param {{id: string, sessionId?: string, title?: string, tool?: string, reason?: string, questions?: unknown[]}} info
    */
   function announce(kind, info) {
+    if (disposed) return false
     if (!KEY[kind]) return false
     if (!enabled(kind, info?.sessionId)) return false
     const key = String(info?.id || '')
@@ -130,5 +133,13 @@ export function createNoticeRelay({ getConfig, workspaceOf, compose, log, window
     return had
   }
 
-  return { announce, enabled, cancel, flush, pending: () => buf.size, seen }
+  function dispose() {
+    disposed = true
+    if (timer) { clearTimeout(timer); timer = null }
+    buf.clear()
+    seen.clear()
+    retry = 0
+  }
+
+  return { announce, enabled, cancel, flush, dispose, pending: () => buf.size, seen }
 }

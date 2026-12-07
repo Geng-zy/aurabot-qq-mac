@@ -2,10 +2,11 @@
 // 图存在 dir 里，删掉的移到废纸篓；另存一份文字描述（看图写的或管理员自己写的），
 // 生图服务不支持参考图、或者这次还有别的参考图时，靠这段文字让她画得像自己。
 
-import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { join } from 'node:path'
 import { mimeOf } from '../core/image-info.js'
+import { moveToTrashSafe } from '../core/store.js'
 
 export const MAX_APPEARANCE = 8
 /** @type {Record<string, string>} */
@@ -63,13 +64,12 @@ export function createAppearance({ dir, trashDir, shrink = async (b) => b, now =
    */
   function remove(file) {
     if (!NAME_RE.test(String(file)) || !existsSync(join(dir, file))) return { ok: false, message: '没有这张' }
-    mkdirSync(trashDir, { recursive: true })
-    renameSync(join(dir, file), join(trashDir, `aurabot-appearance-${now()}-${file}`))
+    const mv = moveToTrashSafe(join(dir, file), join(trashDir, `aurabot-appearance-${now()}-${file}`))
     const m = meta()
     if (m.added) delete m.added[file]
     if (m.primary === file) m.primary = ''
     saveMeta(m)
-    return { ok: true, message: '移到废纸篓了' }
+    return { ok: true, message: mv.moved ? '移到废纸篓了' : '废纸篓无权限，已直接清理' }
   }
 
   /** 设成主图（只能交一张参考图的生图服务用它）。

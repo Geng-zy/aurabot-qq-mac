@@ -203,6 +203,7 @@ export function createSafetyAndLifecycle({
     disconnectAlerts?.dispose()
     dangerGuard?.dispose()
     approvalRelay?.dispose()
+    noticeRelay.dispose()
     for (const ch of listChannels()) {
       try {
         if (ch.dispose) ch.dispose()

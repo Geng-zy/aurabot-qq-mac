@@ -22,6 +22,8 @@ const errMsg = (error) => redact(error instanceof Error ? error.message : String
  *   protocols?: string | string[],
  *   heartbeatIntervalMs?: number,
  *   handshakeTimeoutMs?: number,
+ *   livenessTimeoutMs?: number,
+ *   sleepJumpMs?: number,
  *   minDelayMs?: number,
  *   maxDelayMs?: number,
  *   jitterRatio?: number,
@@ -31,9 +33,10 @@ const errMsg = (error) => redact(error instanceof Error ? error.message : String
  *   onMessage?: (data: unknown, ws: WsLike) => void | Promise<void>,
  *   onClose?: (info: { code: number, reason: string, willReconnect: boolean }) => void,
  *   onError?: (message: string) => void,
- *   onState?: (next: 'stopped' | 'connecting' | 'connected') => void,
+ *   onState?: (next: 'stopped' | 'connecting' | 'connected' | 'reconnecting') => void,
  *   log?: { info?: (...a: unknown[]) => void, warn?: (...a: unknown[]) => void, debug?: (...a: unknown[]) => void },
  *   random?: () => number,
+ *   now?: () => number,
  * }} WsClientOptions
  */
 
@@ -66,6 +69,8 @@ export function createReconnectingWsClient(opts) {
     protocols,
     heartbeatIntervalMs = 25_000,
     handshakeTimeoutMs = 10_000,
+    livenessTimeoutMs = 0,
+    sleepJumpMs,
     minDelayMs = 1500,
     maxDelayMs = 30_000,
     jitterRatio = 0.2,
@@ -78,14 +83,17 @@ export function createReconnectingWsClient(opts) {
     onState,
     log,
     random = Math.random,
+    now = () => Date.now(),
   } = opts
 
-  /** @type {'stopped' | 'connecting' | 'connected'} */
+  /** @type {'stopped' | 'connecting' | 'connected' | 'reconnecting'} */
   let state = 'stopped'
   let stopped = true
   let generation = 0
   let attempt = 0
   let connecting = false
+  let lastActivityAt = now()
+  let lastTickAt = now()
   /** @type {WsLike | null} */
   let socket = null
   /** @type {ReturnType<typeof setInterval> | null} */
@@ -94,8 +102,10 @@ export function createReconnectingWsClient(opts) {
   let hsTimer = null
   /** @type {ReturnType<typeof setTimeout> | null} */
   let retryTimer = null
+  /** @type {ReturnType<typeof setTimeout> | null} */
+  let wakeTimer = null
 
-  /** @param {'stopped' | 'connecting' | 'connected'} next */
+  /** @param {'stopped' | 'connecting' | 'connected' | 'reconnecting'} next */
   function setState(next) {
     if (state === next) return
     state = next
@@ -106,6 +116,7 @@ export function createReconnectingWsClient(opts) {
     if (hbTimer) { clearInterval(hbTimer); hbTimer = null }
     if (hsTimer) { clearTimeout(hsTimer); hsTimer = null }
     if (retryTimer) { clearTimeout(retryTimer); retryTimer = null }
+    if (wakeTimer) { clearTimeout(wakeTimer); wakeTimer = null }
   }
 
   function closeSocketQuiet() {
@@ -133,6 +144,20 @@ export function createReconnectingWsClient(opts) {
       log?.debug?.('WS 发送心跳失败：', errMsg(error))
       return false
     }
+  }
+
+  /** @param {WsLike} ws @param {number} gen @param {string} reason */
+  function dropZombie(ws, gen, reason) {
+    if (stopped || gen !== generation || socket !== ws) return
+    log?.warn?.(`WS 连接活性超时（${reason}），主动断开并重连`)
+    clearTimers()
+    try { ws.close(4001, reason) } catch {}
+    closeSocketQuiet()
+    connecting = false
+    setState('reconnecting')
+    try { onError?.(reason) } catch {}
+    try { onClose?.({ code: 4001, reason, willReconnect: true }) } catch {}
+    scheduleReconnect(gen)
   }
 
   /** @param {number} gen */
@@ -177,7 +202,7 @@ export function createReconnectingWsClient(opts) {
           try { ws.close(4000, 'handshake timeout') } catch {}
           closeSocketQuiet()
           connecting = false
-          setState('stopped')
+          setState('reconnecting')
           scheduleReconnect(gen)
         }, handshakeTimeoutMs)
         hsTimer.unref?.()
@@ -188,12 +213,40 @@ export function createReconnectingWsClient(opts) {
         if (hsTimer) { clearTimeout(hsTimer); hsTimer = null }
         connecting = false
         attempt = 0
+        lastActivityAt = now()
+        lastTickAt = lastActivityAt
         setState('connected')
-        if (heartbeatIntervalMs > 0 && onBuildHeartbeat) {
+        const interval = Math.max(1000, heartbeatIntervalMs)
+        const jumpThreshold = typeof sleepJumpMs === 'number' && sleepJumpMs > 0 ? sleepJumpMs : interval + 15_000
+        if (heartbeatIntervalMs > 0 && (onBuildHeartbeat || livenessTimeoutMs > 0)) {
           hbTimer = setInterval(() => {
             if (stopped || gen !== generation || socket !== ws) return
+            const cur = now()
+            const elapsed = cur - lastTickAt
+            lastTickAt = cur
+            if (livenessTimeoutMs > 0 && cur - lastActivityAt > livenessTimeoutMs) {
+              dropZombie(ws, gen, '心跳活跃超时')
+              return
+            }
+            if (elapsed > jumpThreshold) {
+              const probeAt = cur
+              const ok = sendHeartbeatOn(ws)
+              if (!ok && onBuildHeartbeat) {
+                dropZombie(ws, gen, '睡眠唤醒后心跳发送失败')
+                return
+              }
+              if (onBuildHeartbeat && !wakeTimer) {
+                const grace = Math.min(5000, Math.max(1500, handshakeTimeoutMs || 5000))
+                wakeTimer = setTimeout(() => {
+                  wakeTimer = null
+                  if (lastActivityAt < probeAt) dropZombie(ws, gen, '睡眠唤醒后连接无响应')
+                }, grace)
+                wakeTimer.unref?.()
+              }
+              return
+            }
             sendHeartbeatOn(ws)
-          }, Math.max(1000, heartbeatIntervalMs))
+          }, interval)
           hbTimer.unref?.()
         }
         void (async () => onOpen?.(ws))().catch((err) => {
@@ -203,6 +256,8 @@ export function createReconnectingWsClient(opts) {
 
       ws.onmessage = (ev) => {
         if (stopped || gen !== generation || socket !== ws) return
+        lastActivityAt = now()
+        if (wakeTimer) { clearTimeout(wakeTimer); wakeTimer = null }
         void (async () => onMessage?.(ev?.data, ws))().catch((err) => {
           log?.warn?.('WS onMessage 回调异常：', errMsg(err))
         })
@@ -223,7 +278,7 @@ export function createReconnectingWsClient(opts) {
         if (stopped || gen !== generation) return
         const code = Number(ev?.code || 1006)
         const reason = redact(String(ev?.reason || ''))
-        setState('stopped')
+        setState('reconnecting')
         try { onClose?.({ code, reason, willReconnect: true }) } catch {}
         scheduleReconnect(gen)
       }
@@ -232,7 +287,7 @@ export function createReconnectingWsClient(opts) {
       if (stopped || gen !== generation) return
       const msg = errMsg(error)
       log?.warn?.('WS 建立连接失败：', msg)
-      setState('stopped')
+      setState('reconnecting')
       try { onError?.(msg) } catch {}
       scheduleReconnect(gen)
     }
@@ -240,7 +295,7 @@ export function createReconnectingWsClient(opts) {
 
   return {
     start() {
-      if (!stopped && (connecting || socket)) return
+      if (!stopped && (connecting || socket || retryTimer)) return
       stopped = false
       generation += 1
       attempt = 0
@@ -278,5 +333,10 @@ export function createReconnectingWsClient(opts) {
     },
     isOpen: () => Boolean(socket && socket.readyState === 1),
     state: () => state,
+    attempt: () => attempt,
+    touch() {
+      lastActivityAt = now()
+      if (wakeTimer) { clearTimeout(wakeTimer); wakeTimer = null }
+    },
   }
 }
