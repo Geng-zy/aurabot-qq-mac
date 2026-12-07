@@ -148,11 +148,22 @@ function DiaryArchive({ st, draft, setDraft, toast }: { st: PanelState; draft: A
   const [status, setStatus] = useState<DiaryArchiveResponse | null>(null)
   const [busy, setBusy] = useState(false)
   const unsaved = JSON.stringify(draft.diary.archive) !== JSON.stringify(st.config.diary.archive)
-  const load = () => get<DiaryArchiveResponse>('/diary/archive').then(setStatus)
+  const load = async (signal?: AbortSignal) => {
+    const r = await get<DiaryArchiveResponse>('/diary/archive', { signal })
+    if (!signal?.aborted && !r?.aborted) setStatus(r)
+  }
   useEffect(() => {
-    void load()
-    const timer = setInterval(load, 15_000)
-    return () => clearInterval(timer)
+    let alive = true
+    let inFlight = false
+    const controller = typeof AbortController === 'function' ? new AbortController() : null
+    const tick = async () => {
+      if (!alive || inFlight) return
+      inFlight = true
+      try { await load(controller?.signal) } finally { inFlight = false }
+    }
+    void tick()
+    const timer = setInterval(() => { void tick() }, 15_000)
+    return () => { alive = false; clearInterval(timer); controller?.abort() }
   }, [])
   return (
     <Card fold="diary-archive" title="按日期归档浏览图" right={f.sw('diary.archive.enabled')} desc="默认关闭。每五分钟把已有的公开浏览配图保存一份，按浏览日期放入 20261031 这样的文件夹。不截取桌面或聊天。">

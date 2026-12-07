@@ -91,15 +91,29 @@ export function MindInner({ toast }: { toast: ToastFn }) {
   const [d, setD] = useState<ApiResponse<MindInnerResponse> | null>(null)
   const [busy, setBusy] = useState('')
   const [err, setErr] = useState('')
-  const load = () => get<MindInnerResponse>('/mind/inner').then((r) => {
-    if (r && r.ok !== false) { setD(r); setErr('') } else { setD(r || null); setErr(r?.message || '读不到内心') }
-  }).catch((e: unknown) => setErr('连不上插件：' + errMsg(e)))
+  const load = async (signal?: AbortSignal) => {
+    try {
+      const r = await get<MindInnerResponse>('/mind/inner', { signal })
+      if (signal?.aborted || r?.aborted) return
+      if (r && r.ok !== false) { setD(r); setErr('') } else { setD(r || null); setErr(r?.message || '读不到内心') }
+    } catch (e: unknown) {
+      if (!signal?.aborted) setErr('连不上插件：' + errMsg(e))
+    }
+  }
   useEffect(() => {
-    void load()
-    const t = setInterval(load, 30000)
-    return () => clearInterval(t)
+    let alive = true
+    let inFlight = false
+    const controller = typeof AbortController === 'function' ? new AbortController() : null
+    const tick = async () => {
+      if (!alive || inFlight) return
+      inFlight = true
+      try { await load(controller?.signal) } finally { inFlight = false }
+    }
+    void tick()
+    const t = setInterval(() => { void tick() }, 30000)
+    return () => { alive = false; clearInterval(t); controller?.abort() }
   }, [])
-  if (err) return <div className="ab-grid"><ErrorBlock title="读不到内心活动" message={err} hint="内心活动跟着心智核心走，稍后会自动刷新。" onRetry={load} /></div>
+  if (err) return <div className="ab-grid"><ErrorBlock title="读不到内心活动" message={err} hint="内心活动跟着心智核心走，稍后会自动刷新。" onRetry={() => { void load() }} /></div>
   if (!d) return <div className="ab-grid"><Skeleton kind="card" label="正在读内心活动" /><Skeleton kind="row" rows={3} label="正在读内心活动" /></div>
   if (!d.ok) {
     return (
@@ -109,7 +123,7 @@ export function MindInner({ toast }: { toast: ToastFn }) {
           title="心智核心没起来"
           text={d.message || '念头、愿望和主动行为都读不到；去「模块管理」看看心智核心在不在跑。'}
           action="重新读取"
-          onAction={load}
+          onAction={() => { void load() }}
         />
       </div>
     )

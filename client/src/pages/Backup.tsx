@@ -66,7 +66,9 @@ function RemoteBackup({ toast }: { toast: ToastFn }) {
     }
     return { ...old, [k]: e.target.value }
   })
-  const load = (refreshForm = false) => get<RemoteBackupState>('/backup/remote/state').then((st) => {
+  const load = async (refreshForm = false, signal?: AbortSignal) => {
+    const st = await get<RemoteBackupState>('/backup/remote/state', { signal })
+    if (signal?.aborted || st?.aborted) return
     if (!st.ok) { if (refreshForm) toast(st.message || '读不到云备份设置', 'err'); return }
     setS(st)
     if (!refreshForm) return
@@ -77,10 +79,25 @@ function RemoteBackup({ toast }: { toast: ToastFn }) {
       time: v.time || '03:30', keep: v.keep || 10, autoCreate: v.autoCreate !== false, forceOverwrite: !!v.forceOverwrite,
       webdavUrl: v.webdav?.url || '', webdavUsername: v.webdav?.username || '', webdavPassword: '', webdavConfigOnly: v.webdav?.configOnly === true,
     })
-  })
-  useEffect(() => { void load(true) }, [])
+  }
+  useEffect(() => {
+    const controller = typeof AbortController === 'function' ? new AbortController() : null
+    void load(true, controller?.signal)
+    return () => controller?.abort()
+  }, [])
   const running = Boolean(s && s.job && s.job.running)
-  useEffect(() => { if (!running) return; const t = setInterval(load, 1000); return () => clearInterval(t) }, [running])
+  useEffect(() => {
+    if (!running) return undefined
+    let alive = true
+    let inFlight = false
+    const controller = typeof AbortController === 'function' ? new AbortController() : null
+    const t = setInterval(async () => {
+      if (!alive || inFlight) return
+      inFlight = true
+      try { await load(false, controller?.signal) } finally { inFlight = false }
+    }, 1000)
+    return () => { alive = false; clearInterval(t); controller?.abort() }
+  }, [running])
   const call = (p: string, body?: unknown): Promise<BackupApiResult> =>
     fetch(API + p, { method: 'POST', headers: { 'x-aurabot-backup': '1', 'content-type': 'application/json' }, body: JSON.stringify(body || {}) })
       .then((r) => r.json() as Promise<BackupApiResult>)
@@ -205,12 +222,33 @@ export function Backup({ toast }: { toast: ToastFn }) {
   const [pendingRemote, setPendingRemote] = useState('')
   const [confirmCancelSessions, setConfirmCancelSessions] = useState(false)
 
-  const load = () => get<BackupStateResponse>('/backup/state').then((r) => {
-    if (r && r.ok !== false) { setS(r); setLoadErr('') } else { setS(null); setLoadErr(r?.message || '读不到备份状态') }
-  }).catch((e: unknown) => setLoadErr('连不上插件：' + errMsg(e)))
-  useEffect(() => { void load() }, [])
+  const load = async (signal?: AbortSignal) => {
+    try {
+      const r = await get<BackupStateResponse>('/backup/state', { signal })
+      if (signal?.aborted || r?.aborted) return
+      if (r && r.ok !== false) { setS(r); setLoadErr('') } else { setS(null); setLoadErr(r?.message || '读不到备份状态') }
+    } catch (e: unknown) {
+      if (!signal?.aborted) setLoadErr('连不上插件：' + errMsg(e))
+    }
+  }
+  useEffect(() => {
+    const controller = typeof AbortController === 'function' ? new AbortController() : null
+    void load(controller?.signal)
+    return () => controller?.abort()
+  }, [])
   const running = Boolean(s && s.job && s.job.running)
-  useEffect(() => { if (!running) return; const t = setInterval(load, 1000); return () => clearInterval(t) }, [running])
+  useEffect(() => {
+    if (!running) return undefined
+    let alive = true
+    let inFlight = false
+    const controller = typeof AbortController === 'function' ? new AbortController() : null
+    const t = setInterval(async () => {
+      if (!alive || inFlight) return
+      inFlight = true
+      try { await load(controller?.signal) } finally { inFlight = false }
+    }, 1000)
+    return () => { alive = false; clearInterval(t); controller?.abort() }
+  }, [running])
   const call = (p: string, body?: unknown): Promise<BackupApiResult> =>
     fetch(API + p, { method: 'POST', headers: { 'x-aurabot-backup': '1', 'content-type': 'application/json' }, body: JSON.stringify(body || {}) })
       .then((r) => r.json() as Promise<BackupApiResult>)
@@ -264,7 +302,7 @@ export function Backup({ toast }: { toast: ToastFn }) {
     </div>
   ) : null
 
-  if (loadErr) return <div className="ab-grid"><ErrorBlock title="读不到备份状态" message={loadErr} hint="备份目录在数据目录 backups/ 下。" onRetry={load} /></div>
+  if (loadErr) return <div className="ab-grid"><ErrorBlock title="读不到备份状态" message={loadErr} hint="备份目录在数据目录 backups/ 下。" onRetry={() => { void load() }} /></div>
   if (!s) return <div className="ab-grid"><Skeleton kind="card" label="正在读备份状态" /><Skeleton kind="row" rows={3} label="正在读备份状态" /></div>
   return (
     <div className="ab-grid">

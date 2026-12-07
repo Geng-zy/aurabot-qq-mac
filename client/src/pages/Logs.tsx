@@ -1,9 +1,9 @@
-import React, { useCallback, useEffect, useState } from 'react'
+import React, { useCallback, useEffect, useRef, useState } from 'react'
 import type { LogsResponse } from '../types'
 import { errMsg, get } from '../lib/api'
 import { Card, Select, Switch, type SelectOption } from '../components/Primitives'
 import { Empty, ErrorBlock, Skeleton } from '../components/StateViews'
-import { LogLine, type LogEntry } from '../components/LogsView'
+import { LogLine, logEntryKey, type LogEntry } from '../components/LogsView'
 
 const LEVEL_OPTIONS: SelectOption<string>[] = [
   { value: 'debug', label: '全部' },
@@ -31,15 +31,28 @@ export function Logs() {
   const [area, setArea] = useState('')
   const [auto, setAuto] = useState(true)
   const [err, setErr] = useState('')
-  const load = useCallback(() => get<LogsResponse>('/logs?limit=400&level=' + level + '&area=' + area).then((r) => {
-    if (r && r.ok !== false) { setItems(r.entries || []); setErr('') } else { setItems([]); setErr(r?.message || '读不到日志') }
-  }).catch((e: unknown) => { setItems([]); setErr('连不上插件：' + errMsg(e)) }), [level, area])
+  const inFlightRef = useRef(false)
+  const load = useCallback(async (signal?: AbortSignal) => {
+    if (inFlightRef.current) return
+    inFlightRef.current = true
+    try {
+      const r = await get<LogsResponse>('/logs?limit=400&level=' + level + '&area=' + area, { signal })
+      if (signal?.aborted || r?.aborted) return
+      if (r && r.ok !== false) { setItems(r.entries || []); setErr('') } else { setItems([]); setErr(r?.message || '读不到日志') }
+    } catch (e: unknown) {
+      if (!signal?.aborted) { setItems([]); setErr('连不上插件：' + errMsg(e)) }
+    } finally {
+      inFlightRef.current = false
+    }
+  }, [level, area])
   useEffect(() => {
-    void load()
-    if (!auto) return
-    const t = setInterval(load, 3000)
-    return () => clearInterval(t)
+    const controller = typeof AbortController === 'function' ? new AbortController() : null
+    void load(controller?.signal)
+    if (!auto) return () => controller?.abort()
+    const t = setInterval(() => { void load(controller?.signal) }, 3000)
+    return () => { clearInterval(t); controller?.abort() }
   }, [load, auto])
+  const seen = new Map<string, number>()
   return (
     <Card
       title="日志"
@@ -52,10 +65,10 @@ export function Logs() {
         </div>
       )}
     >
-      {err ? <ErrorBlock title="读不到日志" message={err} onRetry={load} />
+      {err ? <ErrorBlock title="读不到日志" message={err} onRetry={() => { void load() }} />
         : items === null ? <Skeleton kind="row" rows={6} label="正在读日志" />
         : items.length === 0 ? <Empty icon="🗒️" title="没有符合条件的日志" text="换个级别或模块看看；「全部」会显示 debug 级别的细节。" action="看全部级别" onAction={() => { setLevel('debug'); setArea('') }} />
-        : <div className="ab-logs">{items.toReversed().map((e, i) => <LogLine key={i} e={e} />)}</div>}
+        : <div className="ab-logs">{items.toReversed().map((e) => <LogLine key={logEntryKey(e, seen)} e={e} />)}</div>}
     </Card>
   )
 }

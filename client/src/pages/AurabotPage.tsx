@@ -2,7 +2,7 @@ import React, { Fragment, useCallback, useEffect, useMemo, useRef, useState } fr
 import type { AurabotConfig, ConnectionSummary, DraftUpdater, JumpTarget, PanelState, SaveConfigFn, TabPageProps, ToastKind } from '../types'
 import { FeatureFinder, PageNav, RunControls, SectionNav, WorkspaceNav } from '../components/Navigation'
 import { Card, GlobalConfirmHost, SaveBar, Toaster } from '../components/Primitives'
-import { ErrorBlock, MissingPrimitivesPage, Skeleton, TabBoundary } from '../components/StateViews'
+import { ErrorBlock, ErrorBoundary, MissingPrimitivesPage, Skeleton, TabBoundary } from '../components/StateViews'
 import { WhaleIcon } from '../components/WhaleIcon'
 import { HOST, PANEL_ID, get, post } from '../lib/api'
 import { PANEL_CACHE } from '../lib/cache'
@@ -305,7 +305,9 @@ export function AurabotPage() {
     return (
       <div className="ab-root" ref={scrollRef}>
         <div className="ab-standalone">
-          <Wizard st={st} draft={draft} setDraft={setDraft} save={save} toast={toast} reload={reload} onClose={() => setWizardOpen(false)} />
+          <TabBoundary title="初始化向导这一步出错了" hint="可以重试当前步骤，或先重载页面。" onHome={cfg.setupDone ? () => setWizardOpen(false) : undefined}>
+            <Wizard st={st} draft={draft} setDraft={setDraft} save={save} toast={toast} reload={reload} onClose={() => setWizardOpen(false)} />
+          </TabBoundary>
           {toastMsg && !AB_TOAST.hosted() ? toastView(toastMsg) : null}
         </div>
       </div>
@@ -352,7 +354,9 @@ export function AurabotPage() {
             </TabBoundary>
             {(embeddedModules[current.id] || []).map((m) => (
               <Card key={m.id} fold={'module-' + m.id} title={m.name}>
-                <ExtPage {...props} mod={m.id} embedded={true} />
+                <TabBoundary key={m.id} title={'扩展模块「' + m.name + '」出错了'} onHome={() => go('overview')}>
+                  <ExtPage {...props} mod={m.id} embedded={true} />
+                </TabBoundary>
               </Card>
             ))}
             {dirty ? (
@@ -375,6 +379,14 @@ export function AurabotPage() {
   )
 }
 
+export function AurabotEntry() {
+  return (
+    <ErrorBoundary title="面板遇到了意外错误" hint="点击再试一次恢复界面，或刷新当前插件面板。">
+      <AurabotPage />
+    </ErrorBoundary>
+  )
+}
+
 interface HostContext {
   get: (name: string) => HostSlots | undefined
 }
@@ -394,7 +406,7 @@ export function apply(ctx: HostContext) {
     return
   }
   // 写法同 DSH 自带的「自动化任务」（order 10）和「插件」（order 0）：排在它们后面
-  slots.inject('main', () => slots.register({ name: 'main', key: PANEL_ID }, AurabotPage))
+  slots.inject('main', () => slots.register({ name: 'main', key: PANEL_ID }, AurabotEntry))
   slots.inject('sidebar.panellist', () => slots.register({ name: 'sidebar.panellist', id: PANEL_ID, order: 20, label: () => 'Aurabot' }, WhaleIcon as React.ComponentType<unknown>))
   // 动作结果挂到窗口层：切页、关面板都不会把提示留在半路上。
   try {

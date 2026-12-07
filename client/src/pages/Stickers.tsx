@@ -8,6 +8,7 @@ import { Empty, ErrorBlock, Skeleton } from '../components/StateViews'
 import { notify, useField } from '../components/FormKit'
 
 const QFACE_IMG = (id: string) => 'https://koishi.js.org/QFace/assets/qq_emoji/' + id + '/png/' + id + '.png'
+export const STICKER_PAGE_SIZE = 60
 
 function FaceMapCard() {
   const [data, setData] = useState<FacesResponse | null>(null)
@@ -158,13 +159,31 @@ export function Stickers({ draft, setDraft, toast }: { draft: AurabotConfig; set
   const [items, setItems] = useState<StickerItem[] | null>(null)
   const fileRef = useRef<HTMLInputElement | null>(null)
   const [loadErr, setLoadErr] = useState('')
-  const load = () => get<StickersResponse>('/stickers').then((r) => {
-    if (r && r.ok !== false) { setItems(r.items || []); setLoadErr('') } else { setItems([]); setLoadErr(r?.message || '读不到表情库') }
-  }).catch((e: unknown) => { setItems([]); setLoadErr('连不上插件：' + errMsg(e)) })
-  useEffect(() => { void load() }, [])
+  const mountedRef = useRef(true)
+  const load = async (signal?: AbortSignal) => {
+    try {
+      const r = await get<StickersResponse>('/stickers', { signal })
+      if (!mountedRef.current || signal?.aborted || r?.aborted) return
+      if (r && r.ok !== false) { setItems(r.items || []); setLoadErr('') } else { setItems([]); setLoadErr(r?.message || '读不到表情库') }
+    } catch (e: unknown) {
+      if (mountedRef.current && !signal?.aborted) { setItems([]); setLoadErr('连不上插件：' + errMsg(e)) }
+    }
+  }
+  useEffect(() => {
+    mountedRef.current = true
+    const controller = typeof AbortController === 'function' ? new AbortController() : null
+    void load(controller?.signal)
+    return () => { mountedRef.current = false; controller?.abort() }
+  }, [])
   const [newName, setNewName] = useState('')
   const [models, setModels] = useState<HostModelItem[] | null>(null)
-  useEffect(() => { void get<ModelsListResponse>('/models').then((r) => setModels(r.list || [])).catch(() => setModels([])) }, [])
+  useEffect(() => {
+    const controller = typeof AbortController === 'function' ? new AbortController() : null
+    void get<ModelsListResponse>('/models', { signal: controller?.signal })
+      .then((r) => { if (!controller?.signal.aborted && !r?.aborted) setModels(r.list || []) })
+      .catch(() => { if (!controller?.signal.aborted) setModels([]) })
+    return () => controller?.abort()
+  }, [])
   const cm = (draft.stickers && draft.stickers.captionModel) || {}
   const cmKey = cm.provider && cm.model ? cm.provider + '::' + cm.model : ''
   const cmHit = cmKey && models ? models.find((m) => m.provider + '::' + m.model === cmKey) : null
@@ -173,7 +192,8 @@ export function Stickers({ draft, setDraft, toast }: { draft: AurabotConfig; set
     setDraft(setPath(setPath(draft, 'stickers.captionModel.provider', v ? p : ''), 'stickers.captionModel.model', v ? rest.join('::') : ''))
   }
   const [picking, setPicking] = useState(false)
-  const [picked, setPicked] = useState<string[]>([])
+  const [pickedSet, setPickedSet] = useState<Set<string>>(() => new Set())
+  const [page, setPage] = useState(0)
   const [dropQQ, setDropQQ] = useState(true)
   const [job, setJob] = useState<StickerCaptionJob | null>(null)
   const [redoAll, setRedoAll] = useState(false)
@@ -182,25 +202,37 @@ export function Stickers({ draft, setDraft, toast }: { draft: AurabotConfig; set
   const confirm = useConfirm()
 
   useEffect(() => {
-    void get<StickerCaptionJob>('/sticker/caption-status').then((r) => { if (r && r.running) { shown.current = r.done || 0; setJob(r) } })
+    const controller = typeof AbortController === 'function' ? new AbortController() : null
+    void get<StickerCaptionJob>('/sticker/caption-status', { signal: controller?.signal }).then((r) => {
+      if (!controller?.signal.aborted && !r?.aborted && r && r.running) { shown.current = r.done || 0; setJob(r) }
+    })
+    return () => controller?.abort()
   }, [])
   useEffect(() => {
     if (!jobRunning) return undefined
     let live = true
+    let inFlight = false
+    const controller = typeof AbortController === 'function' ? new AbortController() : null
     const timer = setInterval(async () => {
-      const r = await get<StickerCaptionJob>('/sticker/caption-status')
-      if (!live || !r || r.ok === false) return
-      setJob(r)
-      if (!r.running) {
-        clearInterval(timer)
-        void load()
-        toast(r.message || '整理完了', r.failed ? 'err' : 'ok')
-      } else if ((r.done || 0) - shown.current >= 5) {
-        shown.current = r.done || 0
-        void load()
+      if (!live || inFlight) return
+      inFlight = true
+      try {
+        const r = await get<StickerCaptionJob>('/sticker/caption-status', { signal: controller?.signal })
+        if (!live || !r || r.aborted || r.ok === false) return
+        setJob(r)
+        if (!r.running) {
+          clearInterval(timer)
+          void load(controller?.signal)
+          toast(r.message || '整理完了', r.failed ? 'err' : 'ok')
+        } else if ((r.done || 0) - shown.current >= 5) {
+          shown.current = r.done || 0
+          void load(controller?.signal)
+        }
+      } finally {
+        inFlight = false
       }
     }, 2000)
-    return () => { live = false; clearInterval(timer) }
+    return () => { live = false; clearInterval(timer); controller?.abort() }
   }, [jobRunning])
 
   const startCaption = async () => {
@@ -211,16 +243,21 @@ export function Stickers({ draft, setDraft, toast }: { draft: AurabotConfig; set
     shown.current = 0
     setJob({ running: true, total: r.total, done: 0, ok: 0, failed: 0, skipped: 0, last: '' })
   }
-  const toggle = (md5: string) => setPicked((cur) => (cur.includes(md5) ? cur.filter((x) => x !== md5) : [...cur, md5]))
-  const allPicked = Boolean(items && items.length && picked.length === items.length)
+  const toggle = (md5: string) => setPickedSet((cur) => {
+    const next = new Set(cur)
+    if (next.has(md5)) next.delete(md5)
+    else next.add(md5)
+    return next
+  })
+  const allPicked = Boolean(items && items.length && pickedSet.size === items.length)
   const dropPicked = async () => {
-    if (!picked.length) return
-    const n = picked.length
+    if (!pickedSet.size) return
+    const n = pickedSet.size
     const ask = dropQQ ? '删掉选中的 ' + n + ' 张表情？（QQ 收藏里也会一起删）' : '删掉选中的 ' + n + ' 张表情？（只删本地库，QQ 收藏保留）'
     if (!(await confirm.ask(ask, { confirmLabel: '继续' }))) return
-    const r = await post('/sticker/delete-batch', { md5s: picked, fromQQ: dropQQ })
+    const r = await post('/sticker/delete-batch', { md5s: [...pickedSet], fromQQ: dropQQ })
     notify(toast, r, '删掉了 ' + n + ' 张')
-    setPicked([])
+    setPickedSet(new Set())
     void load()
   }
   const upload = async (files: FileList | null) => {
@@ -250,14 +287,14 @@ export function Stickers({ draft, setDraft, toast }: { draft: AurabotConfig; set
   }
 
   const bar = picking ? [
-    <span key="n" className="ab-muted ab-small">{'已选 ' + picked.length + ' 张'}</span>,
-    <Btn key="all" small={true} kind="ghost" onClick={() => setPicked(allPicked ? [] : (items || []).map((i) => i.md5))}>{allPicked ? '全不选' : '全选'}</Btn>,
-    <Btn key="inv" small={true} kind="ghost" onClick={() => setPicked((items || []).map((i) => i.md5).filter((md5) => !picked.includes(md5)))}>反选</Btn>,
+    <span key="n" className="ab-muted ab-small">{'已选 ' + pickedSet.size + ' 张'}</span>,
+    <Btn key="all" small={true} kind="ghost" onClick={() => setPickedSet(allPicked ? new Set() : new Set((items || []).map((i) => i.md5)))}>{allPicked ? '全不选' : '全选'}</Btn>,
+    <Btn key="inv" small={true} kind="ghost" onClick={() => setPickedSet((cur) => new Set((items || []).map((i) => i.md5).filter((md5) => !cur.has(md5))))}>反选</Btn>,
     <label key="qq" className="ab-small ab-muted" title="取消勾选就只删本地库，QQ 收藏里的表情留着">
       <input type="checkbox" checked={dropQQ} onChange={(e) => setDropQQ(e.target.checked)} /> 连 QQ 收藏一起删
     </label>,
-    <Btn key="del" small={true} kind="danger" disabled={!picked.length} onClick={dropPicked}>删除所选</Btn>,
-    <Btn key="end" small={true} kind="ghost" onClick={() => { setPicking(false); setPicked([]) }}>取消多选</Btn>,
+    <Btn key="del" small={true} kind="danger" disabled={!pickedSet.size} onClick={dropPicked}>删除所选</Btn>,
+    <Btn key="end" small={true} kind="ghost" onClick={() => { setPicking(false); setPickedSet(new Set()) }}>取消多选</Btn>,
   ] : [
     <input key="file" ref={fileRef} type="file" accept="image/*" multiple={true} className="ab-hidden-input" onChange={(e) => { void upload(e.target.files); e.target.value = '' }} />,
     <input key="name" className="ab-input ab-input-sm" placeholder="名字（可不填）" value={newName} onChange={(e) => setNewName(e.target.value)} />,
@@ -267,9 +304,13 @@ export function Stickers({ draft, setDraft, toast }: { draft: AurabotConfig; set
     <label key="redo" className="ab-small ab-muted ab-checkline" title="勾上以后连已经有名字的也重新起一遍（会重新花模型调用）">
       <input type="checkbox" checked={redoAll} onChange={(e) => setRedoAll(e.target.checked)} /> 全部重做
     </label>,
-    <Btn key="pick" small={true} kind="ghost" onClick={() => { setPicking(true); setPicked([]) }}>多选</Btn>,
-    <Btn key="reload" small={true} kind="ghost" onClick={load}>刷新</Btn>,
+    <Btn key="pick" small={true} kind="ghost" onClick={() => { setPicking(true); setPickedSet(new Set()) }}>多选</Btn>,
+    <Btn key="reload" small={true} kind="ghost" onClick={() => { void load() }}>刷新</Btn>,
   ]
+
+  const totalPages = items ? Math.max(1, Math.ceil(items.length / STICKER_PAGE_SIZE)) : 1
+  const safePage = Math.min(page, totalPages - 1)
+  const visibleItems = items ? items.slice(safePage * STICKER_PAGE_SIZE, (safePage + 1) * STICKER_PAGE_SIZE) : []
 
   const reactBase = Number(draft.stickers.reactChance ?? 0.15) || 0
 
@@ -326,12 +367,23 @@ export function Stickers({ draft, setDraft, toast }: { draft: AurabotConfig; set
               : <Btn key="ok" small={true} kind="ghost" onClick={() => setJob(null)}>知道了</Btn>}
           </div>
         ) : null}
-        {loadErr ? <ErrorBlock title="读不到表情库" message={loadErr} hint="表情存在数据目录 stickers/ 下。" onRetry={load} />
+        {loadErr ? <ErrorBlock title="读不到表情库" message={loadErr} hint="表情存在数据目录 stickers/ 下。" onRetry={() => { void load() }} />
           : items === null ? <Skeleton kind="row" rows={4} label="正在读表情库" />
           : items.length === 0 ? <Empty icon="🐳" title="表情库还是空的" text="别人在群里发真表情包时她会自己收；也可以点右上角上传，或者「从 QQ 收藏导入」机器人号已经收藏的表情。" />
           : (
-            <div className={cx('ab-stickers', picking && 'picking')}>
-              {items.map((it) => <StickerCell key={it.md5} it={it} onChanged={load} toast={toast} picking={picking} selected={picked.includes(it.md5)} onToggle={toggle} />)}
+            <div>
+              <div className={cx('ab-stickers', picking && 'picking')}>
+                {visibleItems.map((it) => <StickerCell key={it.md5} it={it} onChanged={() => { void load() }} toast={toast} picking={picking} selected={pickedSet.has(it.md5)} onToggle={toggle} />)}
+              </div>
+              {items.length > STICKER_PAGE_SIZE ? (
+                <div className="ab-flex ab-between ab-mt-3">
+                  <span className="ab-small ab-muted">{`第 ${safePage + 1} / ${totalPages} 页 · 共 ${items.length} 张`}</span>
+                  <div className="ab-flex">
+                    <Btn small={true} kind="ghost" disabled={safePage <= 0} onClick={() => setPage((p) => Math.max(0, p - 1))}>上一页</Btn>
+                    <Btn small={true} kind="ghost" disabled={safePage >= totalPages - 1} onClick={() => setPage((p) => Math.min(totalPages - 1, p + 1))}>下一页</Btn>
+                  </div>
+                </div>
+              ) : null}
             </div>
           )}
       </Card>

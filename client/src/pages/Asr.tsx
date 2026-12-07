@@ -14,11 +14,22 @@ interface AsrRuntimeStatus {
 
 function AsrStatus({ toast }: { toast: ToastFn }) {
   const [s, setS] = useState<ApiResponse<AsrRuntimeStatus> | null>(null)
-  const load = () => get<AsrRuntimeStatus>('/voice/asr-status').then(setS)
+  const load = async (signal?: AbortSignal) => {
+    const r = await get<AsrRuntimeStatus>('/voice/asr-status', { signal })
+    if (!signal?.aborted && !r?.aborted) setS(r)
+  }
   useEffect(() => {
-    void load()
-    const t = setInterval(load, 5000)
-    return () => clearInterval(t)
+    let alive = true
+    let inFlight = false
+    const controller = typeof AbortController === 'function' ? new AbortController() : null
+    const tick = async () => {
+      if (!alive || inFlight) return
+      inFlight = true
+      try { await load(controller?.signal) } finally { inFlight = false }
+    }
+    void tick()
+    const t = setInterval(() => { void tick() }, 5000)
+    return () => { alive = false; clearInterval(t); controller?.abort() }
   }, [])
   const phaseKey = String(s?.phase || '')
   const active = Boolean(s?.enabled && s.provider)

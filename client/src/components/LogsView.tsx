@@ -12,6 +12,13 @@ export interface LogEntry {
   text: string
 }
 
+export function logEntryKey(e: LogEntry, seen: Map<string, number>): string {
+  const base = `${e.time}\u0000${e.level}\u0000${e.area}\u0000${e.text}`
+  const count = (seen.get(base) || 0) + 1
+  seen.set(base, count)
+  return count === 1 ? base : `${base}#${count}`
+}
+
 export function LogLine({ e }: { e: LogEntry }) {
   return (
     <div className={cx('ab-log', e.level)}>
@@ -28,18 +35,23 @@ export function RecentLogs({ go }: { go: (tab: string) => void }) {
   useEffect(() => {
     if (!open) return
     let alive = true
-    let controller: AbortController | null = null
-    const load = () => {
-      controller?.abort()
-      controller = typeof AbortController === 'function' ? new AbortController() : null
-      return get<LogsResponse>('/logs?limit=8&level=info', { signal: controller?.signal }).then((r) => {
-        if (alive && !r?.aborted) setItems(r.entries || [])
-      })
+    let inFlight = false
+    const controller = typeof AbortController === 'function' ? new AbortController() : null
+    const load = async () => {
+      if (!alive || inFlight) return
+      inFlight = true
+      try {
+        const r = await get<LogsResponse>('/logs?limit=8&level=info', { signal: controller?.signal })
+        if (alive && r && !r.aborted) setItems(r.entries || [])
+      } finally {
+        inFlight = false
+      }
     }
-    load()
-    const t = setInterval(load, 5000)
+    void load()
+    const t = setInterval(() => { void load() }, 5000)
     return () => { alive = false; clearInterval(t); controller?.abort() }
   }, [open])
+  const seen = new Map<string, number>()
   return (
     <Card
       fold="overview-logs"
@@ -52,7 +64,7 @@ export function RecentLogs({ go }: { go: (tab: string) => void }) {
         : items.length === 0 ? <p className="ab-muted ab-small">暂无日志</p>
         : (
           <div className="ab-logs compact">
-            {items.toReversed().map((e, i) => <LogLine key={i} e={e} />)}
+            {items.toReversed().map((e) => <LogLine key={logEntryKey(e, seen)} e={e} />)}
           </div>
         )}
     </Card>

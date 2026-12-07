@@ -90,15 +90,23 @@ function CodexSub({ draft, setDraft, toast }: { draft: AurabotConfig; setDraft: 
   useEffect(() => {
     if (!waiting) return undefined
     let active = true
+    let inFlight = false
+    const controller = typeof AbortController === 'function' ? new AbortController() : null
     const timer = setInterval(async () => {
-      const r = await get<ImageCodexStatusResponse>('/image/codex/login/status').catch(() => null)
-      if (!active || !r) return
-      if (r.state === 'done' || r.state === 'error') {
-        clearInterval(timer); setWaiting(null); setInput(''); void refresh()
-        toast(r.state === 'done' ? '登录成功' : r.error || '登录失败')
+      if (!active || inFlight) return
+      inFlight = true
+      try {
+        const r = await get<ImageCodexStatusResponse>('/image/codex/login/status', { signal: controller?.signal }).catch(() => null)
+        if (!active || !r || r.aborted) return
+        if (r.state === 'done' || r.state === 'error') {
+          clearInterval(timer); setWaiting(null); setInput(''); void refresh()
+          toast(r.state === 'done' ? '登录成功' : r.error || '登录失败')
+        }
+      } finally {
+        inFlight = false
       }
     }, 2000)
-    return () => { active = false; clearInterval(timer) }
+    return () => { active = false; clearInterval(timer); controller?.abort() }
   }, [Boolean(waiting)])
   const act = (path: string, body: Record<string, unknown> = {}) => async () => {
     setBusy(true)

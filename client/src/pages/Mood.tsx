@@ -250,10 +250,21 @@ export function Mood({ draft, setDraft, toast }: { draft: AurabotConfig; setDraf
   useEffect(() => { void loadMs() }, [])
   useEffect(() => {
     let active = true
-    const refresh = () => get<MindVectorsResponse>('/mind/vectors').then((r) => { if (active) setVp(r && r.ok ? r : null) })
+    let inFlight = false
+    const controller = typeof AbortController === 'function' ? new AbortController() : null
+    const refresh = async () => {
+      if (!active || inFlight) return
+      inFlight = true
+      try {
+        const r = await get<MindVectorsResponse>('/mind/vectors', { signal: controller?.signal })
+        if (active && r && !r.aborted) setVp(r.ok ? r : null)
+      } finally {
+        inFlight = false
+      }
+    }
     void refresh()
-    const timer = setInterval(refresh, 5000)
-    return () => { active = false; clearInterval(timer) }
+    const timer = setInterval(() => { void refresh() }, 5000)
+    return () => { active = false; clearInterval(timer); controller?.abort() }
   }, [backend])
 
   const pickMind = async (key: string, m: string) => {

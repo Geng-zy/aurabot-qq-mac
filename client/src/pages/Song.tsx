@@ -1,4 +1,4 @@
-import React, { Fragment, useEffect, useState } from 'react'
+import React, { Fragment, useEffect, useRef, useState } from 'react'
 import { API, clipboard, errMsg, exPath, get, post } from '../lib/api'
 import { useConfirm } from '../lib/confirmBus'
 import { cx, fmtBytes, fmtDur, isEnterSubmit, setPath, timeAgo, type ToastFn } from '../lib/format'
@@ -198,17 +198,31 @@ export function Song({ st, draft, setDraft, toast }: { st: PanelState; draft: Au
   const [pitch, setPitch] = useState(0)
   const [acct, setAcct] = useState<(SongAccountResponse & { ok?: boolean; message?: string }) | null>(null)
   const [loadErr, setLoadErr] = useState('')
-  const load = () => get<SongStatus>('/song/status').then((r) => {
-    if (r && r.ok !== false) { setS(r); setLoadErr('') } else setLoadErr(r?.message || '读不到翻唱环境')
-  }).catch((e: unknown) => setLoadErr('连不上插件：' + errMsg(e)))
+  const inFlightRef = useRef(false)
+  const mountedRef = useRef(true)
+  const load = async (signal?: AbortSignal) => {
+    if (inFlightRef.current) return
+    inFlightRef.current = true
+    try {
+      const r = await get<SongStatus>('/song/status', { signal })
+      if (!mountedRef.current || signal?.aborted || r?.aborted) return
+      if (r && r.ok !== false) { setS(r); setLoadErr('') } else setLoadErr(r?.message || '读不到翻唱环境')
+    } catch (e: unknown) {
+      if (mountedRef.current && !signal?.aborted) setLoadErr('连不上插件：' + errMsg(e))
+    } finally {
+      inFlightRef.current = false
+    }
+  }
   useEffect(() => {
-    void load()
+    mountedRef.current = true
+    const controller = typeof AbortController === 'function' ? new AbortController() : null
+    void load(controller?.signal)
     const busy = s && (s.install.running || s.profileJob?.running || s.current || s.queue.length)
-    if (!busy) return
-    const t = setInterval(load, 3000)
-    return () => clearInterval(t)
+    if (!busy) return () => { mountedRef.current = false; controller?.abort() }
+    const t = setInterval(() => { void load(controller?.signal) }, 3000)
+    return () => { mountedRef.current = false; clearInterval(t); controller?.abort() }
   }, [s && s.install.running, s?.profileJob?.running, s && Boolean(s.current), s && s.queue.length])
-  if (loadErr) return <div className="ab-grid"><ErrorBlock title="读不到翻唱环境" message={loadErr} hint="翻唱环境装在本机数据目录；装没装都能在这一页查看。" onRetry={load} /></div>
+  if (loadErr) return <div className="ab-grid"><ErrorBlock title="读不到翻唱环境" message={loadErr} hint="翻唱环境装在本机数据目录；装没装都能在这一页查看。" onRetry={() => { void load() }} /></div>
   if (!s) return <div className="ab-grid"><Skeleton kind="card" label="正在检查翻唱环境" /><Skeleton kind="row" rows={4} label="正在检查翻唱环境" /></div>
   const search = async () => { if (!q.trim()) return; setFound(null); const r = await get<SongSearchResponse>('/song/search?q=' + encodeURIComponent(q)); setFound(r.list || []); if (!r.ok) toast(r.message, 'err') }
   const sing = async (song: SongSearchItem) => { const r = await post('/song/request', { songId: song.id, song: song.name, pitch }); notify(toast, r); void load() }

@@ -68,19 +68,14 @@ class PanelBoundary extends React.Component<{ children?: React.ReactNode }, { er
     return { error }
   }
   render() {
-    if (!this.state.error) {
-      try {
-        return this.props.children
-      } catch (error) {
-        this.state = { error }
-      }
-    }
+    if (!this.state.error) return this.props.children
     const err = this.state.error
     return (
       <ErrorBlock
         title="这个模块的面板出错了"
         message={errMsg(err)}
         hint="只影响这个模块；右侧「模块管理」里能看到它的报错记录，也可以临时关掉它。"
+        onRetry={() => this.setState({ error: null })}
       />
     )
   }

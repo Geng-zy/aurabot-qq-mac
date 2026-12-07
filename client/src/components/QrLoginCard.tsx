@@ -60,12 +60,12 @@ export function QrLoginCard({
     activeSessionIdRef.current = sessionId
   }, [sessionId])
 
-  const runPoll = async (id: string) => {
-    if (!id || inFlightRef.current || !mountedRef.current) return
+  const runPoll = async (id: string, signal?: AbortSignal) => {
+    if (!id || inFlightRef.current || !mountedRef.current || signal?.aborted) return
     inFlightRef.current = true
     try {
-      const r = await post<QrLoginPollResponse>(pollPath, { id })
-      if (!mountedRef.current || activeSessionIdRef.current !== id) return
+      const r = await post<QrLoginPollResponse>(pollPath, { id }, { signal })
+      if (!mountedRef.current || signal?.aborted || r?.aborted || activeSessionIdRef.current !== id) return
       if (!r || r.ok === false) return
       if (r.session) setSession(r.session)
       if (r.session?.status === 'confirmed' || r.loggedIn) {
@@ -81,10 +81,11 @@ export function QrLoginCard({
 
   useEffect(() => {
     if (!pollingActive || !sessionId) return undefined
+    const controller = typeof AbortController === 'function' ? new AbortController() : null
     const timer = setInterval(() => {
-      void runPoll(sessionId)
+      void runPoll(sessionId, controller?.signal)
     }, 2000)
-    return () => clearInterval(timer)
+    return () => { clearInterval(timer); controller?.abort() }
   }, [pollingActive, sessionId, pollPath])
 
   const startQr = async () => {

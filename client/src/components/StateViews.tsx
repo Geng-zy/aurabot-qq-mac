@@ -88,8 +88,20 @@ export function ErrorBlock({ title = '这一块没读出来', message = '', hint
   )
 }
 
-export class TabBoundary extends React.Component<{ onHome?: () => void; children?: React.ReactNode }, { error: unknown }> {
-  constructor(p: { onHome?: () => void; children?: React.ReactNode }) {
+export class ErrorBoundary extends React.Component<{
+  title?: string
+  hint?: string
+  onHome?: () => void
+  onRetry?: () => void
+  children?: React.ReactNode
+}, { error: unknown }> {
+  constructor(p: {
+    title?: string
+    hint?: string
+    onHome?: () => void
+    onRetry?: () => void
+    children?: React.ReactNode
+  }) {
     super(p)
     this.state = { error: null }
   }
@@ -102,18 +114,21 @@ export class TabBoundary extends React.Component<{ onHome?: () => void; children
   render() {
     if (!this.state.error) return this.props.children
     const err = this.state.error as { message?: string } | null
+    const msg = String((err && err.message) || err || '未知错误')
     return (
-      <Card title="这一页出错了">
-        <div className="ab-note err">{String((err && err.message) || err)}</div>
-        <div className="ab-small ab-muted ab-tab-hint">别的页面不受影响。把这段报错截图发给作者就行。</div>
+      <Card title={this.props.title || '这一块出错了'}>
+        <div className="ab-note err">{msg}</div>
+        <div className="ab-small ab-muted ab-tab-hint">{this.props.hint || '别的页面不受影响。把这段报错截图发给作者就行。'}</div>
         <div className="ab-flex">
-          <Btn small={true} kind="primary" onClick={() => this.props.onHome && this.props.onHome()}>回到概览</Btn>
-          <Btn small={true} kind="ghost" onClick={() => this.setState({ error: null })}>再试一次</Btn>
+          {this.props.onHome ? <Btn small={true} kind="primary" onClick={() => { this.setState({ error: null }); this.props.onHome?.() }}>回到概览</Btn> : null}
+          <Btn small={true} kind={this.props.onHome ? 'ghost' : 'primary'} onClick={() => { this.setState({ error: null }); this.props.onRetry?.() }}>再试一次</Btn>
         </div>
       </Card>
     )
   }
 }
+
+export class TabBoundary extends ErrorBoundary {}
 
 export function MissingPrimitivesPage({ error }: { error?: unknown }) {
   const err = error as { message?: string } | null

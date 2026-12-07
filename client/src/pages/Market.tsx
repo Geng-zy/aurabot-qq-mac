@@ -73,16 +73,27 @@ export function Market({ st, toast, reload, go }: {
   useEffect(() => { void load() }, [])
   // 一直查进度：恢复备份、老用户迁移时模块在后台装，不是从这个页面点的
   useEffect(() => {
+    let alive = true
     let was = false
-    const tick = () => get<{ progress?: MarketProgressItem | null }>('/modules/community/progress').then((r) => {
-      const now = r.progress || null
-      setProg(now)
-      if (was && !now) void load()
-      was = Boolean(now)
-    })
-    const t = setInterval(tick, busy ? 300 : 1000)
+    let inFlight = false
+    const controller = typeof AbortController === 'function' ? new AbortController() : null
+    const tick = async () => {
+      if (!alive || inFlight) return
+      inFlight = true
+      try {
+        const r = await get<{ progress?: MarketProgressItem | null }>('/modules/community/progress', { signal: controller?.signal })
+        if (!alive || !r || r.aborted) return
+        const now = r.progress || null
+        setProg(now)
+        if (was && !now) void load()
+        was = Boolean(now)
+      } finally {
+        inFlight = false
+      }
+    }
+    const t = setInterval(() => { void tick() }, busy ? 300 : 1000)
     void tick()
-    return () => clearInterval(t)
+    return () => { alive = false; clearInterval(t); controller?.abort() }
   }, [busy])
   const percent = prog && prog.total ? Math.min(100, Math.round(prog.received / prog.total * 100)) : 0
   const stageText = (cur: MarketProgressItem) => {
