@@ -1,7 +1,7 @@
 // 通用知识库：data/knowledge/raw 与 notes 下的 Markdown/文本，按当前会话提供检索和阅读。
-import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, unlinkSync } from 'node:fs'
 import { basename, dirname, extname, join, relative, resolve, sep } from 'node:path'
-import { dataDir } from '../core/store.js'
+import { dataDir, writeFileDurable } from '../core/store.js'
 
 const TEXT_EXT = new Set(['.md', '.txt'])
 const MAX_FILE = 2 * 1024 * 1024
@@ -70,19 +70,61 @@ const errMsg = (error) => (error instanceof Error ? error.message : String(error
 
 export function createKnowledge() {
   ensure()
+  /** @typedef {{ mtimeMs: number, size: number, path: string, title: string, scope: string, text: string, hay: string, bytes: number }} KnowledgeIndexEntry */
+  /** @type {Map<string, KnowledgeIndexEntry>} */
+  const indexCache = new Map()
+
+  /**
+   * 按 mtimeMs + size 维护轻量内存索引缓存，命中时避免重复 readFileSync 全量文档。
+   * @returns {KnowledgeIndexEntry[]}
+   */
+  function getIndex() {
+    const currentRoot = root()
+    const currentFiles = files(rawDir()).concat(files(notesDir()))
+    const seen = new Set(currentFiles)
+    for (const key of indexCache.keys()) {
+      if (!seen.has(key)) indexCache.delete(key)
+    }
+    /** @type {KnowledgeIndexEntry[]} */
+    const out = []
+    for (const file of currentFiles) {
+      let st
+      try { st = statSync(file) } catch { indexCache.delete(file); continue }
+      if (!st.isFile() || st.size > MAX_FILE) { indexCache.delete(file); continue }
+      const cached = indexCache.get(file)
+      if (cached && cached.mtimeMs === st.mtimeMs && cached.size === st.size) {
+        out.push(cached)
+        continue
+      }
+      let text = ''
+      try { text = readFileSync(file, 'utf8') } catch { indexCache.delete(file); continue }
+      /** @type {KnowledgeIndexEntry} */
+      const entry = {
+        mtimeMs: st.mtimeMs,
+        size: st.size,
+        path: relative(currentRoot, file),
+        title: basename(file, extname(file)),
+        scope: scopeOf(text),
+        text,
+        hay: (basename(file) + '\n' + text).toLowerCase(),
+        bytes: Buffer.byteLength(text),
+      }
+      indexCache.set(file, entry)
+      out.push(entry)
+    }
+    return out
+  }
+
   /** @param {unknown} query @param {{ limit?: number, offset?: number, chatId?: string, admin?: boolean }} [opt] */
   function search(query, { limit = 5, offset = 0, chatId = '', admin = false } = {}) {
     const q = String(query || '').trim()
     if (!q) return []
     const words = q.toLowerCase().split(/\s+/).filter(Boolean)
-    return files(rawDir()).concat(files(notesDir())).map((file) => {
-      let text = ''
-      try { if (statSync(file).size > MAX_FILE) return null; text = readFileSync(file, 'utf8') } catch { return null }
-      if (!admin && !scopeAllows(scopeOf(text), chatId)) return null
-      const hay = (basename(file) + '\n' + text).toLowerCase()
-      const score = words.reduce((n, w) => n + (hay.includes(w) ? 1 : 0), 0)
+    return getIndex().map((entry) => {
+      if (!admin && !scopeAllows(entry.scope, chatId)) return null
+      const score = words.reduce((n, w) => n + (entry.hay.includes(w) ? 1 : 0), 0)
       if (!score) return null
-      return { path: relative(root(), file), title: basename(file, extname(file)), score, snippet: snippet(text, q) }
+      return { path: entry.path, title: entry.title, score, snippet: snippet(entry.text, q) }
     }).filter(/** @type {(x: { path: string, title: string, score: number, snippet: string } | null) => x is { path: string, title: string, score: number, snippet: string }} */ ((x) => Boolean(x)))
       .sort((a, b) => b.score - a.score).slice(Math.max(0, Number(offset) || 0), Math.max(0, Number(offset) || 0) + Math.max(1, Math.min(50, Number(limit) || 5)))
   }
@@ -119,16 +161,14 @@ export function createKnowledge() {
     for (let n = 2; existsSync(file); n++) file = join(dir, `${name}-${n}.md`)
     const text = `---\nscope: ${sc}\n---\n\n${body}${body.endsWith('\n') ? '' : '\n'}`
     if (Buffer.byteLength(text) > MAX_FILE) return { ok: false, message: '笔记超过 2MB，没有写入' }
-    writeFileSync(file, text, 'utf8')
+    writeFileDurable(file, text, { encoding: 'utf8' })
+    indexCache.delete(file)
     return { ok: true, path: relative(root(), file), message: `已写入 ${relative(root(), file)}` }
   }
 
   function list() {
-    return files(rawDir()).concat(files(notesDir())).map((file) => {
-      let text = ''
-      try { if (statSync(file).size > MAX_FILE) return null; text = readFileSync(file, 'utf8') } catch { return null }
-      return { path: relative(root(), file), title: basename(file, extname(file)), scope: scopeOf(text), bytes: Buffer.byteLength(text) }
-    }).filter(/** @type {(x: { path: string, title: string, scope: string, bytes: number } | null) => x is { path: string, title: string, scope: string, bytes: number }} */ ((x) => Boolean(x)))
+    return getIndex()
+      .map((entry) => ({ path: entry.path, title: entry.title, scope: entry.scope, bytes: entry.bytes }))
       .sort((a, b) => a.path.localeCompare(b.path))
   }
 
@@ -142,14 +182,14 @@ export function createKnowledge() {
     const target = join(dirname(full), name.replace(/\.(md|txt)$/i, '') + ext)
     if (target === full) return { ok: true, path: rel }
     if (existsSync(target)) return { ok: false, message: '已经有同名文件了' }
-    try { renameSync(full, target); return { ok: true, path: relative(root(), target) } } catch (error) { return { ok: false, message: errMsg(error) } }
+    try { renameSync(full, target); indexCache.delete(full); indexCache.delete(target); return { ok: true, path: relative(root(), target) } } catch (error) { return { ok: false, message: errMsg(error) } }
   }
 
   /** @param {unknown} rel */
   function remove(rel) {
     const full = safePath(rel)
     if (!full || !existsSync(full) || !statSync(full).isFile()) return { ok: false, message: '找不到这个知识库文件' }
-    try { unlinkSync(full); return { ok: true, path: rel } } catch (error) { return { ok: false, message: errMsg(error) } }
+    try { unlinkSync(full); indexCache.delete(full); return { ok: true, path: rel } } catch (error) { return { ok: false, message: errMsg(error) } }
   }
 
   /** @param {unknown} rel @param {unknown} scope */
@@ -166,7 +206,8 @@ export function createKnowledge() {
       const body = m[1].split(/\r?\n/).filter((x) => !/^\s*(scope|visibility)\s*:/i.test(x))
       text = '---\n' + [...body, `scope: ${sc}`].join('\n') + '\n---\n' + text.slice(m[0].length)
     } else text = `---\nscope: ${sc}\n---\n\n` + text
-    writeFileSync(full, text, 'utf8')
+    writeFileDurable(full, text, { encoding: 'utf8' })
+    indexCache.delete(full)
     return { ok: true, path: rel, scope: sc }
   }
 

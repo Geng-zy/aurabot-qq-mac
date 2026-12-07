@@ -34,7 +34,7 @@ export function createTasks({ file = dataDir('creative-tasks.json'), log, now = 
   function persist() {
     const finished = [...records.values()].filter((item) => !ACTIVE.has(item.state)).sort((a, b) => b.updatedAt - a.updatedAt)
     for (const item of finished.slice(300)) records.delete(item.id)
-    writeJson(file, [...records.values()])
+    writeJson(file, [...records.values()], { durable: true })
   }
   if (Array.isArray(saved) && saved.some((item) => ACTIVE.has(item?.state))) persist()
 

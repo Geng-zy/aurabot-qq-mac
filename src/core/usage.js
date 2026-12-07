@@ -118,11 +118,21 @@ function prune() {
   for (const k of Object.keys(state.days)) if (k < cut) delete state.days[k]
 }
 
+/** 立刻将当前用量状态原子 + durable 写入磁盘（不吞写盘错误）。 */
+export function flushUsage() {
+  if (saveTimer) {
+    clearTimeout(saveTimer)
+    saveTimer = null
+  }
+  if (!state) return
+  writeJson(file(), state, { durable: true })
+}
+
 function saveSoon() {
   if (saveTimer) return
   saveTimer = setTimeout(() => {
     saveTimer = null
-    try { writeJson(file(), state) } catch {}
+    try { flushUsage() } catch (error) { console.warn('保存用量记录失败：', error instanceof Error ? error.message : String(error)) }
   }, SAVE_DELAY)
   saveTimer.unref?.()
 }

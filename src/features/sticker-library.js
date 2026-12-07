@@ -25,7 +25,7 @@ export function loadLibrary() {
 
 /** @param {StickerLib} lib */
 export function saveLibrary(lib) {
-  writeJson(indexFile(), lib)
+  writeJson(indexFile(), lib, { durable: true })
 }
 
 /** @param {{ file?: string } | null | undefined} item */

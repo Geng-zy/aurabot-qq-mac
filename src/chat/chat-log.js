@@ -33,15 +33,32 @@ export function createChatLog({ getConfig, log, trashDir, mind, hooks, cleaningF
      }
   }
 
-  /** 一天的全部流水行。 @param {string} day @returns {ChatLogEntry[]} */
+  /** 一天的全部流水行（逐行容错解析：单行损坏仅跳过并 warn，不丢弃整天日志）。 @param {string} day @returns {ChatLogEntry[]} */
   function chatLogOf(day) {
+    const file = join(dataDir('chatlog'), `${day}.jsonl`)
+    if (!existsSync(file)) return []
+    let raw = ''
     try {
-      const file = join(dataDir('chatlog'), `${day}.jsonl`)
-      if (!existsSync(file)) return []
-      return readFileSync(file, 'utf8').split('\n').filter(Boolean).map((line) => JSON.parse(line))
-    } catch { 
+      raw = readFileSync(file, 'utf8')
+    } catch (error) {
+      log?.warn?.(`读取聊天流水 ${day}.jsonl 失败：`, error instanceof Error ? error.message : String(error))
       return []
-     }
+    }
+    /** @type {ChatLogEntry[]} */
+    const out = []
+    let skipped = 0
+    for (const line of raw.split(/\r?\n/)) {
+      const trimmed = line.trim()
+      if (!trimmed) continue
+      try {
+        const parsed = /** @type {ChatLogEntry | null} */ (JSON.parse(trimmed))
+        if (parsed && typeof parsed === 'object') out.push(parsed)
+      } catch {
+        skipped += 1
+      }
+    }
+    if (skipped > 0) log?.warn?.(`聊天流水 ${day}.jsonl 有 ${skipped} 行损坏，已跳过并保留其余 ${out.length} 条记录`)
+    return out
   }
 
   /**

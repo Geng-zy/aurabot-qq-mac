@@ -121,7 +121,7 @@ export function createHub(options) {
   }
   const mood = () => (typeof moodEffects === 'function' ? moodEffects() : null) || { sticker: 1, voice: 1, delay: 1, chatty: 1 }
   const runtime = createHubRuntime({ dsh, getConfig, log, channels: initialChannels, onebot, outbox, getMind })
-  const saveMap = (/** @type {unknown} */ m) => runtime.saveMap(m, writeJson)
+  const saveMap = (/** @type {unknown} */ m) => runtime.saveMap(m, (p, data) => writeJson(p, data, { durable: true }))
   const channelsTyped = /** @type {Parameters<typeof createNotifyEvents>[0]['channels'] & Parameters<typeof createWorkspaceHelpers>[0]['channels'] & typeof runtime.channels} */ (/** @type {unknown} */ (runtime.channels))
   const channelOfNotify = /** @type {Parameters<typeof createNotifyEvents>[0]['channelOf']} */ (/** @type {unknown} */ (runtime.channelOf))
   const channelOfReact = /** @type {Parameters<typeof createReactSticker>[0]['channelOf']} */ (/** @type {unknown} */ (runtime.channelOf))

@@ -3,10 +3,10 @@
 //
 // 存多久：**一直存着**，插件不会自动删；面板里可以一张张删，也可以直接开文件夹清理。
 
-import { readdirSync, statSync, unlinkSync, existsSync, mkdirSync, writeFileSync } from 'node:fs'
+import { readdirSync, statSync, unlinkSync, existsSync } from 'node:fs'
 import { spawn } from 'node:child_process'
 import { basename, extname, isAbsolute, join, normalize, relative } from 'node:path'
-import { dataDir, ensureDir } from '../core/store.js'
+import { dataDir, ensureDir, writeFileDurable } from '../core/store.js'
 import { mimeOf } from '../core/image-info.js'
 
 const IMG_EXT = new Set(['.png', '.jpg', '.jpeg', '.webp', '.gif'])
@@ -15,16 +15,53 @@ const dir = () => dataDir('imagegen')
 const paintingSlug = (prompt) => String(prompt || '图').replace(/[\\/:*?"<>|\s]+/g, '-').slice(0, 20)
 
 /**
- * 把画好的图存一份，返回文件路径；存失败返回 ''。
+ * 按最大保留张数清理最旧的画作（默认 maxKeep <= 0 不自动清理，避免误删历史数据）。
+ * @param {number} maxKeep
+ * @returns {number} 清理掉的文件数
+ */
+export function prunePaintings (maxKeep = 0) {
+  const cap = Number(maxKeep)
+  if (!Number.isFinite(cap) || cap <= 0) return 0
+  const d = dir()
+  /** @type {Array<{ file: string, at: number }>} */
+  const list = []
+  let names = []
+  try {
+    names = readdirSync(d).filter((f) => IMG_EXT.has(extname(f).toLowerCase()))
+  } catch {
+    return 0
+  }
+  for (const file of names) {
+    try {
+      const st = statSync(join(d, file))
+      const m = metaOf(file)
+      list.push({ file, at: m.at || st.mtimeMs })
+    } catch {}
+  }
+  if (list.length <= cap) return 0
+  list.sort((a, b) => a.at - b.at || a.file.localeCompare(b.file))
+  const drop = list.slice(0, list.length - Math.floor(cap))
+  let removed = 0
+  for (const entry of drop) {
+    try {
+      unlinkSync(join(d, entry.file))
+      removed++
+    } catch {}
+  }
+  return removed
+}
+
+/**
+ * 把画好的图原子 + durable 存一份，返回文件路径；存失败返回 ''。
  * 文件名里带时间和提示词：图库列表直接用它当说明，不用另存元数据。
  * @param {Buffer} buf
  * @param {unknown} prompt
- * @param {{ now?: Date }} [opt]
+ * @param {{ now?: Date, maxKeep?: number }} [opt]
  */
-export function savePainting (buf, prompt, { now = new Date() } = {}) {
+export function savePainting (buf, prompt, { now = new Date(), maxKeep = 0 } = {}) {
   try {
     const d = dir()
-    mkdirSync(d, { recursive: true })
+    ensureDir(d)
     /** @param {number} n */
     const p = (n) => String(n).padStart(2, '0')
     const stamp = `${now.getFullYear()}${p(now.getMonth() + 1)}${p(now.getDate())}-${p(now.getHours())}${p(now.getMinutes())}${p(now.getSeconds())}`
@@ -34,7 +71,8 @@ export function savePainting (buf, prompt, { now = new Date() } = {}) {
     const ext = exts[String(mimeOf(buf))] || 'png'
     let file = join(d, `${stamp}-${slug}.${ext}`)
     for (let n = 1; existsSync(file); n++) file = join(d, `${stamp}-${String(now.getMilliseconds()).padStart(3, '0')}-${n}-${slug}.${ext}`)
-    writeFileSync(file, buf)
+    writeFileDurable(file, buf)
+    if (maxKeep > 0) prunePaintings(maxKeep)
     return file
   } catch { 
     return ''
