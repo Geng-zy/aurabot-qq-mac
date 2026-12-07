@@ -50,7 +50,7 @@ export function rewriteImports(code, fromKey, keep = new Set()) {
 function sanitizeQrSnapshot(snap) {
   if (!snap || typeof snap !== 'object') return snap ?? null
   /** @type {Record<string, unknown>} */
-  const out = { ...snap, hasCredential: snap.credential !== undefined }
+  const out = { ...snap, hasCredential: Boolean(snap.hasCredential || snap.credential !== undefined) }
   delete out.credential
   return out
 }
@@ -67,18 +67,12 @@ function scopeQrForModule(qr, id) {
     const s = String(p || '').trim()
     return Boolean(modId) && (s === modId || s.startsWith(`${modId}:`))
   }
-  /** @type {Set<string>} */
-  const ownedIds = new Set()
   /** @param {string} sid */
   const assertOwned = (sid) => {
     const key = String(sid || '').trim()
     if (!key) throw new Error('缺少扫码会话 id')
-    if (ownedIds.has(key)) return key
     const existing = /** @type {{ provider?: unknown } | null} */ (qr.get?.(key))
-    if (existing && ownsProvider(existing.provider)) {
-      ownedIds.add(key)
-      return key
-    }
+    if (existing && ownsProvider(existing.provider)) return key
     throw new Error(`模块「${modId}」无权访问扫码会话 ${key}`)
   }
 
@@ -88,8 +82,10 @@ function scopeQrForModule(qr, id) {
       if (!ownsProvider(provider)) {
         throw new Error(`模块「${modId}」无权使用 provider="${provider}" 创建扫码会话`)
       }
-      const created = /** @type {Record<string, unknown>} */ (qr.create({ ...input, provider }))
-      if (created?.id) ownedIds.add(String(created.id))
+      /** @type {Record<string, unknown>} */
+      const cleanInput = { ...input, provider }
+      delete cleanInput.id
+      const created = /** @type {Record<string, unknown>} */ (qr.create(cleanInput))
       return sanitizeQrSnapshot(created)
     },
     async poll(/** @type {string} */ sessionId) {
@@ -101,7 +97,7 @@ function scopeQrForModule(qr, id) {
       const key = String(sessionId || '').trim()
       if (!key) return null
       const snap = /** @type {Record<string, unknown> | null} */ (qr.get(key))
-      if (!snap || (!ownedIds.has(key) && !ownsProvider(snap.provider))) return null
+      if (!snap || !ownsProvider(snap.provider)) return null
       return sanitizeQrSnapshot(snap)
     },
     cancel(/** @type {string} */ sessionId) {
@@ -111,15 +107,14 @@ function scopeQrForModule(qr, id) {
     },
     list() {
       const all = /** @type {Array<Record<string, unknown>>} */ (qr.list() || [])
-      return all.filter((s) => ownedIds.has(String(s.id || '')) || ownsProvider(s.provider)).map(sanitizeQrSnapshot)
+      return all.filter((s) => ownsProvider(s.provider)).map(sanitizeQrSnapshot)
     },
     dispose() {
       const all = /** @type {Array<Record<string, unknown>>} */ (qr.list() || [])
       for (const s of all) {
         const sid = String(s.id || '')
-        if (ownedIds.has(sid) || ownsProvider(s.provider)) {
+        if (sid && ownsProvider(s.provider)) {
           try { qr.cancel(sid) } catch {}
-          ownedIds.delete(sid)
         }
       }
     },
@@ -157,18 +152,20 @@ export function scopeCoreForModule(core, id) {
     })
   }
   const scopedQr = scopeQrForModule(core.qr, id)
+  const getConfigSafe = () => structuredClone(core.getConfig?.())
   const hidden = new Set(['modules', 'mindFor', 'setConfig'])
   return new Proxy(core, {
     get(target, key, recv) {
       if (key === 'hub') return scopedHub
       if (key === 'qr') return scopedQr
       if (typeof key === 'string' && hidden.has(key)) return undefined
-      if (key === 'getConfig') return () => structuredClone(target.getConfig?.())
+      if (key === 'getConfig') return getConfigSafe
       return Reflect.get(target, key, recv)
     },
     getOwnPropertyDescriptor(target, key) {
       if (key === 'hub') return { value: scopedHub, enumerable: true, configurable: true, writable: false }
       if (key === 'qr') return scopedQr ? { value: scopedQr, enumerable: true, configurable: true, writable: false } : undefined
+      if (key === 'getConfig') return { value: getConfigSafe, enumerable: true, configurable: true, writable: false }
       if (typeof key === 'string' && hidden.has(key)) return undefined
       return Reflect.getOwnPropertyDescriptor(target, key)
     },

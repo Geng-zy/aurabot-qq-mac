@@ -10,7 +10,7 @@
 | 心智 | 查看身体和情绪状态、记忆、人物关系和星图、内心日记、愿望与行动进度。 |
 | 自我与设置 | 人格与自我（人格卡、名字/小名、自我档案、版本回退）和设置（参数、模型与思考、后台预算、本地模型、会话）。 |
 | QQ 会话 | 网关连接与诊断、白名单与权限、回复规则、聊天模型、语音识别和 QQ 空间。 |
-| 表达与创作 | 语音合成、表情包、绘画、形象与画作、翻唱。 |
+| 表达与创作 | 语音合成、表情包、绘画、形象与画作、翻唱、视频、Bilibili。 |
 | 系统 | 日志与用量、DSH 联动、工作区维护、本地接口、备份和更新。 |
 | 扩展 | 查看已安装模块、切换安全模式、安装社区模块、创建和测试自定义模块。 |
 
@@ -39,9 +39,11 @@
 | 后台任务 | 生图和翻唱共享任务记录与状态工具。状态包括排队、进行中、正在发送、已发送、已取消、未完成、发送未确认和重启前未完成。取消要求当前会话的发起者确认，正在发送的任务以真实回执为准。 |
 | 视频生成与理解 | 多后端视频生成（local 本地脚本、MiniMax Hailuo、通用自定义异步 HTTP）统一挂接 `generate_video` / `qq_generate_video`，远程后端默认走发起人聊天确认或面板放行防误扣费，可选提示词扩写；可复用视频理解模块 `video-understand` 提供三级管线（字幕直读 → 音轨 ASR → FFmpeg 抽帧 VLM）及生成后 4 帧自检与内容哈希缓存。 |
 | 显式提醒与跨平台身份 | 心智适配层提供 `set_reminder` / `close_reminder` 工具，基于 `mind.memory` 与私聊白名单隔离设定/关闭定时提醒；支持人工合并与 10 分钟高熵绑定码（单次消费、防爆破锁定、防接管）关联跨平台账号，安全事务解绑非主身份及首次私聊上下文交接；核心 `qr.js` 与 `tools-managed.js` 分别提供二维码会话与 Apple Silicon macOS 的 SHA-256 校验 FFmpeg 托管安装。 |
+| 跨平台能力与扫码 | 渠道注册中心支持 15 项既有底层动作与扩展 L2 能力矩阵（`features`/`can`/`require`）及跨平台工具别名（`draw_image`/`song_cover`/`group_admin`）；统一 `qr.js` 与零依赖 `qr-svg.js` 向多平台面板与 `Platforms.tsx` 提供扫码状态机与 SVG 二维码展示。 |
+| Bilibili 模块 | 内置模块 `bili` 接入统一扫码登录（`0o600` 本地存储与 `-101/-111/-352/-412` 自动暂停），提供 `bili_inspect_video`/`bili_search`/`bili_share`/`bili_dynamic` 工具、仅允许官方域名的 SSRF 防护与短链展开、WBI 签名与字幕/弹幕/热评解析、群聊单队列冷却防刷屏以及分页截图相册。 |
 | QQ 空间 | 日记可手动触发、预览、定时或按自主行动配置发布，使用当前可公开材料和时间情绪上下文。可按面板选择可见范围，归档内容、图片和评论。空间互动模块查新评论并按设置处理与好友动态的互动。 |
 
-实现入口。 [语音模块](../src/channels/qq/features/voice/index.js) · [豆包与 Fish TTS](../src/voice/doubao.js) · [多 Key 池](../src/voice/key-pool.js) · [表情库](../src/modules/stickers/index.js) · [生图模块](../src/modules/imagegen/index.js) · [本地生图](../src/features/local-image.js) · [翻唱管线](../src/song/pipeline.js) · [任务记录](../src/core/tasks.js) · [视频模块](../src/modules/video/index.js) · [视频理解](../src/modules/video-understand/index.js) · [显式提醒](../src/mind-adapter/reminder-tools.js) · [跨平台身份](../src/mind-adapter/cross-identity.js) · [FFmpeg 管理](../src/core/tools-managed.js) · [空间日记](../src/channels/qq/features/diary/index.js) · [空间互动](../src/channels/qq/features/qzone-social/social.js)
+实现入口。 [语音模块](../src/channels/qq/features/voice/index.js) · [豆包与 Fish TTS](../src/voice/doubao.js) · [多 Key 池](../src/voice/key-pool.js) · [表情库](../src/modules/stickers/index.js) · [生图模块](../src/modules/imagegen/index.js) · [本地生图](../src/features/local-image.js) · [翻唱管线](../src/song/pipeline.js) · [任务记录](../src/core/tasks.js) · [视频模块](../src/modules/video/index.js) · [视频理解](../src/modules/video-understand/index.js) · [显式提醒](../src/mind-adapter/reminder-tools.js) · [跨平台身份](../src/mind-adapter/cross-identity.js) · [FFmpeg 管理](../src/core/tools-managed.js) · [渠道能力矩阵](../src/channels/index.js) · [二维码基座](../src/core/qr.js) · [Bilibili 模块](../src/modules/bili/index.js) · [空间日记](../src/channels/qq/features/diary/index.js) · [空间互动](../src/channels/qq/features/qzone-social/social.js)
 
 参考图、尺寸和多图的支持由实际生图服务决定。内置本地生图对输出边长有限制，订阅接法目前只接受文字生图并使用自动尺寸。选择网络服务会把所需文字和参考图发给服务提供方。试运行用于防止发送 QQ 消息，实际模型调用、画作保存及可能的服务用量仍会发生。 [生图调度](../src/features/imagegen.js) · [订阅接口](../src/features/codex-image.js) · [试运行与画作登记](../src/modules/imagegen/index.js)
 

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { clipboard, errMsg, post } from '../lib/api'
 import { cx, type ToastFn } from '../lib/format'
 import type { QrLoginPollResponse, QrLoginSessionSnapshot, QrLoginStartResponse } from '../types'
@@ -41,14 +41,31 @@ export function QrLoginCard({
 }: QrLoginCardProps) {
   const [session, setSession] = useState<QrLoginSessionSnapshot | null>(null)
   const [busy, setBusy] = useState(false)
+  const mountedRef = useRef(true)
+  const activeSessionIdRef = useRef('')
+  const inFlightRef = useRef(false)
 
   const sessionId = session?.id || ''
   const sessionStatus = session?.status || ''
   const pollingActive = Boolean(sessionId && (sessionStatus === 'pending' || sessionStatus === 'scanned'))
 
+  useEffect(() => {
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+    }
+  }, [])
+
+  useEffect(() => {
+    activeSessionIdRef.current = sessionId
+  }, [sessionId])
+
   const runPoll = async (id: string) => {
+    if (!id || inFlightRef.current || !mountedRef.current) return
+    inFlightRef.current = true
     try {
       const r = await post<QrLoginPollResponse>(pollPath, { id })
+      if (!mountedRef.current || activeSessionIdRef.current !== id) return
       if (!r || r.ok === false) return
       if (r.session) setSession(r.session)
       if (r.session?.status === 'confirmed' || r.loggedIn) {
@@ -57,6 +74,8 @@ export function QrLoginCard({
       }
     } catch {
       // 轮询期间网络抖动不弹窗刷屏
+    } finally {
+      inFlightRef.current = false
     }
   }
 
@@ -70,42 +89,51 @@ export function QrLoginCard({
 
   const startQr = async () => {
     setBusy(true)
+    activeSessionIdRef.current = ''
     try {
       const r = await post<QrLoginStartResponse>(startPath, {})
+      if (!mountedRef.current) return
       if (!r?.ok || !r.session) {
         toast?.(r?.message || '获取登录二维码失败', 'err')
         return
       }
+      activeSessionIdRef.current = r.session.id || ''
       setSession(r.session)
     } catch (e: unknown) {
-      toast?.('获取二维码失败：' + errMsg(e), 'err')
+      if (mountedRef.current) toast?.('获取二维码失败：' + errMsg(e), 'err')
     } finally {
-      setBusy(false)
+      if (mountedRef.current) setBusy(false)
     }
   }
 
   const cancelQr = async () => {
     if (!session?.id || !cancelPath) {
+      activeSessionIdRef.current = ''
       setSession(null)
       return
     }
+    const targetId = session.id
     setBusy(true)
+    activeSessionIdRef.current = ''
     try {
-      const r = await post<QrLoginPollResponse>(cancelPath, { id: session.id })
+      const r = await post<QrLoginPollResponse>(cancelPath, { id: targetId })
+      if (!mountedRef.current) return
       if (r?.session) setSession(r.session)
       else setSession(null)
     } catch (e: unknown) {
-      toast?.(errMsg(e), 'err')
+      if (mountedRef.current) toast?.(errMsg(e), 'err')
     } finally {
-      setBusy(false)
+      if (mountedRef.current) setBusy(false)
     }
   }
 
   const doLogout = async () => {
     if (!logoutPath) return
     setBusy(true)
+    activeSessionIdRef.current = ''
     try {
       const r = await post(logoutPath, {})
+      if (!mountedRef.current) return
       if (r?.ok === false) toast?.(r.message || '退出登录失败', 'err')
       else {
         setSession(null)
@@ -113,9 +141,9 @@ export function QrLoginCard({
         onLoggedOut?.()
       }
     } catch (e: unknown) {
-      toast?.(errMsg(e), 'err')
+      if (mountedRef.current) toast?.(errMsg(e), 'err')
     } finally {
-      setBusy(false)
+      if (mountedRef.current) setBusy(false)
     }
   }
 
@@ -151,8 +179,18 @@ export function QrLoginCard({
             </div>
             {session.url ? (
               <div className="ab-flex">
-                <span className="ab-small ab-muted">{session.url}</span>
-                <Btn small={true} kind="ghost" onClick={() => { void clipboard(session.url).then(() => toast?.('授权链接已复制', 'ok')) }}>复制链接</Btn>
+                <span className="ab-small ab-muted ab-flex-1 ab-qr-url">{session.url}</span>
+                <Btn
+                  small={true}
+                  kind="ghost"
+                  onClick={() => {
+                    void clipboard(session.url)
+                      .then((ok) => toast?.(ok === false ? '复制失败，请手动复制' : '授权链接已复制', ok === false ? 'err' : 'ok'))
+                      .catch((e: unknown) => toast?.(errMsg(e), 'err'))
+                  }}
+                >
+                  复制链接
+                </Btn>
               </div>
             ) : null}
           </div>

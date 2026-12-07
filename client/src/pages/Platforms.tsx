@@ -34,7 +34,14 @@ const STATE_LABELS: Record<string, string> = {
   connected: '已连接',
   connecting: '连接中',
   stopped: '未启动',
+  paused: '已暂停',
+  disconnected: '已断开',
   error: '异常',
+}
+
+function renderStateBadge(state: string) {
+  const tone = state === 'connected' ? 'ok' : state === 'error' ? 'err' : state === 'paused' || state === 'connecting' ? 'warn' : 'dim'
+  return <span className={cx('ab-badge', tone)}>{STATE_LABELS[state] || state || '未启用'}</span>
 }
 
 const AUTH_LABELS: Record<string, string> = {
@@ -79,6 +86,7 @@ interface SlotRendererCtx {
   meta: ChannelMeta
   f: ReturnType<typeof useField>
   toast?: ToastFn
+  reload?: () => void
 }
 
 /** 可扩展平台配置渲染插槽表：新平台挂入后只注册卡片渲染或复用通用模板，无需改核心列表逻辑。 */
@@ -91,9 +99,9 @@ const PLATFORM_CONFIG_SLOTS: Record<string, (ctx: SlotRendererCtx) => React.Reac
         section={meta.configSection || channel.platform}
         title={meta.label || channel.label || channel.platform}
         desc={meta.description}
-        right={<span className={cx('ab-badge', state === 'connected' ? 'ok' : state === 'paused' || state === 'error' ? 'warn' : 'dim')}>{STATE_LABELS[state] || state || '未启用'}</span>}
+        right={renderStateBadge(state)}
       >
-        <Row label="启用 Telegram">{f.sw('platforms.telegram.enabled')}</Row>
+        <Row label="启用 Telegram">{f.sw('platforms.telegram.enabled', { label: '启用 Telegram' })}</Row>
         <Row label="Bot API 地址" hint="默认 https://api.telegram.org；服务器访问不了 Telegram 时填可用反代">
           {f.text('platforms.telegram.apiBase', { placeholder: 'https://api.telegram.org' })}
         </Row>
@@ -114,19 +122,20 @@ const PLATFORM_CONFIG_SLOTS: Record<string, (ctx: SlotRendererCtx) => React.Reac
   },
 }
 
-function GenericPlatformSlot({ channel, meta, f, toast }: SlotRendererCtx) {
+function GenericPlatformSlot({ channel, meta, f, toast, reload }: SlotRendererCtx) {
   const basePath = meta.configPath || `platforms.${channel.platform}`
   const qrRoutes = meta.qrRoutes
   const state = channel.state || ''
+  const titleLabel = meta.label || channel.label || channel.platform
   return (
     <Card
       key={channel.platform}
       section={meta.configSection || channel.platform}
-      title={meta.label || channel.label || channel.platform}
+      title={titleLabel}
       desc={meta.description || meta.docsHint}
-      right={<span className={cx('ab-badge', state === 'connected' ? 'ok' : state === 'paused' || state === 'error' ? 'warn' : 'dim')}>{STATE_LABELS[state] || state || '未启用'}</span>}
+      right={renderStateBadge(state)}
     >
-      <Row label={`启用 ${meta.label || channel.label || channel.platform}`}>{f.sw(`${basePath}.enabled`)}</Row>
+      <Row label={`启用 ${titleLabel}`}>{f.sw(`${basePath}.enabled`, { label: `启用 ${titleLabel}` })}</Row>
       {qrRoutes ? (
         <Row label="扫码授权" hint="扫码状态通过统一 core.qr 管理，凭据仅保存于本机">
           <QrLoginCard
@@ -134,9 +143,11 @@ function GenericPlatformSlot({ channel, meta, f, toast }: SlotRendererCtx) {
             pollPath={qrRoutes.pollPath}
             cancelPath={qrRoutes.cancelPath}
             logoutPath={qrRoutes.logoutPath}
-            loggedIn={Boolean(channel.ready && channel.login)}
+            loggedIn={Boolean(channel.ready && (channel.login || state === 'connected'))}
             userLabel={channel.login?.nickname || channel.login?.username || channel.login?.uin || ''}
             toast={toast}
+            onLoggedIn={reload}
+            onLoggedOut={reload}
           />
         </Row>
       ) : null}
@@ -161,12 +172,13 @@ function summarizeCategories(p: ChannelStatus): ChannelFeatureCategory[] {
   return supportedKeys.length ? [{ id: 'active', label: '已支持能力', items: supportedKeys }] : []
 }
 
-export function Platforms({ st, go, draft, setDraft, toast }: {
+export function Platforms({ st, go, draft, setDraft, toast, reload }: {
   st: PanelState
   go: GoFn
   draft: AurabotConfig
   setDraft: DraftSetter
   toast?: ToastFn
+  reload?: () => void
 }) {
   const list = st.channels || []
   const f = useField(draft, setDraft)
@@ -185,7 +197,7 @@ export function Platforms({ st, go, draft, setDraft, toast }: {
         return (
           <div key={p.platform} className="ab-li ab-platform-row">
             <div className="meta">
-              <i className={cx('ab-dot', p.state === 'connected' ? 'ok' : p.state === 'connecting' ? 'warn' : 'err')} />
+              <i className={cx('ab-dot', p.state === 'connected' ? 'ok' : p.state === 'connecting' || p.state === 'paused' ? 'warn' : 'err')} aria-hidden={true} />
               <span>{p.label || meta.label || p.platform}</span>
               <span className="ab-muted ab-small">
                 {' · ' + (STATE_LABELS[p.state] || p.state || '未知') + (p.ready ? ' · 已就绪' : ' · 未就绪')}
@@ -246,9 +258,9 @@ export function Platforms({ st, go, draft, setDraft, toast }: {
     .map((channel) => {
       const meta = resolveMeta(channel)
       const slot = PLATFORM_CONFIG_SLOTS[channel.platform]
-      if (slot) return slot({ channel, meta, f, toast })
+      if (slot) return slot({ channel, meta, f, toast, reload })
       if (!meta.navTarget && (meta.qrRoutes || meta.configSection)) {
-        return <GenericPlatformSlot key={channel.platform} channel={channel} meta={meta} f={f} toast={toast} />
+        return <GenericPlatformSlot key={channel.platform} channel={channel} meta={meta} f={f} toast={toast} reload={reload} />
       }
       return null
     })

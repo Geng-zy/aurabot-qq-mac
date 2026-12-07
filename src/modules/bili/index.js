@@ -2,7 +2,7 @@
 
 import { existsSync, mkdirSync, realpathSync } from 'node:fs'
 import { resolve, sep } from 'node:path'
-import { ownerOrFree } from '../../chat/access.js'
+import { privateChatOf } from '../../channels/ids.js'
 import { bool, defineTool, int, str } from '../../tools/tools.js'
 import { createBiliAuth } from './auth.js'
 import { canonicalVideoUrl, createBiliClient, formatDurationSec } from './client.js'
@@ -62,11 +62,12 @@ export default {
         if (biliCfg().pollPausedNotice === false) return
         const cfg = /** @type {{ ownerQQ?: unknown, platforms?: { qq?: { ownerQQ?: unknown } } }} */ (api.config() || {})
         const ownerId = String(cfg.platforms?.qq?.ownerQQ || cfg.ownerQQ || '').trim()
-        if (!ownerId) return
-        const target = ownerId.includes(':') ? ownerId.replace(':', ':private:') : `qq:private:${ownerId}`
+        const target = privateChatOf(ownerId)
+        if (!target) return
         await hub.sendText?.(target, `⚠ Bilibili 模块已自动暂停：${reason}`).catch(() => {})
       },
     })
+    auth.load()
     const client = createBiliClient({ auth })
     const gallery = createBiliGallery({
       dir: api.dataDir('screenshots'),
@@ -167,7 +168,7 @@ export default {
       if (!isModuleEnabled()) return 'Bilibili 模块未开启，请先在面板「Bilibili」开启开关'
       const bc = biliCfg()
       if (chat.kind === 'group' && bc.allowGroups === false) return '当前配置未开放群聊使用 Bilibili 功能'
-      if (bc.ownerOnly && !ownerOrFree(api.config(), hub.turnSendersAllOwner?.(sessionId))) {
+      if (bc.ownerOnly && !hub.turnSendersAllOwner?.(sessionId)) {
         return '只有管理员能让我操作 Bilibili 功能'
       }
       return ''
@@ -256,35 +257,39 @@ export default {
         const cleanTarget = String(target || '').trim()
         if (!cleanTarget) return { ok: false, message: '要分享哪个 B 站视频？' }
 
-        const outcome = await shareCoord.runScoped(chat, async ({ isLatestBatch }) => {
-          const data = await inspectVideo({ target: cleanTarget, visual: true })
-          const formatted = formatShareSummary({
-            view: data.view,
-            note: String(note || '').trim(),
-            visualSummary: data.visualSummary,
-            subtitlesExcerpt: data.subtitlesExcerpt,
-            danmaku: data.danmaku,
-            comments: data.comments,
-            privateChat: chat.kind === 'private',
+        try {
+          const outcome = await shareCoord.runScoped(chat, async ({ isLatestBatch }) => {
+            const data = await inspectVideo({ target: cleanTarget, visual: true })
+            const formatted = formatShareSummary({
+              view: data.view,
+              note: String(note || '').trim(),
+              visualSummary: data.visualSummary,
+              subtitlesExcerpt: data.subtitlesExcerpt,
+              danmaku: data.danmaku,
+              comments: data.comments,
+              privateChat: chat.kind === 'private',
+            })
+            if (!isLatestBatch()) throw new Error('已有更新的分享批次覆盖，取消旧批次发送')
+            const canImage = api.can?.(chat.chatId, 'images') !== false
+            if (canImage && data.coverBuf && hub.sendSegments) {
+              await hub.sendSegments(chat.chatId, [
+                { type: 'image', data: { file: 'base64://' + data.coverBuf.toString('base64') } },
+                { type: 'text', data: { text: formatted.text } },
+              ], `[bili 分享] ${data.view.bvid}`)
+            } else {
+              await hub.sendText?.(chat.chatId, formatted.text)
+            }
+            return { bvid: data.view.bvid, url: formatted.link, title: data.view.title }
           })
-          if (!isLatestBatch()) throw new Error('已有更新的分享批次覆盖，取消旧批次发送')
-          const canImage = api.can?.(chat.chatId, 'images') !== false
-          if (canImage && data.coverBuf && hub.sendSegments) {
-            await hub.sendSegments(chat.chatId, [
-              { type: 'image', data: { file: 'base64://' + data.coverBuf.toString('base64') } },
-              { type: 'text', data: { text: formatted.text } },
-            ], `[bili 分享] ${data.view.bvid}`)
-          } else {
-            await hub.sendText?.(chat.chatId, formatted.text)
-          }
-          return { bvid: data.view.bvid, url: formatted.link, title: data.view.title }
-        })
 
-        if (!outcome.ok) return { ok: false, message: outcome.reason }
-        return {
-          ok: true,
-          ...outcome.result,
-          message: `已把《${outcome.result.title}》（${outcome.result.url}）分享到当前会话。`,
+          if (!outcome.ok) return { ok: false, message: outcome.reason }
+          return {
+            ok: true,
+            ...outcome.result,
+            message: `已把《${outcome.result.title}》（${outcome.result.url}）分享到当前会话。`,
+          }
+        } catch (error) {
+          return { ok: false, message: errMsg(error) }
         }
       },
     })
@@ -341,7 +346,7 @@ export default {
         account: auth.publicStatus(),
         shotsCount: st.count,
         maxEntries: st.maxEntries,
-        throttleSec: Number(bc.shareThrottleSec) || 60,
+        throttleSec: Math.max(0, Number(bc.shareThrottleSec ?? 60)),
         queueLimit: Number(bc.groupQueueLimit) || 1,
       }
     }, panelOnly)

@@ -254,7 +254,9 @@ export function createChannels({ getMeta } = {}) {
     can(ref, cap) {
       const ch = this.of(ref)
       if (!ch) return false
-      if (ch.caps && Object.hasOwn(ch.caps, cap)) return Boolean(ch.caps[cap])
+      const l2 = /** @type {Record<string, unknown> | undefined} */ (/** @type {Record<string, unknown>} */ (/** @type {unknown} */ (ch)).l2Caps)
+      if (l2 && Object.hasOwn(l2, cap) && l2[cap] !== undefined) return Boolean(l2[cap])
+      if (ch.caps && Object.hasOwn(ch.caps, cap) && ch.caps[cap] !== undefined) return Boolean(ch.caps[cap])
       return Boolean(this.features(ref)?.caps?.[cap])
     },
     /** 断言聊天/平台具备指定能力；不支持时抛出 FeatureUnavailableError 以便清晰降级。 @param {string} ref @param {string} cap @param {string} [reason] */

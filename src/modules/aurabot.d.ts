@@ -142,6 +142,20 @@ export interface AurabotConfig {
   group?: { ownerTools?: string; ownerToolsGroups?: unknown[] }
   profilePerms?: Record<string, string>
   botQQ?: string
+  bili?: {
+    enabled?: boolean
+    ownerOnly?: boolean
+    allowGroups?: boolean
+    shareThrottleSec?: number
+    groupQueueLimit?: number
+    includeDanmaku?: boolean
+    includeComments?: boolean
+    includeSubtitles?: boolean
+    visualUnderstand?: boolean
+    galleryMaxEntries?: number
+    pollPausedNotice?: boolean
+    [key: string]: unknown
+  }
   song: { enabled?: boolean; ownerOnly?: boolean; pypiMirror?: string; [key: string]: unknown }
   imageGen: {
     provider?: string

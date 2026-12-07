@@ -1,7 +1,7 @@
 # AuraBot macOS 新会话交接
 
 ```text
-最后更新   2026-12-02
+最后更新   2026-12-07
 适用版本   v1.7.50
 仓库目录   /Users/gengzhiyu/Desktop/antigravity/aurabot-qq-mac
 维护仓库   https://github.com/Geng-zy/aurabot-qq-mac
@@ -19,15 +19,21 @@
 ```text
 上一个发布             v1.7.50（终验版本；1.6.31–1.6.49 共 19 个批发布都在 docs/ACCEPTANCE-LOG.md）
 package.json           1.7.50
-当前分支               ag-optimize（已完成 P0 + Phase 1-A/1-B/1-B2 + Phase 1-C1/1-C2 + Phase 2-A 新功能 Clean-Room 交付）
+当前分支               ag-optimize（已完成 P0 + Phase 1-A/1-B/1-B2 + Phase 1-C1/1-C2 + Phase 2-A + Phase 2-B1 Clean-Room 交付）
 类型检查               npm run typecheck → 0 errors（前后端全量 strict + checkJs: true + noImplicitAny: true，零 any/压制）
-架构依赖检查           npm run arch:check → 0 violations（477 modules, 1364 dependencies, 0 circular）
-语法检查               633 个文件通过
-oxlint                 0 errors / 0 warnings（oxlint src client/src scripts，464 files）
+架构依赖检查           npm run arch:check → 0 violations（485 modules, 1400 dependencies, 0 circular）
+语法检查               641 个文件通过
+oxlint                 0 errors / 0 warnings（oxlint src client/src scripts，472 files）
 全仓清单               详见 docs/REPO-INVENTORY.md（npm run inventory → 0 待审）
-终验脚本               node scripts/verify-release.mjs（清单 0 待审 + 48 个版本哈希 + 版本一致）
+终验脚本               node scripts/verify-release.mjs --skip-remote（清单 0 待审 + 48 个版本哈希 + 版本一致）
 Mac mini               装的是 1.7.50；每批实机证据见 ACCEPTANCE-LOG
 ```
+
+### 0.1.3 Phase 2-B1 L2 能力矩阵与 Clean-Room Bilibili 模块
+
+- **渠道 L2 能力矩阵与多平台基座**：`src/channels/index.js` 在保留原有 15 项 `CAPS`、`QQ_CAPS`、`TELEGRAM_CAPS` 与 `createPlatformAdapter` 契约的前提下，扩展分组能力目录 `L2_CAPS`/`L2_CATEGORIES`、`FeatureUnavailableError` 及 `features`/`can`/`require`；`src/channels/registry.js` 补充平台元信息与 `qrRoutes` 声明；`src/core/module-api.js` 暴露 `api.features`/`api.can`/`api.require`（保持 `API_VERSION=1`）；同步为 `draw_image`/`song_cover`/`group_admin` 提供跨平台工具别名与 `TOOL_MODULES` 记账映射。
+- **统一 QR 会话基础设施与 UI 重构**：`src/core/qr.js` 接入宿主生命周期（`src/host.js`、`src/host/safety-lifecycle.js`），新增零依赖 ISO 18004 SVG 二维码编码器 `src/core/qr-svg.js`，经 `src/core/module-code.js` 实现按模块 provider 隔离、会话 ID 碰撞防护、`credential` 脱敏与回调后擦除；前端新增 `client/src/components/QrLoginCard.tsx`，并将 `client/src/pages/Platforms.tsx` 改造为元信息+能力矩阵数据驱动工作台。
+- **Clean-Room Bilibili 内置模块**：新增 `src/modules/bili/{auth,client,gallery,share,index}.js`（在 `BUILTINS` 注册），覆盖 Web 扫码登录、`0o700`/`0o600` 原子持久化与 `-101/-111/-352/-412` 自动暂停护栏、严格域名白名单与 `b23.tv` 手动防 SSRF 展开、WBI 签名与字幕/弹幕/热评/搜索/动态解析、`video-understand` 安全路径协同、群聊单队列/冷却/序号分享控制、`SAFE_SHOT_FILE_RE` + 软链/realpath 校验分页截图相册、`client/src/pages/Bili.tsx` 工作台及 `test/bili.test.js`、`test/l2-channels-qr.test.js` 离线单测。
 
 ### 0.1.2 Phase 2-A Clean-Room 功能增量
 

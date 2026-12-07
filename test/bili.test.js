@@ -1,8 +1,10 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+
+import { encodeQrSvgDataUrl } from '../src/core/qr-svg.js'
 import { defineTool } from '../src/tools/tools.js'
 
 import { createQrSessionManager } from '../src/core/qr.js'
@@ -109,6 +111,9 @@ test('bili/auth 扫码状态流转、core.qr 凭据脱敏、0o600 落盘与自�
     const session = await auth.startQrLogin({ qrManager: core.qr })
     assert.equal(session.provider, 'bili')
     assert.equal(session.status, 'pending')
+    assert.match(String(session.qrDataUrl || ''), /^data:image\/svg\+xml;base64,/)
+    const svgXml = Buffer.from(String(session.qrDataUrl).split(',')[1], 'base64').toString('utf8')
+    assert.match(svgXml, /<svg[^>]+shape-rendering="crispEdges"/)
 
     const s1 = await core.qr.poll(session.id)
     assert.equal(s1.status, 'pending')
@@ -131,9 +136,10 @@ test('bili/auth 扫码状态流转、core.qr 凭据脱敏、0o600 落盘与自�
     const mode = statSync(authFile).mode & 0o777
     assert.equal(mode, 0o600, 'bili-auth.json 必须以 0o600 权限落盘')
 
-    // -101 / -412 自动暂停与 30 分钟通知节流
+    // -101 / -412 自动暂停与 30 分钟通知节流（暂停期间不带失效 SESSDATA）
     assert.equal(auth.handleApiCode(-101, '账号未登录'), true)
     assert.equal(auth.isPaused(), true)
+    assert.equal(auth.cookieHeader().includes('SESSDATA='), false)
     assert.equal(pausedNotices.length, 1)
     assert.match(pausedNotices[0], /-101/)
 
@@ -143,6 +149,7 @@ test('bili/auth 扫码状态流转、core.qr 凭据脱敏、0o600 落盘与自�
 
     auth.resume()
     assert.equal(auth.isPaused(), false)
+    assert.match(auth.cookieHeader(), /SESSDATA=bili_sess_topsecret_999/)
 
     // 过期状态测试
     const expSession = await auth.startQrLogin({ qrManager: core.qr })
@@ -204,6 +211,22 @@ test('bili/client 域名白名单、SSRF 拦截、短链安全跳转、WBI 签�
       fetchImpl: async () => new Response(null, { status: 302, headers: { location: 'https://evil.attacker.com/ssrf' } }),
     })
     await assert.rejects(() => clientSsrf.resolveVideoId('https://b23.tv/abc'), /白名单域名/)
+
+    // 测试短链重定向后仍无 BV/AV 时明确报错
+    const clientNoId = createBiliClient({
+      auth,
+      checkPublicUrl: noopCheckPublicUrl,
+      fetchImpl: async () => new Response(null, { status: 302, headers: { location: 'https://www.bilibili.com/anime/' } }),
+    })
+    await assert.rejects(() => clientNoId.resolveVideoId('https://b23.tv/noid'), /未识别到有效|视频编号/)
+
+    // 测试 downloadCover 拒绝非图片 MIME
+    const clientBadCover = createBiliClient({
+      auth,
+      checkPublicUrl: noopCheckPublicUrl,
+      fetchImpl: async () => new Response('<html>bad</html>', { status: 200, headers: { 'content-type': 'text/html' } }),
+    })
+    await assert.rejects(() => clientBadCover.downloadCover('https://i0.hdslb.com/bfs/bad.jpg'), /封面响应类型非法/)
 
     // 测试 checkPublicUrl 拦截私有网段
     const clientPrivate = createBiliClient({
@@ -358,8 +381,17 @@ test('bili/gallery 防目录穿越、5MB 上限、分页、TTL 过期裁剪与�
     assert.equal(gallery.readShot('../bili-auth.json'), null)
     assert.equal(gallery.readShot('sub/bili-abc123.jpg'), null)
     assert.equal(gallery.deleteShot('..\\evil.png'), false)
+    assert.equal(gallery.deleteShot(`../${saved[9].file}`), false, '带 ../ 前缀不能删掉真实条目')
+    assert.equal(gallery.deleteShot(`sub/${saved[9].file}`), false, '带 sub/ 前缀不能删掉真实条目')
 
-    const hit = gallery.readShot(saved[9].file)
+    // 符号链接防越权读取
+    const secretOutside = join(dir, 'secret.txt')
+    writeFileSync(secretOutside, 'top-secret')
+    const linkName = 'bili-symlink-0001.jpg'
+    symlinkSync(secretOutside, join(dir, 'shots', linkName))
+    assert.equal(gallery.readShot(linkName), null, '绝不允许读取软链接目标文件')
+
+    const hit = gallery.readShot(` ${saved[9].file} `)
     assert.equal(hit?.mime, 'image/png')
     assert.equal(hit?.buf.toString(), 'img-9')
 
@@ -446,126 +478,186 @@ test('bili 模块宿主集成：配置标准化、POST 守卫、video-understand
   }
 
   await withTempDir(async (dir) => {
-    const qrRoot = createQrSessionManager()
-    let cfg = { bili: { enabled: true, allowGroups: true, ownerOnly: false, visualUnderstand: true } }
-    let understandCalls = 0
+    const prevDataDir = process.env.AURABOT_DATA_DIR
+    const prevFetch = globalThis.fetch
+    process.env.AURABOT_DATA_DIR = dir
+    try {
+      const qrRoot = createQrSessionManager()
+      let cfg = { freedom: true, bili: { enabled: true, allowGroups: true, ownerOnly: false, shareThrottleSec: 0, visualUnderstand: true } }
+      let understandCalls = 0
 
-    const state = createModuleState()
-    const vuRec = {
-      def: { id: 'video-understand', api: 1, name: 'video-understand', defaults: {} },
-      stopped: false,
-      offs: [],
-      tools: [],
-      contexts: [],
-      rules: [],
-      commands: [],
-      dshTools: [],
-      errors: [],
-      exports: {
-        understand: async (p) => {
-          understandCalls += 1
-          return { ok: true, summary: `已理解片段:${p}` }
+      const state = createModuleState()
+      const vuRec = {
+        def: { id: 'video-understand', api: 1, name: 'video-understand', defaults: {} },
+        stopped: false,
+        offs: [],
+        tools: [],
+        contexts: [],
+        rules: [],
+        commands: [],
+        dshTools: [],
+        errors: [],
+        exports: {
+          understand: async (p) => {
+            understandCalls += 1
+            return { ok: true, summary: `已理解片段:${p}` }
+          },
         },
-      },
+      }
+      const biliRec = {
+        def: biliModule,
+        stopped: false,
+        offs: [],
+        tools: [],
+        contexts: [],
+        rules: [],
+        commands: [],
+        dshTools: [],
+        errors: [],
+        exports: null,
+      }
+      state.live.set('video-understand', vuRec)
+      state.live.set('bili', biliRec)
+
+      const sentSegs = []
+      const { makeApi } = createModuleApi({
+        state,
+        isDisposed: () => false,
+        logger: noopLog,
+        getConfig: () => cfg,
+        setConfig: () => {},
+        version: '1.7.50',
+        API_VERSION: 1,
+        BUILTIN_DIR: '.',
+        core: {
+          channels: {
+            features: () => ({ platform: 'qq', chatId: 'qq:private:1', caps: { images: true } }),
+            can: () => true,
+            require: () => {},
+          },
+          http: {
+            query: (req) => Object.fromEntries(new URL(String(req?.url || '/'), 'http://127.0.0.1').searchParams.entries()),
+            body: async (req) => {
+              let s = ''
+              for await (const chunk of req) s += chunk.toString()
+              return s ? JSON.parse(s) : {}
+            },
+          },
+          hub: {
+            turnSendersAllOwner: (sid) => sid === 'owner-session',
+            deliver: async () => {},
+            sendText: async () => {},
+            sendImage: async () => {},
+            sendSegments: async (_id, segs) => { sentSegs.push(segs) },
+            sendFile: async () => {},
+            sendVoiceFile: async () => {},
+            runSystemTurn: async () => {},
+          },
+          qr: qrRoot,
+          ask: async () => '',
+          onebot: { call: async () => null },
+        },
+        ctx: {},
+        lib: () => null,
+        defineTool,
+        routesAtRoot: (id) => id === 'bili',
+        emit: () => {},
+        cleanup: () => {},
+      })
+
+      const api = makeApi('bili', 'builtin', biliRec)
+      const exported = biliModule.setup(api)
+      assert.equal(exported.status().active, true)
+
+      const clipsDir = api.dataDir('clips')
+      assert.equal(clipsDir.startsWith(dir), true, 'test 数据目录必须严格隔离在临时目录内')
+      mkdirSync(clipsDir, { recursive: true })
+      const validClip = join(clipsDir, 'sample.mp4')
+      writeFileSync(validClip, 'fake-mp4')
+      const outsideClip = join(dir, 'outside-secret.mp4')
+      writeFileSync(outsideClip, 'secret')
+
+      const guestTools = new Map(biliRec.tools[0]({ chat: { chatId: 'qq:private:1', kind: 'private' }, sessionId: 'guest-session' }).map((t) => [t.name, t]))
+      assert.equal(guestTools.has('bili_inspect_video'), true)
+      assert.equal(guestTools.has('bili_search'), true)
+      assert.equal(guestTools.has('bili_share'), true)
+      assert.equal(guestTools.has('bili_dynamic'), true)
+
+      // 1. bili_dynamic 非管理员拒绝
+      const dynDenied = await guestTools.get('bili_dynamic').execute({})
+      assert.equal(dynDenied.ok, false)
+      assert.match(dynDenied.message, /管理员/)
+
+      // 2. ownerOnly=true 即使 freedom=true 也严格拦截非管理员工具调用
+      cfg = { ...cfg, bili: { ...cfg.bili, ownerOnly: true } }
+      const searchDenied = await guestTools.get('bili_search').execute({ keyword: 'Node' })
+      assert.equal(searchDenied.ok, false)
+      assert.match(searchDenied.message, /管理员/)
+
+      // 3. bili_share 异常安全返回 { ok: false, message }（不抛出未捕获拒绝）
+      cfg = { ...cfg, bili: { ...cfg.bili, ownerOnly: false } }
+      const shareBad = await guestTools.get('bili_share').execute({ target: 'https://evil.example.com/1' })
+      assert.equal(shareBad.ok, false)
+      assert.match(shareBad.message, /白名单域名/)
+
+      // 4. 模拟 B 站接口测试 inspectVideo (validClip 触发 video-understand; outsideClip 绝不透传)
+      const jpgBuf = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00])
+      globalThis.fetch = async (url) => {
+        const u = String(url)
+        if (u.includes('/finger/spi')) return new Response(JSON.stringify({ code: 0, data: { b_3: 'b3' } }), { status: 200 })
+        if (u.includes('/web-interface/view')) {
+          return new Response(JSON.stringify({
+            code: 0,
+            data: { bvid: 'BV1xx411c7mD', aid: 170001, cid: 88001, title: 'Demo', duration: 60, pic: 'https://i0.hdslb.com/bfs/a.jpg', owner: { mid: 1, name: 'UP' }, stat: { view: 1, danmaku: 1, like: 1 } },
+          }), { status: 200 })
+        }
+        if (u.includes('i0.hdslb.com')) return new Response(jpgBuf, { status: 200, headers: { 'content-type': 'image/jpeg' } })
+        return new Response(JSON.stringify({ code: 0, data: {} }), { status: 200 })
+      }
+      const resValidClip = await exported.inspectVideo({ target: 'BV1xx411c7mD', clipPath: validClip })
+      assert.equal(understandCalls, 1)
+      assert.match(resValidClip.visualSummary, /已理解片段/)
+      const resOutsideClip = await exported.inspectVideo({ target: 'BV1xx411c7mD', clipPath: outsideClip })
+      assert.equal(understandCalls, 1, 'clipsDir 之外路径不得交给 video-understand')
+      assert.equal(resOutsideClip.visualSummary, '')
+
+      // 5. 关闭模块后不应注册工具与规则
+      cfg = { ...cfg, bili: { enabled: false } }
+      assert.deepEqual(biliRec.tools[0]({ chat: { chatId: 'qq:private:1', kind: 'private' }, sessionId: 'owner-session' }), [])
+      assert.deepEqual(biliRec.rules[0](), [])
+
+      // 6. 恢复配置并验证 status (throttleSec=0 不回退为 60) / shots / shot / shots/delete / POST-only
+      cfg = { ...cfg, bili: { enabled: true, visualUnderstand: true, shareThrottleSec: 0 } }
+      const statusRes = await state.routes.get('/aurabot/api/bili/status')?.handler({ method: 'GET' })
+      assert.equal(statusRes.ok, true)
+      assert.equal(statusRes.videoUnderstandReady, true)
+      assert.equal(statusRes.throttleSec, 0)
+
+      const shotsRes = await state.routes.get('/aurabot/api/bili/shots')?.handler({ method: 'GET', url: '/bili/shots?page=1' })
+      assert.equal(shotsRes.ok, true)
+      assert.equal(shotsRes.total >= 1, true)
+      const shotFile = shotsRes.items[0].file
+      const shotBinary = await state.routes.get('/aurabot/api/bili/shot')?.handler({ method: 'GET', url: `/bili/shot?file=${encodeURIComponent(shotFile)}` })
+      assert.equal(shotBinary.ok, true)
+      const delPost = await state.routes.get('/aurabot/api/bili/shots/delete')?.handler({
+        method: 'POST',
+        [Symbol.asyncIterator]: async function* () { yield Buffer.from(JSON.stringify({ file: shotFile })) },
+      })
+      assert.equal(delPost.ok, true)
+
+      const qrStartGet = await state.routes.get('/aurabot/api/bili/qr/start')?.handler({ method: 'GET' })
+      assert.equal(qrStartGet.ok, false)
+      assert.match(qrStartGet.message, /POST/)
+
+      const resumePost = await state.routes.get('/aurabot/api/bili/resume')?.handler({ method: 'POST' })
+      assert.equal(resumePost.ok, true)
+
+      assert.equal(typeof encodeQrSvgDataUrl, 'function')
+      qrRoot.dispose()
+    } finally {
+      globalThis.fetch = prevFetch
+      if (prevDataDir === undefined) delete process.env.AURABOT_DATA_DIR
+      else process.env.AURABOT_DATA_DIR = prevDataDir
     }
-    const biliRec = {
-      def: biliModule,
-      stopped: false,
-      offs: [],
-      tools: [],
-      contexts: [],
-      rules: [],
-      commands: [],
-      dshTools: [],
-      errors: [],
-      exports: null,
-    }
-    state.live.set('video-understand', vuRec)
-    state.live.set('bili', biliRec)
-
-    const { makeApi } = createModuleApi({
-      state,
-      isDisposed: () => false,
-      logger: noopLog,
-      getConfig: () => cfg,
-      setConfig: () => {},
-      version: '1.7.50',
-      API_VERSION: 1,
-      BUILTIN_DIR: '.',
-      core: {
-        channels: {
-          features: () => ({ platform: 'qq', chatId: 'qq:private:1', caps: { images: true } }),
-          can: () => true,
-          require: () => {},
-        },
-        hub: {
-          turnSendersAllOwner: (sid) => sid === 'owner-session',
-          deliver: async () => {},
-          sendText: async () => {},
-          sendImage: async () => {},
-          sendSegments: async () => {},
-          sendFile: async () => {},
-          sendVoiceFile: async () => {},
-          runSystemTurn: async () => {},
-        },
-        qr: qrRoot,
-        ask: async () => '',
-        onebot: { call: async () => null },
-      },
-      ctx: {},
-      lib: () => null,
-      defineTool,
-      routesAtRoot: (id) => id === 'bili',
-      emit: () => {},
-      cleanup: () => {},
-      dataDir: (...parts) => join(dir, ...parts),
-    })
-
-    const api = makeApi('bili', 'builtin', biliRec)
-    const exported = biliModule.setup(api)
-    assert.equal(exported.status().active, true)
-
-    // 1. 验证工具列表与 clipsDir 创建
-    const clipsDir = api.dataDir('clips')
-    mkdirSync(clipsDir, { recursive: true })
-    const validClip = join(clipsDir, 'sample.mp4')
-    writeFileSync(validClip, 'fake-mp4')
-
-    const toolEntries = biliRec.tools[0]({ chat: { chatId: 'qq:private:1', kind: 'private' }, sessionId: 'guest-session' })
-    const toolsMap = new Map(toolEntries.map((t) => [t.name, t]))
-    assert.equal(toolsMap.has('bili_inspect_video'), true)
-    assert.equal(toolsMap.has('bili_search'), true)
-    assert.equal(toolsMap.has('bili_share'), true)
-    assert.equal(toolsMap.has('bili_dynamic'), true)
-
-    // 2. bili_dynamic 非管理员应拒绝
-    const dynDenied = await toolsMap.get('bili_dynamic').execute({})
-    assert.equal(dynDenied.ok, false)
-    assert.match(dynDenied.message, /管理员/)
-
-    // 3. 关闭模块后不应注册工具与规则
-    cfg = { bili: { enabled: false } }
-    assert.deepEqual(biliRec.tools[0]({ chat: { chatId: 'qq:private:1', kind: 'private' }, sessionId: 'owner-session' }), [])
-    assert.deepEqual(biliRec.rules[0](), [])
-
-    // 4. 恢复配置，验证 status / shots / POST-only 面板路由
-    cfg = { bili: { enabled: true, visualUnderstand: true } }
-    const outsideClip = join(dir, 'outside-secret.mp4')
-    writeFileSync(outsideClip, 'secret')
-    assert.ok(api.use('video-understand'))
-    assert.equal(understandCalls, 0)
-
-    const statusRes = await state.routes.get('/aurabot/api/bili/status')?.handler({ method: 'GET' })
-    assert.equal(statusRes.ok, true)
-    assert.equal(statusRes.videoUnderstandReady, true)
-
-    const qrStartGet = await state.routes.get('/aurabot/api/bili/qr/start')?.handler({ method: 'GET' })
-    assert.equal(qrStartGet.ok, false)
-    assert.match(qrStartGet.message, /POST/)
-
-    const resumePost = await state.routes.get('/aurabot/api/bili/resume')?.handler({ method: 'POST' })
-    assert.equal(resumePost.ok, true)
-
-    qrRoot.dispose()
   })
 })

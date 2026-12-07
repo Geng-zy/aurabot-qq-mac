@@ -137,6 +137,7 @@ button.ab-bento-item:active{transform:scale(.99)}
 .ab-cap-group{padding:10px 12px;border-radius:10px;background:var(--ab-card-2);border:1px solid var(--ab-line);display:grid;gap:6px;align-content:start}
 .ab-qr-box{display:flex;flex-wrap:wrap;gap:14px;align-items:center}
 .ab-qr-img{width:164px;height:164px;border-radius:12px;border:1px solid var(--ab-line);background:var(--ab-card);padding:6px;object-fit:contain;flex:none}
+.ab-qr-url{overflow-wrap:anywhere;min-width:0}
 
 .ab-checks{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px}
 .ab-check{display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:12px;border:1px solid var(--ab-line);background:var(--ab-card-2);color:var(--ab-sub);font-size:12.5px}
@@ -369,7 +370,7 @@ button.ab-bento-item:active{transform:scale(.99)}
 .ab-shot img{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:8px;background:var(--ab-card-2);display:block}
 .ab-shot .cap{font-size:11px;color:var(--ab-dim);line-height:1.35;max-height:2.7em;overflow:hidden}
 .ab-shot .x{position:absolute;top:10px;right:10px;opacity:0;transition:opacity .15s}
-.ab-shot:hover .x{opacity:1}
+.ab-shot:hover .x,.ab-shot:focus-within .x{opacity:1}
 .ab-emoji-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:6px;max-height:260px;overflow:auto;padding-right:4px}
 .ab-emoji-chip{display:flex;justify-content:space-between;gap:8px;align-items:center;font:inherit;font-size:12px;padding:5px 8px;border-radius:8px;border:1px solid var(--ab-line);background:var(--ab-card-2);color:inherit;cursor:pointer;text-align:left;transition:border-color .15s,background .15s}
 .ab-emoji-chip:hover{border-color:var(--ab-sea);background:color-mix(in srgb,var(--ab-foam) 55%,var(--ab-card-2))}

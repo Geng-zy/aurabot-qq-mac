@@ -49,11 +49,17 @@ test('core.qr 通过 scopeCoreForModule 实现跨模块隔离与 credential 脱�
   assert.deepEqual(callbackCred, { SESSDATA: 'sec-token-123' })
 
   const sOther = otherCore.qr.create({ url: 'https://example.com/other' })
+  // 跨模块即使传入已有 id 也会被剥离重新生成，且无法抢占或触发另一模块的会话与定时器
+  const sBiliWithCollision = biliCore.qr.create({ id: sOther.id, url: 'https://passport.bilibili.com/qr/2' })
+  assert.notEqual(sBiliWithCollision.id, sOther.id)
+  assert.match(sBiliWithCollision.qrDataUrl, /^data:image\/svg\+xml;base64,/)
+  assert.throws(() => qr.create({ id: sOther.id, provider: 'other', url: 'https://dup' }), /已存在/)
+
   assert.throws(() => biliCore.qr.create({ provider: 'other', url: 'https://evil' }), /无权使用/)
   await assert.rejects(() => biliCore.qr.poll(sOther.id), /无权访问/)
   assert.throws(() => biliCore.qr.cancel(sOther.id), /无权访问/)
   assert.equal(biliCore.qr.get(sOther.id), null)
-  assert.deepEqual(biliCore.qr.list().map((s) => s.id), [sBili.id])
+  assert.deepEqual(biliCore.qr.list().map((s) => s.id), [sBili.id, sBiliWithCollision.id])
 
   biliCore.qr.dispose()
   assert.equal(otherCore.qr.get(sOther.id)?.status, 'pending')

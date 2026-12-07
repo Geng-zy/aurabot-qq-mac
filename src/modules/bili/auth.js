@@ -1,6 +1,6 @@
 // Bilibili Web 扫码登录（接入 core.qr）、buvid 获取、0o600 凭据落盘与 -101 登录失效自动暂停护栏。
 
-import { chmodSync, existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { assertPublicUrl } from '../../core/net.js'
 import { registerSecret } from '../../core/redact.js'
@@ -100,7 +100,11 @@ export function createBiliAuth({
   function persist() {
     const dir = dirname(authFile)
     mkdirSync(dir, { recursive: true, mode: 0o700 })
-    writeFileSync(authFile, JSON.stringify({ ...state, updatedAt: now() }, null, 2), { mode: 0o600 })
+    try { chmodSync(dir, 0o700) } catch {}
+    const tmpFile = `${authFile}.tmp-${process.pid}-${now().toString(36)}`
+    writeFileSync(tmpFile, JSON.stringify({ ...state, updatedAt: now() }, null, 2), { mode: 0o600 })
+    try { chmodSync(tmpFile, 0o600) } catch {}
+    renameSync(tmpFile, authFile)
     try { chmodSync(authFile, 0o600) } catch {}
     registerKnownSecrets()
   }
@@ -120,9 +124,11 @@ export function createBiliAuth({
     load()
     /** @type {string[]} */
     const parts = []
-    if (state.SESSDATA) parts.push(`SESSDATA=${state.SESSDATA}`)
-    if (state.bili_jct) parts.push(`bili_jct=${state.bili_jct}`)
-    if (state.DedeUserID) parts.push(`DedeUserID=${state.DedeUserID}`)
+    if (!state.paused) {
+      if (state.SESSDATA) parts.push(`SESSDATA=${state.SESSDATA}`)
+      if (state.bili_jct) parts.push(`bili_jct=${state.bili_jct}`)
+      if (state.DedeUserID) parts.push(`DedeUserID=${state.DedeUserID}`)
+    }
     if (state.buvid3) parts.push(`buvid3=${state.buvid3}`)
     if (state.buvid4) parts.push(`buvid4=${state.buvid4}`)
     if (extraCookie) parts.push(extraCookie)
@@ -169,7 +175,9 @@ export function createBiliAuth({
         signal: AbortSignal.timeout(10_000),
         redirect: 'error',
       })
-      if (res.ok) {
+      if (!res.ok) {
+        await res.body?.cancel().catch(() => {})
+      } else {
         const json = /** @type {{ code?: number, data?: { b_3?: string, b_4?: string } }} */ (await res.json().catch(() => ({})))
         if (json?.code === 0 && json.data?.b_3) {
           state.buvid3 = String(json.data.b_3)
@@ -197,7 +205,10 @@ export function createBiliAuth({
         signal: AbortSignal.timeout(10_000),
         redirect: 'error',
       })
-      if (!res.ok) return null
+      if (!res.ok) {
+        await res.body?.cancel().catch(() => {})
+        return null
+      }
       const json = /** @type {{ code?: number, data?: { isLogin?: boolean, mid?: number | string, uname?: string, wbi_img?: { img_url?: string, sub_url?: string } } }} */ (
         await res.json().catch(() => ({}))
       )
@@ -228,7 +239,10 @@ export function createBiliAuth({
       signal: AbortSignal.timeout(15_000),
       redirect: 'error',
     })
-    if (!genRes.ok) throw new Error(`获取 B 站登录二维码失败（HTTP ${genRes.status}）`)
+    if (!genRes.ok) {
+      await genRes.body?.cancel().catch(() => {})
+      throw new Error(`获取 B 站登录二维码失败（HTTP ${genRes.status}）`)
+    }
     const genJson = /** @type {{ code?: number, message?: string, data?: { url?: string, qrcode_key?: string } }} */ (
       await genRes.json().catch(() => ({}))
     )
@@ -252,7 +266,10 @@ export function createBiliAuth({
           signal: AbortSignal.timeout(15_000),
           redirect: 'error',
         })
-        if (!pollRes.ok) return { status: 'error', message: `轮询扫码状态失败（HTTP ${pollRes.status}）` }
+        if (!pollRes.ok) {
+          await pollRes.body?.cancel().catch(() => {})
+          return { status: 'error', message: `轮询扫码状态失败（HTTP ${pollRes.status}）` }
+        }
         const body = /** @type {{ code?: number, message?: string, data?: { code?: number, message?: string, url?: string, refresh_token?: string } }} */ (
           await pollRes.json().catch(() => ({}))
         )

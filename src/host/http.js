@@ -20,6 +20,7 @@ export function createHttpKit({ getConfig, log, prefix: PREFIX }) {
     try {
       res.statusCode = code
       res.setHeader?.('content-type', type)
+      res.setHeader?.('x-content-type-options', 'nosniff')
       res.setHeader?.('cache-control', 'no-store')
       res.end?.(typeof body === 'string' || Buffer.isBuffer(body) ? body : JSON.stringify(body))
     } catch {}

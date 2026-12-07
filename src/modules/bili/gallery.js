@@ -1,7 +1,7 @@
 // Bilibili 截图/封面本地相册：防目录穿越校验、分页查询、容量与过期自动清理。
 
 import { randomUUID } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, unlinkSync, writeFileSync } from 'node:fs'
 import { basename, join, resolve, sep } from 'node:path'
 
 export const SAFE_SHOT_FILE_RE = /^bili-[a-zA-Z0-9_-]{4,64}\.(?:jpg|jpeg|png|webp)$/
@@ -147,18 +147,30 @@ export function createBiliGallery({ dir, getMaxEntries = () => 48, maxAgeMs = DE
   function readShot(filename) {
     ensureLoaded()
     const full = safeFilePath(filename)
-    if (!full || !existsSync(full)) return null
-    return { buf: readFileSync(full), mime: mimeFromExt(filename) }
+    if (!full) return null
+    const st = lstatSync(full, { throwIfNoEntry: false })
+    if (!st || st.isSymbolicLink() || !st.isFile()) return null
+    try {
+      const realRoot = realpathSync(dir)
+      const realTarget = realpathSync(full)
+      if (!realTarget.startsWith(realRoot + sep)) return null
+    } catch {
+      return null
+    }
+    return { buf: readFileSync(full), mime: mimeFromExt(basename(full)) }
   }
 
   /** @param {string} filename */
   function deleteShot(filename) {
     ensureLoaded()
-    const clean = basename(String(filename || '').trim())
-    const full = safeFilePath(clean)
+    const full = safeFilePath(filename)
     if (!full) return false
+    const clean = basename(full)
     const idx = entries.findIndex((e) => e.file === clean)
-    if (existsSync(full)) { try { unlinkSync(full) } catch {} }
+    const st = lstatSync(full, { throwIfNoEntry: false })
+    if (st && !st.isSymbolicLink()) {
+      try { unlinkSync(full) } catch {}
+    }
     if (idx >= 0) {
       entries.splice(idx, 1)
       persist()

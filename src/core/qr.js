@@ -2,6 +2,7 @@
 // 零运行时外部依赖，供 B 站及后续多平台扫码接入统一复用。
 
 import { randomUUID } from 'node:crypto'
+import { encodeQrSvgDataUrl } from './qr-svg.js'
 
 const DEFAULT_TTL_MS = 180_000
 const DEFAULT_POLL_MS = 2000
@@ -24,6 +25,7 @@ const errMsg = (error) => (error instanceof Error ? error.message : String(error
  *   createdAt: number,
  *   expiresAt: number,
  *   pollCount: number,
+ *   hasCredential?: boolean,
  *   credential?: unknown,
  * }} QrSessionSnapshot
  * @typedef {QrSessionSnapshot & {
@@ -58,6 +60,7 @@ export function createQrSessionManager({
       createdAt: s.createdAt,
       expiresAt: s.expiresAt,
       pollCount: s.pollCount,
+      ...(s.hasCredential || s.credential !== undefined ? { hasCredential: true } : {}),
       ...(s.credential !== undefined ? { credential: s.credential } : {}),
     }
   }
@@ -109,12 +112,17 @@ export function createQrSessionManager({
 
     const createdAt = now()
     const lifespan = Math.max(2000, Number(input.ttlMs) || ttlMs)
+    const id = String(input.id || randomUUID()).trim()
+    if (!id) throw new Error('无效的扫码会话 id')
+    if (sessions.has(id)) throw new Error(`扫码会话 ${id} 已存在`)
+    const url = String(input.url || '')
+    const qrDataUrl = String(input.qrDataUrl || '') || encodeQrSvgDataUrl(url)
     /** @type {QrSessionInternal} */
     const s = {
-      id: String(input.id || randomUUID()),
+      id,
       provider: String(input.provider || 'unknown'),
-      url: String(input.url || ''),
-      qrDataUrl: String(input.qrDataUrl || ''),
+      url,
+      qrDataUrl,
       status: 'pending',
       message: '等待扫码',
       meta: input.meta && typeof input.meta === 'object' ? { ...input.meta } : {},
@@ -155,7 +163,7 @@ export function createQrSessionManager({
       s.pollCount += 1
       try {
         const res = await pollFn({ id: s.id, session: snapshotOf(s) })
-        if (!['pending', 'scanned'].includes(s.status)) return snapshotOf(s)
+        if (disposed || !sessions.has(s.id) || !['pending', 'scanned'].includes(s.status)) return snapshotOf(s)
         if (now() >= s.expiresAt) {
           s.status = 'expired'
           s.message = '二维码已过期，请重新获取'
@@ -166,15 +174,20 @@ export function createQrSessionManager({
         s.status = nextStatus
         if (res?.message) s.message = String(res.message)
         if (res?.meta && typeof res.meta === 'object') s.meta = { ...s.meta, ...res.meta }
-        if (res?.credential !== undefined) s.credential = res.credential
+        if (res?.credential !== undefined) {
+          s.credential = res.credential
+          s.hasCredential = true
+        }
         if (nextStatus === 'confirmed') {
           stopTimer(s)
           if (!s.confirmedNotified) {
             s.confirmedNotified = true
             await Promise.resolve(s.onConfirmed?.({ ...res, status: 'confirmed', session: snapshotOf(s) })).catch(() => {})
           }
+          s.credential = undefined
         } else if (['expired', 'cancelled', 'error'].includes(nextStatus)) {
           stopTimer(s)
+          s.credential = undefined
         }
       } catch (error) {
         s.status = 'error'
@@ -217,7 +230,11 @@ export function createQrSessionManager({
 
   function dispose() {
     disposed = true
-    for (const s of sessions.values()) stopTimer(s)
+    for (const s of sessions.values()) {
+      s.status = 'cancelled'
+      s.credential = undefined
+      stopTimer(s)
+    }
     sessions.clear()
   }
 

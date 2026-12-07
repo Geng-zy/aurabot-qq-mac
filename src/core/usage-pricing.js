@@ -139,6 +139,8 @@ const TOOL_MODULES = {
   qq_draw_image: 'imagegen',
   song_cover: 'song',
   qq_song_cover: 'song',
+  group_admin: 'group-admin',
+  qq_group_admin: 'group-admin',
   qq_generate_video: 'video',
   qq_send_sticker: 'stickers',
   qq_collect_sticker: 'stickers',

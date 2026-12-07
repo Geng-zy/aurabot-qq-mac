@@ -138,9 +138,10 @@ export function formatDurationSec(sec) {
  *   auth: ReturnType<typeof import('./auth.js').createBiliAuth>,
  *   fetchImpl?: typeof globalThis.fetch,
  *   checkPublicUrl?: typeof assertPublicUrl,
+ *   now?: () => number,
  * }} deps
  */
-export function createBiliClient({ auth, fetchImpl = globalThis.fetch, checkPublicUrl = assertPublicUrl }) {
+export function createBiliClient({ auth, fetchImpl = globalThis.fetch, checkPublicUrl = assertPublicUrl, now = () => Date.now() }) {
   let cachedWbi = { key: '', at: 0 }
 
   /** @param {string} url @param {Record<string, string>} [extraHeaders] */
@@ -161,10 +162,14 @@ export function createBiliClient({ auth, fetchImpl = globalThis.fetch, checkPubl
       redirect: 'error',
     })
     if (res.status === 412) {
+      await res.body?.cancel().catch(() => {})
       auth.handleApiCode(-412, 'HTTP 412')
       throw new Error('B 站接口返回风控限制（HTTP 412），已暂停后台请求')
     }
-    if (!res.ok) throw new Error(`B 站接口 HTTP ${res.status}`)
+    if (!res.ok) {
+      await res.body?.cancel().catch(() => {})
+      throw new Error(`B 站接口 HTTP ${res.status}`)
+    }
     const json = /** @type {{ code?: number, message?: string, data?: unknown }} */ (await res.json().catch(() => ({})))
     const code = Number(json?.code ?? -1)
     if (code !== 0) {
@@ -175,12 +180,12 @@ export function createBiliClient({ auth, fetchImpl = globalThis.fetch, checkPubl
   }
 
   async function resolveWbiKey() {
-    if (cachedWbi.key && Date.now() - cachedWbi.at < 30 * 60_000) return cachedWbi.key
+    if (cachedWbi.key && now() - cachedWbi.at < 30 * 60_000) return cachedWbi.key
     const nav = await auth.fetchNavProfile()
     const imgUrl = nav?.wbi_img?.img_url
     const subUrl = nav?.wbi_img?.sub_url
     if (imgUrl && subUrl) {
-      cachedWbi = { key: getMixinKey(imgUrl, subUrl), at: Date.now() }
+      cachedWbi = { key: getMixinKey(imgUrl, subUrl), at: now() }
       return cachedWbi.key
     }
     return ''
@@ -216,6 +221,9 @@ export function createBiliClient({ auth, fetchImpl = globalThis.fetch, checkPubl
     if (!parsed.shortUrl) return parsed
     const resolved = await resolveShortLink(parsed.shortUrl)
     const next = parseBiliTarget(resolved)
+    if (!next.bvid && !next.aid) {
+      throw new Error('短链展开后未包含有效的 B 站 BV/AV 视频编号')
+    }
     return { ...next, page: parsed.page > 1 ? parsed.page : next.page }
   }
 
@@ -273,7 +281,10 @@ export function createBiliClient({ auth, fetchImpl = globalThis.fetch, checkPubl
       const safeSubUrl = assertAllowedBiliUrl(firstUrl)
       await checkPublicUrl(safeSubUrl)
       const r = await fetchImpl(safeSubUrl, { method: 'GET', signal: AbortSignal.timeout(10_000), redirect: 'error' })
-      if (!r.ok) return ''
+      if (!r.ok) {
+        await r.body?.cancel().catch(() => {})
+        return ''
+      }
       const buf = await readResponseBytes(r, MAX_XML_BYTES, '字幕文件过大')
       const subJson = /** @type {{ body?: Array<{ content?: string }> }} */ (JSON.parse(buf.toString('utf8')))
       return (subJson.body || []).map((b) => String(b.content || '').trim()).filter(Boolean).slice(0, 80).join('\n')
@@ -294,7 +305,10 @@ export function createBiliClient({ auth, fetchImpl = globalThis.fetch, checkPubl
         signal: AbortSignal.timeout(12_000),
         redirect: 'error',
       })
-      if (!res.ok) return []
+      if (!res.ok) {
+        await res.body?.cancel().catch(() => {})
+        return []
+      }
       const buf = await readResponseBytes(res, MAX_XML_BYTES, '弹幕列表超过上限')
       return parseDanmakuXml(buf.toString('utf8'), maxCount)
     } catch {
@@ -385,10 +399,19 @@ export function createBiliClient({ auth, fetchImpl = globalThis.fetch, checkPubl
       signal: AbortSignal.timeout(15_000),
       redirect: 'error',
     })
-    if (!res.ok) throw new Error(`下载封面失败（HTTP ${res.status}）`)
+    if (!res.ok) {
+      await res.body?.cancel().catch(() => {})
+      throw new Error(`下载封面失败（HTTP ${res.status}）`)
+    }
+    const ctype = String(res.headers.get('content-type') || '').toLowerCase()
+    if (ctype && !/^image\/(?:jpeg|jpg|png|webp)\b/.test(ctype)) {
+      await res.body?.cancel().catch(() => {})
+      throw new Error(`封面响应类型非法：${ctype}`)
+    }
     const buf = await readResponseBytes(res, MAX_MEDIA_BYTES, 'B 站封面图片体积超过上限')
-    const ctype = String(res.headers.get('content-type') || 'image/jpeg').toLowerCase()
-    const ext = ctype.includes('png') ? 'png' : ctype.includes('webp') ? 'webp' : 'jpg'
+    const isPng = buf.length >= 8 && buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47
+    const isWebp = buf.length >= 12 && buf.subarray(0, 4).toString('ascii') === 'RIFF' && buf.subarray(8, 12).toString('ascii') === 'WEBP'
+    const ext = isPng || ctype.includes('png') ? 'png' : isWebp || ctype.includes('webp') ? 'webp' : 'jpg'
     return { buf, ext }
   }
 

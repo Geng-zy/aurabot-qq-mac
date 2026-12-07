@@ -56,6 +56,13 @@
     "evidence": "Phase 2-B1 任务 2 新增 Bilibili 面板工作台（复用 QrLoginCard、策略开关与 .ab-shots 分页相册），受 test/client-build.test.js 覆盖。"
   },
   {
+    "path": "src/core/qr-svg.js",
+    "area": "core",
+    "owner": "core-qr",
+    "verdict": "keep",
+    "evidence": "Phase 2-B1 新增零运行时依赖 ISO 18004 Byte 模式二维码 SVG 编码器（buildQrMatrix / encodeQrSvgDataUrl），供 src/core/qr.js 为未附带图片的扫码会话生成可扫描 DataURL，受 test/bili.test.js 与 test/l2-channels-qr.test.js 覆盖。"
+  },
+  {
     "path": "test/bili.test.js",
     "area": "test",
     "owner": "test-bili",
