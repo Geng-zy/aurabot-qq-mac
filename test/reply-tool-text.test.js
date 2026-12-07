@@ -25,7 +25,7 @@ test('正常的标签和文字不受影响', () => {
 
 test('社交规则：不能操作电脑，但画画这类工具照用', () => {
   const rules = rulesText('social', normalize({ imageGen: { enabled: true, baseUrl: 'x', model: 'y' } }))
-  assert.match(rules, /qq_draw_image/)
+  assert.match(rules, /draw_image/)
   assert.match(rules, /要真的调用工具/)
   assert.doesNotMatch(rules, /没有任何电脑操作能力/)
 })

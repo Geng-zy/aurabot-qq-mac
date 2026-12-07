@@ -308,13 +308,6 @@
     "evidence": "165 行、5 个内部依赖（channels/ids.js、chat/access.js、core/net.js、src/features/paintings.js、tools/tools.js）、1 处 import（src/modules/stickers/index.js）、0 个测试直接引用——组织上的例外：三个导出都是工厂（createQqStickerHooks/Bridge/Feature），没有 feature def 的 setup/id/description 形状，也不在 QQ_FEATURES 里，由通用表情模块反向 import；grep stickers-qq 在 test/ 命中 0 处。"
   },
   {
-    "path": "src/channels/qq/features/voice/index.js",
-    "area": "channels/qq-features",
-    "owner": "channels-qq-features",
-    "verdict": "keep",
-    "evidence": "187 行、8 个内部依赖（qq/convert.js、core/config.js、src/local/local.js、src/voice/asr|breeze|rvc|tts|wav）、2 处 import 含 1 个测试（test/voice-asr.test.js）。9 条路由覆盖试听/装 edge-tts/ASR 自检/Breeze 额度，speak() 26-35 行先试本地接口再回内置 TTS；依赖全部落在 media（src/voice）与 local 层，是 channels→media 倒置的最大单点。"
-  },
-  {
     "path": "src/channels/qq/forward.js",
     "area": "channels/qq",
     "owner": "channels-qq",

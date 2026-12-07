@@ -109,13 +109,16 @@ function normalizePlatformsAndAllow(c, raw) {
   /** @param {string} key @param {string} label @param {Record<string, unknown>} fields */
   const normPlatform = (key, label, fields) => {
     const rawPlat = isObj(platformsMap[key]) ? platformsMap[key] : {}
+    const rawInputPlat = rawPlatforms && isObj(rawPlatforms[key]) ? rawPlatforms[key] : null
     const rawAllow = isObj(rawPlat.allow) ? rawPlat.allow : {}
+    const owner = String((rawInputPlat && rawInputPlat.ownerId !== undefined ? rawInputPlat.ownerId : (rawPlat.ownerId || rawPlat.ownerQQ)) ?? '').trim()
     return {
       ...rawPlat,
       ...fields,
       label,
       enabled: bool(rawPlat.enabled, false),
-      ownerQQ: String(rawPlat.ownerQQ || '').trim(),
+      ownerId: owner,
+      ownerQQ: owner,
       allow: { private: idList(rawAllow.private), groups: idList(rawAllow.groups) },
     }
   }
@@ -220,7 +223,8 @@ export function normalize(rawInput) {
   if (c.debug) c.dryRun = true
   c.botQQ = qq(c.botQQ)
   c.ownerQQ = qq(c.ownerQQ)
-  c.approvalNotify = bool(c.approvalNotify, true)
+  delete c.communityMigrated
+  delete c.approvalNotify
   c.freedom = bool(c.freedom, true)
   c.notice = normalizeNotice(isObj(raw?.notice) ? raw.notice : null, raw?.approvalNotify)
   c.approvalViaQQ = bool(c.approvalViaQQ, true)

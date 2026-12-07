@@ -58,7 +58,7 @@ function PlatformAccessRows({
   return (
     <Fragment>
       <Row label={ownerLabel} hint={ownerHint}>
-        {f.text(`${basePath}.ownerQQ`, { placeholder: '管理员在该平台的账号 ID' })}
+        {f.text(`${basePath}.ownerId`, { placeholder: '管理员在该平台的账号 ID' })}
       </Row>
       <Row label="私聊白名单" hint={privateHint}>
         {f.list(`${basePath}.allow.private`, { placeholder: '每行一个账号 ID' })}

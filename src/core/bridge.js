@@ -59,7 +59,7 @@ export function createBridge({ ctx, getConfig, setConfig, hub, mods, log, versio
     const chat = parseChat(target)
     if (!chat) return '目标要写成 private:QQ号 或 group:群号'
     const platformCfg = cfg.platforms?.[chat.platform] || {}
-    const owner = String(platformCfg.ownerQQ || (chat.platform === 'qq' ? cfg.ownerQQ : ''))
+    const owner = String(platformCfg.ownerId || platformCfg.ownerQQ || (chat.platform === 'qq' ? cfg.ownerQQ : ''))
     if (cfg.bridge.allowTargets === 'owner') {
       return chat.kind === 'private' && chat.id === owner ? '' : '设置成了只能发给管理员'
     }

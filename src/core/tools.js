@@ -47,3 +47,14 @@ export const str = (description) => ({ type: 'string', description })
 export const int = (description) => ({ type: 'integer', description })
 /** @param {string} description */
 export const bool = (description) => ({ type: 'boolean', description })
+
+/** 历史 qq_* 工具名到规范跨平台工具名的映射，供运行时兼容分发，避免向 LLM 重复暴露两套 Schema。 */
+export const TOOL_ALIASES = Object.freeze(/** @type {Record<string, string>} */ ({
+  qq_draw_image: 'draw_image',
+  qq_song_cover: 'song_cover',
+  qq_generate_video: 'generate_video',
+  qq_group_admin: 'group_admin',
+}))
+
+/** @param {string} name */
+export const resolveToolName = (name) => TOOL_ALIASES[String(name || '')] || String(name || '')

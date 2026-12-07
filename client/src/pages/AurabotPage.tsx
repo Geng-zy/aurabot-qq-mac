@@ -9,7 +9,7 @@ import { PANEL_CACHE } from '../lib/cache'
 import { clone } from '../lib/format'
 import { FIND_SECTIONS, navIcon, visibleTabs } from '../lib/navData'
 import { buildPageModel } from '../lib/pageModel'
-import { isPlatformAdded } from '../lib/platforms'
+import { addedPlatformItems } from '../lib/platforms'
 import { isMacLike, primitives } from '../lib/primitives'
 import { TAB_CONTENT } from '../lib/tabContent'
 import { AB_TOAST } from '../lib/toastBus'
@@ -23,6 +23,7 @@ function normalizeTabRoute(id: string, target?: JumpTarget): { id: string; targe
   if (id === 'character') return { id: 'selfmind', target }
   if (id === 'connect') return { id: 'platform:qq', target: { ...target, subTab: 'connect' } }
   if (id === 'diary') return { id: 'platform:qq', target: { ...target, subTab: 'diary' } }
+  if (id === 'browser') return { id: 'security', target: { ...target, section: 'security-browser' } }
   return { id, target }
 }
 
@@ -253,6 +254,9 @@ export function AurabotPage() {
   const qqConn = st.onebot.state === 'connected' && !st.onebot.problem
   const connectedOthers = (st.channels || []).filter((c) => c.platform !== 'qq' && (c.ready === true || c.state === 'connected'))
   const totalConnected = (qqConn ? 1 : 0) + connectedOthers.length
+  const anyConnecting = st.onebot.state === 'connecting' || (st.channels || []).some((c) => c.state === 'connecting')
+  const anyAdded = addedPlatformItems(cfg, st).length > 0
+  const connectedLoginNick = (st.channels || []).find((c) => (c.ready === true || c.state === 'connected') && c.login?.nickname)?.login?.nickname
   const connection: ConnectionSummary = totalConnected > 0
     ? {
         ok: true,
@@ -262,12 +266,12 @@ export function AurabotPage() {
       }
     : {
         ok: false,
-        cls: cfg.enabled && st.onebot.state === 'connecting' ? 'warn' : cfg.enabled ? 'err' : '',
-        text: cfg.enabled ? (isPlatformAdded(cfg, st, 'qq') ? '平台未就绪' : '等待接入平台') : '平台未连接',
+        cls: cfg.enabled && anyConnecting ? 'warn' : cfg.enabled ? 'err' : '',
+        text: cfg.enabled ? (anyAdded ? '平台未就绪' : '等待接入平台') : '平台未连接',
         detail: '',
       }
   const persona = (st.personas || []).find((p) => p.id === cfg.persona.current)
-  const displayName = st.onebot.login?.nickname || persona?.name || '大肥鱼'
+  const displayName = connectedLoginNick || st.onebot.login?.nickname || persona?.name || '大肥鱼'
   const props: TabPageProps = {
     st,
     draft,

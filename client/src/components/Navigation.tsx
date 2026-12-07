@@ -317,7 +317,7 @@ export function RunControls({ cfg, busy, onToggle, onMode }: {
   }, [open])
   const selected = runMode(cfg)
   const modes: Array<[string, string]> = [
-    ['正式模式', '正常发送 QQ 回复。'],
+    ['正式模式', '正常发送平台回复。'],
     ['试运行', '照常记录记忆，回复只写日志。'],
     ['调试模式', '仅在面板和 DSH 对话，不写长期记忆。'],
   ]

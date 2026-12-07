@@ -112,7 +112,7 @@ export function createWeComChannel(deps = {}) {
       token: String(w.token || '').trim(),
       encodingAesKey: String(w.encodingAesKey || '').trim(),
       wsUrl: String(w.wsUrl || '').trim(),
-      ownerQQ: String(w.ownerQQ || '').trim(),
+      ownerId: String(w.ownerId || w.ownerQQ || '').trim(),
       allow: /** @type {{ private?: unknown[], groups?: unknown[] } | undefined} */ (w.allow),
     }
   }

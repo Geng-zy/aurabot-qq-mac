@@ -30,7 +30,7 @@ function normalizeGroupAndFilter(c, { BIG, isObj, num, bool, qqList }) {
   g.interjectChance = num(g.interjectChance, 0.15, 0, 1)
   g.cooldownSec = num(g.cooldownSec, 90, 0, BIG)
   g.maxPerHour = num(g.maxPerHour, 6, 0, BIG)
-  g.mustMaxPerHour = num(g.mustMaxPerHour, 100, 0, BIG)
+  g.mustMaxPerHour = num(g.mustMaxPerHour, 20, 0, BIG)
   g.minRecentMessages = num(g.minRecentMessages, 3, 0, BIG)
   g.activeWindowSec = num(g.activeWindowSec, 300, 1, BIG)
   if (!Array.isArray(g.quietHours) || g.quietHours.length !== 2) g.quietHours = DEFAULT_GROUP_POLICY.quietHours
@@ -110,10 +110,30 @@ export function normalizeChatAndSystemConfig(c, raw, p) {
   const keepRatio = Math.min(rawKeepRatio, Math.max(0.01, Math.round((triggerRatio - 0.01) * 1000) / 1000))
   chat.compaction = { triggerRatio, keepRatio }
 
-  // 老版本的 0 是当时的默认值，不是谁选的：升级后改成留 7 天，以后面板里再选 0 才算数
+  const rawSec = isObj(chat.secretary) ? chat.secretary : {}
+  /** @type {Record<string, { enabled: boolean, provider: string, model: string }>} */
+  const secGroups = {}
+  if (isObj(rawSec.groups)) {
+    for (const [gid, ov] of Object.entries(rawSec.groups)) {
+      const k = String(gid || '').trim()
+      if (!k || !isObj(ov)) continue
+      secGroups[k] = {
+        enabled: ov.enabled !== false,
+        provider: String(ov.provider || '').trim().slice(0, 80),
+        model: String(ov.model || '').trim().slice(0, 120),
+      }
+    }
+  }
+  chat.secretary = {
+    enabled: bool(rawSec.enabled, false),
+    provider: String(rawSec.provider || '').trim().slice(0, 80),
+    model: String(rawSec.model || '').trim().slice(0, 120),
+    maxRecent: Math.round(num(rawSec.maxRecent, 20, 1, 100)),
+    groups: secGroups,
+  }
+
   const mem = /** @type {Record<string, unknown>} */ (c.memory)
-  const keepUnset = rawMemory?.keepChatlogDays === 0 && !rawMemory.keepChatlogSet
-  c.memory = { keepChatlogDays: keepUnset ? 7 : num(mem.keepChatlogDays, 7, -1, 3650), keepChatlogSet: true }
+  c.memory = { keepChatlogDays: num(mem.keepChatlogDays, 7, -1, 3650) }
 
   if (!isObj(c.mind)) c.mind = { ...defaults.mind }
   const mind = /** @type {Record<string, unknown>} */ (c.mind)
@@ -128,12 +148,21 @@ export function normalizeChatAndSystemConfig(c, raw, p) {
   if (!isObj(backup.remote)) backup.remote = { ...defaults.backup.remote }
   const br = /** @type {Record<string, unknown>} */ (backup.remote)
   br.enabled = bool(br.enabled, false)
+  br.provider = br.provider === 'webdav' ? 'webdav' : 'gitee'
+  const rawWd = isObj(br.webdav) ? br.webdav : {}
+  const wdUrl = String(rawWd.url || '').trim().slice(0, 500)
+  br.webdav = {
+    url: /^https?:\/\//i.test(wdUrl) ? wdUrl : '',
+    username: String(rawWd.username || '').trim().slice(0, 200),
+    password: String(rawWd.password || '').trim(),
+    configOnly: bool(rawWd.configOnly, false),
+  }
   br.owner = String(br.owner || '').trim().replace(/^https?:\/\//i, '').replace(/^gitee\.com\//i, '').split(/[/?]/)[0].replace(/\.git$/, '').replace(/[^A-Za-z0-9_.-]/g, '').slice(0, 100)
   br.repo = String(br.repo || '').trim().replace(/\.git$/, '').replace(/[^A-Za-z0-9_.-]/g, '').slice(0, 100)
   br.token = String(br.token || '').trim()
   br.branch = String(br.branch || '').trim().replace(/^refs\/heads\//, '').replace(/[^A-Za-z0-9._/-]/g, '').replace(/^[.-]+/, '').replace(/\.\.+/g, '.').slice(0, 100) || 'master'
   br.time = hhmm(br.time, '03:30')
-  br.keep = Math.round(num(br.keep, 7, 1, 365))
+  br.keep = Math.round(num(br.keep, 10, 1, 365))
   br.autoCreate = bool(br.autoCreate, true)
   br.forceOverwrite = bool(br.forceOverwrite, false)
 

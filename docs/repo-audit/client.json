@@ -175,13 +175,6 @@
     "evidence": "303 行；前端功能页 TSX 模块，通过 npm run typecheck 并注册于 client/src/lib/tabContent.ts 后编入 client/client.js，受 test/client-build.test.js 与对应功能测试覆盖。"
   },
   {
-    "path": "client/src/pages/Browser.tsx",
-    "area": "client",
-    "owner": "client-pages",
-    "verdict": "keep",
-    "evidence": "29 行；前端功能页 TSX 模块，通过 npm run typecheck 并注册于 client/src/lib/tabContent.ts 后编入 client/client.js，受 test/client-build.test.js 与对应功能测试覆盖。"
-  },
-  {
     "path": "client/src/pages/Diary.tsx",
     "area": "client",
     "owner": "client-pages",

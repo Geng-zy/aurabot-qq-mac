@@ -55,8 +55,7 @@ export const NAV_GROUPS: NavGroup[] = [
   { id: 'system', label: '系统', icon: 'settings', pages: [
     { id: 'logs', label: '日志', search: '诊断 报错' },
     { id: 'backup', label: '备份与恢复', search: '换电脑 迁移 导入 导出 WebDAV Gitee' },
-    { id: 'security', label: '安全防护', search: 'SSRF 内网 图片下载 更新' },
-    { id: 'browser', label: '浏览器', search: '侧边栏 Ego 共享 独立窗口' },
+    { id: 'security', label: '安全防护', search: 'SSRF 内网 图片下载 更新 浏览器 侧边栏 Ego 共享 独立窗口' },
     { id: 'local', label: '本地接口', search: '脚本 FFmpeg SD SoVITS ComfyUI' },
     { id: 'about', label: '关于', search: '版本 许可 鸣谢 开源' },
   ] },
@@ -105,7 +104,7 @@ export const FIND_SECTIONS: Record<string, Array<[string, string, string]>> = {
   song: [['song-effects', '翻唱效果', '混音 伴唱 人声 特征检索'], ['song-netease', '网易云音乐', 'Cookie MUSIC_U 登录 版权']],
   video: [['video-backend', '生视频后端', 'MiniMax 海螺 自定义 HTTP 本地脚本 确认 扩写 自检'], ['video-understand', '视频理解管线', '字幕 ASR VLM 抽帧 缓存']],
   bili: [['bili-account', 'Bilibili 扫码登录', '扫码 二维码 Cookie 暂停'], ['bili-settings', 'B站分享与解析', '群分享 队列 弹幕 字幕 视觉'], ['bili-gallery', 'B站截图相册', '封面 截图 分页']],
-  security: [['security-remote', '远端管理', '反代 可信代理 主机名 外部访问'], ['security-download', 'SSRF 防护', '内网 下载 安全策略']],
+  security: [['security-remote', '远端管理', '反代 可信代理 主机名 外部访问'], ['security-download', 'SSRF 防护', '内网 下载 安全策略'], ['security-browser', 'DSH 侧边浏览器', '浏览器 侧边栏 Ego 共享 独立窗口']],
   local: [['local-ffmpeg', 'FFmpeg 工具管理', 'Apple Silicon 托管 安装 下载 探测']],
   persona: [['people-cross-platform', '跨平台身份关联', 'QQ Telegram 合并 绑定码 解绑 交接']],
   backup: [['backup-cloud', '云备份', 'WebDAV Gitee 自动 定时'], ['backup-restore', '从备份恢复', '导入 换电脑 还原']],

@@ -140,9 +140,9 @@ export function rulesText(kind, cfg, { off = new Set(), extra = [], ownerCall = 
   /** @param {unknown} ownerOnly */
   const who = (ownerOnly) => (ownerOnly ? `只给${owner}` : '')
   const g = cfg.imageGen || {}
-  if (!off.has('imagegen') && ((g.enabled && g.baseUrl && g.model) || cfg.local?.image)) common.push(`- 你会画画：在已开放生图的会话里用 qq_draw_image 画图，可以用 image 参考最近的图、当前引用或自己的画作。有人问画完了吗，用 aurabot_task_status 核对进度。`)
+  if (!off.has('imagegen') && ((g.enabled && g.baseUrl && g.model) || cfg.local?.image)) common.push(`- 你会画画：在已开放生图的会话里用 draw_image 画图，可以用 image 参考最近的图、当前引用或自己的画作。有人问画完了吗，用 aurabot_task_status 核对进度。`)
   const s = cfg.song || {}
-  if (!off.has('song') && s.enabled) common.push(`- 你会唱歌：${who(s.ownerOnly)}唱，别人点歌时用 qq_song_cover 工具，用你自己的声音翻唱，做好会自动发语音条，别说自己不会唱。`)
+  if (!off.has('song') && s.enabled) common.push(`- 你会唱歌：${who(s.ownerOnly)}唱，别人点歌时用 song_cover 工具，用你自己的声音翻唱，做好会自动发语音条，别说自己不会唱。`)
   for (const line of extra) if (line) common.push(String(line).startsWith('-') ? String(line) : '- ' + line)
   if (kind === 'social' || kind === 'group-owner') {
     // group-owner = 群聊里管理员给开了本机工具的档：人格还是群聊的口气，但手上真有工具。

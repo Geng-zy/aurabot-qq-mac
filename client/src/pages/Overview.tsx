@@ -14,7 +14,7 @@ import { avatarSrc, get, post } from '../lib/api'
 import { PANEL_CACHE } from '../lib/cache'
 import { cx, fmtCost, fmtTokens, chatLabel, isEnterSubmit, runMode, type ToastFn } from '../lib/format'
 import { modOn, navIcon } from '../lib/navData'
-import { isPlatformAdded } from '../lib/platforms'
+import { addedPlatformItems } from '../lib/platforms'
 import { Btn, Card } from '../components/Primitives'
 import { Empty, ErrorBlock, Skeleton } from '../components/StateViews'
 import { notify } from '../components/FormKit'
@@ -141,7 +141,8 @@ export function Overview({ st, toast, go, connection, displayName = '大肥鱼',
   const s = st.stats || {}
   const conn = st.onebot.state === 'connected' && !st.onebot.problem
   const anyConn = conn || (st.channels || []).some((c) => c && (c.state === 'connected' || c.ready === true))
-  const qqAdded = isPlatformAdded(cfg, st, 'qq')
+  const anyAdded = addedPlatformItems(cfg, st).length > 0
+  const gatewayProblem = st.onebot.problem || (st.channels || []).find((c) => c.problem)?.problem
   const quick = (p: string, body?: unknown) => async () => { notify(toast, await post(p, body)) }
   const model = models.find((m) => m.provider === cfg.model.provider && m.model === cfg.model.model)
   const vision = cfg.model.vision === 'off' ? '仅文字提示'
@@ -318,12 +319,12 @@ export function Overview({ st, toast, go, connection, displayName = '大肥鱼',
         </div>
       </section>
       {emptyHint}
-      {cfg.enabled && qqAdded && !conn && !anyConn ? <div className="ab-note err">{st.onebot.problem || 'QQ 网关未就绪。请检查 OneBot 连接。'}</div> : null}
+      {cfg.enabled && anyAdded && !anyConn ? <div className="ab-note err">{gatewayProblem || '平台网关未就绪，请检查连接设置。'}</div> : null}
       {st.outbox?.count ? <div className="ab-note warn">{`${st.outbox.count} 条消息待补发，平台连接恢复后会继续发送。`}</div> : null}
       {cfg.enabled && cfg.debug ? (
         <Card
           title="调试对话"
-          desc="对话仅在面板和 DSH 中可见，不会发到 QQ 或写入长期记忆。"
+          desc="对话仅在面板和 DSH 中可见，不会发到外部聊天平台或写入长期记忆。"
           right={<Btn small={true} onClick={quick('/debug/session')}>打开 DSH 调试会话</Btn>}
         >
           <DebugChat toast={toast} />

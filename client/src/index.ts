@@ -28,7 +28,6 @@ import { About } from './pages/About'
 import { DrawChatPermissions } from './pages/Access'
 import { AurabotPage, TAB_CONTENT, apply } from './pages/AurabotPage'
 import { Backup } from './pages/Backup'
-import { Browser } from './pages/Browser'
 import { Identity, MindSelf } from './pages/Identity'
 import { PaintGallery } from './pages/ImageGen'
 import { MindInner, MindLocalModel } from './pages/MindInner'
@@ -86,7 +85,6 @@ export const __panelTest = {
   PANEL_CACHE,
   About,
   Backup,
-  Browser,
   Security,
   Platforms,
   PaintGallery,

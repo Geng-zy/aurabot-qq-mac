@@ -123,7 +123,6 @@ export default {
       },
     })) : [])
     api.tool(({ chat, sessionId }) => buildSongTool('song_cover', chat, sessionId))
-    api.tool(({ chat, sessionId }) => buildSongTool('qq_song_cover', chat, sessionId))
 
     api.route('/song/status', async () => ({ ok: true, ...song.status() }))
     api.route('/song/install', async () => song.install(), { access: 'panel' })

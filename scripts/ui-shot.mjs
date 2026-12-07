@@ -44,7 +44,7 @@ mkdirSync(STATE_DIR, { recursive: true })
 const PAGES = [
   'overview', 'now', 'mood', 'knowledge', 'persona', 'inner', 'selfmind', 'mindsettings', 'platforms',
   'access', 'group', 'model', 'asr', 'voice', 'stickers', 'imagegen', 'song', 'video', 'bili',
-  'logs', 'backup', 'security', 'browser', 'local', 'about', 'modules', 'market',
+  'logs', 'backup', 'security', 'local', 'about', 'modules', 'market',
 ]
 
 // 参数校验放在最前面：写错页名要当场失败，不能「跑 0 页还报通过」。
@@ -96,7 +96,6 @@ const STATES = [
   { page: 'logs', empty: /没有符合条件的日志/ },
   { page: 'backup', empty: /备份|恢复|读不到备份状态/ },
   { page: 'security', empty: /危险命令|SSRF|防护/ },
-  { page: 'browser', empty: /浏览器|侧边/ },
   { page: 'local', empty: /本地接口|还没有本地脚本/ },
   { page: 'about', empty: /AuraBot|许可|来源/ },
 ]

@@ -3,16 +3,16 @@
 // 导出 speak(text) → { file, engine }：聊天中枢发语音时找它。替换这个模块就能换成任何你想要的念法。
 
 import { readFileSync } from 'node:fs'
-import { textToSpeech, edgeInstalled, installEdge, voiceConverters } from '../../../../voice/tts.js'
-import { DOUBAO_PRESET_VOICES } from '../../../../voice/doubao.js'
-import { fishBalance } from '../../../../voice/fish.js'
-import { breezeBalance, breezeClaim, breezeSession, autoClaimOnce, breezeVoices } from '../../../../voice/breeze.js'
-import { createSongVoice } from '../../../../voice/rvc.js'
-import { toMono16k } from '../../../../voice/wav.js'
-import { localAudioFile } from '../../../../local/local.js'
-import { asrConfigured, asrSettings, transcribeAudio } from '../../../../voice/asr.js'
-import { mergeFromPanel, normalize } from '../../../../core/config.js'
-import { segmentsOf } from '../../convert.js'
+import { textToSpeech, edgeInstalled, installEdge, voiceConverters } from '../../voice/tts.js'
+import { DOUBAO_PRESET_VOICES } from '../../voice/doubao.js'
+import { fishBalance } from '../../voice/fish.js'
+import { breezeBalance, breezeClaim, breezeSession, autoClaimOnce, breezeVoices } from '../../voice/breeze.js'
+import { createSongVoice } from '../../voice/rvc.js'
+import { toMono16k } from '../../voice/wav.js'
+import { localAudioFile } from '../../local/local.js'
+import { asrConfigured, asrSettings, transcribeAudio } from '../../voice/asr.js'
+import { mergeFromPanel, normalize } from '../../core/config.js'
+import { segmentsOf } from '../../channels/qq/convert.js'
 
 /**
  * @typedef {Record<string, unknown>} VoiceModRec
@@ -20,24 +20,23 @@ import { segmentsOf } from '../../convert.js'
  * @typedef {{
  *   core: {
  *     hub: { localTranscribe: (seg: unknown) => Promise<string> },
- *     onebot: { call: (action: string, params: VoiceModRec) => Promise<unknown> },
+ *     onebot?: { call: (action: string, params: VoiceModRec) => Promise<unknown> },
  *     local: { active: (k: string) => boolean, call: (k: string, args: VoiceModRec, opts: { readResult: typeof localAudioFile }) => Promise<string> },
  *     http: { body: (req: unknown) => Promise<VoiceModRec & { text?: unknown, userId?: unknown, voice?: VoiceCfg & { asrApi?: { apiKey?: string } } }> },
  *   },
  *   config: () => VoiceModRec & { voice: VoiceCfg, song?: { root?: string }, platforms?: { qq?: { ownerQQ?: string } }, ownerQQ?: string },
  *   use: (id: string) => ({ status?: () => { ready?: boolean, voices?: unknown[], message?: string }, convertSpeech?: (file: string, opts: { voice: string, pitch: number, outDir: string }) => Promise<string> } | null),
  *   dataDir: (sub: string) => string,
- *   log: import('../../../../../types/aurabot-core.d.ts').Logger,
+ *   log: import('../../../types/aurabot-core.d.ts').Logger,
  *   dsh: { get: (k: string) => (VoiceModRec & { snapshot?: () => { providers: Array<{ id: string, preparation?: { phase?: string } & VoiceModRec }>, selection: { providerId: string } }, prepare?: (id: string) => Promise<void>, resolve?: (o: { audio: Uint8Array }) => unknown, transcribe?: (spec: unknown, sig: AbortSignal) => Promise<unknown> }) | undefined },
  *   route: (path: string, fn: (req: unknown) => Promise<unknown>, opts?: { access?: string }) => void,
  *   every: (ms: number, fn: () => unknown, label: string) => void,
  *   onDispose?: (fn: () => void) => void,
  * }} VoiceApi
- * @type {{ id: string, platforms: string[], name: string, version: string, description: string, tab: string, files: string[], setup: (api: VoiceApi) => unknown }}
+ * @type {{ id: string, name: string, version: string, description: string, tab: string, files: string[], setup: (api: VoiceApi) => unknown }}
  */
 export default {
   id: 'voice',
-  platforms: ['qq'],
   name: '语音',
   version: '1.0.0',
   description: '发语音条：把她的话念出来（关掉后想发语音时改发文字）',
@@ -146,6 +145,7 @@ export default {
     }, { access: 'panel' })
     // 自检「听语音」（真 QQ）：拿和某人私聊里最近一条语音，走一遍 get_record → 16k → DSH 识别
     api.route('/voice/asr-last', async (req) => {
+      if (!onebot) return { ok: false, message: '需要 QQ OneBot 连接才能读取近期语音' }
       const b = await http.body(req)
       const uid = Number(b.userId || api.config().platforms?.qq?.ownerQQ || api.config().ownerQQ)
       const h = await onebot.call('get_friend_msg_history', { user_id: uid, count: 30 })
@@ -174,45 +174,45 @@ export default {
     })
 
     // ── Breeze 云端额度：查余额 / 领每日额度 ─────────────────────────────
-  // 只跟 BreezeBlue 的站点接口打交道；本机自建（mode=local）不走这套，也不需要 Key。
-  api.route('/voice/breeze-status', async () => {
-    const b = api.config().voice?.breeze || {}
-    const local = b.mode === 'local'
-    const bal = local ? { ok: true, hasKey: false, balance: null, note: '本地自建不用额度' } : await breezeBalance(b)
-    const s = breezeSession()
-    return {
-      ok: true,
-      mode: local ? 'local' : 'cloud',
-      hasKey: Boolean(String(b.key || '').trim()),
-      online: bal.ok,
-      balance: bal.balance,
-      note: bal.note,
-      emailSet: Boolean(String(b.email || '').trim()),
-      passwordSet: Boolean(b.password),
-      autoClaim: Boolean(b.autoClaim),
-      lastClaimAt: Number(s?.lastClaimAt) || 0,
-      lastTier: s?.lastTier || '',
-    }
-  })
-  // 列出云端音色（面板「列出音色」按钮）
-  api.route('/voice/breeze-voices', async () => {
-    const b = api.config().voice?.breeze || {}
-    if (b.mode === 'local') return { ok: false, message: '本地自建模式不用选云端音色' }
-    return breezeVoices(b)
-  })
-  api.route('/voice/breeze-claim', async () => {
-    const b = api.config().voice?.breeze || {}
-    const r = await breezeClaim(b, { log: api.log })
-    const bal = await breezeBalance(b)
-    return { ok: true, message: r.message, reward: r.reward, tier: r.tier, balance: bal.balance }
-  }, { access: 'panel' })
-  // 列出豆包预置音色（支持面板搜索与一键试听）
-  api.route('/voice/doubao-voices', async () => ({ ok: true, voices: DOUBAO_PRESET_VOICES }))
-  // 查询 Fish Audio 余额与多 Key 池健康状态（密钥已脱敏）
-  api.route('/voice/fish-balance', async () => fishBalance(/** @type {import('../../../../voice/fish.js').FishConfig | undefined} */ (api.config().voice?.fish)), { access: 'panel' })
-  // 每小时醒一次：只有「选了 Breeze + 云端 + 开了自动领取 + 填了账号」才真的去领，一天最多一次
-  api.every(3600_000, () => autoClaimOnce(api.config(), { log: api.log }), '领 Breeze 额度')
+    // 只跟 BreezeBlue 的站点接口打交道；本机自建（mode=local）不走这套，也不需要 Key。
+    api.route('/voice/breeze-status', async () => {
+      const b = api.config().voice?.breeze || {}
+      const local = b.mode === 'local'
+      const bal = local ? { ok: true, hasKey: false, balance: null, note: '本地自建不用额度' } : await breezeBalance(b)
+      const s = breezeSession()
+      return {
+        ok: true,
+        mode: local ? 'local' : 'cloud',
+        hasKey: Boolean(String(b.key || '').trim()),
+        online: bal.ok,
+        balance: bal.balance,
+        note: bal.note,
+        emailSet: Boolean(String(b.email || '').trim()),
+        passwordSet: Boolean(b.password),
+        autoClaim: Boolean(b.autoClaim),
+        lastClaimAt: Number(s?.lastClaimAt) || 0,
+        lastTier: s?.lastTier || '',
+      }
+    })
+    // 列出云端音色（面板「列出音色」按钮）
+    api.route('/voice/breeze-voices', async () => {
+      const b = api.config().voice?.breeze || {}
+      if (b.mode === 'local') return { ok: false, message: '本地自建模式不用选云端音色' }
+      return breezeVoices(b)
+    })
+    api.route('/voice/breeze-claim', async () => {
+      const b = api.config().voice?.breeze || {}
+      const r = await breezeClaim(b, { log: api.log })
+      const bal = await breezeBalance(b)
+      return { ok: true, message: r.message, reward: r.reward, tier: r.tier, balance: bal.balance }
+    }, { access: 'panel' })
+    // 列出豆包预置音色（支持面板搜索与一键试听）
+    api.route('/voice/doubao-voices', async () => ({ ok: true, voices: DOUBAO_PRESET_VOICES }))
+    // 查询 Fish Audio 余额与多 Key 池健康状态（密钥已脱敏）
+    api.route('/voice/fish-balance', async () => fishBalance(/** @type {import('../../voice/fish.js').FishConfig | undefined} */ (api.config().voice?.fish)), { access: 'panel' })
+    // 每小时醒一次：只有「选了 Breeze + 云端 + 开了自动领取 + 填了账号」才真的去领，一天最多一次
+    api.every(3600_000, () => autoClaimOnce(api.config(), { log: api.log }), '领 Breeze 额度')
 
-  return { speak, edgeInstalled }
+    return { speak, edgeInstalled }
   },
 }

@@ -126,7 +126,7 @@ export function createFeishuChannel(deps = {}) {
       appSecret: String(f.appSecret || '').trim(),
       encryptKey: String(f.encryptKey || '').trim(),
       verificationToken: String(f.verificationToken || '').trim(),
-      ownerQQ: String(f.ownerQQ || '').trim(),
+      ownerId: String(f.ownerId || f.ownerQQ || '').trim(),
       allow: /** @type {{ private?: unknown[], groups?: unknown[] } | undefined} */ (f.allow),
     }
   }

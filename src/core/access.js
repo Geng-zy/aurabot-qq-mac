@@ -5,7 +5,7 @@ import { LEGACY_PLATFORM, normPerson, parseChat, parsePerson, refOfChat } from '
 export const LEVELS = ['full', 'social', 'chat']
 
 /** @typedef {{ kind?: string, chatId?: string, userId?: unknown, groupId?: unknown, platform?: string }} AccessChatMsg */
-/** @typedef {{ ownerQQ?: unknown, ownerLevel?: string, longTasks?: boolean, freedom?: boolean, allow?: { private?: unknown[], groups?: unknown[] }, platforms?: Record<string, { ownerQQ?: unknown, allow?: { private?: unknown[], groups?: unknown[] }, drawAllow?: { private?: unknown[], groups?: unknown[] } }>, group?: { ownerTools?: string, ownerToolsGroups?: unknown[] }, profilePerms?: Record<string, string> }} AccessConfig */
+/** @typedef {{ ownerQQ?: unknown, ownerLevel?: string, longTasks?: boolean, freedom?: boolean, allow?: { private?: unknown[], groups?: unknown[] }, platforms?: Record<string, { ownerId?: unknown, ownerQQ?: unknown, allow?: { private?: unknown[], groups?: unknown[] }, drawAllow?: { private?: unknown[], groups?: unknown[] } }>, group?: { ownerTools?: string, ownerToolsGroups?: unknown[] }, profilePerms?: Record<string, string> }} AccessConfig */
 
 /** @param {AccessConfig | null | undefined} cfg @param {string} platform */
 function platformCfg(cfg, platform) {
@@ -13,7 +13,8 @@ function platformCfg(cfg, platform) {
 }
 /** @param {AccessConfig | null | undefined} cfg @param {string} platform */
 function platformOwner(cfg, platform) {
-  const own = platformCfg(cfg, platform).ownerQQ
+  const pc = platformCfg(cfg, platform)
+  const own = pc.ownerId || pc.ownerQQ
   // 顶层 ownerQQ/allow 只属于旧 QQ；其他平台必须显式配置，不能被 QQ 号/白名单兜底。
   return normPerson(own || (platform === LEGACY_PLATFORM ? cfg?.ownerQQ : ''), platform)
 }

@@ -88,7 +88,7 @@ export function createQqBotChannel(deps = {}) {
       sandbox: Boolean(q.sandbox),
       appId: String(q.appId || '').trim(),
       clientSecret: String(q.clientSecret || '').trim(),
-      ownerQQ: String(q.ownerQQ || '').trim(),
+      ownerId: String(q.ownerId || q.ownerQQ || '').trim(),
       allow: /** @type {{ private?: unknown[], groups?: unknown[] } | undefined} */ (q.allow),
     }
   }

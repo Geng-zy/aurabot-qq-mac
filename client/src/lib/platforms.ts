@@ -227,13 +227,13 @@ export function unaddedPlatformItems(
 
 const CLEARED_SAVE_FIELDS: Record<string, Record<string, unknown>> = {
   qq: { enabled: false, wsUrl: '', httpUrl: '', wsToken: null, httpToken: null, botQQ: '' },
-  telegram: { enabled: false, token: null, ownerQQ: '', allow: { private: [], groups: [] } },
-  feishu: { enabled: false, appId: '', appSecret: null, encryptKey: null, verificationToken: null, ownerQQ: '', allow: { private: [], groups: [] } },
-  qqbot: { enabled: false, appId: '', clientSecret: null, ownerQQ: '', allow: { private: [], groups: [] } },
-  dingtalk: { enabled: false, clientId: '', clientSecret: null, robotCode: '', ownerQQ: '', allow: { private: [], groups: [] } },
-  wecom: { enabled: false, corpId: '', agentId: '', secret: null, token: null, encodingAesKey: null, wsUrl: '', ownerQQ: '', allow: { private: [], groups: [] } },
-  'wechat-clawbot': { enabled: false, botToken: null, ownerQQ: '', allow: { private: [], groups: [] } },
-  bridge: { enabled: false, wsUrl: '', httpPostUrl: '', accessToken: null, webhookSecret: null, ownerQQ: '', allow: { private: [], groups: [] } },
+  telegram: { enabled: false, token: null, ownerId: '', ownerQQ: '', allow: { private: [], groups: [] } },
+  feishu: { enabled: false, appId: '', appSecret: null, encryptKey: null, verificationToken: null, ownerId: '', ownerQQ: '', allow: { private: [], groups: [] } },
+  qqbot: { enabled: false, appId: '', clientSecret: null, ownerId: '', ownerQQ: '', allow: { private: [], groups: [] } },
+  dingtalk: { enabled: false, clientId: '', clientSecret: null, robotCode: '', ownerId: '', ownerQQ: '', allow: { private: [], groups: [] } },
+  wecom: { enabled: false, corpId: '', agentId: '', secret: null, token: null, encodingAesKey: null, wsUrl: '', ownerId: '', ownerQQ: '', allow: { private: [], groups: [] } },
+  'wechat-clawbot': { enabled: false, botToken: null, ownerId: '', ownerQQ: '', allow: { private: [], groups: [] } },
+  bridge: { enabled: false, wsUrl: '', httpPostUrl: '', accessToken: null, webhookSecret: null, ownerId: '', ownerQQ: '', allow: { private: [], groups: [] } },
 }
 
 const ADDED_DEFAULTS: Record<string, Record<string, unknown>> = {

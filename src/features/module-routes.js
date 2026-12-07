@@ -2,6 +2,7 @@
 
 import { readFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
+import { resolveToolName } from '../core/tools.js'
 
 /** @param {unknown} error */
 const errMsg = (error) => (error instanceof Error ? error.message : String(error))
@@ -152,7 +153,9 @@ export function registerModuleRoutes({
     const b = await readBody(req)
     const { owner, userId, chat } = simChat(b)
     const level = owner && chat.kind === 'private' ? 'full' : 'social'
-    const tool = mods.buildTools({ chat, level, sessionId: 'sim' }).find((t) => t.name === b.name)
+    const rawName = String(b.name || '')
+    const canonicalName = resolveToolName(rawName)
+    const tool = mods.buildTools({ chat, level, sessionId: 'sim' }).find((t) => t.name === rawName || t.name === canonicalName)
     if (!tool) return { ok: false, message: `这个场合没有 ${b.name} 这个工具` }
     hub.simulateTurn('sim', [userId])
     const { result, sent } = await hub.capture(() => tool.execute(b.args && typeof b.args === 'object' ? /** @type {Record<string, unknown>} */ (b.args) : {}, {}))

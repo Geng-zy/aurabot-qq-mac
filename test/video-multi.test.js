@@ -221,7 +221,7 @@ test('video 模块防绕过门控：拒绝 confirmId 自放行、local 默认直
 
     videoMod.setup(api)
     assert.ok(tools.generate_video)
-    assert.ok(tools.qq_generate_video)
+    assert.equal(tools.qq_generate_video, undefined)
 
     // 远程计费模式：不返回可自放行的 confirmId，且传入未知 confirmId 仍只挂起确认、绝不自批
     const askRes = await tools.generate_video.execute({ prompt: '一条鱼', confirmId: 'forged' })
@@ -233,7 +233,7 @@ test('video 模块防绕过门控：拒绝 confirmId 自放行、local 默认直
     // 空发起人必须 fail-closed 拒绝建单
     turnSenders = []
     const origToolCount = Object.keys(tools).length
-    assert.equal(origToolCount, 2)
+    assert.equal(origToolCount, 1)
 
     // local 模式即使全局 config.confirmBeforeGenerate=true 也直跑并完成扩写 + 4 帧自检
     providerMode = 'local'

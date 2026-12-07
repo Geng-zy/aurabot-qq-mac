@@ -12,12 +12,10 @@ export const DEFAULTS = {
   dryRun: true, // 试运行：只记日志不真发（记忆照写）
   debug: false, // 调试：不真发 + 什么都不写进记忆/流水，只在日志里看（和试运行互斥）
   setupDone: false, // 首次使用向导走完了没有
-  communityMigrated: {}, // 旧版模块搬家记录（目前没有搬家模块，保留兼容）
   botQQ: '', // 机器人 QQ 号（向导里填）
   ownerQQ: '', // 管理员 QQ 号（向导里填）
   ownerName: '管理员',
   ownerLevel: 'full', // full | social | chat
-  approvalNotify: true, // DSH 要授权时把请求发到管理员私聊
   // 给她自由：她自己的事由她决定，不用管理员开口、也不用申请（见 chat/access.js 的 freeWill）
   freedom: true,
   // 什么情况往管理员 QQ 上报（她用自己的话说）：enabled 是总开关，approval = 工具要授权，question = 要人选选项。
@@ -68,13 +66,13 @@ export const DEFAULTS = {
   // 多平台配置的起点。QQ 的旧字段仍保留在 snowluma，normalize 时两边会同步。
   platforms: {
     qq: { label: 'QQ', enabled: true, httpUrl: '', wsUrl: '', httpToken: '', wsToken: '', drawAllow: { private: [], groups: [] } },
-    telegram: { label: 'Telegram', enabled: false, token: '', apiBase: 'https://api.telegram.org', ownerQQ: '', allow: { private: [], groups: [] } },
-    feishu: { label: '飞书 / Lark', enabled: false, mode: 'ws', domain: 'feishu', appId: '', appSecret: '', encryptKey: '', verificationToken: '', ownerQQ: '', allow: { private: [], groups: [] } },
-    qqbot: { label: 'QQ 官方 Bot', enabled: false, mode: 'ws', sandbox: false, appId: '', clientSecret: '', ownerQQ: '', allow: { private: [], groups: [] } },
-    dingtalk: { label: '钉钉', enabled: false, mode: 'stream', clientId: '', clientSecret: '', robotCode: '', ownerQQ: '', allow: { private: [], groups: [] } },
-    wecom: { label: '企业微信', enabled: false, mode: 'webhook', corpId: '', agentId: '', secret: '', token: '', encodingAesKey: '', wsUrl: '', ownerQQ: '', allow: { private: [], groups: [] } },
-    'wechat-clawbot': { label: '微信 ClawBot', enabled: false, apiBase: 'https://ilinkai.weixin.qq.com', botType: '3', botToken: '', ownerQQ: '', allow: { private: [], groups: [] } },
-    bridge: { label: '通用 Bridge', enabled: false, mode: 'ws', wsUrl: '', httpPostUrl: '', accessToken: '', webhookSecret: '', ownerQQ: '', allow: { private: [], groups: [] } },
+    telegram: { label: 'Telegram', enabled: false, token: '', apiBase: 'https://api.telegram.org', ownerId: '', allow: { private: [], groups: [] } },
+    feishu: { label: '飞书 / Lark', enabled: false, mode: 'ws', domain: 'feishu', appId: '', appSecret: '', encryptKey: '', verificationToken: '', ownerId: '', allow: { private: [], groups: [] } },
+    qqbot: { label: 'QQ 官方 Bot', enabled: false, mode: 'ws', sandbox: false, appId: '', clientSecret: '', ownerId: '', allow: { private: [], groups: [] } },
+    dingtalk: { label: '钉钉', enabled: false, mode: 'stream', clientId: '', clientSecret: '', robotCode: '', ownerId: '', allow: { private: [], groups: [] } },
+    wecom: { label: '企业微信', enabled: false, mode: 'webhook', corpId: '', agentId: '', secret: '', token: '', encodingAesKey: '', wsUrl: '', ownerId: '', allow: { private: [], groups: [] } },
+    'wechat-clawbot': { label: '微信 ClawBot', enabled: false, apiBase: 'https://ilinkai.weixin.qq.com', botType: '3', botToken: '', ownerId: '', allow: { private: [], groups: [] } },
+    bridge: { label: '通用 Bridge', enabled: false, mode: 'ws', wsUrl: '', httpPostUrl: '', accessToken: '', webhookSecret: '', ownerId: '', allow: { private: [], groups: [] } },
   },
   model: { provider: '', model: '', reasoningEffort: 'low', vision: 'auto', visionModel: { provider: '', model: '' }, visionReasoningEffort: 'low' }, // 留空 = 跟随 DSH 默认；vision: auto/on/off；visionModel 单独指定看图模型
   // 按聊天选模型（管理员在面板「模型」页设）：私聊 QQ 号 > 群号 > 所有私聊 / 所有群默认 > 上面的全局模型；没写的一级退到下一级
@@ -167,7 +165,7 @@ export const DEFAULTS = {
     voice: 'zh-CN-XiaoyiNeural',
     rate: '+0%',
     pitch: '+0Hz',
-    autoChance: 0.15, // 短回复自动变语音的概率
+    autoChance: 0, // 短回复自动变语音的概率（默认关）
     autoMaxChars: 80,
     asr: true, // 听语音
     asrApi: { provider: '', baseUrl: '', model: '', apiKey: '', language: '', prefer: 'qq' },
@@ -192,13 +190,13 @@ export const DEFAULTS = {
     fromPrivate: true,
     maxPerHour: 20,
     maxLibrary: 300, // 表情库最多存多少张（QQ 收藏表情有上限），超了就清掉最少用的
-    caption: true, // 用视觉模型起备注
+    caption: false, // 用视觉模型起备注（默认关）
     webp: false, // 表情入库时统一转 WebP（GIF 保留原格式，需要 sharp）
     // 起名单独挑的模型：{ provider, model }；留空 = 跟随聊天用的模型
     captionModel: { provider: '', model: '' },
   },
   diary: {
-    enabled: true,
+    enabled: false,
     qzoneWebCompat: false, // 日记与空间互动共用；只在明确开启后走 QZone Web CGI
     timesPerDay: 2,
     dayStart: '04:00', // 日界线：04:00 之前算前一天；设 00:00 按自然日
@@ -247,14 +245,13 @@ export const DEFAULTS = {
     },
   },
   qzoneSocial: {
-    enabled: true,
+    enabled: false,
     replyOwn: true, // 回复自己说说下别人的新评论
     commentFriends: true, // 逛好友动态，偶尔评论
     friendChance: 0.3, // 看到一条好友说说时互动（点赞 + 可能评论）的概率
     ownerChance: 0.7, // 管理员的说说互动概率
     like: true, // 互动时顺手点赞
     maxPerDay: 8, // 每天最多评论几条（点赞不算）
-    intervalMin: 30, // 多久逛一次空间
   },
   // seedHistory：新会话第一次说话时先补最近几条历史（默认关）
   // everyStep：一轮里她分几段说就发几条（默认关 = 只发最后一段）
@@ -262,7 +259,7 @@ export const DEFAULTS = {
   // turnTimeoutMinutes：一轮跑超过这么多分钟就强制放开（模型 / 工具卡死时私聊会一直不理人）；0 = 不兜底
   chat: { seedHistory: false, seedHistoryCount: 20, everyStep: false, rescueFromThinking: false, thinkingGuard: true, replyMarker: false, shareRecentWithModules: false, turnTimeoutMinutes: 30, clicheFilters: [], compaction: { triggerRatio: 0.25, keepRatio: 0.05 }, secretary: { enabled: false, provider: '', model: '', maxRecent: 20, groups: {} } },
   // 聊天流水 chatlog/ 留多久（记忆本身在心智核心里）
-  memory: { keepChatlogDays: 7, keepChatlogSet: false },
+  memory: { keepChatlogDays: 7 },
   song: {
     enabled: false,
     root: '', // 翻唱环境目录，留空 = ~/Aurabot/rvc

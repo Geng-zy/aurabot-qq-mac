@@ -116,7 +116,7 @@ export function createWeChatClawBotChannel(deps = {}) {
       apiBase: String(cred.baseUrl || w.apiBase || DEFAULT_API_BASE).trim().replace(/\/+$/, ''),
       botType: String(w.botType || '3').trim() || '3',
       configToken: String(w.botToken || '').trim(),
-      ownerQQ: String(w.ownerQQ || '').trim(),
+      ownerId: String(w.ownerId || w.ownerQQ || '').trim(),
       allow: /** @type {{ private?: unknown[], groups?: unknown[] } | undefined} */ (w.allow),
       configuredFfmpegPath: String(root?.local?.ffmpegPath || ''),
     }

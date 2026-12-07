@@ -305,6 +305,5 @@ export default {
       : [])
 
     api.tool(({ chat, sessionId }) => buildTool('generate_video', chat, sessionId))
-    api.tool(({ chat, sessionId }) => buildTool('qq_generate_video', chat, sessionId))
   },
 }

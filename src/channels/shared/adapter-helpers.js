@@ -92,7 +92,7 @@ export function createDedupeCache({ max = 1024, ttlMs = 10 * 60_000, now = () =>
  * 校验入站发送者/群组是否在当前平台的白名单（及管理员直通）范围内。
  * 白名单全空时放行由上层策略门控决定；一旦配置了任一侧白名单或 ownerQQ，严格核对 ID。
  * @param {{
- *   cfg: { ownerQQ?: string, allow?: { private?: unknown[], groups?: unknown[] } } | undefined,
+ *   cfg: { ownerId?: string, ownerQQ?: string, allow?: { private?: unknown[], groups?: unknown[] } } | undefined,
  *   platform: string,
  *   kind: 'private' | 'group',
  *   userId: string,
@@ -103,7 +103,7 @@ export function isAllowedInbound({ cfg, platform, kind, userId, groupId = '' }) 
   const allow = cfg?.allow
   const privList = Array.isArray(allow?.private) ? allow.private.map(String) : []
   const grpList = Array.isArray(allow?.groups) ? allow.groups.map(String) : []
-  const owner = String(cfg?.ownerQQ || '').trim()
+  const owner = String(cfg?.ownerId || cfg?.ownerQQ || '').trim()
   const norm = (/** @type {string} */ s) => {
     const t = String(s || '').trim()
     return t.startsWith(`${platform}:`) ? t.slice(platform.length + 1) : t

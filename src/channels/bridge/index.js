@@ -90,7 +90,7 @@ export function createBridgeChannel(deps = {}) {
       httpPostUrl: String(b.httpPostUrl || '').trim(),
       accessToken: String(b.accessToken || '').trim(),
       webhookSecret: String(b.webhookSecret || '').trim(),
-      ownerQQ: String(b.ownerQQ || '').trim(),
+      ownerId: String(b.ownerId || b.ownerQQ || '').trim(),
       allow: /** @type {{ private?: unknown[], groups?: unknown[] } | undefined} */ (b.allow),
     }
   }

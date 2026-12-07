@@ -46,7 +46,7 @@ const IMAGE_PROVIDERS = ['openai', 'seedream', 'xai', 'gemini', 'sensenova', 'co
  * @param {MediaPrimitives} p
  */
 function normalizeVoiceConfig(v, { BIG, isObj, num, defaults }) {
-  v.autoChance = num(v.autoChance, 0.15, 0, 1)
+  v.autoChance = num(v.autoChance, 0, 0, 1)
   v.autoMaxChars = num(v.autoMaxChars, 80, 1, BIG)
   v.emojiSeparate = v.emojiSeparate !== false
   // 通用 HTTP 引擎（接火山 / 阿里 / 讯飞这类云 TTS）：method 只认 GET / POST，其余当 GET；
@@ -171,7 +171,7 @@ function normalizeImageGenConfig(ig, { isObj, bool, defaults }) {
 
   if (!isObj(ig.codex)) ig.codex = { ...defaults.imageGen.codex }
   const igx = /** @type {Record<string, unknown>} */ (ig.codex)
-  const codexImageModels = [defaults.imageGen.codex.model, 'gpt-image-2.5-flare', 'gpt-image-2.5-sunburst', 'gpt-image-2.6-flare', 'gpt-image-2.6-sunburst']
+  const codexImageModels = [defaults.imageGen.codex.model, 'gpt-image-1.5', 'chatgpt-image-latest', 'gpt-image-2.5-flare', 'gpt-image-2.5-sunburst', 'gpt-image-2.6-flare', 'gpt-image-2.6-sunburst']
   if (!codexImageModels.includes(String(igx.model))) igx.model = defaults.imageGen.codex.model
   igx.quality = ['auto', 'low', 'medium', 'high', 'xhigh', 'max'].includes(String(igx.quality)) ? igx.quality : 'auto'
   igx.background = ['auto', 'transparent', 'opaque'].includes(String(igx.background)) ? igx.background : 'auto'
@@ -202,6 +202,7 @@ export function normalizeMediaConfig(c, raw, p) {
   normalizeVoiceConfig(/** @type {Record<string, unknown>} */ (c.voice), p)
 
   const st = /** @type {Record<string, unknown>} */ (c.stickers)
+  st.caption = bool(st.caption, false)
   st.autoChance = num(st.autoChance, 0.35, 0, 1)
   // 主动贴表情：自己的概率（默认 0.15），不从 autoChance 取值；老配置里存成 null 的按默认算
   st.reactChance = num(st.reactChance ?? 0.15, 0.15, 0, 1)
@@ -220,6 +221,7 @@ export function normalizeMediaConfig(c, raw, p) {
   })()
 
   const dy = /** @type {Record<string, unknown>} */ (c.diary)
+  dy.enabled = bool(dy.enabled, false)
   dy.qzoneWebCompat = dy.qzoneWebCompat === true
   dy.timesPerDay = num(dy.timesPerDay, 2, 0, 48)
   dy.dayStart = hhmm(dy.dayStart, '04:00')
@@ -231,21 +233,21 @@ export function normalizeMediaConfig(c, raw, p) {
   const dr = /** @type {Record<string, unknown>} */ (dy.rich)
   for (const key of ['enabled', 'stickers', 'browsing', 'local']) dr[key] = bool(dr[key], Boolean(defaults.diary.rich[key]))
   dr.folder = typeof dr.folder === 'string' ? dr.folder.trim() : ''
-  if (dr.folder && !/^([a-zA-Z]:[\\/]|\/)/.test(String(dr.folder))) dr.folder = ''
+  if (dr.folder && !String(dr.folder).startsWith('/')) dr.folder = ''
   delete dr.cards
   dr.maxImages = Math.round(num(dr.maxImages, 2, 1, 9))
   if (!isObj(dy.archive)) dy.archive = { ...defaults.diary.archive }
   const da = /** @type {Record<string, unknown>} */ (dy.archive)
   da.enabled = bool(da.enabled, false)
   da.folder = typeof da.folder === 'string' ? da.folder.trim() : ''
-  if (da.folder && !/^([a-zA-Z]:[\\/]|\/)/.test(String(da.folder))) da.folder = ''
+  if (da.folder && !String(da.folder).startsWith('/')) da.folder = ''
   dy.minChars = num(dy.minChars, 60, 1, BIG)
   dy.maxChars = num(dy.maxChars, 140, 1, BIG)
   dy.visibility = DIARY_AUDIENCES.includes(String(dy.visibility)) ? dy.visibility : 'all'
   dy.audienceQQs = qqList(dy.audienceQQs).slice(0, 200).join('\n')
 
   const q = /** @type {Record<string, unknown>} */ (c.qzoneSocial)
-  q.enabled = bool(q.enabled, true)
+  q.enabled = bool(q.enabled, false)
   q.replyOwn = bool(q.replyOwn, true)
   q.commentFriends = bool(q.commentFriends, true)
   q.like = bool(q.like, true)

@@ -11,6 +11,7 @@ export function Security({ st: _st, draft, setDraft }: {
 }) {
   const f = useField(draft, setDraft)
   const mode = (draft.security && draft.security.ssrfMode) || 'strict'
+  const browserOn = (draft.browser && draft.browser.useDshSidebar) === true
   return (
     <div className="ab-grid">
       <Card
@@ -46,7 +47,7 @@ export function Security({ st: _st, draft, setDraft }: {
       <Card
         fold="security-remote"
         title="远端管理（反代部署）"
-        desc="默认只有本机能打开面板、调管理接口——能改配置、装模块、取联动密钥、取联动密钥，所以默认不外放。要做远端管理必须在这里显式打开，并且务必在反向代理层再加一道认证（Basic Auth / OAuth）。"
+        desc="默认只有本机能打开面板、调管理接口——能改配置、装模块、取联动密钥，所以默认不外放。要做远端管理必须在这里显式打开，并且务必在反向代理层再加一道认证（Basic Auth / OAuth）。"
       >
         <Row label="允许远端访问管理接口" hint="⚠ 打开后任何能连到插件端口的人都能改你的配置。只在反代已加认证时才开">
           <Switch
@@ -97,6 +98,20 @@ export function Security({ st: _st, draft, setDraft }: {
             '· 表情的改名 / 删除只对管理员开放',
           ].join('\n')}
         </div>
+      </Card>
+      <Card
+        fold="security-browser"
+        title="使用 DSH 侧边浏览器"
+        desc="打开后，ta 需要浏览器的功能都连 DSH 的共享浏览器（侧边浏览器）：画面在 DSH 右侧「Agent 浏览器」里实时可见、可直接接手点按；不再为逛网页 / 平台验证各开一个独立窗口。关掉则回到原来的专用浏览器（每模块独立窗口、独立登录资料）。"
+      >
+        <Row label="使用 DSH 侧边浏览器" hint="共享一个浏览器实例；切换过去后各平台要在共享浏览器里重新登录一次">
+          <Switch on={browserOn} onChange={(v) => setDraft(setPath(draft, 'browser.useDshSidebar', v))} />
+        </Row>
+        {browserOn ? (
+          <div className="ab-note">已启用：共享浏览器没在跑时会自动拉起；这些功能「关闭浏览器」只断开连接，不会关掉 DSH 的共享窗口。</div>
+        ) : (
+          <div className="ab-note">当前走各模块的专用浏览器：每个模块一个独立窗口、独立登录资料。</div>
+        )}
       </Card>
     </div>
   )

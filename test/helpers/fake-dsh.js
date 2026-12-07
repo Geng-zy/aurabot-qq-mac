@@ -2,6 +2,7 @@
 // 「模型」是个脚本：按用户消息内容决定回什么、调不调工具，用来验证插件的整条链路。
 
 import { randomUUID } from 'node:crypto'
+import { resolveToolName } from '../../src/core/tools.js'
 
 process.env.AURABOT_REGISTRY_URL ||= 'http://127.0.0.1:9/index.json' // 测试不碰真的社区库
 process.env.AURABOT_MAC_REGISTRY_URL ??= 'http://127.0.0.1:9/mac-index.json' // 分叉自己的模块库也不碰
@@ -72,7 +73,7 @@ export function createFakeDsh({ brain }) {
           const persona = variables.get('aurabot_persona')?.() || ''
           const calls = []
           const callTool = async (name, args) => {
-            const t = tools.get(name)
+            const t = tools.get(name) || tools.get(resolveToolName(name))
             if (!t) { calls.push({ name, args, result: { ok: false, message: 'no such tool' } }); return null }
             const result = await t.execute(args, { agent })
             calls.push({ name, args, result })

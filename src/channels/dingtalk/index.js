@@ -91,7 +91,7 @@ export function createDingTalkChannel(deps = {}) {
       clientId: String(d.clientId || '').trim(),
       clientSecret: String(d.clientSecret || '').trim(),
       robotCode: String(d.robotCode || d.clientId || '').trim(),
-      ownerQQ: String(d.ownerQQ || '').trim(),
+      ownerId: String(d.ownerId || d.ownerQQ || '').trim(),
       allow: /** @type {{ private?: unknown[], groups?: unknown[] } | undefined} */ (d.allow),
     }
   }

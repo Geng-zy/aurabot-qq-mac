@@ -117,7 +117,6 @@ export default {
       })
     }
     api.tool((ctx) => buildAdminTool('group_admin', ctx))
-    api.tool((ctx) => buildAdminTool('qq_group_admin', ctx))
 
     api.route('/groups/roles', async () => {
       const cfg = api.config()

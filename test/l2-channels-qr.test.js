@@ -201,7 +201,7 @@ test('跨平台标准化工具别名（draw_image / song_cover / group_admin）�
   const tgSongTools = songBuilders.flatMap((b) => b({ chat: { chatId: 'telegram:private:10', kind: 'private', userId: '10' }, sessionId: 's' }))
   const songCover = tgSongTools.find((tl) => tl.name === 'song_cover')
   assert.ok(songCover)
-  assert.ok(tgSongTools.some((tl) => tl.name === 'qq_song_cover'))
+  assert.equal(tgSongTools.some((tl) => tl.name === 'qq_song_cover'), false)
   const songFail = await songCover.execute({ song: '稻香' })
   assert.equal(songFail.ok, false)
   assert.match(songFail.message, /不支持.*语音条/)
@@ -224,7 +224,7 @@ test('跨平台标准化工具别名（draw_image / song_cover / group_admin）�
   const noImgTools = drawBuilders.flatMap((b) => b({ chat: { chatId: 'noimg:private:1', kind: 'private', userId: '1' }, sessionId: 's' }))
   const drawTool = noImgTools.find((tl) => tl.name === 'draw_image')
   assert.ok(drawTool)
-  assert.ok(noImgTools.some((tl) => tl.name === 'qq_draw_image'))
+  assert.equal(noImgTools.some((tl) => tl.name === 'qq_draw_image'), false)
   const drawFail = await drawTool.execute({ prompt: '海浪' })
   assert.equal(drawFail.ok, false)
   assert.match(drawFail.message, /不支持.*图片/)
@@ -251,7 +251,7 @@ test('跨平台标准化工具别名（draw_image / song_cover / group_admin）�
   })
   const gaTools = adminBuilders.flatMap((b) => b({ chat: { kind: 'group', chatId: 'qq:group:1', groupId: '1' }, level: 'full', sessionId: 's' }))
   assert.ok(gaTools.some((tl) => tl.name === 'group_admin'))
-  assert.ok(gaTools.some((tl) => tl.name === 'qq_group_admin'))
+  assert.equal(gaTools.some((tl) => tl.name === 'qq_group_admin'), false)
 })
 
 test('Platforms.tsx 源码消除平台硬编码判断并包含统一 QR 登录组件与 L2 能力矩阵', () => {

@@ -40,5 +40,12 @@
     "owner": "panel-routes",
     "verdict": "keep",
     "evidence": "P2-C1 Task 1E.7 新增 Clean-Room 插件更新检查与一键更新器，含 tar.gz 严格解包与 symlink link 安装形态保护，经 /update/check 与 /update/apply 路由调用。"
+  },
+  {
+    "path": "src/modules/voice/index.js",
+    "area": "module",
+    "owner": "voice",
+    "verdict": "keep",
+    "evidence": "P2-C1 Task 2 从 channels/qq/features/voice 提升为 BUILTINS 跨平台语音模块（src/modules/index.js 装配），覆盖 TTS / ASR / Breeze / 豆包 / Fish Audio，由 test/voice-asr.test.js 与 test/p2c1-task2.test.js 覆盖。"
   }
 ]

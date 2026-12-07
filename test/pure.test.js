@@ -349,7 +349,7 @@ test('更新后：会公开发东西的新功能，老用户先关着，新安�
   process.env.AURABOT_DATA_DIR = dir
   try {
     const { loadConfig } = await import('../src/core/config.js')
-    assert.equal(loadConfig().qzoneSocial.enabled, true, '新安装（还没走完向导）默认开')
+    assert.equal(loadConfig().qzoneSocial.enabled, false, '新安装默认关闭公开社交，需手动打开')
     writeFileSync(join(dir, 'config.json'), JSON.stringify({ setupDone: true, botQQ: '1', ownerQQ: '2' }))
     assert.equal(loadConfig().qzoneSocial.enabled, false, '老用户更新：先关着')
     writeFileSync(join(dir, 'config.json'), JSON.stringify({ setupDone: true, qzoneSocial: { enabled: true } }))

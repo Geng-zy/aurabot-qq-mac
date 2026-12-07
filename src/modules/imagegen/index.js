@@ -329,7 +329,6 @@ export default {
       },
     })) : [])
     api.tool(({ chat, sessionId }) => buildDrawTool('draw_image', chat, sessionId))
-    api.tool(({ chat, sessionId }) => buildDrawTool('qq_draw_image', chat, sessionId))
     return gen
   },
 }

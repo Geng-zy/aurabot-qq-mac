@@ -45,6 +45,7 @@ export interface PlatformTelegramConfig {
   enabled?: boolean
   token?: string
   apiBase?: string
+  ownerId?: string
   ownerQQ?: string
   allow?: AllowListConfig
   workspaceDir?: string
@@ -86,6 +87,7 @@ export interface PlatformGenericConfig {
   accessTokenSet?: boolean
   webhookSecret?: string
   webhookSecretSet?: boolean
+  ownerId?: string
   ownerQQ?: string
   allow?: AllowListConfig
 }
@@ -421,12 +423,10 @@ export interface AurabotConfig {
   dryRun: boolean
   debug: boolean
   setupDone: boolean
-  communityMigrated?: Record<string, boolean>
   botQQ: string
   ownerQQ: string
   ownerName: string
   ownerLevel: string
-  approvalNotify: boolean
   freedom: boolean
   notice: { enabled: boolean; approval: boolean; question: boolean; workspaces: Record<string, boolean> }
   qqApi: { enabled: boolean }
@@ -511,7 +511,7 @@ export interface AurabotConfig {
     compaction?: { triggerRatio: number; keepRatio: number }
     secretary: ChatSecretaryConfig
   }
-  memory: { keepChatlogDays: number; keepChatlogSet?: boolean }
+  memory: { keepChatlogDays: number }
   song: SongConfig
   backup: BackupConfig
   tabs: Record<string, boolean>

@@ -4,7 +4,6 @@ import { About } from '../pages/About'
 import { Access } from '../pages/Access'
 import { Asr } from '../pages/Asr'
 import { Backup } from '../pages/Backup'
-import { Browser } from '../pages/Browser'
 import { Bili } from '../pages/Bili'
 import { Diary } from '../pages/Diary'
 import { Group } from '../pages/Group'
@@ -64,7 +63,6 @@ export const TAB_CONTENT: Record<string, React.ComponentType<TabPageProps>> = {
   logs: Logs,
   backup: Backup,
   security: Security,
-  browser: Browser,
   local: LocalApi,
   about: About,
   modules: Modules,
@@ -86,7 +84,7 @@ export const TAB_KEYS: Record<string, string[]> = {
   ...platformKeys,
   access: [
     'platforms.qq.ownerQQ', 'platforms.qq.allow', 'platforms.qq.drawAllow',
-    'ownerQQ', 'ownerName', 'ownerLevel', 'freedom', 'approvalNotify',
+    'ownerQQ', 'ownerName', 'ownerLevel', 'freedom',
     'notice', 'approvalViaQQ', 'qqApi', 'longTasks', 'profilePerms', 'allow',
     'drawAllow', 'subagentBackground', 'files', 'group.ownerTools', 'group.ownerToolsGroups',
   ],
@@ -107,7 +105,6 @@ export const TAB_KEYS: Record<string, string[]> = {
   local: ['local'],
   video: ['video', 'local'],
   bili: ['bili'],
-  browser: ['browser'],
-  security: ['security'],
+  security: ['security', 'browser'],
   modules: ['modules', 'safeMode'],
 }

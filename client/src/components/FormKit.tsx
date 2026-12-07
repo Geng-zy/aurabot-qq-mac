@@ -36,6 +36,8 @@ export function useField(draft: AurabotConfig, setDraft: DraftSetter) {
       <input
         className={cx('ab-input', props.size)}
         type="password"
+        name={path}
+        autoComplete="new-password"
         value={strVal(getPath(draft, path))}
         placeholder={secretPlaceholder(getPath(draft, path + 'Set'), props)}
         onChange={(e) => setDraft(setPath(draft, path, e.target.value))}
