@@ -4,7 +4,7 @@
 
 import { createHash, randomUUID } from 'node:crypto'
 import { execFile } from 'node:child_process'
-import { existsSync } from 'node:fs'
+import { existsSync, statSync } from 'node:fs'
 import { chmod, mkdir, rename, unlink, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
@@ -61,7 +61,10 @@ export function probeFfmpegStatus({
 
   for (const c of cands) {
     try {
-      if (exists(c.path)) {
+      const hit = exists === existsSync
+        ? Boolean(statSync(c.path, { throwIfNoEntry: false })?.isFile())
+        : exists(c.path)
+      if (hit) {
         return { found: true, path: c.path, source: c.source, managedPath, supported, platform, arch }
       }
     } catch {}

@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { appendFileSync, chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
+import { appendFileSync, chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createChatLog } from '../src/chat/chat-log.js'
@@ -121,12 +121,22 @@ test('2.3 knowledge 原子写入 + mtime/size 缓存命中与失效；paintings 
   assert.equal(kb.search('极光咖啡馆', { chatId: 'qq:group:1', admin: false }).length, 0)
   assert.equal(kb.search('极光咖啡馆', { chatId: 'qq:private:1', admin: false }).length, 1)
 
-  // paintings：默认 maxKeep=0 不误删；传入 maxKeep=2 时裁剪最旧画作
+  // 安全回归：knowledge 拒绝符号链接越界读取；chatLogOf 拒绝 ../ 路径穿越
+  const outsideFile = join(dir, 'secret.md')
+  writeFileSync(outsideFile, 'TOP_SECRET', 'utf8')
+  const escapeLink = join(dir, 'knowledge', 'raw', 'escape.md')
+  symlinkSync(outsideFile, escapeLink)
+  assert.equal(kb.read('raw/escape.md', { admin: true }), null)
+  const log = createChatLog({ getConfig: () => ({}) })
+  assert.deepEqual(log.chatLogOf('../secret'), [])
+
+  // paintings：默认 maxKeep=0 与 小数 0<maxKeep<1 不误删；传入 maxKeep=2 时裁剪最旧画作
   const f1 = savePainting(PNG, '第一张', { now: new Date(2026, 10, 1, 10, 0, 0) })
   const f2 = savePainting(PNG, '第二张', { now: new Date(2026, 10, 2, 10, 0, 0) })
   const f3 = savePainting(PNG, '第三张', { now: new Date(2026, 10, 3, 10, 0, 0) })
   assert.ok(f1 && f2 && f3)
   assert.equal(prunePaintings(0), 0)
+  assert.equal(prunePaintings(0.5), 0)
   assert.equal(listPaintings().total, 3)
 
   const f4 = savePainting(PNG, '第四张', { now: new Date(2026, 10, 4, 10, 0, 0), maxKeep: 2 })

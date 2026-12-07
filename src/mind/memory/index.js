@@ -101,25 +101,30 @@ export function createMemory(deps) {
   const levels = () => ({ clear: Number(S('levelClear')), vague: Number(S('levelVague')), tip: Number(S('levelTip')), strongCue: Number(S('strongCue')) })
   const embedModel = () => String(embeddingIdentity?.() ?? S('embedModel') ?? '')
 
+  /** @param {Record<string, unknown>} r @returns {MindEpisode} */
+  function hydrateRow(r) {
+    const cleanGist = sanitizeMemoryGist(r.gist)
+    let data = {}
+    try { data = JSON.parse(String(r.json || '{}')) } catch {}
+    return /** @type {MindEpisode} */ ({ ...r, gist: cleanGist || String(r.gist || ''), data })
+  }
+
   /** @param {unknown} id @returns {MindEpisode | null} */
   function row(id) {
     const r = store.prep('SELECT * FROM episodes WHERE id = ?').get(String(id))
-    if (!r) return null
-    const cleanGist = sanitizeMemoryGist(r.gist)
-    return /** @type {MindEpisode} */ ({ ...r, gist: cleanGist || String(r.gist || ''), data: JSON.parse(String(r.json || '{}')) })
+    return r ? hydrateRow(r) : null
   }
-  /** 批量按 id 取回记忆（消除召回/关键词筛选中的 N+1 查询）。 @param {unknown[]} ids @returns {Map<string, MindEpisode>} */
+  /** 批量按 id 取回记忆（单条 json_each 预编译语句复用，消除 N+1 查询与语句缓存膨胀）。 @param {unknown[]} ids @returns {Map<string, MindEpisode>} */
   function rows(ids) {
     const unique = [...new Set((ids || []).map((x) => String(x || '')).filter(Boolean))]
     /** @type {Map<string, MindEpisode>} */
     const out = new Map()
     if (!unique.length) return out
+    const q = store.prep('SELECT * FROM episodes WHERE id IN (SELECT value FROM json_each(?))')
     for (let i = 0; i < unique.length; i += 500) {
       const chunk = unique.slice(i, i + 500)
-      const list = store.prep(`SELECT * FROM episodes WHERE id IN (${chunk.map(() => '?').join(', ')})`).all(...chunk)
-      for (const r of list) {
-        const cleanGist = sanitizeMemoryGist(r.gist)
-        const e = /** @type {MindEpisode} */ ({ ...r, gist: cleanGist || String(r.gist || ''), data: JSON.parse(String(r.json || '{}')) })
+      for (const r of q.all(JSON.stringify(chunk))) {
+        const e = hydrateRow(r)
         out.set(e.id, e)
       }
     }

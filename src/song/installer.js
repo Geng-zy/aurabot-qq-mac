@@ -47,7 +47,7 @@ export function createInstaller({ getConfig, log, installRef, findFfmpeg, runImp
   async function canImport(python, mods) {
     if (!existsSync(python)) return false
     try {
-      await run(python, ['-c', 'import ' + mods.join(', ')], { log, timeoutMs: 120_000 })
+      await runImpl(python, ['-c', 'import ' + mods.join(', ')], { log, timeoutMs: 120_000 })
       return true
     } catch { 
       return false
@@ -81,7 +81,7 @@ export function createInstaller({ getConfig, log, installRef, findFfmpeg, runImp
         if (existsSync(p.python)) return note('  已经有了，跳过')
         const stop = watchDownload(sharedPythonDir())
         try {
-          await run(uv, ['venv', '-q', join(p.root, 'env'), '--python', PY_VERSION], { log, onLine: note, env: uvEnv, timeoutMs: 30 * 60_000 })
+          await runImpl(uv, ['venv', '-q', join(p.root, 'env'), '--python', PY_VERSION], { log, onLine: note, env: uvEnv, timeoutMs: 30 * 60_000 })
         } finally {
           stop()
         }
@@ -137,7 +137,7 @@ export function createInstaller({ getConfig, log, installRef, findFfmpeg, runImp
           } else note('  Applio 的环境已经能用，跳过')
           if (!(await canImport(p.python, ['audio_separator', 'imageio_ffmpeg']))) {
             note('  人声分离环境（env/）只装人声分离')
-            await run(uv, ['pip', 'install', '--python', p.python, ...installExtras(), ...mirror], { log, onLine: note, env: uvEnv, timeoutMs: 120 * 60_000 })
+            await runImpl(uv, ['pip', 'install', '--python', p.python, ...installExtras(), ...mirror], { log, onLine: note, env: uvEnv, timeoutMs: 120 * 60_000 })
           } else note('  人声分离的包都在，跳过')
         } finally {
           stop()
@@ -176,7 +176,7 @@ export function createInstaller({ getConfig, log, installRef, findFfmpeg, runImp
           const stop = watchDownload(p.separatorModels)
           try {
             const [cmd, args] = separatorCommand(p, ['--model_filename', m, '--model_file_dir', p.separatorModels, '--download_model_only'])
-            await run(cmd, args, { log, onLine: note, env: pyEnv(), timeoutMs: 2 * 3600_000 })
+            await runImpl(cmd, args, { log, onLine: note, env: pyEnv(), timeoutMs: 2 * 3600_000 })
           } catch (error) {
             // 增强模型是可选的：主模型和 RVC 已经能用时，不让一个增强模型下载失败把整套安装判死。
             const msg = error instanceof Error ? error.message : String(error)
@@ -206,7 +206,7 @@ export function createInstaller({ getConfig, log, installRef, findFfmpeg, runImp
     rmSync(dest, { force: true })
     const stop = watchDownload(dirname(dest))
     try {
-      await run('curl', ['-fL', '--retry', '3', '--max-time', String(timeoutSec), '-o', dest, url], { log, timeoutMs: (timeoutSec + 60) * 1000 })
+      await runImpl('curl', ['-fL', '--retry', '3', '--max-time', String(timeoutSec), '-o', dest, url], { log, timeoutMs: (timeoutSec + 60) * 1000 })
     } finally {
       stop()
     }
@@ -255,7 +255,7 @@ export function createInstaller({ getConfig, log, installRef, findFfmpeg, runImp
     await fetchFile(tarball, [RUBBERBAND_MAC.url], note, log, (/** @type {number} */ done, /** @type {number} */ total) => {
       getInstall().progress = { kind: 'file', name: 'rubberband', done, total }
     }, 'rubberband', RUBBERBAND_MAC.sha256)
-    await run('tar', ['-xjf', tarball, '-C', tmp], { log, timeoutMs: 60_000 })
+    await runImpl('tar', ['-xjf', tarball, '-C', tmp], { log, timeoutMs: 60_000 })
     const exe = findFile(tmp, 'rubberband')
     if (!exe) throw new Error('rubberband 压缩包里没找到程序')
     mkdirSync(p.bin, { recursive: true })
@@ -279,7 +279,10 @@ export function createInstaller({ getConfig, log, installRef, findFfmpeg, runImp
         log.info?.('已托管安装共用 ffmpeg：' + managed.path)
         return
       }
-    } catch {}
+      if (managed.message) log.debug?.('跳过托管安装 ffmpeg：' + managed.message)
+    } catch (error) {
+      log.debug?.('托管安装 ffmpeg 异常，改用 imageio-ffmpeg：', error instanceof Error ? error.message : String(error))
+    }
     try {
       const out = await runImpl(p.python, ['-c', 'import imageio_ffmpeg;print(imageio_ffmpeg.get_ffmpeg_exe())'], { log })
       const src = out.trim().split(/\r?\n/).pop() || ''

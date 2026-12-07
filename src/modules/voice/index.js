@@ -54,7 +54,7 @@ export default {
           return { file, engine: 'local' }
         } catch {}
       }
-      return textToSpeech(text, voice, api.log)
+      return textToSpeech(text, { ...voice, rvcRoot: api.config().song?.root || '' }, api.log)
     }
 
     /** 试听 / 自检用：把面板上还没保存的语音草稿合进当前配置；空着的 Key 沿用已保存的（移植自原项目 2baf896）。 @param {VoiceModRec & { voice?: VoiceCfg & { asrApi?: { apiKey?: string } } }} body */
@@ -213,6 +213,6 @@ export default {
     // 每小时醒一次：只有「选了 Breeze + 云端 + 开了自动领取 + 填了账号」才真的去领，一天最多一次
     api.every(3600_000, () => autoClaimOnce(api.config(), { log: api.log }), '领 Breeze 额度')
 
-    return { speak, edgeInstalled }
+    return { speak, edgeInstalled: () => edgeInstalled({ rvcRoot: api.config().song?.root || '' }) }
   },
 }

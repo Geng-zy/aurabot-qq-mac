@@ -50,7 +50,12 @@ export function createVectorIndex(store) {
     const next = { byId: new Map(), buckets: new Map() }
     for (const r of /** @type {Array<{ id: string, model: string, dim: number, vec: Uint8Array }>} */ (store.prep('SELECT id, model, dim, vec FROM vectors').all())) {
       const b = r.vec
-      const vec = unit(new Float32Array(b.buffer, b.byteOffset, r.dim))
+      const dim = Number(r.dim) || 0
+      if (!b || dim <= 0 || b.byteLength < dim * 4) continue
+      const f32 = b.byteOffset % 4 === 0
+        ? new Float32Array(b.buffer, b.byteOffset, dim)
+        : new Float32Array(b.slice(0, dim * 4).buffer)
+      const vec = unit(f32)
       setCacheEntry(next, r.id, { model: r.model, dim: vec.length, vec })
     }
     state = next

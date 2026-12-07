@@ -20,7 +20,7 @@ import { sanitizeMemoryGist } from './text.js'
  */
 export function createPanel({ store, now, place, rOf, levelOf, levels, shareSourceAllowed, visibleIn, visibleForRecall: _visibleForRecall, render, visibleOriginalLines, row }) {
   // ---------- 给面板看 ----------
-  /** 面板：按状态、种类、关键字列出（关键字在大意、细节和原始记录里找）。
+  /** 面板：按状态、种类、关键字列出（3 字符以上走 FTS5 全文索引，短词在 gist/detail 上做转义 LIKE）。
    * @param {{ status?: string, limit?: number, offset?: number, kind?: string, q?: string }} [opts]
    */
   function list({ status = 'live', limit = 100, offset = 0, kind, q = '' } = {}) {
@@ -31,9 +31,10 @@ export function createPanel({ store, now, place, rOf, levelOf, levels, shareSour
     /** @type {unknown[]} */
     const args = [status]
     if (kind) { where.push('kind = ?'); args.push(String(kind)) }
-    const needle = String(q || '').trim()
+    const needle = String(q || '').replace(/\0/g, '').trim()
+    const useFts = needle && [...needle].length >= 3
     if (needle) {
-      if ([...needle].length >= 3) {
+      if (useFts) {
         where.push('rowid IN (SELECT rowid FROM episodes_fts WHERE episodes_fts MATCH ?)')
         args.push('"' + needle.replace(/"/g, '""') + '"')
       } else {
@@ -41,7 +42,15 @@ export function createPanel({ store, now, place, rOf, levelOf, levels, shareSour
         args.push(like(needle), like(needle))
       }
     }
-    const rows = store.prep(`SELECT * FROM episodes WHERE ${where.join(' AND ')} ORDER BY at DESC, id DESC LIMIT ? OFFSET ?`).all(...args, limit, offset)
+    let rows = []
+    try {
+      rows = store.prep(`SELECT * FROM episodes WHERE ${where.join(' AND ')} ORDER BY at DESC, id DESC LIMIT ? OFFSET ?`).all(...args, limit, offset)
+    } catch {
+      if (!useFts) return []
+      const fallbackWhere = [...where.slice(0, -1), "(gist LIKE ? ESCAPE '\\' OR detail LIKE ? ESCAPE '\\')"]
+      const fallbackArgs = [...args.slice(0, -1), like(needle), like(needle)]
+      rows = store.prep(`SELECT * FROM episodes WHERE ${fallbackWhere.join(' AND ')} ORDER BY at DESC, id DESC LIMIT ? OFFSET ?`).all(...fallbackArgs, limit, offset)
+    }
     return rows.map((r) => {
       const e = /** @type {MindEpisode} */ ({ ...r, data: JSON.parse(String(r.json || '{}')) })
       const rv = rOf(e, at)

@@ -53,6 +53,7 @@ export { PYENV_DIR, edgeInstalled } from './edge.js'
  *   breeze?: TtsBackendConfig,
  *   doubao?: import('./doubao.js').DoubaoConfig,
  *   fish?: import('./fish.js').FishConfig,
+ *   rvcRoot?: string,
  * }} TtsOptions
  */
 
@@ -360,9 +361,9 @@ export async function textToSpeech(text, opt = {}, log) {
     } catch (error) {
       log?.warn(`${engineName} 失败：${errMsg(error)} → 改用${SYSTEM_VOICE}`)
     }
-  } else if (opt.engine !== 'system' && edgeInstalled()) {
+  } else if (opt.engine !== 'system' && edgeInstalled({ rvcRoot: opt.rvcRoot })) {
     try {
-      file = ensureAudible(await edgeSynth(clean, opt.voice || 'zh-CN-XiaoyiNeural', opt.rate, opt.pitch, { run, outDir }))
+      file = ensureAudible(await edgeSynth(clean, opt.voice || 'zh-CN-XiaoyiNeural', opt.rate, opt.pitch, { run, outDir, rvcRoot: opt.rvcRoot }))
       engine = 'edge'
     } catch (error) {
       log?.warn(errMsg(error), '→ 改用' + SYSTEM_VOICE)

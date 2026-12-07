@@ -33,9 +33,11 @@ export function createChatLog({ getConfig, log, trashDir, mind, hooks, cleaningF
      }
   }
 
-  /** 一天的全部流水行（逐行容错解析：单行损坏仅跳过并 warn，不丢弃整天日志）。 @param {string} day @returns {ChatLogEntry[]} */
+  /** 一天的全部流水行（校验证件文件名、逐行容错解析：单行损坏仅跳过并 warn，不丢弃整天日志）。 @param {string} day @returns {ChatLogEntry[]} */
   function chatLogOf(day) {
-    const file = join(dataDir('chatlog'), `${day}.jsonl`)
+    const cleanDay = String(day || '').trim()
+    if (!DAY_FILE.test(`${cleanDay}.jsonl`)) return []
+    const file = join(dataDir('chatlog'), `${cleanDay}.jsonl`)
     if (!existsSync(file)) return []
     let raw = ''
     try {

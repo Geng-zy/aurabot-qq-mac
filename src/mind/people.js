@@ -84,7 +84,7 @@ export function createPeople({ store, canon, sameMap, isOwner, setOwnerId, memor
       pb.ids = [...new Set([...(pb.ids || []), ...(pa?.ids || []), from, other])].filter((x) => x !== main)
       store.prep('INSERT INTO people (id, json) VALUES (?, ?) ON CONFLICT(id) DO UPDATE SET json = excluded.json').run(main, JSON.stringify({ ...pb, id: main }))
       store.prep('UPDATE perception SET who = ? WHERE who = ?').run(main, from)
-      // 优先利用 episodes_about 索引，并用结构化字段更新替代整行文本 replace，避免误改正文内容
+      // 合并 about 索引命中与 json 字段预筛（结构化替换 about / speaker / who，避免误改正文）
       const epQ = store.prep('SELECT id, json FROM episodes WHERE about = ? UNION SELECT id, json FROM episodes WHERE instr(json, ?) > 0')
       const updEp = store.prep('UPDATE episodes SET json = ? WHERE id = ?')
       for (const r of epQ.all(from, JSON.stringify(from))) {

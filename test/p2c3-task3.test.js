@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { sharedCacheRoot, sharedHfHome, sharedUvCacheDir, uvBaseEnv } from '../src/core/python.js'
@@ -220,4 +220,15 @@ test('Task 3.4: edge-tts 解耦 rvc/ 优先复用 Applio/.venv，缺失时仅建
   assert.equal(calls[0].env.UV_CACHE_DIR, join(dir, 'cache', 'uv'))
   assert.equal(calls[1].env.UV_CACHE_DIR, join(dir, 'cache', 'uv'))
   assert.equal(existsSync(legacyVoiceCache), false)
+
+  // Synth 失败时也要清理临时 .txt
+  const outWork = join(dir, 'synth-fail')
+  mkdirSync(outWork, { recursive: true })
+  await assert.rejects(() => edgeSynth('失败文本', 'zh-CN-XiaoxiaoNeural', undefined, undefined, {
+    pyenvDir,
+    rvcRoot,
+    outDir: () => outWork,
+    run: async () => { throw new Error('spawn failed') },
+  }))
+  assert.equal(readdirSync(outWork).filter((f) => f.endsWith('.txt')).length, 0)
 })

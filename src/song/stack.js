@@ -27,13 +27,25 @@ export const APPLIO_PRUNED_PACKAGES = new Set([
  * @returns {string}
  */
 export function filterApplioRequirements(raw) {
-  return String(raw || '')
-    .split(/\r?\n/)
-    .filter((line) => {
-      const code = line.replace(/#.*$/, '').trim()
-      if (!code) return true
-      const pkg = code.split(/[\s[=<>~!@;]/, 1)[0].toLowerCase().replace(/_/g, '-')
-      return !APPLIO_PRUNED_PACKAGES.has(pkg)
-    })
-    .join('\n')
+  const lines = String(raw || '').split(/\r?\n/)
+  const out = []
+  let skippingContinuation = false
+  for (const line of lines) {
+    if (skippingContinuation) {
+      skippingContinuation = /\\\s*$/.test(line)
+      continue
+    }
+    const code = line.replace(/#.*$/, '').trim()
+    if (!code) {
+      out.push(line)
+      continue
+    }
+    const pkg = code.split(/[\s[=<>~!@;]/, 1)[0].toLowerCase().replace(/_/g, '-')
+    if (APPLIO_PRUNED_PACKAGES.has(pkg)) {
+      skippingContinuation = /\\\s*$/.test(line)
+      continue
+    }
+    out.push(line)
+  }
+  return out.join('\n')
 }

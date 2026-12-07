@@ -12,7 +12,29 @@ import { mimeOf } from '../core/image-info.js'
 const IMG_EXT = new Set(['.png', '.jpg', '.jpeg', '.webp', '.gif'])
 const dir = () => dataDir('imagegen')
 /** @param {unknown} prompt */
-const paintingSlug = (prompt) => String(prompt || '图').replace(/[\\/:*?"<>|\s]+/g, '-').slice(0, 20)
+const paintingSlug = (prompt) => String(prompt || '图').replace(/\p{Cc}/gu, '').replace(/[\\/:*?"<>|\s]+/g, '-').slice(0, 20) || '图'
+
+/** 扫描画作目录中的有效图片及其时间戳与体积。 @returns {Array<{ file: string, bytes: number, at: number, prompt: string }>} */
+function scanPaintings() {
+  const d = dir()
+  /** @type {string[]} */
+  let names = []
+  try {
+    names = readdirSync(d).filter((f) => IMG_EXT.has(extname(f).toLowerCase()))
+  } catch {
+    return []
+  }
+  /** @type {Array<{ file: string, bytes: number, at: number, prompt: string }>} */
+  const all = []
+  for (const file of names) {
+    try {
+      const st = statSync(join(d, file))
+      const m = metaOf(file)
+      all.push({ file, bytes: st.size, at: m.at || st.mtimeMs, prompt: m.prompt })
+    } catch {}
+  }
+  return all
+}
 
 /**
  * 按最大保留张数清理最旧的画作（默认 maxKeep <= 0 不自动清理，避免误删历史数据）。
@@ -20,27 +42,13 @@ const paintingSlug = (prompt) => String(prompt || '图').replace(/[\\/:*?"<>|\s]
  * @returns {number} 清理掉的文件数
  */
 export function prunePaintings (maxKeep = 0) {
-  const cap = Number(maxKeep)
+  const cap = Math.floor(Number(maxKeep))
   if (!Number.isFinite(cap) || cap <= 0) return 0
-  const d = dir()
-  /** @type {Array<{ file: string, at: number }>} */
-  const list = []
-  let names = []
-  try {
-    names = readdirSync(d).filter((f) => IMG_EXT.has(extname(f).toLowerCase()))
-  } catch {
-    return 0
-  }
-  for (const file of names) {
-    try {
-      const st = statSync(join(d, file))
-      const m = metaOf(file)
-      list.push({ file, at: m.at || st.mtimeMs })
-    } catch {}
-  }
+  const list = scanPaintings()
   if (list.length <= cap) return 0
   list.sort((a, b) => a.at - b.at || a.file.localeCompare(b.file))
-  const drop = list.slice(0, list.length - Math.floor(cap))
+  const drop = list.slice(0, list.length - cap)
+  const d = dir()
   let removed = 0
   for (const entry of drop) {
     try {
@@ -110,20 +118,7 @@ export function listPaintings ({ limit = 20 } = {}) {
   const raw = Number(limit)
   const base = Number.isFinite(raw) ? raw : 20
   const n = Math.min(50, Math.max(1, Math.round(base)))
-  let names = []
-  try {
-    names = readdirSync(dir()).filter((f) => IMG_EXT.has(extname(f).toLowerCase()))
-  } catch {
-    return { items: [], total: 0, limit: n }
-  }
-  const all = []
-  for (const file of names) {
-    try {
-      const st = statSync(join(dir(), file))
-      const m = metaOf(file)
-      all.push({ file, bytes: st.size, at: m.at || st.mtimeMs, prompt: m.prompt })
-    } catch {}
-  }
+  const all = scanPaintings()
   all.sort((a, b) => b.at - a.at)
   return { items: all.slice(0, n), total: all.length, limit: n }
 }

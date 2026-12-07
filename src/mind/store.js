@@ -270,16 +270,16 @@ function wrap(db, file) {
           const out = fn()
           db.exec('COMMIT')
           txHooks.length = 0
+          txDepth = 0
           return out
         } catch (error) {
+          txDepth = 0
           try { db.exec('ROLLBACK') } catch {}
           while (txHooks.length) {
             const undo = txHooks.pop()
             try { undo?.() } catch {}
           }
           throw error
-        } finally {
-          txDepth = 0
         }
       }
       const sp = `ab_sp_${++savepointSeq}`
@@ -289,8 +289,10 @@ function wrap(db, file) {
       try {
         const out = fn()
         db.exec(`RELEASE SAVEPOINT ${sp}`)
+        txDepth--
         return out
       } catch (error) {
+        txDepth--
         try {
           db.exec(`ROLLBACK TO SAVEPOINT ${sp}`)
           db.exec(`RELEASE SAVEPOINT ${sp}`)
@@ -300,8 +302,6 @@ function wrap(db, file) {
           try { undo?.() } catch {}
         }
         throw error
-      } finally {
-        txDepth--
       }
     },
 

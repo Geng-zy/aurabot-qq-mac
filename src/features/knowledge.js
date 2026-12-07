@@ -1,5 +1,5 @@
 // 通用知识库：data/knowledge/raw 与 notes 下的 Markdown/文本，按当前会话提供检索和阅读。
-import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, unlinkSync } from 'node:fs'
+import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, statSync, unlinkSync } from 'node:fs'
 import { basename, dirname, extname, join, relative, resolve, sep } from 'node:path'
 import { dataDir, writeFileDurable } from '../core/store.js'
 
@@ -36,8 +36,22 @@ function snippet(text, q, max = 240) {
 function safePath(rel) {
   const name = String(rel || '').trim()
   if (!name || name.includes('\0') || name.includes('..') || name.startsWith('/') || name.startsWith('\\')) return null
-  const full = resolve(root(), name)
-  if (!full.startsWith(root() + sep)) return null
+  const base = root()
+  const full = resolve(base, name)
+  if (!full.startsWith(base + sep)) return null
+  try {
+    const realBase = realpathSync(base)
+    if (existsSync(full)) {
+      if (lstatSync(full).isSymbolicLink()) return null
+      const realFull = realpathSync(full)
+      if (!realFull.startsWith(realBase + sep)) return null
+    } else if (existsSync(dirname(full))) {
+      const realParent = realpathSync(dirname(full))
+      if (realParent !== realBase && !realParent.startsWith(realBase + sep)) return null
+    }
+  } catch {
+    return null
+  }
   return full
 }
 

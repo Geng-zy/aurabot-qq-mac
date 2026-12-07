@@ -118,7 +118,8 @@ test('1.3 panel FTS5 路由、批量召回、archive/deletion/linkPerson 优化�
     const e2 = m.memory.insert({ id: 'm:2', at: T0 - 1000, window: 'qq:g:1', gist: '明天要去图书馆还书', kind: 'intention', about: 'qq:2', who: ['qq:2'], due: T0 + 3600_000 })
     m._store.prep('INSERT INTO links (a, b, kind, weight) VALUES (?, ?, ?, ?)').run(e2, e1, 'cause', 0.9)
 
-    // panel ≥3 字搜索走 FTS5，＜3 字走 LIKE
+    // panel ≥3 字搜索走 FTS5（含 \0 不崩溃），＜3 字走 LIKE
+    assert.doesNotThrow(() => m.memory.list({ q: '图书馆\0注入' }))
     const ftsHits = m.memory.list({ q: '图书馆' })
     assert.equal(ftsHits.length, 1)
     assert.equal(ftsHits[0].id, e2)

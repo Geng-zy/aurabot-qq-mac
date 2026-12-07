@@ -106,8 +106,12 @@ export async function edgeSynth(text, voice, rate, pitch, { run, outDir, pyenvDi
   if (rate && rate !== '+0%') args.push(`--rate=${rate}`)
   if (pitch && pitch !== '+0Hz') args.push(`--pitch=${pitch}`)
   const py = resolveEdgePython({ pyenvDir, rvcRoot })?.python || join(pyenvDir || activePyenvDir(), 'bin', 'python')
-  const r = await run(py, args, { timeoutMs: 60000 })
-  try { unlinkSync(txt) } catch {}
+  let r
+  try {
+    r = await run(py, args, { timeoutMs: 60000 })
+  } finally {
+    try { unlinkSync(txt) } catch {}
+  }
   if (r.code !== 0 || !existsSync(file) || statSync(file).size < 500) {
     throw new Error('edge-tts 失败：' + (r.err || r.out).slice(-200))
   }

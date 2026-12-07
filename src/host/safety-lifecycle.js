@@ -11,6 +11,7 @@ import { createHerVoice } from '../features/her-voice.js'
 import { createCommunity } from '../core/community.js'
 import { pendingModules, setPendingModules } from '../core/backup.js'
 import { askModel } from '../core/llm.js'
+import { flushUsage } from '../core/usage.js'
 import { currentPersonaText } from '../persona/personas.js'
 
 /** @typedef {Record<string, unknown>} DynamicRecord */
@@ -220,6 +221,7 @@ export function createSafetyAndLifecycle({
       const closeMind = /** @type {(() => unknown) | undefined} */ (mind?.close)
       if (closeMind) Promise.resolve(closeMind()).catch((err) => log.debug('心智关闭出错：', err instanceof Error ? err.message : String(err)))
     } catch {}
+    try { flushUsage() } catch {}
     bridge.dispose()
     mods.dispose()
   }, 'aurabot: 收尾')
