@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { API, clipboard, errMsg, get, post } from '../lib/api'
+import { usePolling } from '../lib/usePolling'
 import { useConfirm } from '../lib/confirmBus'
 import { REACT_MOOD_BANDS, cx, pct, setPath, type ToastFn } from '../lib/format'
 import type { AurabotConfig, DraftSetter, FacesResponse, HostModelItem, ModelsListResponse, StickerCaptionJob, StickerItem, StickersResponse } from '../types'
@@ -208,32 +209,20 @@ export function Stickers({ draft, setDraft, toast }: { draft: AurabotConfig; set
     })
     return () => controller?.abort()
   }, [])
-  useEffect(() => {
-    if (!jobRunning) return undefined
-    let live = true
-    let inFlight = false
-    const controller = typeof AbortController === 'function' ? new AbortController() : null
-    const timer = setInterval(async () => {
-      if (!live || inFlight) return
-      inFlight = true
-      try {
-        const r = await get<StickerCaptionJob>('/sticker/caption-status', { signal: controller?.signal })
-        if (!live || !r || r.aborted || r.ok === false) return
-        setJob(r)
-        if (!r.running) {
-          clearInterval(timer)
-          void load(controller?.signal)
-          toast(r.message || '整理完了', r.failed ? 'err' : 'ok')
-        } else if ((r.done || 0) - shown.current >= 5) {
-          shown.current = r.done || 0
-          void load(controller?.signal)
-        }
-      } finally {
-        inFlight = false
-      }
-    }, 2000)
-    return () => { live = false; clearInterval(timer); controller?.abort() }
-  }, [jobRunning])
+  usePolling(async (signal) => {
+    const r = await get<StickerCaptionJob>('/sticker/caption-status', { signal })
+    if (!mountedRef.current || signal?.aborted || !r || r.aborted || r.ok === false) return
+    setJob(r)
+    if (!r.running) {
+      void load(signal)
+      toast(r.message || '整理完了', r.failed ? 'err' : 'ok')
+      return 'stop'
+    }
+    if ((r.done || 0) - shown.current >= 5) {
+      shown.current = r.done || 0
+      void load(signal)
+    }
+  }, 2000, [jobRunning], { enabled: jobRunning, immediate: false })
 
   const startCaption = async () => {
     const r = await post<{ total?: number }>('/sticker/caption-all', { all: redoAll })

@@ -133,6 +133,13 @@
     "evidence": "40 行；前端基础设施模块，通过 npm run typecheck（strict TSX）并由 scripts/build-client.mjs 编入 client/client.js，受 test/client-page-model.test.js 等测试覆盖。"
   },
   {
+    "path": "client/src/lib/usePolling.ts",
+    "area": "client",
+    "owner": "client-shell",
+    "verdict": "keep",
+    "evidence": "41 行；前端共享轮询 Hook，统一封装 AbortController 卸载取消与 effect 作用域 inFlight 并发锁，受 test/p2c2-task3.test.js 等测试覆盖。"
+  },
+  {
     "path": "client/src/lib/useStyle.ts",
     "area": "client",
     "owner": "client-shell",

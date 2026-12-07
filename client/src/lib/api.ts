@@ -14,28 +14,26 @@ export const MODULE_REPOS: Record<string, string> = {
   upstream: 'aureth-labs/dsh-aurabot-qq-mods',
 }
 
-export const get = <T extends object = Record<string, unknown>>(p: string, o: ApiGetOptions = {}): Promise<ApiResponse<T>> =>
-  fetch(API + p, o?.signal ? { cache: 'no-store', signal: o.signal } : { cache: 'no-store' })
+function requestJson<T extends object = Record<string, unknown>>(p: string, init: RequestInit): Promise<ApiResponse<T>> {
+  return fetch(API + p, init)
     .then((r) => r.json() as Promise<ApiResponse<T>>)
     .catch((e: unknown) => ({
       ok: false,
       aborted: Boolean(e && typeof e === 'object' && 'name' in e && (e as { name?: unknown }).name === 'AbortError'),
       message: '连不上插件：' + errMsg(e),
     }) as ApiResponse<T>)
+}
+
+export const get = <T extends object = Record<string, unknown>>(p: string, o: ApiGetOptions = {}): Promise<ApiResponse<T>> =>
+  requestJson<T>(p, o?.signal ? { cache: 'no-store', signal: o.signal } : { cache: 'no-store' })
 
 export const post = <T extends object = Record<string, unknown>>(p: string, body?: unknown, o: ApiGetOptions = {}): Promise<ApiResponse<T>> =>
-  fetch(API + p, {
+  requestJson<T>(p, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify(body || {}),
     ...(o.signal ? { signal: o.signal } : {}),
   })
-    .then((r) => r.json() as Promise<ApiResponse<T>>)
-    .catch((e: unknown) => ({
-      ok: false,
-      aborted: Boolean(e && typeof e === 'object' && 'name' in e && (e as { name?: unknown }).name === 'AbortError'),
-      message: '连不上插件：' + errMsg(e),
-    }) as ApiResponse<T>)
 
 export const clipboard = async (text: string): Promise<boolean | void> => {
   const p = primitives()

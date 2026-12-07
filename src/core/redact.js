@@ -7,6 +7,7 @@ const PATTERNS = [
   // Authorization: Bearer xxx（先于下面的 key=value，免得只抹掉 "Bearer"）
   [/(Authorization["']?\s*[:=]\s*["']?)(?:Bearer\s+)?[A-Za-z0-9._~+/=-]{8,}/gi, '$1***'],
   // 多键值 Cookie / Set-Cookie 头（整值脱敏，避免仅遮住第一个键值对）
+  [/(["']?(?:set-)?cookie["']?\s*[:=]\s*\[)[^\]\r\n]+(\])/gi, '$1"***"$2'],
   [/(["']?(?:set-)?cookie["']?\s*[:=]\s*")([^"\r\n]+)"/gi, '$1***"'],
   [/(["']?(?:set-)?cookie["']?\s*[:=]\s*')([^'\r\n]+)'/gi, "$1***'"],
   [/((?:set-)?cookie\s*:\s*)([^\r\n]+)/gi, '$1***'],

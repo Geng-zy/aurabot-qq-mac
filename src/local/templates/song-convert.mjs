@@ -28,10 +28,12 @@ export default async function convert({ input, output, pitch, voiceFile, indexFi
     let tail = ''
     let settled = false
     let killTimer = null
+    const clearKillTimer = () => {
+      if (killTimer) { clearTimeout(killTimer); killTimer = null }
+    }
     const finish = (err) => {
       if (settled) return
       settled = true
-      if (killTimer) { clearTimeout(killTimer); killTimer = null }
       signal?.removeEventListener?.('abort', onAbort)
       if (err) reject(err)
       else resolve()
@@ -55,8 +57,8 @@ export default async function convert({ input, output, pitch, voiceFile, indexFi
     signal?.addEventListener?.('abort', onAbort, { once: true })
     child.stdout.on('data', (b) => { tail = (tail + b).slice(-2000) })
     child.stderr.on('data', (b) => { tail = (tail + b).slice(-2000) })
-    child.on('error', (err) => finish(err))
-    child.on('exit', (code) => finish(code === 0 ? null : new Error(`推理失败（退出码 ${code}）：${tail.slice(-300)}`)))
+    child.on('error', (err) => { clearKillTimer(); finish(err) })
+    child.on('exit', (code) => { clearKillTimer(); finish(code === 0 ? null : new Error(`推理失败（退出码 ${code}）：${tail.slice(-300)}`)) })
   })
   log.info('本地换声完成')
   return output

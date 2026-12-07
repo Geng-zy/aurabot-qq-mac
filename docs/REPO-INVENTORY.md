@@ -4,11 +4,11 @@
 事实（行数、依赖、被依赖、测试引用）来自 `git ls-files` + 源码解析；结论来自 `docs/repo-audit/*.json`。
 口径见 [REFACTOR-PLAN.md](REFACTOR-PLAN.md)；宿主兼容判定见 [HOST-COMPAT.md](HOST-COMPAT.md)。
 
-纳入清单的文件：**1081**（受版本控制 + 未提交的新文件）；其中自有代码（src / client/src / 脚本）**511**。
+纳入清单的文件：**1082**（受版本控制 + 未提交的新文件）；其中自有代码（src / client/src / 脚本）**512**。
 
 | 结论 | 文件数 |
 |---|---|
-| 保留 | 779 |
+| 保留 | 780 |
 | 待审 | 214 |
 | 保留·生成物 | 44 |
 | 保留·补文档 | 37 |
@@ -28,7 +28,7 @@
 | `assets/platform-architecture.svg` | asset | assets | 43 | 0 | 0 | 保留 | asset | 43 行 SVG / 4381 字节；README.md:21 与 README_EN.md:21 用作「平台架构」示意图 |
 | `assets/platform-banner.svg` | asset | assets | 57 | 0 | 0 | 保留 | asset | 57 行 SVG / 3770 字节；README.md:3 与 README_EN.md:3 的页首 banner |
 | `CHANGELOG.md` | config | root | 3279 | 0 | 0 | 保留 | repo | 随发布更新（行数见清单「行」列）：顶部 `## 1.6.31`（L5）的修复条目对应工作区未提交的 src/voice/duration.js + src/voice/tts.js + src/chat/voice-file.js；L10「全量 1572 个测试通过（新增 10 个音频时长/空音频用例）」与本次实测 `ℹ tests 1572 / pass 1572` 一致；上一条 1.6.30 记的是 1562（L17） |
-| `client/client.js` | client-build | client | 8503 | 0 | 0 | 保留·生成物 | client-shell | 随发布更新：由 scripts/build-client.mjs 调用 esbuild 将 client/src/index.ts 与 client/src/styles/index.css 编译打包为 DSH window.__ModuleLoader__ 单文件，受 test/client-build.test.js 与 PR Check 校验。 |
+| `client/client.js` | client-build | client | 8290 | 0 | 0 | 保留·生成物 | client-shell | 随发布更新：由 scripts/build-client.mjs 调用 esbuild 将 client/src/index.ts 与 client/src/styles/index.css 编译打包为 DSH window.__ModuleLoader__ 单文件，受 test/client-build.test.js 与 PR Check 校验。 |
 | `client/README.md` | config | client | — | 0 | 0 | 保留 | client | 15 行；说明 parts 拼接构建与唯一 @include 标记，是 scripts/build-client.mjs 与 test/client-build.test.js 的说明文档。 |
 | `client/src/components/FormKit.tsx` | client-src | client | — | 27 | 2 | 保留 | client-components | 153 行；前端共享 UI 原语与复合组件模块，通过 npm run typecheck 并由 scripts/build-client.mjs 编入 client/client.js，受 test/client-form-kit.test.js 与 test/panel-mind.test.js 覆盖。 |
 | `client/src/components/LogsView.tsx` | client-src | client | — | 2 | 1 | 保留 | client-components | 60 行；前端共享 UI 原语与复合组件模块，通过 npm run typecheck 并由 scripts/build-client.mjs 编入 client/client.js，受 test/client-form-kit.test.js 与 test/panel-mind.test.js 覆盖。 |
@@ -51,6 +51,7 @@
 | `client/src/lib/primitives.ts` | client-src | client | — | 6 | 0 | 保留 | client-shell | 38 行；前端基础设施模块，通过 npm run typecheck（strict TSX）并由 scripts/build-client.mjs 编入 client/client.js，受 test/client-page-model.test.js 等测试覆盖。 |
 | `client/src/lib/tabContent.ts` | client-src | client | — | 2 | 1 | 保留 | client-shell | 88 行；前端基础设施模块，通过 npm run typecheck（strict TSX）并由 scripts/build-client.mjs 编入 client/client.js，受 test/client-page-model.test.js 等测试覆盖。 |
 | `client/src/lib/toastBus.ts` | client-src | client | — | 3 | 0 | 保留 | client-shell | 40 行；前端基础设施模块，通过 npm run typecheck（strict TSX）并由 scripts/build-client.mjs 编入 client/client.js，受 test/client-page-model.test.js 等测试覆盖。 |
+| `client/src/lib/usePolling.ts` | client-src | client | — | 13 | 1 | 保留 | client-shell | 41 行；前端共享轮询 Hook，统一封装 AbortController 卸载取消与 effect 作用域 inFlight 并发锁，受 test/p2c2-task3.test.js 等测试覆盖。 |
 | `client/src/lib/useStyle.ts` | client-src | client | — | 1 | 0 | 保留 | client-shell | 18 行；前端基础设施模块，通过 npm run typecheck（strict TSX）并由 scripts/build-client.mjs 编入 client/client.js，受 test/client-page-model.test.js 等测试覆盖。 |
 | `client/src/pages/About.tsx` | client-src | client | — | 2 | 0 | 保留 | client-pages | 41 行；前端功能页 TSX 模块，通过 npm run typecheck 并注册于 client/src/lib/tabContent.ts 后编入 client/client.js，受 test/client-build.test.js 与对应功能测试覆盖。 |
 | `client/src/pages/Access.tsx` | client-src | client | — | 2 | 0 | 保留 | client-pages | 250 行；前端功能页 TSX 模块，通过 npm run typecheck 并注册于 client/src/lib/tabContent.ts 后编入 client/client.js，受 test/client-build.test.js 与对应功能测试覆盖。 |
@@ -606,7 +607,7 @@
 | `src/core/qr-svg.js` | source | core | 353 | 2 | 1 | 保留 | core-qr | Phase 2-B1 新增零运行时依赖 ISO 18004 Byte 模式二维码 SVG 编码器（buildQrMatrix / encodeQrSvgDataUrl），供 src/core/qr.js 为未附带图片的扫码会话生成可扫描 DataURL，受 test/bili.test.js 与 test/l2-channels-qr.test.js 覆盖。 |
 | `src/core/qr.js` | source | core | 242 | 6 | 5 | 保留 | core-auth | Phase 2-A 任务 3 新增：统一二维码扫码会话状态机（创建、并发去重轮询、TTL 过期、取消与清理），供 P2-B 多平台扫码复用，受 test/qr.test.js 覆盖。 |
 | `src/core/qzone-audience.js` | source | core | 53 | 2 | 0 | 保留 | core-policy | 51 行；空间日记可见范围常量与归一化，0 内部依赖；config 归一化直接引用，QQ 日记功能经兼容出口使用；test/diary-audience.test.js 覆盖可见范围。 |
-| `src/core/redact.js` | source | core | 47 | 18 | 6 | 保留 | core-base | 29 行；0 内部依赖；被 5 个文件引用（src/host.js:19、src/host/http.js:7、src/chat/hub.js:24、src/chat/chat-log.js:6、src/core/logger.js:6）；被 test/pure.test.js:10 覆盖；导出 2 个（registerSecret/redact） |
+| `src/core/redact.js` | source | core | 48 | 18 | 6 | 保留 | core-base | 29 行；0 内部依赖；被 5 个文件引用（src/host.js:19、src/host/http.js:7、src/chat/hub.js:24、src/chat/chat-log.js:6、src/core/logger.js:6）；被 test/pure.test.js:10 覆盖；导出 2 个（registerSecret/redact） |
 | `src/core/sticker-path.js` | source | core | 17 | 2 | 0 | 保留 | core-media | 17 行；表情包文件名的安全解析（只认纯文件名 + 图片扩展名），目录由调用方给；被 core/media（按 md5 找图）与 features/stickers（stickerPath）使用，替掉 core→features 的反向依赖。 |
 | `src/core/store.js` | source | core | 125 | 50 | 7 | 保留 | core-base | 72 行（B31 后）、0 内部依赖；被 34 个 src 文件引用；被 test/store-atomic.test.js、test/chat-log.test.js 等直接引用；导出 6 个（dshHome/dataDir/ensureDir/readJson/readJsonStrict/writeJson）。B31 把 writeJson 的三条保证写实：① 临时文件名唯一（pid+序号+时间36进制）——旧版只用 pid，崩溃留下的半截 `<file>.tmp-<pid>` 会被下次同 pid 的写复用；② 失败（写或 rename 抛错）删临时文件，不在数据目录留残渣（备份/清单按扩展名扫目录）；③ 新增 `{ durable: true }` 可选 fsync，配置这种丢了很疼的文件才落盘，热点路径（每次消息）默认不 fsync 保速度。同步写在事件循环里天然串行，跨进程靠 pid+序号+时间区分。 |
 | `src/core/tags.js` | source | core | 57 | 6 | 1 | 保留 | core-tags | 34 行；0 内部依赖；提供 FACE_TAG/FACE_EXAMPLES/stripFaceTags/splitSpeakable/speakableText，被 channels/qq/faces.js、persona/personas.js 与 chat/tags.js（兼容 re-export）引用，受 test/faces.test.js 覆盖。 |
@@ -673,7 +674,7 @@
 | `src/local/templates/asr.mjs` | source | local | 21 | 0 | 0 | 保留 | local-templates | 21 行；0 静态 import，由 src/local/local.js:21 SLOTS.asr.file 指向、template('asr') 复制到数据目录后按 mtime 动态 import（local.js:112）；test/ 无直接引用，消费方 src/chat/transcribe.js:44 取返回值并兼容字符串与 {text} 两种形状（同文件 46 行 String(typeof r === 'string' ? r : r?.text || '')），与文档 43-45 行一致；0 内部依赖。 |
 | `src/local/templates/image.mjs` | source | local | 32 | 0 | 0 | 保留 | local-templates | 32 行；0 静态 import，由 src/local/local.js:19 SLOTS.image.file 指向并复制；test/imagegen-img2img.test.js 覆盖参考图分支（20 个 test 块，含 supportsImage 声明与 img2img）；契约一致：local.js:114 校验 mod.supportsImage !== true 时抛「这个生图服务不支持参考图」，返回 {base64} 由 local.js:38-42 解码，与文档 29-34 行逐项对齐（参数含 signal、outDir、image 纯 base64）；0 内部依赖。 |
 | `src/local/templates/README-本地接口.md` | source | local | 56 | 0 | 0 | 保留·补文档 | local-templates | 56 行；0 代码 import，被 src/local/local.js:14 的 README 常量引用、template() 在 149 行 copyFileSync 到数据目录 local/，是用户脚本唯一契约文档；0 测试（test/ 无引用）。文档缺口：表格 6-11 行只列 tts/image/song-convert/asr，缺 video.mjs 行（SLOTS 第 22 行有 video 槽位）；21 行超时清单不含生视频 20 分钟与 videoTimeoutMin 配置项；signal 只在 image.mjs 段落（30 行）说明，tts/asr/song-convert/video 四个槽位 local.js 同样注入 signal 但文档未写。 |
-| `src/local/templates/song-convert.mjs` | source | local | 63 | 0 | 0 | 保留 | local-templates | 35 行；0 静态 import，由 src/local/local.js:20 SLOTS.song.file 指向；调用方 src/song/studio.js:882 传 input/output/pitch/duet/voice/voiceFile/indexFile，返回值经 fileOf（studio.js:883）取路径，与文档 36-40 行一致；template 脚本自身不读 outDir/signal（local.js 仍注入），中断只能由 local.js 的 Promise.race 生效；test/song.test.js 覆盖 studio 侧调用编排，模板文件本身 0 测试；0 内部依赖。 |
+| `src/local/templates/song-convert.mjs` | source | local | 65 | 0 | 1 | 保留 | local-templates | 35 行；0 静态 import，由 src/local/local.js:20 SLOTS.song.file 指向；调用方 src/song/studio.js:882 传 input/output/pitch/duet/voice/voiceFile/indexFile，返回值经 fileOf（studio.js:883）取路径，与文档 36-40 行一致；template 脚本自身不读 outDir/signal（local.js 仍注入），中断只能由 local.js 的 Promise.race 生效；test/song.test.js 覆盖 studio 侧调用编排，模板文件本身 0 测试；0 内部依赖。 |
 | `src/local/templates/tts.mjs` | source | local | 35 | 0 | 0 | 保留 | local-templates | 35 行；0 静态 import，由 src/local/local.js:18 SLOTS.tts.file 指向；消费链 src/channels/qq/features/voice/index.js:30 与 src/features/local-routes.js:23 都传 readResult: localAudioFile（local.js:57-61 校验文件可读），与文档 25-27 行的「路径或 {file}」一致；模板用自带 AbortSignal.timeout(60000) 而非注入的 signal，与 SLOTS.tts.timeoutMs=60000 数值相同、取消路径不同；0 内部依赖。 |
 | `src/local/templates/video.mjs` | source | local | 19 | 0 | 0 | 保留·补文档 | local-templates | 19 行；0 静态 import，由 src/local/local.js:22 SLOTS.video.file 指向，src/modules/video/index.js:44 经 local.call('video', args, { signal }) 调用并按 videoFile 取路径；模板 18 行固定 throw（未接任何服务），即 shipped 状态永远失败；0 测试引用模板；README-本地接口.md 表格 6-11 行缺 video 行、21 行超时清单未含 20 分钟默认与 videoTimeoutMin，判 keepDoc：补齐接入示例与文档，不删（SLOTS、面板路由 local-routes.js:7 的槽位白名单都含 video）。 |
 | `src/mind-adapter/body.js` | source | mind-adapter/body.js | 66 | 1 | 0 | 保留 | mind-adapter-body | 45 行；仅被 src/mind-adapter/index.js:244 import（facade 内），经 index 暴露 bodyTick 被 test/mind-adapter.test.js 覆盖；内部依赖 0 个，注入依赖 12 个；职责单一（身体 tick：睡眠/醒来补消息/吃东西，含 checkPromises、dailySnapshot、missOwner 回调）。 |

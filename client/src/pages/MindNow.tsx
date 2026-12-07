@@ -1,6 +1,7 @@
-import React, { useEffect, useState } from 'react'
+import React, { useState } from 'react'
 import { errMsg, type ApiResponse, type MindEmotionEntry, type MindNowResponse } from '../types'
 import { get, post } from '../lib/api'
+import { usePolling } from '../lib/usePolling'
 import { AB_CONFIRM } from '../lib/confirmBus'
 import { isEnterSubmit, timeAgo, type ToastFn } from '../lib/format'
 import { navIcon } from '../lib/navData'
@@ -21,19 +22,7 @@ export function MindNow({ toast }: { toast: ToastFn }) {
       if (!signal?.aborted) setErr('连不上插件：' + errMsg(e))
     }
   }
-  useEffect(() => {
-    let alive = true
-    let inFlight = false
-    const controller = typeof AbortController === 'function' ? new AbortController() : null
-    const tick = async () => {
-      if (!alive || inFlight) return
-      inFlight = true
-      try { await load(controller?.signal) } finally { inFlight = false }
-    }
-    void tick()
-    const t = setInterval(() => { void tick() }, 30000)
-    return () => { alive = false; clearInterval(t); controller?.abort() }
-  }, [])
+  usePolling(load, 30000, [])
   if (err) return <div className="ab-grid"><ErrorBlock title="读不到她的状态" message={err} hint="心智核心会在插件启动后几秒内就绪。" onRetry={() => { void load() }} /></div>
   if (!d) return <div className="ab-grid"><Skeleton kind="card" label="正在读她的状态" /><Skeleton kind="row" rows={3} label="正在读她的状态" /></div>
   if (!d.ok) {

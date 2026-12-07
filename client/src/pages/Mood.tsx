@@ -1,5 +1,6 @@
 import React, { Fragment, useEffect, useRef, useState } from 'react'
 import { get, post } from '../lib/api'
+import { usePolling } from '../lib/usePolling'
 import { useConfirm } from '../lib/confirmBus'
 import { MIND_KIND, MIND_LEVEL, fmtTokens, mindDay, type ToastFn } from '../lib/format'
 import type {
@@ -248,24 +249,10 @@ export function Mood({ draft, setDraft, toast }: { draft: AurabotConfig; setDraf
   const backend = mc.embedBackend || 'remote'
   const offline = backend === 'local'
   useEffect(() => { void loadMs() }, [])
-  useEffect(() => {
-    let active = true
-    let inFlight = false
-    const controller = typeof AbortController === 'function' ? new AbortController() : null
-    const refresh = async () => {
-      if (!active || inFlight) return
-      inFlight = true
-      try {
-        const r = await get<MindVectorsResponse>('/mind/vectors', { signal: controller?.signal })
-        if (active && r && !r.aborted) setVp(r.ok ? r : null)
-      } finally {
-        inFlight = false
-      }
-    }
-    void refresh()
-    const timer = setInterval(() => { void refresh() }, 5000)
-    return () => { active = false; clearInterval(timer); controller?.abort() }
-  }, [backend])
+  usePolling(async (signal) => {
+    const r = await get<MindVectorsResponse>('/mind/vectors', { signal })
+    if (!signal?.aborted && r && !r.aborted) setVp(r.ok ? r : null)
+  }, 5000, [backend])
 
   const pickMind = async (key: string, m: string) => {
     const r = await post('/mind/settings/save', { patch: { [key]: m } })

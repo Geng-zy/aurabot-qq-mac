@@ -1,6 +1,7 @@
-import React, { useEffect, useState } from 'react'
+import React, { useState } from 'react'
 import type { LogsResponse } from '../types'
 import { get } from '../lib/api'
+import { usePolling } from '../lib/usePolling'
 import { cx } from '../lib/format'
 import { Btn, Card } from './Primitives'
 import { Empty } from './StateViews'
@@ -32,25 +33,10 @@ export function LogLine({ e }: { e: LogEntry }) {
 export function RecentLogs({ go }: { go: (tab: string) => void }) {
   const [items, setItems] = useState<LogEntry[] | null>(null)
   const [open, setOpen] = useState(false)
-  useEffect(() => {
-    if (!open) return
-    let alive = true
-    let inFlight = false
-    const controller = typeof AbortController === 'function' ? new AbortController() : null
-    const load = async () => {
-      if (!alive || inFlight) return
-      inFlight = true
-      try {
-        const r = await get<LogsResponse>('/logs?limit=8&level=info', { signal: controller?.signal })
-        if (alive && r && !r.aborted) setItems(r.entries || [])
-      } finally {
-        inFlight = false
-      }
-    }
-    void load()
-    const t = setInterval(() => { void load() }, 5000)
-    return () => { alive = false; clearInterval(t); controller?.abort() }
-  }, [open])
+  usePolling(async (signal) => {
+    const r = await get<LogsResponse>('/logs?limit=8&level=info', { signal })
+    if (!signal?.aborted && r && !r.aborted) setItems(r.entries || [])
+  }, 5000, [open], { enabled: open })
   const seen = new Map<string, number>()
   return (
     <Card

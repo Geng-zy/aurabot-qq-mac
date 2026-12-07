@@ -1,5 +1,6 @@
 import React, { Fragment, useEffect, useRef, useState } from 'react'
 import { errMsg, get, post } from '../lib/api'
+import { usePolling } from '../lib/usePolling'
 import { useConfirm } from '../lib/confirmBus'
 import { AUDIENCE_LABEL, AUDIENCE_OPTIONS, SOCIAL_KIND, setPath, timeAgo, type ToastFn } from '../lib/format'
 import { modOn } from '../lib/navData'
@@ -152,19 +153,7 @@ function DiaryArchive({ st, draft, setDraft, toast }: { st: PanelState; draft: A
     const r = await get<DiaryArchiveResponse>('/diary/archive', { signal })
     if (!signal?.aborted && !r?.aborted) setStatus(r)
   }
-  useEffect(() => {
-    let alive = true
-    let inFlight = false
-    const controller = typeof AbortController === 'function' ? new AbortController() : null
-    const tick = async () => {
-      if (!alive || inFlight) return
-      inFlight = true
-      try { await load(controller?.signal) } finally { inFlight = false }
-    }
-    void tick()
-    const timer = setInterval(() => { void tick() }, 15_000)
-    return () => { alive = false; clearInterval(timer); controller?.abort() }
-  }, [])
+  usePolling(load, 15_000, [])
   return (
     <Card fold="diary-archive" title="按日期归档浏览图" right={f.sw('diary.archive.enabled')} desc="默认关闭。每五分钟把已有的公开浏览配图保存一份，按浏览日期放入 20261031 这样的文件夹。不截取桌面或聊天。">
       <Row label="归档文件夹" hint="管理员主动指定的输出目录，留空不保存；每张图附来源说明文件">{f.text('diary.archive.folder', { placeholder: '请填写完整路径' })}</Row>

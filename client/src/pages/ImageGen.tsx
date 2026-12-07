@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { API, errMsg, get, post } from '../lib/api'
+import { usePolling } from '../lib/usePolling'
 import { AB_CONFIRM } from '../lib/confirmBus'
 import { setPath, timeAgo, type ToastFn } from '../lib/format'
 import type {
@@ -87,27 +88,15 @@ function CodexSub({ draft, setDraft, toast }: { draft: AurabotConfig; setDraft: 
   const [busy, setBusy] = useState(false)
   const refresh = () => get<ImageCodexStatusResponse>('/image/codex/status').then(setStatus).catch(() => setStatus({ loggedIn: false }))
   useEffect(() => { void refresh() }, [])
-  useEffect(() => {
-    if (!waiting) return undefined
-    let active = true
-    let inFlight = false
-    const controller = typeof AbortController === 'function' ? new AbortController() : null
-    const timer = setInterval(async () => {
-      if (!active || inFlight) return
-      inFlight = true
-      try {
-        const r = await get<ImageCodexStatusResponse>('/image/codex/login/status', { signal: controller?.signal }).catch(() => null)
-        if (!active || !r || r.aborted) return
-        if (r.state === 'done' || r.state === 'error') {
-          clearInterval(timer); setWaiting(null); setInput(''); void refresh()
-          toast(r.state === 'done' ? '登录成功' : r.error || '登录失败')
-        }
-      } finally {
-        inFlight = false
-      }
-    }, 2000)
-    return () => { active = false; clearInterval(timer); controller?.abort() }
-  }, [Boolean(waiting)])
+  usePolling(async (signal) => {
+    const r = await get<ImageCodexStatusResponse>('/image/codex/login/status', { signal }).catch(() => null)
+    if (signal?.aborted || !r || r.aborted) return
+    if (r.state === 'done' || r.state === 'error') {
+      setWaiting(null); setInput(''); void refresh()
+      toast(r.state === 'done' ? '登录成功' : r.error || '登录失败')
+      return 'stop'
+    }
+  }, 2000, [Boolean(waiting)], { enabled: Boolean(waiting), immediate: false })
   const act = (path: string, body: Record<string, unknown> = {}) => async () => {
     setBusy(true)
     const r = await post<ImageCodexStatusResponse>(path, body).catch(() => ({ ok: false, message: '请求失败', url: undefined, needPaste: undefined }))

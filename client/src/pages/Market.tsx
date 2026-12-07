@@ -3,6 +3,7 @@ import { notify } from '../components/FormKit'
 import { Btn, Card } from '../components/Primitives'
 import { Empty, ErrorBlock, Skeleton } from '../components/StateViews'
 import { MODULE_REPOS, PROJECT_REPO, errMsg, get, post } from '../lib/api'
+import { usePolling } from '../lib/usePolling'
 import { copy, cx, type ToastFn } from '../lib/format'
 import type { ApiResult, GoFn, MarketCatalogResponse, MarketModuleEntry, MarketProgressItem, PanelState } from '../types'
 
@@ -71,30 +72,15 @@ export function Market({ st, toast, reload, go }: {
     else { setData(r || null); setLoadErr(r?.message || '读不到模块库') }
   }).catch((e: unknown) => setLoadErr('连不上插件：' + errMsg(e)))
   useEffect(() => { void load() }, [])
-  // 一直查进度：恢复备份、老用户迁移时模块在后台装，不是从这个页面点的
-  useEffect(() => {
-    let alive = true
-    let was = false
-    let inFlight = false
-    const controller = typeof AbortController === 'function' ? new AbortController() : null
-    const tick = async () => {
-      if (!alive || inFlight) return
-      inFlight = true
-      try {
-        const r = await get<{ progress?: MarketProgressItem | null }>('/modules/community/progress', { signal: controller?.signal })
-        if (!alive || !r || r.aborted) return
-        const now = r.progress || null
-        setProg(now)
-        if (was && !now) void load()
-        was = Boolean(now)
-      } finally {
-        inFlight = false
-      }
-    }
-    const t = setInterval(() => { void tick() }, busy ? 300 : 1000)
-    void tick()
-    return () => { alive = false; clearInterval(t); controller?.abort() }
-  }, [busy])
+  const wasProgressRef = React.useRef(false)
+  usePolling(async (signal) => {
+    const r = await get<{ progress?: MarketProgressItem | null }>('/modules/community/progress', { signal })
+    if (signal?.aborted || !r || r.aborted) return
+    const now = r.progress || null
+    setProg(now)
+    if (wasProgressRef.current && !now) void load()
+    wasProgressRef.current = Boolean(now)
+  }, busy ? 300 : 1000, [busy])
   const percent = prog && prog.total ? Math.min(100, Math.round(prog.received / prog.total * 100)) : 0
   const stageText = (cur: MarketProgressItem) => {
     if (cur.stage === 'index') return '读取模块列表…'

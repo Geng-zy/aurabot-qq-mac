@@ -70,6 +70,10 @@ test('2.2 redact 覆盖 Telegram /bot<token>/、多键值 Cookie 头、敏感查
     '{"cookie":"***"}',
   )
   assert.equal(
+    redact('{"set-cookie":["sid=abc; HttpOnly","other=123"]}'),
+    '{"set-cookie":["***"]}',
+  )
+  assert.equal(
     redact('https://example.com/cb?ticket=t_123456&secret=sec999&sig=abc123&code=oauthtok&access_token=at999&keep=ok'),
     'https://example.com/cb?ticket=***&secret=***&sig=***&code=***&access_token=***&keep=ok',
   )

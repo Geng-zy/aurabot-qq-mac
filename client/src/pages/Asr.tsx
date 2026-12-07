@@ -1,6 +1,7 @@
-import React, { useEffect, useState } from 'react'
+import React, { useState } from 'react'
 import type { ApiResponse, AurabotConfig, DraftSetter } from '../types'
 import { get, post } from '../lib/api'
+import { usePolling } from '../lib/usePolling'
 import { cx, setPath, type ToastFn } from '../lib/format'
 import { Btn, Card, Row } from '../components/Primitives'
 import { ModelPicker, useField } from '../components/FormKit'
@@ -18,19 +19,7 @@ function AsrStatus({ toast }: { toast: ToastFn }) {
     const r = await get<AsrRuntimeStatus>('/voice/asr-status', { signal })
     if (!signal?.aborted && !r?.aborted) setS(r)
   }
-  useEffect(() => {
-    let alive = true
-    let inFlight = false
-    const controller = typeof AbortController === 'function' ? new AbortController() : null
-    const tick = async () => {
-      if (!alive || inFlight) return
-      inFlight = true
-      try { await load(controller?.signal) } finally { inFlight = false }
-    }
-    void tick()
-    const t = setInterval(() => { void tick() }, 5000)
-    return () => { alive = false; clearInterval(t); controller?.abort() }
-  }, [])
+  usePolling(load, 5000, [])
   const phaseKey = String(s?.phase || '')
   const active = Boolean(s?.enabled && s.provider)
   const downloading = ['preparing', 'downloading'].includes(phaseKey)

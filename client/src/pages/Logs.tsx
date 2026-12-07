@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import type { LogsResponse } from '../types'
 import { errMsg, get } from '../lib/api'
+import { usePolling } from '../lib/usePolling'
 import { Card, Select, Switch, type SelectOption } from '../components/Primitives'
 import { Empty, ErrorBlock, Skeleton } from '../components/StateViews'
 import { LogLine, logEntryKey, type LogEntry } from '../components/LogsView'
@@ -31,27 +32,23 @@ export function Logs() {
   const [area, setArea] = useState('')
   const [auto, setAuto] = useState(true)
   const [err, setErr] = useState('')
-  const inFlightRef = useRef(false)
+  const reqSeqRef = useRef(0)
   const load = useCallback(async (signal?: AbortSignal) => {
-    if (inFlightRef.current) return
-    inFlightRef.current = true
+    const seq = ++reqSeqRef.current
     try {
       const r = await get<LogsResponse>('/logs?limit=400&level=' + level + '&area=' + area, { signal })
-      if (signal?.aborted || r?.aborted) return
+      if (seq !== reqSeqRef.current || signal?.aborted || r?.aborted) return
       if (r && r.ok !== false) { setItems(r.entries || []); setErr('') } else { setItems([]); setErr(r?.message || '读不到日志') }
     } catch (e: unknown) {
-      if (!signal?.aborted) { setItems([]); setErr('连不上插件：' + errMsg(e)) }
-    } finally {
-      inFlightRef.current = false
+      if (seq === reqSeqRef.current && !signal?.aborted) { setItems([]); setErr('连不上插件：' + errMsg(e)) }
     }
   }, [level, area])
   useEffect(() => {
     const controller = typeof AbortController === 'function' ? new AbortController() : null
     void load(controller?.signal)
-    if (!auto) return () => controller?.abort()
-    const t = setInterval(() => { void load(controller?.signal) }, 3000)
-    return () => { clearInterval(t); controller?.abort() }
-  }, [load, auto])
+    return () => controller?.abort()
+  }, [load])
+  usePolling(load, 3000, [load], { enabled: auto, immediate: false })
   const seen = new Map<string, number>()
   return (
     <Card

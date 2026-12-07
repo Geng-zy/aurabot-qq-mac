@@ -1,5 +1,6 @@
 import React, { Fragment, useEffect, useState } from 'react'
 import { errMsg, get, post } from '../lib/api'
+import { usePolling } from '../lib/usePolling'
 import { AB_CONFIRM } from '../lib/confirmBus'
 import { timeAgo, type ToastFn } from '../lib/format'
 import type {
@@ -100,19 +101,7 @@ export function MindInner({ toast }: { toast: ToastFn }) {
       if (!signal?.aborted) setErr('连不上插件：' + errMsg(e))
     }
   }
-  useEffect(() => {
-    let alive = true
-    let inFlight = false
-    const controller = typeof AbortController === 'function' ? new AbortController() : null
-    const tick = async () => {
-      if (!alive || inFlight) return
-      inFlight = true
-      try { await load(controller?.signal) } finally { inFlight = false }
-    }
-    void tick()
-    const t = setInterval(() => { void tick() }, 30000)
-    return () => { alive = false; clearInterval(t); controller?.abort() }
-  }, [])
+  usePolling(load, 30000, [])
   if (err) return <div className="ab-grid"><ErrorBlock title="读不到内心活动" message={err} hint="内心活动跟着心智核心走，稍后会自动刷新。" onRetry={() => { void load() }} /></div>
   if (!d) return <div className="ab-grid"><Skeleton kind="card" label="正在读内心活动" /><Skeleton kind="row" rows={3} label="正在读内心活动" /></div>
   if (!d.ok) {

@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { clipboard, errMsg, post } from '../lib/api'
+import { usePolling } from '../lib/usePolling'
 import { cx, type ToastFn } from '../lib/format'
 import type { QrLoginPollResponse, QrLoginSessionSnapshot, QrLoginStartResponse } from '../types'
 import { Btn } from './Primitives'
@@ -43,7 +44,6 @@ export function QrLoginCard({
   const [busy, setBusy] = useState(false)
   const mountedRef = useRef(true)
   const activeSessionIdRef = useRef('')
-  const inFlightRef = useRef(false)
 
   const sessionId = session?.id || ''
   const sessionStatus = session?.status || ''
@@ -60,9 +60,8 @@ export function QrLoginCard({
     activeSessionIdRef.current = sessionId
   }, [sessionId])
 
-  const runPoll = async (id: string, signal?: AbortSignal) => {
-    if (!id || inFlightRef.current || !mountedRef.current || signal?.aborted) return
-    inFlightRef.current = true
+  const runPoll = async (id: string, signal?: AbortSignal): Promise<'stop' | void> => {
+    if (!id || !mountedRef.current || signal?.aborted) return
     try {
       const r = await post<QrLoginPollResponse>(pollPath, { id }, { signal })
       if (!mountedRef.current || signal?.aborted || r?.aborted || activeSessionIdRef.current !== id) return
@@ -71,22 +70,14 @@ export function QrLoginCard({
       if (r.session?.status === 'confirmed' || r.loggedIn) {
         toast?.('扫码登录成功', 'ok')
         onLoggedIn?.()
+        return 'stop'
       }
     } catch {
       // 轮询期间网络抖动不弹窗刷屏
-    } finally {
-      inFlightRef.current = false
     }
   }
 
-  useEffect(() => {
-    if (!pollingActive || !sessionId) return undefined
-    const controller = typeof AbortController === 'function' ? new AbortController() : null
-    const timer = setInterval(() => {
-      void runPoll(sessionId, controller?.signal)
-    }, 2000)
-    return () => { clearInterval(timer); controller?.abort() }
-  }, [pollingActive, sessionId, pollPath])
+  usePolling((signal) => runPoll(sessionId, signal), 2000, [pollingActive, sessionId, pollPath], { enabled: Boolean(pollingActive && sessionId), immediate: false })
 
   const startQr = async () => {
     setBusy(true)

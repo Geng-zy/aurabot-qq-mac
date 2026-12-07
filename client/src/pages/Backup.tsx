@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { errMsg, type ApiResponse, type BackupEntry, type BackupStateResponse } from '../types'
 import { API, exPath, get } from '../lib/api'
+import { usePolling } from '../lib/usePolling'
 import { AB_CONFIRM } from '../lib/confirmBus'
 import { cx, type ToastFn } from '../lib/format'
 import { Btn, Card, ConfirmInline, Seg } from '../components/Primitives'
@@ -86,18 +87,7 @@ function RemoteBackup({ toast }: { toast: ToastFn }) {
     return () => controller?.abort()
   }, [])
   const running = Boolean(s && s.job && s.job.running)
-  useEffect(() => {
-    if (!running) return undefined
-    let alive = true
-    let inFlight = false
-    const controller = typeof AbortController === 'function' ? new AbortController() : null
-    const t = setInterval(async () => {
-      if (!alive || inFlight) return
-      inFlight = true
-      try { await load(false, controller?.signal) } finally { inFlight = false }
-    }, 1000)
-    return () => { alive = false; clearInterval(t); controller?.abort() }
-  }, [running])
+  usePolling((signal) => load(false, signal), 1000, [running], { enabled: running, immediate: false })
   const call = (p: string, body?: unknown): Promise<BackupApiResult> =>
     fetch(API + p, { method: 'POST', headers: { 'x-aurabot-backup': '1', 'content-type': 'application/json' }, body: JSON.stringify(body || {}) })
       .then((r) => r.json() as Promise<BackupApiResult>)
@@ -237,18 +227,7 @@ export function Backup({ toast }: { toast: ToastFn }) {
     return () => controller?.abort()
   }, [])
   const running = Boolean(s && s.job && s.job.running)
-  useEffect(() => {
-    if (!running) return undefined
-    let alive = true
-    let inFlight = false
-    const controller = typeof AbortController === 'function' ? new AbortController() : null
-    const t = setInterval(async () => {
-      if (!alive || inFlight) return
-      inFlight = true
-      try { await load(controller?.signal) } finally { inFlight = false }
-    }, 1000)
-    return () => { alive = false; clearInterval(t); controller?.abort() }
-  }, [running])
+  usePolling(load, 1000, [running], { enabled: running, immediate: false })
   const call = (p: string, body?: unknown): Promise<BackupApiResult> =>
     fetch(API + p, { method: 'POST', headers: { 'x-aurabot-backup': '1', 'content-type': 'application/json' }, body: JSON.stringify(body || {}) })
       .then((r) => r.json() as Promise<BackupApiResult>)

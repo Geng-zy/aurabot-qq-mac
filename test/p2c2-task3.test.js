@@ -68,7 +68,13 @@ test('3.2 api.post 支持 signal?: AbortSignal 并在取消时返回 aborted: tr
   }
 })
 
-test('3.3 所有网络轮询 setInterval 均配套 AbortController / 并发锁与 aborted 响应过滤', () => {
+test('3.3 共享 usePolling 实现 AbortController / 并发锁，所有网络轮询接入且无跨 effect 竞态', () => {
+  const hookSrc = readClientFile('lib/usePolling.ts')
+  assert.match(hookSrc, /export function usePolling\(/)
+  assert.match(hookSrc, /new AbortController\(/)
+  assert.match(hookSrc, /\.abort\(\)/)
+  assert.match(hookSrc, /inFlight/)
+
   const pollingFiles = [
     'components/LogsView.tsx',
     'components/QrLoginCard.tsx',
@@ -86,9 +92,8 @@ test('3.3 所有网络轮询 setInterval 均配套 AbortController / 并发锁�
   ]
   for (const rel of pollingFiles) {
     const src = readClientFile(rel)
-    assert.match(src, /new AbortController\(/, `${rel} 缺少 AbortController`)
-    assert.match(src, /\.abort\(\)/, `${rel} 缺少 cleanup abort()`)
-    assert.match(src, /inFlight/, `${rel} 缺少 inFlight 并发防重入锁`)
+    assert.match(src, /usePolling\(/, `${rel} 应统一使用 usePolling`)
+    assert.doesNotMatch(src, /inFlightRef/, `${rel} 不得跨 effect 共用 inFlightRef`)
     assert.match(src, /\.aborted/, `${rel} 缺少对 aborted 响应的忽略检查`)
   }
 
@@ -97,7 +102,7 @@ test('3.3 所有网络轮询 setInterval 均配套 AbortController / 并发锁�
     .filter((f) => /\bsetInterval\(/.test(readFileSync(f, 'utf8')))
     .map((f) => relative(SRC, f).replace(/\\/g, '/'))
   for (const rel of allIntervalFiles) {
-    if (rel === 'pages/Model.tsx') continue
+    if (rel === 'pages/Model.tsx' || rel === 'lib/usePolling.ts') continue
     assert.ok(pollingFiles.includes(rel), `发现未纳入轮询健壮性检查的新文件：${rel}`)
   }
 })
