@@ -2,6 +2,15 @@
 
 1.2.1 起为 macOS 分支的版本记录。1.2.0 及以前的条目是沿用的上游历史，供查阅来源和旧版本变动。
 
+## 1.7.50 (`ag-optimize` 全面架构重构与能力升级)
+
+### Phase 1 + Phase 2 + P2-C1~C4 核心演进（待发版基线）
+- **全仓严格 TypeScript + 零循环 DAG + Node 24 现代化**：后端 `src/` 启用 `checkJs` / `strict` / `noImplicitAny`，前端迁移为 `client/src/` 模块化 React TSX + `esbuild` 单文件打包 `client/client.js`，实现全仓 `0 any`、`0 @ts-*` 压制、`oxlint` 0 告警/0 错误、`dependency-cruiser` 0 架构违规；`fetch_file.py` 迁移为 Node 24 原生 `fetch-file.js`，大文件深模块拆分，`package.json` 保持零运行时 `dependencies`。
+- **Porcelain / Obsidian + Deep Sea Teal 桌面工作台**：全新设计体系，支持明/暗双主题、桌面窄窗/宽屏响应式、`⌥ K` 快速命令检索、统一 QQ 页（合并连接诊断与 QQ 空间）、按需「`+ 添加平台`」弹窗与动态侧边栏导航；重建 `docs/ui-baseline/` 与 `docs/screenshots/`。
+- **8 平台适配器与 L2 能力矩阵**：除 QQ（OneBot v11）与 Telegram 外，Node 24 原生 Clean-Room 新增 **飞书 / Lark**、**QQ 官方 Bot**、**钉钉**、**企业微信**、**微信 ClawBot**（`core.qr` 扫码与 `0o600` 隔离）、**通用 Bridge**；扩展 L2 能力矩阵（`features`/`can`/`require`）与跨平台工具别名。
+- **Bilibili 模块、视频管线、语音增强与心智巩固**：新增 WBI Bilibili 模块（`bili`）、三级视频理解（`video-understand`）与多后端生视频（`video`）、豆包 v3 / Fish Audio 多 Key TTS、10 分钟高熵绑定码跨平台身份绑定、显式提醒与托管 FFmpeg；彻底移除 `dsh-purge` 专属兼容。
+- **24/7 加固与 SQLite Schema v4**：新增每日/目录总日志上限、轮询取消与根级 `ErrorBoundary`、`0o600` 凭据保护与全路径脱敏；心智升级 **SQLite Schema v4**（FTS5 检索、`json_each` 批量取回、部分表达式索引、嵌套 `SAVEPOINT` + 向量缓存 LIFO 回滚、WAL 检查点与 180 天 `perception` 裁剪）；关键 JSON/JSONL 原子 durable 落盘，统一 `~/Aurabot/cache/{uv,hf}`、复用 FFmpeg、裁剪 `Applio/.venv`、解耦 `edge-tts` 并精简 `.tgz` 发布白名单。
+
 ## 1.7.50
 
 ### 修复：`check-syntax` 在缺目录时拿堆栈当结论（T5 补测试时发现）

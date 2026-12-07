@@ -68,7 +68,7 @@ test('审计结论覆盖每一个需要人工结论的文件（测试与审计�
 })
 
 test('自动放行的只有测试文件与审计数据，不能拿它绕开源码审计', () => {
-  const bad = ['src/host.js', 'client/client.js', 'scripts/build-client.mjs', 'docs/HANDOFF.md'].filter(isAuto)
+  const bad = ['src/host.js', 'client/client.js', 'scripts/build-client.mjs', 'docs/USER-MANUAL.md'].filter(isAuto)
   assert.deepEqual(bad, [], `这些不该被自动放行：${bad.join(', ')}`)
 })
 

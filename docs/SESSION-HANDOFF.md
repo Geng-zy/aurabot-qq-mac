@@ -17,16 +17,15 @@
 ### 0.1 当前基线
 
 ```text
-上一个发布             v1.7.50（终验版本；1.6.31–1.6.49 共 19 个批发布都在 docs/ACCEPTANCE-LOG.md）
+上一个发布             v1.7.50（终验版本；历史验收证据在 docs/ACCEPTANCE-LOG.md）
 package.json           1.7.50
-当前分支               ag-optimize（已完成 P0 + Phase 1-A/1-B/1-B2 + Phase 1-C1/1-C2 + Phase 2-A + Phase 2-B1 + Phase 2-B2 Clean-Room 全量交付）
+当前分支               ag-optimize（已完成 Phase 1-A/1-B/1-B2/1-C1/1-C2 + Phase 2-A/2-B1/2-B2 + P2-C1~C4 全量交付）
 类型检查               npm run typecheck → 0 errors（前后端全量 strict + checkJs: true + noImplicitAny: true，零 any/压制）
-架构依赖检查           npm run arch:check → 0 violations（485 modules, 1400 dependencies, 0 circular）
-语法检查               641 个文件通过
-oxlint                 0 errors / 0 warnings（oxlint src client/src scripts，472 files）
+架构依赖检查           npm run arch:check → 0 violations（503 modules, 1540 dependencies, 0 circular）
+语法检查               669 个文件通过
+oxlint                 0 errors / 0 warnings（oxlint src client/src scripts，491 files）
 全仓清单               详见 docs/REPO-INVENTORY.md（npm run inventory → 0 待审）
-终验脚本               node scripts/verify-release.mjs --skip-remote（清单 0 待审 + 48 个版本哈希 + 版本一致）
-Mac mini               装的是 1.7.50；每批实机证据见 ACCEPTANCE-LOG
+全量测试               npm test → 1839 单测（230 文件）+ 110 E2E = 1949 passed, 0 failed, 0 skipped
 ```
 
 ### 0.1.4 Phase 2-B2 8 平台适配器家族与按需动态多平台工作台
@@ -78,7 +77,7 @@ git log --oneline -5
 python3 -c 'import json;print(json.load(open("package.json"))["version"])'
 ```
 
-如果 `git status` 有未提交的 `docs/SESSION-HANDOFF.md` / `docs/HANDOFF.md`，那是交接文档本身，先确认再决定是否提交。
+如果 `git status` 有未提交的 `docs/SESSION-HANDOFF.md`，那是交接文档本身，先确认再决定是否提交。
 
 ### 0.3 新会话第二步：跑基线
 
@@ -490,25 +489,19 @@ DSH 只加载：
 client/client.js
 ```
 
-但源码是模板 + 页面片段：
+但源码是严格 TypeScript + React TSX 模块化源码，由 `esbuild` 打包为单文件：
 
 ```text
-client/client.template.js   280 行，DSH __ModuleLoader__ 包装/React/primitives/export
-client/parts/*.js           104 个页面/组件/样式/hooks 片段
-scripts/build-client.mjs    拼回单文件
+client/src/index.ts         面板入口（inject / apply / AurabotPage / __panelTest）
+client/src/{lib,components,pages,styles,types}/   严格 TS/TSX 与现代 CSS 令牌
+scripts/build-client.mjs    esbuild 编译内联 CSS 并外部化 react / primitives
 test/client-build.test.js   构建回归
 ```
 
-构建标记：
-
-```text
-/* @include parts */
-```
-
-改完模板或片段必须：
+改完 `client/src/` 必须执行：
 
 ```bash
-node scripts/build-client.mjs
+npm run build:client
 ```
 
 否则 DSH 读到的还是旧 `client/client.js`。
@@ -770,29 +763,24 @@ indexOf('function A') < indexOf('function B')
 ### 8.1 命令
 
 ```bash
-node scripts/check-syntax.mjs
-/Users/geng/.bun/bin/bunx --bun oxlint --config .oxlintrc.json src client
+npm run check
+npm run typecheck
+npm run lint
+npm run arch:check
 ```
 
-`client/client.template.js` 和 `client/parts/**` 被 `.oxlintrc.json` 忽略，因为它们是片段，不是独立文件；只检查生成后的 `client/client.js`。
+`oxlint` 同时检查 `src/`、`client/src/` 与 `scripts/`；打包产物 `client/client.js` 保持构建一致性校验。
 
-### 8.2 当前 warning
+### 8.2 当前 lint 状态
 
 ```text
-165 warnings
+0 warnings
 0 errors
 ```
 
-主要类型：
+全仓 491 文件全部通过 `oxlint`（97 规则），且 `npm run typecheck` 前后端 0 错误、`npm run arch:check` 503 模块 0 违例。
 
-```text
-未使用的工厂参数
-有意排除的 destructure 字段
-空 catch / 控制字符正则 / emoji 正则
-风格项
-```
-
-已经清掉：
+已清掉：
 
 ```text
 436 → 165
@@ -957,13 +945,13 @@ Aurabot v1.6.x 已加载 没有出现
 client 模板还有没展开的 @include
 ```
 
-说明模板里有未识别的 include 标记，或 parts 文件缺失。运行：
+说明 `client/src/` TypeScript/TSX 构建失败或 CSS 注入异常。运行：
 
 ```bash
-node scripts/build-client.mjs
+npm run build:client && npm run typecheck
 ```
 
-看具体错误；检查 `client/parts/` 文件名。
+按 esbuild 或 `tsc` 报错行排查 `client/src/` 模块导入或类型定义。
 
 ### 10.7 页面测试失败
 
@@ -1294,13 +1282,12 @@ client.template.js 280 行
 ## 16. 新会话开场提示词（可直接复制）
 
 ```text
-你在 /Users/gengzhiyu/Desktop/antigravity/aurabot-qq-mac 继续维护 AuraBot macOS 插件。
+你在 /Users/gengzhiyu/Desktop/antigravity/aurabot-qq-mac 继续维护 AuraBot macOS 插件（ag-optimize 分支）。
 先读 docs/SESSION-HANDOFF.md 和 docs/EXTERNAL-ACCEPTANCE.md。
-当前基线：v1.7.50，1851 tests passed，0 lint errors。
-先跑 caffeinate 全量测试确认基线，不要假设上次状态。
-不要为清 warning 改 API/正则；不要只替换 node_modules 目录升级 Mac mini。
+当前基线：v1.7.50，1949 tests passed (1839 unit + 110 e2e)，0 lint errors / 0 warnings，0 typecheck errors，0 arch violations。
+先跑 caffeinate -dimsu npm test 确认基线，不要假设上次状态。
 Mac mini：gengzhiyu@100.89.128.72，SSH key ~/.ssh/aurabot_macmini_ed25519，Tailscale 名称 gengmac-mini。
-发布必须：全量测试 → lint/语法 → 打包 → tag/Release → 部署 mini → 验证 Aurabot v<version> 已加载。
+发布前核对：build:client → typecheck → lint → arch:check → check → inventory (0 待审) → npm test → npm pack --dry-run。
 ```
 
 ---
@@ -1310,23 +1297,14 @@ Mac mini：gengzhiyu@100.89.128.72，SSH key ~/.ssh/aurabot_macmini_ed25519，Ta
 ```text
 docs/SESSION-HANDOFF.md          本文件
 docs/EXTERNAL-ACCEPTANCE.md      外部验收清单
-docs/HANDOFF.md                  维护交接（环境/数据/发布）
-docs/P2-MIGRATION.md             模块/client 迁移审计
 docs/OVERLAP-AUDIT.md            与 DSH 能力重叠审计
 docs/REFACTOR-PLAN.md            重构总纲（目标架构 / 审计口径 / 批次表）
-docs/REPO-INVENTORY.md           全仓清单与每文件结论（生成物）
+docs/REPO-INVENTORY.md           全仓清单与每文件结论（生成物，不打进 npm 包）
 docs/HOST-COMPAT.md              宿主兼容判定（rc.3）
-docs/ACCEPTANCE-LOG.md           每批验收证据（自动测试 / 模拟网关 / 真实 purge / Mini 实机）
+docs/ACCEPTANCE-LOG.md           每批验收证据
 docs/repo-audit/*.json           审计结论数据（清单的唯一来源）
 client/README.md                 client 单文件构建
 CHANGELOG.md                     版本变更
-src/chat/                        聊天中枢拆分模块
-test/client-build.test.js        client 构建回归
-test/e2e.test.js                 完整插件 E2E
-test/modules.test.js             模块/热重载
-test/backup.test.js              备份/恢复
-test/mind-core.test.js           心智核心
-test/group-owner-tools.test.js   群管/权限
 ```
 
 ---

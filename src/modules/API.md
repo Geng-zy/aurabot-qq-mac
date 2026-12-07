@@ -100,13 +100,14 @@ export default {
 
 | | |
 |---|---|
-| `api.config()` | 插件的整份配置（只读，看 `~/.dsh/plugins-data/aurabot/config.json`） |
+| `api.config()` | 插件的整份配置（只读，看 `~/.dsh/plugins-data/aurabot/config.json`；跨平台管理员 ID 见 `api.isOwner` / `api.core.channels`） |
 | `api.setConfig(patch)` | 改配置：传对象就深合并，传函数 `(cfg) => 新cfg` 就整个换 |
 | `api.settings()` | 这个模块的设置（`defaults` + 面板里填的） |
 | `api.saveSettings(patch)` | 改这个模块的设置 |
 | `api.dir` | 模块自己的文件夹（读自带的数据文件用） |
 | `api.dataDir(...路径)` | 这个模块专用的数据文件夹（`plugins-data/aurabot/modules-data/<id>/`），自动建好 |
 | `api.log.info / warn / error / debug(...)` | 写日志（面板「日志」页能看，自动脱敏） |
+| `api.features(ref)` / `api.can(ref, cap)` / `api.require(ref, cap, reason?)` | 跨平台 L2 能力矩阵查询与校验：传入 `chatId` / `personId` / 平台名，检查 `quote` / `markdown` / `threads` / `qrLogin` / `audioNative` / `files` 等能力，缺失时 `require` 抛出 `FeatureUnavailableError` |
 
 **发消息**（总开关、试运行照常管着：关着 / 试运行时只写日志）
 
@@ -121,9 +122,9 @@ export default {
 | `api.sendSegments(chatId, [OneBot 消息段], 日志备注)` | 发任意 OneBot 消息段 |
 | `api.onebot(action, params)` | 直接调 OneBot（SnowLuma）的任意 API，比如 `api.onebot('get_group_member_list', { group_id: 123 })` |
 
-`chatId` 的格式：`private:QQ号`、`group:群号`（她后台自己想事情用的会话是 `system:名字`，工具生成函数里可能见到，发不了消息）。
+`chatId` 的格式：`qq:private:号码`、`qq:group:群号`、`telegram:private:...`、`feishu:group:...` 等带渠道前缀的规范格式（历史裸 `private:`/`group:` 向后兼容；她后台自省会话为 `system:名字`）。
 
-判断是不是管理员：`api.isOwner(msg.userId)`。
+判断是不是管理员：`api.isOwner(msg)` 或 `api.isOwner(personId)`（支持带平台前缀的跨平台管理员判定，以及已绑定的管理员身份）。
 
 **用模型**
 
@@ -173,7 +174,7 @@ QQ 管理员命令的参数或回执涉及隐私时，可用 `api.command({ name
 | `media` | 通用媒体读取与转换辅助：`mimeOf(bytes)`、`avatar()`、`sticker(md5)`、`ffmpegPath()`、`parseWav(bytes)`、`toMono16k(bytes)`，详见下文（1.2.3 起） |
 | `onebot` | QQ 网关：`call(action, params, { timeoutMs })`、`state` |
 | `channels` | 平台连接与 L2 能力矩阵：`get(platform)`、`list()`、`of(chatId/personId)`、`features(ref)`、`can(ref, cap)`、`require(ref, cap, reason?)`；新模块可直接用 `api.features` / `api.can` / `api.require`（缺失能力时抛出 `FeatureUnavailableError`） |
-| `qr` | 统一扫码会话管理器（按模块 `id` 隔离，禁止跨模块访问与泄露 `credential`）：`create`、`poll`、`get`、`cancel`、`list`、`dispose` |
+| `qr` | 统一扫码会话管理器（按模块/渠道隔离，禁止跨 provider 读取与向前端泄露 `credential`）：`create(provider, opts)`、`poll(provider, id)`、`get(provider, id)`、`cancel(provider, id)`、`list(provider)`、`dispose()` |
 | `local` | 本地接口（「本地接口」页那四项）：`active(slot)` `call(slot, 参数)` |
 | `groupRoles` | 她在各群的身份：`get(群号)` `canManage(role)` `label(role)` |
 | `mutes` | 闭嘴状态：`muted(chatId)` `set(chatId, 分钟)` `clear(chatId)` |
@@ -289,7 +290,7 @@ api.tool(({ chat, level, sessionId }) => {
 ## 面板
 
 **自动表单**：写了 `settings`，面板会多一个这个模块的标签页，自动生成设置表单，用户改完点保存。
-定义里写了 `tab: '内置标签页'`（`voice` `stickers` `imagegen` `diary` `song` `local` `group` `model` `persona` `access` `connect` `overview`），设置和面板就放进那一页的最下面，不单独占一页。比如给翻唱加功能的模块写 `tab: 'song'`。
+定义里写了 `tab: '内置标签页'`（`voice` `stickers` `imagegen` `song` `video` `bili` `local` `group` `model` `persona` `access` `platforms` `platform:qq` `overview` 等），设置和面板就放进那一页的最下面，不单独占一页。比如给翻唱加功能的模块写 `tab: 'song'`。
 
 ```js
 settings: [
@@ -331,11 +332,16 @@ return function Panel({ settings, save, toast }) {
 | id | 名字 | 导出（`api.use(id)` 拿到的） |
 |---|---|---|
 | `stickers` | 表情包 | `library()` `match(名字)` `pickForReply(文字)` `collect(消息段, chatId)` `addFromBuffer(buf, { name, tags })` `rename(md5, 名字, 标签)` `remove(md5)` `segmentFor(item)` |
-| `voice` | 语音 | `speak(文字) → { file, engine }` |
-| `imagegen` | 生图 | `enabled()` `generate(描述) → Buffer` |
-| `diary` | 空间日记 | `writeDiary()` `post(正文, { images, visibility })` `remove(tid)` `history()` `nextTime()` |
-| `song` | 翻唱 | `request({ song, pitch, chatId })` `search(关键词)` `status()` `install()` |
-| `group-admin` | 群管 | 无对外导出；注册 `group_admin` / `qq_group_admin` 工具、群身份上下文，和 `/groups/roles` 面板接口 |
+| `voice` | 语音 | `speak(文字) → { file, engine }`、`edgeInstalled()` |
+| `imagegen` | 生图 | `enabled()` `generate(描述) → Buffer`（工具提供跨平台别名 `draw_image` 与 `qq_draw_image`） |
+| `song` | 翻唱 | `request({ song, pitch, chatId })` `search(关键词)` `status()` `install()`（工具提供跨平台别名 `song_cover` 与 `qq_song_cover`） |
+| `video-understand` | 视频理解 | `understand(input)` `extractFrames(opts)` `clearCache()` `stats()` |
+| `video` | 生视频 | 挂载跨平台工具 `generate_video` / `qq_generate_video`（local / MiniMax Hailuo / 自定义 HTTP + 确认门控 + 4 帧自检） |
+| `bili` | Bilibili | `status()` `inspectVideo(idOrUrl)` `client` `gallery` `formatDurationSec` `canonicalVideoUrl`（工具：`bili_inspect_video`/`bili_search`/`bili_share`/`bili_dynamic`） |
+| `image-recovery` | 图片补偿 | 无对外导出；图片理解失败或降级时的自动恢复提示 |
+| `input-rejection-notice` | 拒绝回执 | 无对外导出；白名单/安全拦截时的礼貌提示 |
+| `diary` | 空间日记 | QQ 渠道模块：`writeDiary()` `post(正文, { images, visibility })` `remove(tid)` `history()` `nextTime()` |
+| `group-admin` | 群管 | QQ 渠道模块：无对外导出；注册跨平台别名 `group_admin` / `qq_group_admin` 工具、群身份上下文与 `/groups/roles` |
 
 > 群管 `group-admin` 默认优先内置版：老数据目录里残留的同名模块不会覆盖它。要改群管，请在「模块管理」点「复制一份来改」，生成的用户版会优先于内置版。
 

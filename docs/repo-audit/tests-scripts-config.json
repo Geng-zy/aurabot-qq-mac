@@ -130,14 +130,7 @@
     "area": "doc",
     "owner": "doc",
     "verdict": "keep",
-    "evidence": "84 行；L3 自称以 v1.6.31 源码为准，与 package.json 的 1.6.31 一致；按「工作台与功能入口」分节给功能→文件对应，被 README.md 与 docs/HANDOFF.md 引用"
-  },
-  {
-    "path": "docs/HANDOFF.md",
-    "area": "doc",
-    "owner": "doc",
-    "verdict": "keepDoc",
-    "evidence": "96 行；测试体系表（L23-28）把 6 个区域映射到入口文件与针对性测试，L30 说明 e2e/fake DSH 跑法与 `node scripts/check-syntax.mjs`；Node 版本已统一到 24（package.json engines >=24.0.0 与 pr-check.yml node 24 一致）"
+    "evidence": "88 行；以 v1.7.50 源码为准，按「工作台与功能入口」分节给功能→文件对应，被 README.md 引用"
   },
   {
     "path": "docs/MODULE-TUTORIAL.md",
@@ -151,14 +144,7 @@
     "area": "doc",
     "owner": "doc",
     "verdict": "keep",
-    "evidence": "47 行；对照 DSH 0.2.2-rc.3 的 @deepseek-ai/dsh-* 包清单分「真重复/名义重复/AuraBot 独有」三类，与 docs/REFACTOR-PLAN.md 第 4 节的 rc.5 判定方法同一口径；不含过期版本号"
-  },
-  {
-    "path": "docs/P2-MIGRATION.md",
-    "area": "doc",
-    "owner": "doc",
-    "verdict": "keep",
-    "evidence": "76 行；L26 记录 client 拆分结论（build-client.mjs 拼回单文件、test/client-build.test.js 校验可重建），与现存 client/parts 的 104 个片段一致；modules.js 900 行的判断属 P2 排期文档"
+    "evidence": "47 行；对照 DSH 0.2.2-rc.3 的 @deepseek-ai/dsh-* 包清单分「真重复/名义重复/AuraBot 独有」三类，与 docs/REFACTOR-PLAN.md 同一口径；同步 24/7 加固与现代架构状态"
   },
   {
     "path": "docs/USER-MANUAL.md",

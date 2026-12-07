@@ -1,303 +1,183 @@
 <div align="center">
 
-<img src="assets/platform-banner.svg" alt="AuraBot for macOS: multi-platform, memory, voice and creation" width="100%">
+<img src="assets/platform-banner.svg" alt="AuraBot for macOS: 8-Platform AI Companion, Memory, Voice & Creation" width="100%">
 
 # AuraBot for macOS
 
-**Bring Aura into QQ and Telegram with one shared memory, mood, and relationship across every conversation.**
+**Full-featured multi-platform AI companion plugin for Apple Silicon macOS and DeepSeek Harness (`desktop` / `web` / `headless`).**
 
-A DeepSeek Harness plugin for Apple-silicon Macs · multi-platform adapters · OneBot v11
+8 on-demand chat platforms · Shared SQLite v4 + FTS5 mind · Doubao v3 / Fish / Edge TTS · Bilibili · Video understanding & generation · Local MLX / MFLUX · Node 24 zero runtime dependencies
 
 [![Release](https://img.shields.io/github/v/release/Geng-zy/aurabot-qq-mac?style=flat-square&label=release)](https://github.com/Geng-zy/aurabot-qq-mac/releases/latest)
-[![Tests](https://img.shields.io/badge/tests-1572%20passing-brightgreen?style=flat-square)](#development)
+[![Tests](https://img.shields.io/badge/tests-1949%20passing-0f766e?style=flat-square)](#development--testing)
 [![Node](https://img.shields.io/badge/node-%E2%89%A524-339933?style=flat-square&logo=node.js&logoColor=white)](package.json)
-[![License](https://img.shields.io/badge/license-MIT-2e7763?style=flat-square)](LICENSE)
-[![Platforms](https://img.shields.io/badge/platforms-QQ%20%7C%20Telegram-588b78?style=flat-square)](#platforms)
+[![Dependencies](https://img.shields.io/badge/runtime%20deps-0-0f766e?style=flat-square)](package.json)
+[![Lint](https://img.shields.io/badge/oxlint-0%20warnings-0f766e?style=flat-square)](#development--testing)
+[![Architecture](https://img.shields.io/badge/arch-0%20violations%20%7C%20DAG-0f766e?style=flat-square)](#development--testing)
+[![License](https://img.shields.io/badge/license-MIT-1e293b?style=flat-square)](LICENSE)
 
-[Download](https://github.com/Geng-zy/aurabot-qq-mac/releases/latest) · [Install](#install) · [Features](#features) · [Manual](docs/USER-MANUAL.md) · [中文](README.md)
+[Latest Release](https://github.com/Geng-zy/aurabot-qq-mac/releases/latest) · [Install & Upgrade](#install--upgrade) · [Core Capabilities](#core-capabilities) · [UI Tour](#workbench-tour) · [Manual](docs/USER-MANUAL.md) · [中文](README.md)
 
 </div>
 
-<img src="assets/platform-architecture.svg" alt="AuraBot platform architecture: DSH, ChannelManager, QQ/Telegram adapters and shared layer" width="100%">
+<img src="assets/platform-architecture.svg" alt="AuraBot architecture: DSH Host, 8 Platform Adapters, L2 Capability Matrix, Mind & Creation Layers" width="100%">
 
-> The diagram above shows the platform architecture; UI screenshots live in <a href="docs/screenshots/">docs/screenshots</a>.
+## What It Is
 
-## What it is
-
-AuraBot is a macOS plugin for [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness). It combines chat platforms, persona and memory, model routing, voice, and creative tools in one workspace, with one shared mind behind every platform.
+**AuraBot** is the Apple Silicon macOS edition of a [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) companion plugin supporting `desktop`, `web`, and `headless` profiles. It unifies 8 messaging platforms, persistent memory and personality evolution, proactive outreach and reminders, multi-engine voice & RVC song covers, local MLX / MFLUX inference, multi-backend video understanding & generation, and a Bilibili module behind one **Porcelain / Obsidian + Deep Sea Teal** desktop workbench — all sharing a single mind.
 
 ```text
-DSH host
-   ↓
-AuraBot Host
-   ↓
-ChannelManager
-   ├── QQ Adapter        OneBot v11 / forward WebSocket
-   ├── Telegram Adapter  long polling Bot API
-   └── future adapters
-   ↓
-Shared: chat hub / mind / memory / knowledge / stickers / voice / media
+DeepSeek Harness (desktop / web / headless)
+   └── AuraBot Host (host.js + host/*, React TSX -> client/client.js)
+          ├── ChannelManager & L2 Capability Matrix (features / can / require)
+          │     ├── QQ (OneBot v11 WS/HTTP + Qzone)
+          │     ├── Telegram (Bot API long polling)
+          │     ├── Feishu / Lark (PBBP2 WS / encrypted Webhook)
+          │     ├── QQ Official Bot (Gateway WS / Ed25519 Webhook)
+          │     ├── DingTalk (Stream Mode / sessionWebhook / signed callback)
+          │     ├── WeCom (AES-256-CBC Webhook / optional WS relay)
+          │     ├── WeChat ClawBot (iLink QR auth · 0o600 credential isolation)
+          │     └── Generic Bridge (outbound WS / HMAC Webhook)
+          └── Shared Mind, Media & Modules
+                ├── Mind Core (SQLite Schema v4 · FTS5 · SAVEPOINT · vector buckets · cross-platform binding)
+                ├── 9 Built-in Modules (stickers · voice · imagegen · song · video-understand · video · bili · image-recovery · input-rejection-notice)
+                └── 24/7 Hardening (atomic/durable writes · log disk caps · SSRF/CSRF · Webhook replay window)
 ```
 
-A platform only handles connection, message conversion, and delivery. QQ-only capabilities live under `src/channels/qq/features/` and do not leak into shared modules.
+---
 
-## 1.7.50 highlights
+## Core Capabilities
 
-### Mid-session preset changes are actually recorded (B19)
+### 1. 8 On-Demand Platforms & L2 Capability Matrix
+Platforms are added on demand via **"+ Add Platform"**, keeping unused adapters hidden from the sidebar and wiping credentials + QR state cleanly upon removal.
 
-- The host's `agent-preset/selected` event is now captured into "current preset" — and handled *before* the chat-mapping fallback, so a preset switch that arrives before any chat event is no longer dropped.
-- Fixed a key mismatch: `sessionKey` strips a `session-` prefix, but writes used the stripped form while lookups used the raw id, so a switched session fell back to the stale creation-time header. All three paths now share one normalisation.
-- The record is dropped on unmount, so the table no longer only grows.
+| Platform | Transport & Auth | Key Capabilities | Config Location |
+| --- | --- | --- | --- |
+| **QQ** | OneBot v11 WS / HTTP (SnowLuma, NapCat, LLOneBot) | Private/group chat, quotes, forward expansion, voice, files, reactions, group admin, profile, **Qzone diary & social** | `Platforms → QQ` (unified Connection + Qzone tabs) |
+| **Telegram** | Bot API long polling (no public port) | Private/group/topics (threads), Markdown, quote replies, multipart image upload, `uncertain` no-resend guard | `Platforms → Telegram` |
+| **Feishu / Lark** | PBBP2 binary WebSocket / encrypted Webhook | Private/group `@` detection, quotes, Markdown, image/file transfer, Lark domain switch | `Platforms → Feishu / Lark` |
+| **QQ Official Bot** | Gateway WebSocket / Ed25519 Webhook | C2C & group `@` interactions, monotonic `msg_seq`, sandbox mode, Markdown, files/images, strict `op=13` signature check | `Platforms → QQ Official Bot` |
+| **DingTalk** | Stream Mode / signed Webhook | `sessionWebhook` fast reply + OpenAPI fallback, Markdown, private/group `@` | `Platforms → DingTalk` |
+| **WeCom** | AES-256-CBC Webhook (`GET echostr`) / optional WS relay | Linear ReDoS-safe XML parser, Markdown, image & file delivery | `Platforms → WeCom` |
+| **WeChat ClawBot** | iLink QR login (`core.qr` + `0o600` credential store) | Long-polling send/receive, quotes, files, SILK/FFmpeg voice fallback, auto-pause on expiry | `Platforms → WeChat ClawBot` |
+| **Generic Bridge** | Outbound WebSocket / `HMAC-SHA256` Webhook | Standard bidirectional JSON bridge with redirect-disabled outbound POST | `Platforms → Generic Bridge` |
 
-Per-version changes: [CHANGELOG](CHANGELOG.md).
+- Extends the 15 canonical `CAPS` keys with an **L2 capability matrix** (`features`, `can`, `require`), unified cross-platform tool aliases (`draw_image`, `song_cover`, `group_admin`), and graceful degradation across platforms.
 
-## Capability notes
+### 2. Long-Term Mind (SQLite Schema v4) & Cross-Platform Identity
+- **SQLite Schema v4 & Transactional Safety**: Enables `foreign_keys = ON`, `cache_size = -16000`, `temp_store = MEMORY`; adds `perception_who_at`, `perception_at`, `versions_kind_id`, and partial expression indexes (`episodes_intention_due`, `episodes_intention_open`, `episodes_pending_followup`); supports nested `SAVEPOINT` with LIFO `onRollback` vector cache restoration and `TRUNCATE`/`PASSIVE` WAL checkpoints.
+- **Hybrid Search & Retention**: Queries of `>= 3` code points route through `episodes_fts` (FTS5); `rows(ids)` uses a single cached `json_each(?)` statement to eliminate N+1 reads; supports remote or bundled offline Chinese embeddings + rerank, and configurable 180-day `perception` pruning.
+- **Body, Mood, 19-Trait Personality & Relationship Graph**: Simulated energy/hunger/sleep cycles, decaying multi-emotion state, reversible personality evolution with shadow mode, interactive relationship constellation graph, night consolidation & dreaming.
+- **Proactive Outreach, Reminders & Compaction**: `set_reminder` / `close_reminder` tools with owner/private allowlist isolation; configurable long-session auto-compaction thresholds (`Model → Compaction`).
+- **Cross-Platform Identity Binding**: 10-minute high-entropy binding codes (single-use, brute-force lock, takeover guard) and transactional `unlinkPerson` to carry shared memories cleanly across platforms while keeping private chats isolated.
 
-### One fish, one mind
+### 3. Bilibili Module & Multi-Backend Video
+- **Bilibili Built-in Module (`bili`)**: Unified `core.qr` login (`0o600` persistence, `-101/-111/-352/-412` auto-pause), strict official-host SSRF allowlist & `b23.tv` expansion, WBI request signing, `bili_inspect_video` / `bili_search` / `bili_share` / `bili_dynamic` tools, subtitle/danmaku/top-comment extraction, per-group queue & cooldown limits, and paginated screenshot gallery.
+- **Video Understanding (`video-understand`)**: Three-tier pipeline (platform subtitles → audio ASR → managed FFmpeg frame extraction + VLM) with content-hash caching.
+- **Video Generation (`video`)**: Local script backend, MiniMax Hailuo, and custom async HTTP backend with sender confirmation gate, optional prompt expansion, and post-generation 4-frame VLM inspection.
 
-- Memory, emotion, personality, and relationships are shared across conversations.
-- Outbound privacy, sharing, reminders, and panel views still respect conversation boundaries.
-- Runtime fixes include UTF-8 chunk decoding, Host allowlists, POSIX session paths, avatar upload limits, and QQ WebSocket timeouts.
+### 4. Multi-Engine Voice, ImageGen, Stickers & RVC Song Covers
+- **TTS & ASR**: **Doubao / Volcano v3** (Seed-TTS 1.0/2.0 matching & presets), **Fish Audio** (multi-key pool & balance check), **Breeze**, **Edge-TTS** (reusing existing `Applio/.venv` or isolated lightweight `~/Aurabot/pyenv` decoupled from `rvc/`), macOS `say`, custom HTTP TTS, and local scripts; Cloud/DSH/local ASR + RVC voice conversion.
+- **Image Generation & Local MLX/MFLUX**: Supports `openai`, `seedream`, `xai`, `gemini`, `sensenova`, `comfyui`, `custom`, `codex`, and Apple Silicon `local` (`Qwen-Image-2.1-mflux-4bit`), plus multi-reference appearance images and local gallery.
+- **Shared Runtime & Cache Consolidation**: Unified `~/Aurabot/cache/{uv,hf}` across Python installers, shared `~/Aurabot/bin/ffmpeg` reuse/SHA-256 managed install, pruned headless `Applio/.venv` (excluding `gradio`/`tensorboard`/`fastapi`/etc.), and local `Qwen3.5-9B-mlx4` inner-thought inference.
+- **RVC Cover Songs (`song`)**: Netease search & Node 24 native resumable download → `audio-separator` (Leap Xe default) → `Applio` RVC conversion & remix → voice note delivery.
 
-### Group secretary gate
+### 5. 24/7 Reliability & Security Hardening
+- **Crash-Safe Persistence**: Atomic writes with `fsync` (`writeFileDurable`) across config, session maps, usage ledger (flushed on shutdown via `flushUsage()`), task state, stickers, knowledge base, and paintings; line-tolerant JSONL chatlog parsing.
+- **Disk & Network Guardrails**: Per-file & directory-level (100 MB default) log rotation/caps, SSRF DNS checks (`strict` / `loose`), loopback/trusted-proxy + Host + CSRF guards, Webhook `±5 min` replay protection, `0o600` credential files, and universal token redaction.
 
-- Optional cheap-model gate decides whether a group message is worth waking the main model.
-- Works on every platform; explicit `@`, replies, and wake words bypass the gate.
-- Supports global configuration, per-group overrides and switches, decision logs, persistent statistics, and daily summaries.
-- UI: `QQ conversations → Reply rules → Secretary gate / Recent decisions`.
+---
 
-### Knowledge base
+## Install & Upgrade
 
-- Markdown / txt files under `data/knowledge/raw` and `data/knowledge/notes`.
-- Scope by `all / private / group / exact conversation`.
-- Panel supports browse, full-text search, highlighting, pagination, preview, note writing, file and folder import with directory structure, rename, and delete.
-- Model tools: `knowledge_search`, `knowledge_read`, `knowledge_note_create`.
+### Prerequisites
+- **OS & Runtime**: Apple Silicon macOS (`darwin/arm64` recommended), Node.js `>= 24.0.0`
+- **Host**: [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) (`desktop`, `web`, or `headless` profile; verified against DSH Desktop `0.2.2-rc.3`)
+- **Gateway (when using QQ)**: An OneBot v11 gateway such as [SnowLuma](https://github.com/SnowLuma/SnowLuma.Docker.Framework), NapCat, or LLOneBot with a dedicated bot account.
 
-### Sticker library
-
-- QQ faces, QQ favorites, and QQ market `mface` remain supported.
-- Shared library uses exact MD5 deduplication and dHash near-duplicate detection.
-- Optional WebP conversion; same-name variants and a primary variant are supported.
-- Cross-platform delivery degrades by platform capabilities; QQ market stickers are never forced onto other platforms.
-
-### Image generation
-
-Supported providers:
-
-```text
-openai
-seedream
-xai
-gemini
-sensenova
-comfyui
-custom
-codex
-local
-```
-
-- ComfyUI direct mode supports API workflows, prompt nodes, LoadImage references, output nodes, and polling.
-- The panel includes a real connectivity test, persisted last-error state, and automatic clearing after success.
-- Custom endpoints support URL placeholders, reference images, and response paths.
-
-### Platforms and reliability
-
-- QQ: private/group chat, quotes, forward expansion, voice, files, reactions, group admin, friend/group requests, profile, Qzone.
-- Telegram: long polling, text, replies, image upload (base64 images go through multipart).
-  Capabilities declare only canonical `CAPS` keys; timeouts / network errors / 5xx are marked `uncertain`
-  (the message may have been delivered, so it is not resent), while 4xx is a definite failure.
-- Other platforms can add a `PlatformAdapter` / `ChannelManager` entry.
-- Every JSON file (config, chat map, tasks, usage) goes through one atomic writer: write a uniquely named
-  temp file, then rename; a failed write cleans its temp file up. Config-like files opt into `fsync`
-  (`durable`), hot paths stay fast without it.
-- Capabilities use `caps`; unsupported features degrade or skip instead of forcing platform-specific formats.
-
-## Platforms
-
-| Platform | Current capabilities | Where to configure |
-| --- | --- | --- |
-| **QQ** | private/group chat, replies, forward expansion, voice, files, reactions, group admin, friend/group requests, profile, Qzone | `QQ conversations` |
-| **Telegram** | long polling, text, replies, images (base64 images use multipart upload); canonical caps only; `uncertain` errors never resent | `Platforms → Telegram` |
-| **Future** | add another `PlatformAdapter` / `ChannelManager` entry | platform-specific page |
-
-## Features
-
-| Area | What you can do |
-| --- | --- |
-| **Chat** | Allowlist conversations, control group replies and interjections, merge bursts, quotes, and forwarded messages. |
-| **Mind** | Recall experiences by date, keyword, or semantics; inspect sources, relationships, and private-memory visibility. |
-| **Secretary gate** | Let a lightweight model decide whether a group message deserves the main model. |
-| **Knowledge** | Keep settings, references, and notes in a searchable library with per-conversation visibility. |
-| **Agency** | Review inner notes, wants, and actions; decide whether to reach out based on mood and energy. |
-| **Voice & creation** | Send voice, use stickers, cover songs, generate images/video, and plug in local or hosted services. |
-| **Qzone** | Draft posts, preview images, publish with an audience setting, archive media, and handle social interactions. |
-| **Maintenance** | Manage modules, logs, usage, and backups from DSH. |
-
-## Install
-
-**Requirements:** Apple-silicon Mac, [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) desktop, DSH Desktop `0.2.2-rc.3` (the only supported host today) plus the host-maintenance plugin `dsh-purge-community 1.7.50` ([compatibility notes](docs/HOST-COMPAT.md)). QQ also needs an OneBot v11 gateway (for example [SnowLuma](https://github.com/SnowLuma/SnowLuma.Docker.Framework)) with a dedicated bot account.
-
-1. Initialize DSH and configure a chat model.
-2. Download `dsh-aurabot-qq-1.7.50.tgz` from [Releases](https://github.com/Geng-zy/aurabot-qq-mac/releases/latest).
-3. Quit DSH and install:
-
+### Option A: Offline `.tgz` Release Install (Recommended)
+1. Download `dsh-aurabot-qq-<version>.tgz` from [GitHub Releases](https://github.com/Geng-zy/aurabot-qq-mac/releases/latest).
+2. Create a backup from **System → Backup & Restore** before upgrading.
+3. Install offline using the DSH CLI and restart DSH (zero runtime `dependencies` required):
    ```bash
-   dsh="/Applications/DeepSeek Harness.app/Contents/Resources/runtime/cli/bin/dsh"
-   "$dsh" plugin --profile desktop -- add "file:$HOME/Downloads/dsh-aurabot-qq-1.7.50.tgz" --offline
+   dsh plugin install /path/to/dsh-aurabot-qq-1.7.50.tgz --offline
    ```
 
-4. Reopen DSH and open **Aurabot**.
-5. QQ: configure the OneBot WebSocket URL/token, bot account, and owner in `QQ conversations → Connection`.
-6. Telegram: configure the Bot Token, owner ID, and allowlists in `Platforms → Telegram`.
-7. Start with dry-run, verify the reply in logs, then switch to live mode.
+### Option B: Build from Source (`ag-optimize`)
+```bash
+git clone -b ag-optimize https://github.com/Geng-zy/aurabot-qq-mac.git
+cd aurabot-qq-mac
 
-Updating uses the same command with the new `.tgz`, followed by a DSH restart. Plugin code and personal data are stored separately.
+npm install            # dev tooling only (tsc / oxlint / depcruise / esbuild)
+npm run build:client   # compiles client/src/** -> client/client.js
+npm pack
+dsh plugin install ./dsh-aurabot-qq-*.tgz --offline
+```
 
-[Setup and troubleshooting](docs/USER-MANUAL.md) · [Changelog](CHANGELOG.md)
+---
 
-## UI map
+## Workbench Tour
 
-Use **⌥ K** to search settings. Clicking the active group again collapses its subpages. Long lists are collapsed by default. Motion respects the system Reduce Motion setting.
+Redesigned with **Porcelain / Obsidian + Deep Sea Teal** tokens, automatic light/dark theme parity, responsive narrow/wide layouts, `⌥ K` command/setting palette, and inline confirmations for destructive actions.
 
-| Task | Where |
-| --- | --- |
-| Recent events or privacy | Mind → Memory |
-| Relationships or inner notes | Mind → Relationships / Thoughts & actions |
-| References, notes, and knowledge scope | Mind → Knowledge |
-| Persona, traits, background budget | Self & settings |
-| QQ connection, allowlists, Qzone | QQ conversations |
-| Telegram | Platforms → Telegram |
-| Voice, image generation, stickers, covers | Expression & creation |
-| Logs, backups, custom scripts | System |
+<p><strong>Overview (Porcelain Light & Obsidian Dark)</strong> · Run mode, live connection status, daily metrics, and quick actions</p>
+<img src="docs/screenshots/aurabot-workbench-overview.png" alt="Workbench Overview (Porcelain Light)" width="100%">
+<img src="docs/screenshots/aurabot-theme-dark.png" alt="Workbench Overview (Obsidian Dark)" width="100%">
 
+<details>
+<summary>Expand additional screenshots (Multi-Platform / Unified QQ / Bilibili / Finder / Mind / Media / Security / States)</summary>
 
-Pages with many settings (allowlists, reply rules, voice, image generation…) carry a **section anchor bar** under the title:
-one click expands that section and scrolls to it, and the current section stays marked. In narrow windows the rail becomes
-a top row and both the page tabs and the anchor bar scroll horizontally. Action results (save, preview, install progress)
-are announced from the window layer, so switching pages never loses them.
+<img src="docs/screenshots/aurabot-platforms.png" alt="Platforms Overview" width="100%">
+<img src="docs/screenshots/aurabot-platforms-picker.png" alt="Add Platform Picker Modal" width="100%">
+<img src="docs/screenshots/aurabot-qq.png" alt="Unified QQ View" width="100%">
+<img src="docs/screenshots/aurabot-bili.png" alt="Bilibili Module" width="100%">
+<img src="docs/screenshots/aurabot-search.png" alt="Feature Finder" width="100%">
+<img src="docs/screenshots/aurabot-mind-now.png" alt="Her Now" width="100%">
+<img src="docs/screenshots/aurabot-relationships.png" alt="Relationship Graph" width="100%">
+<img src="docs/screenshots/aurabot-mind-settings.png" alt="Mind Settings" width="100%">
+<img src="docs/screenshots/aurabot-mind-settings-error.png" alt="Field Validation" width="100%">
+<img src="docs/screenshots/aurabot-whitelist.png" alt="Allowlist & Permissions" width="100%">
+<img src="docs/screenshots/aurabot-stickers.png" alt="Sticker Library" width="100%">
+<img src="docs/screenshots/aurabot-song.png" alt="RVC Cover Pipeline" width="100%">
+<img src="docs/screenshots/aurabot-backup.png" alt="Backup & Restore" width="100%">
+<img src="docs/screenshots/aurabot-security.png" alt="Security & Browser Settings" width="100%">
+<img src="docs/screenshots/aurabot-modules.png" alt="Module Manager" width="100%">
+<img src="docs/screenshots/aurabot-error-state.png" alt="Inline Error Block" width="100%">
+<img src="docs/screenshots/aurabot-empty-state.png" alt="Instructional Empty State" width="100%">
+<img src="docs/screenshots/aurabot-narrow.png" alt="Narrow 620px Viewport" width="100%">
 
-Per-item settings pages (mind settings) validate in place: **a number outside its range is marked on that row and never sent**,
-and fixing it applies immediately. Each row expands to show its default and its rationale, and can be reset on its own.
+</details>
 
-The QQ pages validate where the mistake happens: the connection page diagnoses step by step, and allowlist entries that are
-not valid QQ numbers are flagged in place and kept in the box for editing instead of being saved silently.
+---
 
-Destructive backup actions confirm in place instead of a full-screen browser dialog, so the page stays readable and the
-warning can carry details (what will be replaced, what stays in `backups/`).
+## Development & Testing
 
-Creation pages name their dependency instead of failing silently: when a module is off the page explains that and offers
-「去模块管理」; the song page shows a six-part environment check with one-click install progress.
-
-Third-party module panels run isolated: if one throws, only that panel shows an inline error while the page and every other
-module keep working; installing or removing a module explains source, capabilities and what gets replaced before it runs.
-
-Every panel page states its condition: a **skeleton** while loading (only after 300 ms, so nothing flickers),
-an **inline error block** when data cannot be read (retry plus copy-diagnostics — a toast never stands in for it),
-and a **teaching empty state** that explains why it is empty and offers the next action. Edits collect in a bottom
-save bar (dirty → saving → saved, **⌘S** anytime); only switches apply immediately.
-
-<p><strong>Workbench</strong> · grouped rail, breadcrumb, feature search and run mode on top.</p>
-<img src="docs/screenshots/aurabot-workbench-overview.png" alt="Workbench overview" width="100%">
-
-<p><strong>Section anchors</strong> · chips under the title jump to a section and mark the current one.</p>
-<img src="docs/screenshots/aurabot-section-nav.png" alt="Section anchors" width="100%">
-
-<p><strong>Her now</strong> · body, mood and current feelings in one screen; a read failure offers retry in place.</p>
-<img src="docs/screenshots/aurabot-mind-now.png" alt="Her now" width="100%">
-
-<p><strong>Mind-group empty state</strong> · not a bare "nothing here", but why it is empty and the next step.</p>
-<img src="docs/screenshots/aurabot-mind-empty.png" alt="Relationship empty state" width="100%">
-
-<p><strong>Mind settings</strong> · grouped parameters, each row carrying its default, rationale and its own reset.</p>
-<img src="docs/screenshots/aurabot-mind-settings.png" alt="Mind settings" width="100%">
-
-<p><strong>Connection</strong> · one-click diagnostics report each check; an unset gateway gets an actionable empty state.</p>
-<img src="docs/screenshots/aurabot-connect.png" alt="Connection" width="100%">
-
-<p><strong>Allowlist</strong> · invalid QQ numbers are flagged in place and kept for editing.</p>
-<img src="docs/screenshots/aurabot-whitelist.png" alt="Allowlist" width="100%">
-
-<p><strong>Stickers</strong> · the real library, renameable, with an optional vision model that writes names in bulk.</p>
-<img src="docs/screenshots/aurabot-stickers.png" alt="Stickers" width="100%">
-
-<p><strong>Cover songs</strong> · six-part environment check plus one-click install progress.</p>
-<img src="docs/screenshots/aurabot-song.png" alt="Cover songs" width="100%">
-
-<p><strong>Backup</strong> · state card explains what an import will replace; every destructive action (import, replace, delete, push, restart) confirms in place instead of a full-screen browser dialog.</p>
-<img src="docs/screenshots/aurabot-backup.png" alt="Backup" width="100%">
-
-<p><strong>Modules</strong> · built-in and user modules with switches and expandable errors; a broken panel stays contained.</p>
-<img src="docs/screenshots/aurabot-modules.png" alt="Modules" width="100%">
-
-<p><strong>Cannot read</strong> · the error stays on the page with retry and copy-diagnostics.</p>
-<img src="docs/screenshots/aurabot-error-state.png" alt="Error state" width="100%">
-
-<p><strong>Nothing yet</strong> · empty states explain the cause and offer one action.</p>
-<img src="docs/screenshots/aurabot-empty-state.png" alt="Empty state" width="100%">
-
-## Development and CI
+Requires **Node.js `>= 24.0.0`** with zero runtime dependencies.
 
 ```bash
-node scripts/build-client.mjs          # client/parts/* + template → client/client.js
-node --test "test/**/*.test.js"        # full suite
-node scripts/check-syntax.mjs          # syntax
-npx oxlint src client                  # standalone lint
-node scripts/repo-inventory.mjs --write # repo inventory (unreviewed must be 0)
-node scripts/ui-shot.mjs               # 28 pages + three states + dark + narrow (local Chrome)
-node scripts/ui-shot.mjs --pages=overview,persona --states=0 --out=/tmp/ui-smoke  # smoke subset
-node scripts/verify-release.mjs        # release check (asset digest vs records)
+npm run build:client     # esbuild client/src/** -> client/client.js
+npm run typecheck        # strict TypeScript + checkJs (0 errors, 0 any)
+npm run lint             # oxlint src client/src scripts (0 warnings, 0 errors)
+npm run arch:check       # dependency-cruiser DAG enforcement (0 violations, 0 circular)
+npm run check            # syntax check across codebase
+npm run inventory        # update docs/REPO-INVENTORY.md (0 unreviewed required)
+npm test                 # parallel unit suite (230 files) + serial E2E (test/e2e.test.js)
 ```
 
-CI runs the same entrypoints: `test` (ubuntu + macOS), `ui-smoke` (ubuntu, playwright-core + Chromium,
-representative pages only, output to `/tmp`), and `release-check` (only on `v*` tags, verifies release asset digests).
-The workflow itself is guarded by `test/ci-workflow.test.js`.
-
-## Development
-
-Requires Node.js ≥ 24.0.0.
-
-```bash
-npm test
-npm run check
-```
-
-Current regression:
-
-```text
-558 files syntax-checked
-1572 tests passing, 0 failing, 0 skipped
-oxlint: 0 error / 165 warning
-```
-
-Use the host's own toolchain when the repo has no binaries installed:
-
-```bash
-export PATH="$PWD/.dsh/tools/bin:$PATH"
-dsh-node --test --test-concurrency=1 --test-timeout=120000 "test/**/*.test.js"
-oxlint src client
-```
-
-Offline mind replay:
+Offline mind replay and headless Chrome UI baseline verification:
 
 ```bash
 npm run mind:replay
 npm run mind:privacy
+node scripts/ui-shot.mjs
+node scripts/verify-release.mjs --skip-remote
 ```
 
-## Data and security
+---
 
-| Path | Content |
-| --- | --- |
-| `~/.dsh/plugins-data/aurabot/` | settings, persona, memory, knowledge, logs, module data |
-| `~/Aurabot/` | default QQ workspace and local voice/mind environments |
+## Credits & License
 
-- Platform tokens, API keys, and WebDAV passwords are never echoed back to the panel.
-- Tools degrade according to platform `caps`; platform-specific formats are not forced onto other platforms.
-- Host tools in groups are off by default and limited to turns where the owner speaks.
-- Review a module's source before installing; modules share the plugin process, and capability declarations are not a sandbox.
+Maintained by [Geng-zy](https://github.com/Geng-zy), originally forked from [aureth-labs/dsh-aurabot-qq](https://github.com/aureth-labs/dsh-aurabot-qq) `v1.2.0` and rebuilt on `ag-optimize` with strict TypeScript, zero-cycle DAG layering, Porcelain/Obsidian UI, and an 8-platform adapter suite.
 
-## Credits
-
-Maintained by [Geng-zy](https://github.com/Geng-zy). Forked from [aureth-labs/dsh-aurabot-qq](https://github.com/aureth-labs/dsh-aurabot-qq) v1.2.0. QQ chat, voice, stickers, covers, Qzone, and the module system come from the upstream project and its contributors.
-
-[MIT](LICENSE) · [Third-party notices](THIRD-PARTY-NOTICES.md)
+- License: [MIT](LICENSE) · Third-party notices: [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)
+- Documentation: [User Manual](docs/USER-MANUAL.md) · [Features & Implementation](docs/FEATURES-AND-IMPLEMENTATION.md) · [Design Notes](docs/DESIGN.md) · [External Acceptance](docs/EXTERNAL-ACCEPTANCE.md) · [Module Tutorial](docs/MODULE-TUTORIAL.md) · [Module API](src/modules/API.md) · [Host Compatibility](docs/HOST-COMPAT.md) · [Changelog](CHANGELOG.md)

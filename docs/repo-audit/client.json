@@ -424,14 +424,7 @@
     "area": "docs",
     "owner": "docs",
     "verdict": "keep",
-    "evidence": "窄屏（620px）截图，由 scripts/ui-shot.mjs 产出到 docs/ui-baseline/narrow.png 后复制；供 UI 规划布局与后续批次对比。"
-  },
-  {
-    "path": "docs/UI-PLAN.md",
-    "area": "docs",
-    "owner": "docs",
-    "verdict": "keep",
-    "evidence": "UI 盘点与设计规划（Operate 模式）：现状盘点（28 页/34 卡片/64 表单行）、rc.3 slot 与 token 能力边界、设计方向、原功能→新入口→验收映射、B0–B7 分批与每批验收条件。B0 已按它落地（1.7.0），B1 进行中；由 scripts/ui-shot.mjs 的断言与 docs/ui-baseline/ 的截图共同兜底。"
+    "evidence": "窄屏（620px）截图，由 scripts/ui-shot.mjs 产出到 docs/ui-baseline/narrow.png 后复制；供布局验收对比。"
   },
   {
     "path": "docs/ui-baseline/api-fixtures.json",
@@ -445,14 +438,14 @@
     "area": "docs",
     "owner": "docs",
     "verdict": "keep",
-    "evidence": "Air 上 Playwright 拍的 DSH 宿主壳截图（参照物，不是产品资源）；生成方式见 docs/UI-PLAN.md §1 的方法表，Chromium 由 scripts/ui-shot.mjs 同一套 playwright-core 驱动。"
+    "evidence": "Air 上 Playwright 拍的 DSH 宿主壳截图（参照物，不是产品资源）；Chromium 由 scripts/ui-shot.mjs 同一套 playwright-core 驱动。"
   },
   {
     "path": "docs/ui-baseline/dsh-plugins.png",
     "area": "docs",
     "owner": "docs",
     "verdict": "keep",
-    "evidence": "同一轮拍的宿主插件列表页截图，用于确认 rc.3 的 sidebar.panellist 座位形状；引用位置见 docs/UI-PLAN.md §3.1 的 slot 表。"
+    "evidence": "同一轮拍的宿主插件列表页截图，用于确认 rc.3 的 sidebar.panellist 座位形状，参见 docs/ui-baseline/README.md 与 client/src/index.ts。"
   },
   {
     "path": "docs/ui-baseline/narrow.png",

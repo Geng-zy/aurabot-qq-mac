@@ -4,14 +4,14 @@
 事实（行数、依赖、被依赖、测试引用）来自 `git ls-files` + 源码解析；结论来自 `docs/repo-audit/*.json`。
 口径见 [REFACTOR-PLAN.md](REFACTOR-PLAN.md)；宿主兼容判定见 [HOST-COMPAT.md](HOST-COMPAT.md)。
 
-纳入清单的文件：**1088**（受版本控制 + 未提交的新文件）；其中自有代码（src / client/src / 脚本）**512**。
+纳入清单的文件：**977**（受版本控制 + 未提交的新文件）；其中自有代码（src / client/src / 脚本）**512**。
 
 | 结论 | 文件数 |
 |---|---|
-| 保留 | 786 |
-| 待审 | 214 |
+| 保留 | 784 |
+| 待审 | 106 |
 | 保留·生成物 | 44 |
-| 保留·补文档 | 37 |
+| 保留·补文档 | 36 |
 | 第三方 | 7 |
 
 列说明：**被依赖**＝有多少个仓内文件 import 它；**测试引用**＝有多少个测试文件提到它（不是覆盖率，只是线索）。
@@ -25,9 +25,9 @@
 | `AGENTS.md` | config | root | — | 0 | 0 | 保留 | repo | 48 行；Agent 自动路由表、现代代码/UI 基线与项目硬约束；不进 package.json files[] 发布白名单，由 test/repo-inventory.test.js 校验归属 |
 | `assets/dafeiyu.jpg` | asset | assets | — | 0 | 0 | 保留 | asset | 位图 315748 字节；署名与许可写在 THIRD-PARTY-NOTICES.md（上游原图、CC BY-NC-SA 4.0）；src/features/avatar-routes.js:16 在用户未上传头像时读它作为 /avatar 回退 |
 | `assets/panel-sea.jpg` | asset | assets | — | 0 | 0 | 保留 | asset | 位图 148399 字节；被 src/features/avatar-routes.js:20 读作面板背景（`join(root, 'assets', 'panel-sea.jpg')`，路由 /panel/sea），属运行时资产 |
-| `assets/platform-architecture.svg` | asset | assets | 43 | 0 | 0 | 保留 | asset | 43 行 SVG / 4381 字节；README.md:21 与 README_EN.md:21 用作「平台架构」示意图 |
-| `assets/platform-banner.svg` | asset | assets | 57 | 0 | 0 | 保留 | asset | 57 行 SVG / 3770 字节；README.md:3 与 README_EN.md:3 的页首 banner |
-| `CHANGELOG.md` | config | root | 3279 | 0 | 0 | 保留 | repo | 随发布更新（行数见清单「行」列）：顶部 `## 1.6.31`（L5）的修复条目对应工作区未提交的 src/voice/duration.js + src/voice/tts.js + src/chat/voice-file.js；L10「全量 1572 个测试通过（新增 10 个音频时长/空音频用例）」与本次实测 `ℹ tests 1572 / pass 1572` 一致；上一条 1.6.30 记的是 1562（L17） |
+| `assets/platform-architecture.svg` | asset | assets | 121 | 0 | 0 | 保留 | asset | 43 行 SVG / 4381 字节；README.md:21 与 README_EN.md:21 用作「平台架构」示意图 |
+| `assets/platform-banner.svg` | asset | assets | 78 | 0 | 0 | 保留 | asset | 57 行 SVG / 3770 字节；README.md:3 与 README_EN.md:3 的页首 banner |
+| `CHANGELOG.md` | config | root | 3288 | 0 | 0 | 保留 | repo | 随发布更新（行数见清单「行」列）：顶部 `## 1.6.31`（L5）的修复条目对应工作区未提交的 src/voice/duration.js + src/voice/tts.js + src/chat/voice-file.js；L10「全量 1572 个测试通过（新增 10 个音频时长/空音频用例）」与本次实测 `ℹ tests 1572 / pass 1572` 一致；上一条 1.6.30 记的是 1562（L17） |
 | `client/client.js` | client-build | client | 8291 | 0 | 0 | 保留·生成物 | client-shell | 随发布更新：由 scripts/build-client.mjs 调用 esbuild 将 client/src/index.ts 与 client/src/styles/index.css 编译打包为 DSH window.__ModuleLoader__ 单文件，受 test/client-build.test.js 与 PR Check 校验。 |
 | `client/README.md` | config | client | — | 0 | 0 | 保留 | client | 15 行；说明 parts 拼接构建与唯一 @include 标记，是 scripts/build-client.mjs 与 test/client-build.test.js 的说明文档。 |
 | `client/src/components/FormKit.tsx` | client-src | client | — | 27 | 2 | 保留 | client-components | 153 行；前端共享 UI 原语与复合组件模块，通过 npm run typecheck 并由 scripts/build-client.mjs 编入 client/client.js，受 test/client-form-kit.test.js 与 test/panel-mind.test.js 覆盖。 |
@@ -98,13 +98,11 @@
 | `docs/ACCEPTANCE-LOG.md` | doc | docs | — | 0 | 0 | 保留 | docs | 每批验收记录（自动测试/模拟网关/真实 purge/Mini 实机四类证据）；B0 段含 1575 tests、559 文件语法、627 文件清单闸门、mini 1.6.31 加载与 purge 17/17；不随包发布（package.json files 未列它），避免验收记录变化改动发布物。 |
 | `docs/DESIGN.md` | doc | docs | 34 | 0 | 0 | 保留 | doc | 34 行；讲子系统设计取舍（人设/心情/记忆进上下文、每步可插拔、安全放执行层），被 README.md 与 docs/FEATURES-AND-IMPLEMENTATION.md 的导航链接引用；不含版本号，不需随版本改 |
 | `docs/EXTERNAL-ACCEPTANCE.md` | doc | docs | — | 0 | 0 | 保留 | doc | 57 行；列需要真实账号/密钥/硬件的验收项，与 docs/HANDOFF.md:30「离线用例不能替代实机验收」同一口径；被 README.md 末尾导航引用 |
-| `docs/FEATURES-AND-IMPLEMENTATION.md` | doc | docs | 88 | 0 | 0 | 保留 | doc | 84 行；L3 自称以 v1.6.31 源码为准，与 package.json 的 1.6.31 一致；按「工作台与功能入口」分节给功能→文件对应，被 README.md 与 docs/HANDOFF.md 引用 |
-| `docs/HANDOFF.md` | doc | docs | 96 | 0 | 0 | 保留·补文档 | doc | 96 行；测试体系表（L23-28）把 6 个区域映射到入口文件与针对性测试，L30 说明 e2e/fake DSH 跑法与 `node scripts/check-syntax.mjs`；Node 版本已统一到 24（package.json engines >=24.0.0 与 pr-check.yml node 24 一致） |
-| `docs/HOST-COMPAT.md` | doc | docs | 74 | 0 | 0 | 保留 | docs | 71 行；逐条列出插件用到的宿主符号（5 个事件、6 个服务、stopReason 等）与 rc.3 安装目录里的证据文件，结论「无 rc.5 专属代码」；核对命令可复跑。 |
-| `docs/MODULE-TUTORIAL.md` | doc | docs | 118 | 0 | 0 | 保留·补文档 | doc | 118 行；示例模块的 api 版本/路由/工具写法与 src/modules/API.md 对齐（test/module-copy.test.js 断言 API.md 含 group-admin 表格）；L5「Node.js 22.13 或更高版本」与 package.json engines >=24.0.0、README.md:221 的 24 不一致 |
-| `docs/OVERLAP-AUDIT.md` | doc | docs | 47 | 0 | 0 | 保留 | doc | 47 行；对照 DSH 0.2.2-rc.3 的 @deepseek-ai/dsh-* 包清单分「真重复/名义重复/AuraBot 独有」三类，与 docs/REFACTOR-PLAN.md 第 4 节的 rc.5 判定方法同一口径；不含过期版本号 |
-| `docs/P2-MIGRATION.md` | doc | docs | 76 | 0 | 0 | 保留 | doc | 76 行；L26 记录 client 拆分结论（build-client.mjs 拼回单文件、test/client-build.test.js 校验可重建），与现存 client/parts 的 104 个片段一致；modules.js 900 行的判断属 P2 排期文档 |
-| `docs/REFACTOR-PLAN.md` | doc | docs | 163 | 0 | 0 | 保留 | docs | 133 行；定义目标分层（host/core/channels/chat/panel/feature/mind/mind-adapter/media/modules/security/integration/client/tooling/test）、verdict 口径与 B0-B10 批次表；被 docs/HOST-COMPAT.md 与 docs/REPO-INVENTORY.md 引用。 |
+| `docs/FEATURES-AND-IMPLEMENTATION.md` | doc | docs | 88 | 0 | 0 | 保留 | doc | 88 行；以 v1.7.50 源码为准，按「工作台与功能入口」分节给功能→文件对应，被 README.md 引用 |
+| `docs/HOST-COMPAT.md` | doc | docs | 72 | 0 | 0 | 保留 | docs | 71 行；逐条列出插件用到的宿主符号（5 个事件、6 个服务、stopReason 等）与 rc.3 安装目录里的证据文件，结论「无 rc.5 专属代码」；核对命令可复跑。 |
+| `docs/MODULE-TUTORIAL.md` | doc | docs | 120 | 0 | 0 | 保留·补文档 | doc | 118 行；示例模块的 api 版本/路由/工具写法与 src/modules/API.md 对齐（test/module-copy.test.js 断言 API.md 含 group-admin 表格）；L5「Node.js 22.13 或更高版本」与 package.json engines >=24.0.0、README.md:221 的 24 不一致 |
+| `docs/OVERLAP-AUDIT.md` | doc | docs | 44 | 0 | 0 | 保留 | doc | 47 行；对照 DSH 0.2.2-rc.3 的 @deepseek-ai/dsh-* 包清单分「真重复/名义重复/AuraBot 独有」三类，与 docs/REFACTOR-PLAN.md 同一口径；同步 24/7 加固与现代架构状态 |
+| `docs/REFACTOR-PLAN.md` | doc | docs | 165 | 0 | 0 | 保留 | docs | 133 行；定义目标分层（host/core/channels/chat/panel/feature/mind/mind-adapter/media/modules/security/integration/client/tooling/test）、verdict 口径与 B0-B10 批次表；被 docs/HOST-COMPAT.md 与 docs/REPO-INVENTORY.md 引用。 |
 | `docs/repo-audit/batch0-additions.json` | doc | docs | — | 0 | 0 | 保留·生成物 | audit | 审计数据（本清单的输入）；由 scripts/repo-inventory.mjs 读取，test/repo-inventory.test.js 校验结构。 |
 | `docs/repo-audit/batch1-additions.json` | doc | docs | — | 0 | 0 | 保留·生成物 | audit | 审计数据（本清单的输入）；由 scripts/repo-inventory.mjs 读取，test/repo-inventory.test.js 校验结构。 |
 | `docs/repo-audit/batch10-moves.json` | doc | docs | — | 0 | 0 | 保留·生成物 | audit | 审计数据（本清单的输入）；由 scripts/repo-inventory.mjs 读取，test/repo-inventory.test.js 校验结构。 |
@@ -157,7 +155,7 @@
 | `docs/screenshots/aurabot-mind-settings-error.png` | doc | docs | — | 0 | 0 | 保留 | docs | README.md 字段级校验示例图（超范围当场标错、不提交），来自 docs/ui-baseline/states/mindsettings-error.png。 |
 | `docs/screenshots/aurabot-mind-settings.png` | doc | docs | — | 0 | 0 | 保留 | docs | README.md 心智设置页示例图（分区导航 + 每行默认值/依据可展开），来自 docs/ui-baseline/pages/mindsettings.png；1.7.3 起引用。 |
 | `docs/screenshots/aurabot-modules.png` | doc | docs | — | 0 | 0 | 保留 | docs | README.md 模块管理页示例图（12 个内置模块 + 开关 + 报错），来自 docs/ui-baseline/pages/modules.png；1.7.7 起引用。 |
-| `docs/screenshots/aurabot-narrow.png` | doc | docs | — | 0 | 0 | 保留 | docs | 窄屏（620px）截图，由 scripts/ui-shot.mjs 产出到 docs/ui-baseline/narrow.png 后复制；供 UI 规划布局与后续批次对比。 |
+| `docs/screenshots/aurabot-narrow.png` | doc | docs | — | 0 | 0 | 保留 | docs | 窄屏（620px）截图，由 scripts/ui-shot.mjs 产出到 docs/ui-baseline/narrow.png 后复制；供布局验收对比。 |
 | `docs/screenshots/aurabot-platforms-picker.png` | doc | docs | — | 0 | 0 | 保留 | docs | README.md 按需「+ 添加平台」弹窗示例图（8 大通讯平台目录），来自 docs/ui-baseline/pages/platforms-picker.png。 |
 | `docs/screenshots/aurabot-platforms.png` | doc | docs | — | 0 | 0 | 保留 | docs | README.md 平台连接页示例图，来自 docs/ui-baseline/pages/platforms.png。 |
 | `docs/screenshots/aurabot-qq.png` | doc | docs | — | 0 | 0 | 保留 | docs | README.md 合并 QQ 统一页示例图（OneBot 连接 + QQ 空间页签），来自 docs/ui-baseline/pages/qq.png。 |
@@ -170,118 +168,10 @@
 | `docs/screenshots/aurabot-theme-dark.png` | doc | docs | — | 0 | 0 | 保留 | docs | README.md Obsidian 深色主题概览示例图，来自 docs/ui-baseline/theme-dark.png。 |
 | `docs/screenshots/aurabot-whitelist.png` | doc | docs | — | 0 | 0 | 保留 | docs | README.md 白名单页示例图（号码名单校验），来自 docs/ui-baseline/pages/access.png；1.7.4 起引用。 |
 | `docs/screenshots/aurabot-workbench-overview.png` | doc | docs | — | 0 | 0 | 保留 | docs | README.md 与 README_EN.md 的面板导览直接 <img> 引用（工作台截图）；由 scripts/ui-shot.mjs 从 docs/ui-baseline/pages/overview.png 复制而来。 |
-| `docs/SESSION-HANDOFF.md` | doc | docs | 1353 | 0 | 0 | 保留 | docs | 随发布更新（行数见清单「行」列）：交接文档；含接手五步、机器与路径、部署流程、测试体系、排障 playbook（10.8.1 语音条）；test/wording.test.js 扫全仓时约束它的用词。 |
+| `docs/SESSION-HANDOFF.md` | doc | docs | 1331 | 0 | 0 | 保留 | docs | 随发布更新（行数见清单「行」列）：交接文档；含接手五步、机器与路径、部署流程、测试体系、排障 playbook（10.8.1 语音条）；test/wording.test.js 扫全仓时约束它的用词。 |
 | `docs/ui-baseline/api-fixtures.json` | doc | docs | — | 0 | 0 | 保留 | docs | 真机接口抓包快照（/mind/* /modules /song/status /image/status 等 19 个接口），供 scripts/ui-preview.mjs 渲染真实形状；由 Mini 上一次性抓取，不参与产品运行。 |
-| `docs/ui-baseline/archive/1.7.7/narrow.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/archive/1.7.7/pages/about.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/archive/1.7.7/pages/access.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/archive/1.7.7/pages/asr.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/archive/1.7.7/pages/backup.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/archive/1.7.7/pages/browser.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/archive/1.7.7/pages/connect.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/archive/1.7.7/pages/diary.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/archive/1.7.7/pages/group.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/archive/1.7.7/pages/imagegen.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/archive/1.7.7/pages/inner.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/archive/1.7.7/pages/knowledge.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/archive/1.7.7/pages/local.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/archive/1.7.7/pages/logs.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/archive/1.7.7/pages/market.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/archive/1.7.7/pages/mindsettings.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/archive/1.7.7/pages/model.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/archive/1.7.7/pages/modules.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/archive/1.7.7/pages/mood.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/archive/1.7.7/pages/now.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/archive/1.7.7/pages/overview.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/archive/1.7.7/pages/persona.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/archive/1.7.7/pages/platforms.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/archive/1.7.7/pages/security.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/archive/1.7.7/pages/selfmind.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/archive/1.7.7/pages/song.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/archive/1.7.7/pages/stickers.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/archive/1.7.7/pages/video.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/archive/1.7.7/pages/voice.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/archive/1.7.7/states/about-empty.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/archive/1.7.7/states/about-error.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/archive/1.7.7/states/about-loading.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/archive/1.7.7/states/access-empty.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/archive/1.7.7/states/access-error.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/archive/1.7.7/states/access-loading.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/archive/1.7.7/states/asr-empty.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/archive/1.7.7/states/asr-error.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/archive/1.7.7/states/asr-loading.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/archive/1.7.7/states/backup-empty.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/archive/1.7.7/states/backup-error.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/archive/1.7.7/states/backup-loading.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/archive/1.7.7/states/browser-empty.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/archive/1.7.7/states/browser-error.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/archive/1.7.7/states/browser-loading.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/archive/1.7.7/states/connect-empty.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/archive/1.7.7/states/connect-error.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/archive/1.7.7/states/connect-loading.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/archive/1.7.7/states/diary-empty.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/archive/1.7.7/states/diary-error.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/archive/1.7.7/states/diary-loading.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/archive/1.7.7/states/group-empty.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/archive/1.7.7/states/group-error.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/archive/1.7.7/states/group-loading.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/archive/1.7.7/states/imagegen-empty.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/archive/1.7.7/states/imagegen-error.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/archive/1.7.7/states/imagegen-loading.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/archive/1.7.7/states/inner-empty.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/archive/1.7.7/states/inner-error.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/archive/1.7.7/states/inner-loading.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/archive/1.7.7/states/knowledge-empty.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/archive/1.7.7/states/knowledge-error.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/archive/1.7.7/states/knowledge-loading.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/archive/1.7.7/states/local-empty.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/archive/1.7.7/states/local-error.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/archive/1.7.7/states/local-loading.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/archive/1.7.7/states/logs-empty.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/archive/1.7.7/states/logs-error.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/archive/1.7.7/states/logs-loading.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/archive/1.7.7/states/mindsettings-empty.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/archive/1.7.7/states/mindsettings-error.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/archive/1.7.7/states/mindsettings-loading.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/archive/1.7.7/states/model-empty.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/archive/1.7.7/states/model-error.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/archive/1.7.7/states/model-loading.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/archive/1.7.7/states/modules-empty.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/archive/1.7.7/states/modules-error.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/archive/1.7.7/states/modules-loading.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/archive/1.7.7/states/mood-empty.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/archive/1.7.7/states/mood-error.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/archive/1.7.7/states/mood-loading.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/archive/1.7.7/states/now-empty.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/archive/1.7.7/states/now-error.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/archive/1.7.7/states/now-loading.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/archive/1.7.7/states/overview-empty.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/archive/1.7.7/states/overview-error.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/archive/1.7.7/states/overview-loading.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/archive/1.7.7/states/persona-empty.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/archive/1.7.7/states/persona-error.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/archive/1.7.7/states/persona-loading.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/archive/1.7.7/states/security-empty.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/archive/1.7.7/states/security-error.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/archive/1.7.7/states/security-loading.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/archive/1.7.7/states/selfmind-empty.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/archive/1.7.7/states/selfmind-error.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/archive/1.7.7/states/selfmind-loading.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/archive/1.7.7/states/song-empty.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/archive/1.7.7/states/song-error.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/archive/1.7.7/states/song-loading.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/archive/1.7.7/states/stickers-empty.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/archive/1.7.7/states/stickers-error.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/archive/1.7.7/states/stickers-loading.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/archive/1.7.7/states/video-empty.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/archive/1.7.7/states/video-error.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/archive/1.7.7/states/video-loading.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/archive/1.7.7/states/voice-empty.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/archive/1.7.7/states/voice-error.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/archive/1.7.7/states/voice-loading.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/archive/1.7.7/theme-dark.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/dsh-plugins.png` | doc | docs | — | 0 | 0 | 保留 | docs | 同一轮拍的宿主插件列表页截图，用于确认 rc.3 的 sidebar.panellist 座位形状；引用位置见 docs/UI-PLAN.md §3.1 的 slot 表。 |
-| `docs/ui-baseline/dsh-shell.png` | doc | docs | — | 0 | 0 | 保留 | docs | Air 上 Playwright 拍的 DSH 宿主壳截图（参照物，不是产品资源）；生成方式见 docs/UI-PLAN.md §1 的方法表，Chromium 由 scripts/ui-shot.mjs 同一套 playwright-core 驱动。 |
+| `docs/ui-baseline/dsh-plugins.png` | doc | docs | — | 0 | 0 | 保留 | docs | 同一轮拍的宿主插件列表页截图，用于确认 rc.3 的 sidebar.panellist 座位形状，参见 docs/ui-baseline/README.md 与 client/src/index.ts。 |
+| `docs/ui-baseline/dsh-shell.png` | doc | docs | — | 0 | 0 | 保留 | docs | Air 上 Playwright 拍的 DSH 宿主壳截图（参照物，不是产品资源）；Chromium 由 scripts/ui-shot.mjs 同一套 playwright-core 驱动。 |
 | `docs/ui-baseline/narrow.png` | doc | docs | — | 0 | 0 | 保留 | docs | scripts/ui-shot.mjs 产出的窄屏（620px）基线，每批覆盖，用于对比布局回归。 |
 | `docs/ui-baseline/pages/about.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
 | `docs/ui-baseline/pages/access.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
@@ -393,8 +283,7 @@
 | `docs/ui-baseline/states/voice-error.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
 | `docs/ui-baseline/states/voice-loading.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
 | `docs/ui-baseline/theme-dark.png` | doc | docs | — | 0 | 0 | 保留 | docs | scripts/ui-shot.mjs 产出的深色模式基线，用于对比主题 token 回归。 |
-| `docs/UI-PLAN.md` | doc | docs | — | 0 | 0 | 保留 | docs | UI 盘点与设计规划（Operate 模式）：现状盘点（28 页/34 卡片/64 表单行）、rc.3 slot 与 token 能力边界、设计方向、原功能→新入口→验收映射、B0–B7 分批与每批验收条件。B0 已按它落地（1.7.0），B1 进行中；由 scripts/ui-shot.mjs 的断言与 docs/ui-baseline/ 的截图共同兜底。 |
-| `docs/USER-MANUAL.md` | doc | docs | 190 | 0 | 0 | 保留 | doc | 188 行；面向用户的设置路径（⌥K 搜索、系统 → 备份、心智 → 记忆）与 client/client.js 的 NAV_GROUPS 和搜索索引一致，被 README.md 导航引用；不含版本号 |
+| `docs/USER-MANUAL.md` | doc | docs | 195 | 0 | 0 | 保留 | doc | 188 行；面向用户的设置路径（⌥K 搜索、系统 → 备份、心智 → 记忆）与 client/client.js 的 NAV_GROUPS 和搜索索引一致，被 README.md 导航引用；不含版本号 |
 | `LICENSE` | config | root | 21 | 0 | 0 | 保留 | repo | 21 行 MIT 全文；Copyright (c) 2026 Aurabot contributors；与 package.json 的 `"license": "MIT"` 和 README.md 末尾「许可证：[MIT](LICENSE)」一致 |
 | `models/LICENSE` | vendor-model | models | 21 | 0 | 0 | 第三方 | vendor-model | 21 行 MIT 全文，Copyright (c) 2022 staoxiao —— BAAI bge-small-zh-v1.5 的模型许可；THIRD-PARTY-NOTICES.md:49 指向随包的这份文件 |
 | `models/model_int8.onnx` | vendor-model | models | — | 0 | 0 | 第三方 | vendor-model | 离线向量模型 23903394 字节（int8 ONNX，bge-small-zh-v1.5 系）；被 src/mind-adapter/local-embedding.js:6 的 REQUIRED 清单校验存在性，src/mind-adapter/local-embedding-worker.js:82 用 `ort.InferenceSession.create(readFileSync(...))` 加载；默认目录由 src/mind-adapter/index.js:112 指向 ../../models/ |
@@ -405,8 +294,8 @@
 | `models/vocab.txt` | vendor-model | models | 21128 | 0 | 0 | 第三方 | vendor-model | 词表 21128 行；src/mind-adapter/local-embedding-worker.js:81 的 `buildTokenizer(join(assetsDir, 'vocab.txt'))` 读取；同属 bge 模型资产，许可见 models/LICENSE |
 | `package.json` | config | root | — | 0 | 0 | 保留 | repo | 随发布更新（行数见清单「行」列）：version 1.6.31、main=src/host.js、exports 6 条（`./mind/replay`→src/mind/replay.js）、engines.node >=24.0.0；scripts 6 条恰好调 scripts/ 的 5 个脚本（test/mind:replay/mind:privacy/check/lint/build:client），repo-inventory.mjs 无入口；files[] 含 models 与 3 个 replay 脚本、不含 test/，`npm run check` 在安装包里只能检查随包文件；与 README.md:221、README_EN.md:174 的 Node 要求一致 |
 | `personas/dafeiyu.md` | config | personas | 79 | 0 | 0 | 保留 | persona | 79 行默认人格卡；由 src/persona/personas.js 的 seedPersonas 写入数据目录，cordis.patch.yml 的 {{aurabot_persona}} 变量取它。 |
-| `README_EN.md` | config | root | 303 | 0 | 0 | 保留·补文档 | repo | 随发布更新（行数见清单「行」列）：版本 1.6.31（L44、L140）、DSH Desktop 0.2.2-rc.3（L137）与实测一致；L184「558 files syntax-checked」、L185「1572 tests passing」、L186「oxlint: 0 error / 165 warning」与本次实测一致，HEAD 版本仍是 1560/393（`git show HEAD:README_EN.md` 的 L12/L170/L171）；L54 同样指向未入库的 docs/HOST-COMPAT.md |
-| `README.md` | config | root | 336 | 0 | 0 | 保留·补文档 | repo | 随发布更新（行数见清单「行」列）：审计期间仍在被并发编辑）；版本 1.6.31（L46、L142）与实测 v1.6.31 一致；DSH Desktop 0.2.2-rc.3（L139）与实测宿主一致；L233「558 个文件语法检查通过」、L234「1572 个测试通过」、L235「oxlint 0 error / 165 warning」与本次实测一致，但 HEAD 版本仍是 1560 tests / 393 文件（`git show HEAD:README.md` 的 L12/L217/L218）；L56 链接的 docs/HOST-COMPAT.md 尚未入库（git status ??），提交前该链接 404 |
+| `README_EN.md` | config | root | 183 | 0 | 0 | 保留·补文档 | repo | 随发布更新（行数见清单「行」列）：版本 1.6.31（L44、L140）、DSH Desktop 0.2.2-rc.3（L137）与实测一致；L184「558 files syntax-checked」、L185「1572 tests passing」、L186「oxlint: 0 error / 165 warning」与本次实测一致，HEAD 版本仍是 1560/393（`git show HEAD:README_EN.md` 的 L12/L170/L171）；L54 同样指向未入库的 docs/HOST-COMPAT.md |
+| `README.md` | config | root | 246 | 0 | 0 | 保留·补文档 | repo | 随发布更新（行数见清单「行」列）：审计期间仍在被并发编辑）；版本 1.6.31（L46、L142）与实测 v1.6.31 一致；DSH Desktop 0.2.2-rc.3（L139）与实测宿主一致；L233「558 个文件语法检查通过」、L234「1572 个测试通过」、L235「oxlint 0 error / 165 warning」与本次实测一致，但 HEAD 版本仍是 1560 tests / 393 文件（`git show HEAD:README.md` 的 L12/L217/L218）；L56 链接的 docs/HOST-COMPAT.md 尚未入库（git status ??），提交前该链接 404 |
 | `scripts/build-client.mjs` | script | scripts | — | 0 | 2 | 保留 | tooling-build | 12 行；package.json 的 scripts.build:client 调用（`node scripts/build-client.mjs`）；被 test/client-build.test.js:8 用 execFileSync 执行并复核产物；读 client/client.template.js（L7）与 client/parts/*.js（L8 排序后拼接），写 client/client.js（L12），L11 校验残留 `@include`；职责只有拼装，无重复脚本 |
 | `scripts/check-syntax.mjs` | script | scripts | — | 0 | 1 | 保留 | tooling-check | 40 行；package.json 的 scripts.check 调用；.github/workflows/pr-check.yml 的 `npm run check` 步骤执行；遍历 src/scripts/client/test 四目录逐个 spawnSync `node --check`（L9 TARGETS、L29），本次实测输出 `✓ 558 个文件语法检查通过`（当时由 555 个受控 .js/.mjs 与 3 个未跟踪文件组成）；test/ 下 0 个测试文件引用 check-syntax；与 `npm test` 分工：只查语法不执行用例。T5（2026-12-01）补 test/scripts-smoke.test.js 2 条：整仓通过并报出文件数；坏文件退出 1 并指出路径。**测试顺带发现并修掉一个真 bug**：原实现 `try { entries = walk(...) }` 抓不到生成器惰性抛出的 ENOENT，缺目录（安装包里没有 test/、临时树里没有 client/）时会拿堆栈当结论；改为先 existsSync 再遍历。 |
 | `scripts/lib/release-map.mjs` | script | scripts | — | 2 | 1 | 保留 | tooling-release | 约 25 行：把 `gh api ...releases` 的 `tag_name digest` 文本解析成 Map，并提供登记哈希与远端 digest 的比对（远端为空要明确失败而不是当通过）。抽出来是为了离线单测：真机 2026-11-29 00:21 因为逐个版本打 48 次 API 撞次级限流而整片变红，修复把调用压成 1 次批量拉取，解析逻辑由 test/release-map.test.js 的 3 条用例覆盖。 |
@@ -676,7 +565,7 @@
 | `src/local/local.js` | source | local | 217 | 9 | 5 | 保留 | local-router | 约 190 行（1.6.46 已执行：补上脚本信任链——trustState 纯查询 / rememberTrust TOFU / call() 前校验 / status 报真实状态）；新增 test/local-trust.test.js 4 个用例。 |
 | `src/local/templates/asr.mjs` | source | local | 21 | 0 | 0 | 保留 | local-templates | 21 行；0 静态 import，由 src/local/local.js:21 SLOTS.asr.file 指向、template('asr') 复制到数据目录后按 mtime 动态 import（local.js:112）；test/ 无直接引用，消费方 src/chat/transcribe.js:44 取返回值并兼容字符串与 {text} 两种形状（同文件 46 行 String(typeof r === 'string' ? r : r?.text || '')），与文档 43-45 行一致；0 内部依赖。 |
 | `src/local/templates/image.mjs` | source | local | 32 | 0 | 0 | 保留 | local-templates | 32 行；0 静态 import，由 src/local/local.js:19 SLOTS.image.file 指向并复制；test/imagegen-img2img.test.js 覆盖参考图分支（20 个 test 块，含 supportsImage 声明与 img2img）；契约一致：local.js:114 校验 mod.supportsImage !== true 时抛「这个生图服务不支持参考图」，返回 {base64} 由 local.js:38-42 解码，与文档 29-34 行逐项对齐（参数含 signal、outDir、image 纯 base64）；0 内部依赖。 |
-| `src/local/templates/README-本地接口.md` | source | local | 56 | 0 | 0 | 保留·补文档 | local-templates | 56 行；0 代码 import，被 src/local/local.js:14 的 README 常量引用、template() 在 149 行 copyFileSync 到数据目录 local/，是用户脚本唯一契约文档；0 测试（test/ 无引用）。文档缺口：表格 6-11 行只列 tts/image/song-convert/asr，缺 video.mjs 行（SLOTS 第 22 行有 video 槽位）；21 行超时清单不含生视频 20 分钟与 videoTimeoutMin 配置项；signal 只在 image.mjs 段落（30 行）说明，tts/asr/song-convert/video 四个槽位 local.js 同样注入 signal 但文档未写。 |
+| `src/local/templates/README-本地接口.md` | source | local | 57 | 0 | 0 | 保留·补文档 | local-templates | 56 行；0 代码 import，被 src/local/local.js:14 的 README 常量引用、template() 在 149 行 copyFileSync 到数据目录 local/，是用户脚本唯一契约文档；0 测试（test/ 无引用）。文档缺口：表格 6-11 行只列 tts/image/song-convert/asr，缺 video.mjs 行（SLOTS 第 22 行有 video 槽位）；21 行超时清单不含生视频 20 分钟与 videoTimeoutMin 配置项；signal 只在 image.mjs 段落（30 行）说明，tts/asr/song-convert/video 四个槽位 local.js 同样注入 signal 但文档未写。 |
 | `src/local/templates/song-convert.mjs` | source | local | 65 | 0 | 1 | 保留 | local-templates | 35 行；0 静态 import，由 src/local/local.js:20 SLOTS.song.file 指向；调用方 src/song/studio.js:882 传 input/output/pitch/duet/voice/voiceFile/indexFile，返回值经 fileOf（studio.js:883）取路径，与文档 36-40 行一致；template 脚本自身不读 outDir/signal（local.js 仍注入），中断只能由 local.js 的 Promise.race 生效；test/song.test.js 覆盖 studio 侧调用编排，模板文件本身 0 测试；0 内部依赖。 |
 | `src/local/templates/tts.mjs` | source | local | 35 | 0 | 0 | 保留 | local-templates | 35 行；0 静态 import，由 src/local/local.js:18 SLOTS.tts.file 指向；消费链 src/channels/qq/features/voice/index.js:30 与 src/features/local-routes.js:23 都传 readResult: localAudioFile（local.js:57-61 校验文件可读），与文档 25-27 行的「路径或 {file}」一致；模板用自带 AbortSignal.timeout(60000) 而非注入的 signal，与 SLOTS.tts.timeoutMs=60000 数值相同、取消路径不同；0 内部依赖。 |
 | `src/local/templates/video.mjs` | source | local | 19 | 0 | 0 | 保留·补文档 | local-templates | 19 行；0 静态 import，由 src/local/local.js:22 SLOTS.video.file 指向，src/modules/video/index.js:44 经 local.call('video', args, { signal }) 调用并按 videoFile 取路径；模板 18 行固定 throw（未接任何服务），即 shipped 状态永远失败；0 测试引用模板；README-本地接口.md 表格 6-11 行缺 video 行、21 行超时清单未含 20 分钟默认与 videoTimeoutMin，判 keepDoc：补齐接入示例与文档，不删（SLOTS、面板路由 local-routes.js:7 的槽位白名单都含 video）。 |
@@ -793,7 +682,7 @@
 | `src/mind/store.js` | source | mind/store.js | 355 | 3 | 2 | 保留·补文档 | mind-core | 269 行；import：mind/index.js；测试：test/mind-fixes.test.js 直接 import openStore/MIGRATIONS；迁移链路由 test/mind-migrate.test.js 覆盖；内部依赖 0（无）；数据契约唯一定义处：SCHEMA_VERSION=3（第 12 行）、SCHEMA 14-62（kv/perception/episodes/links/people/versions/vectors/deletions 8 张表 + 4 索引）、MIGRATIONS 65-96（第 2 版加 episodes_fts 虚拟表与 3 个同步触发器、jobs、usage；第 3 版加 kind/about 生成列与 2 索引）、GENERATED_COLUMNS 99、openStore 105、verify 153、openRecoverableStore 161-191、tx 217-227、snapshot(VACUUM INTO) 204-209、bytes 258-263；迁移顺序、向后兼容（version > SCHEMA_VERSION 拒绝打开）和恢复顺序只写在注释里，缺一份写明的迁移/回滚契约文档；本文件保持零改动，任何结构调整必须先有 test/mind-migrate.test.js 的迁移断言 |
 | `src/mind/versions.js` | source | mind/versions.js | 72 | 1 | 0 | 保留 | mind | 49 行；0 个内部依赖（store/now/setting/setPersonaCard/getMemory 注入）；1 处 import（mind/index.js）；被 mind 相关测试覆盖。职责：版本历史（人格卡/自我/特质/习惯）增删查、置顶、按保留数清理、恢复人格卡版本。B54 从 mind/index.js 抽出。 |
 | `src/modules/_template/index.mjs` | source | modules | 57 | 0 | 0 | 保留 | modules-template | 57 行、0 个静态内部依赖（内含 __ID__/__NAME__/__TOOL__ 三个占位符）。静态 import 0 处；动态引用 src/core/module-registry.js:103 readFileSync(join(BUILTIN_DIR,'_template','index.mjs'))，第 104 行替换占位符后写入用户模块目录。测试：test/modules.test.js:201-209「新建模块：从模板建，能直接跑」经 /modules/create 触发模板并断言 tools=['my_ext_keywords']（占位符替换生效）。文档：docs/MODULE-TUTORIAL.md:9。删除测试：删掉后 /modules/create 直接失败，判 keep。 |
-| `src/modules/API.md` | source | modules | 411 | 0 | 1 | 保留 | modules | 410 行；模块 API 契约文档，对应 src/core/module-api.js 的 API_VERSION 与 api 能力面；被 docs/MODULE-TUTORIAL.md 引用。 |
+| `src/modules/API.md` | source | modules | 417 | 0 | 1 | 保留 | modules | 410 行；模块 API 契约文档，对应 src/core/module-api.js 的 API_VERSION 与 api 能力面；被 docs/MODULE-TUTORIAL.md 引用。 |
 | `src/modules/aurabot.d.ts` | source | modules | 481 | 10 | 0 | 保留·补文档 | modules-types | 338 行、0 个内部依赖、102 条成员声明。静态 import 0 处；运行时被 src/core/modules.js:35（const TYPES = 'aurabot.d.ts'）与 src/core/module-registry.js:92 readFileSync 读走，每次启动 installDocs 复制到数据目录。测试：test/ 下 0 处引用本文件（test/module-copy.test.js:26 读的是 src/modules/API.md，不是本文件），类型声明不参与运行时断言。文档：docs/DESIGN.md:17、:31。契约漂移（可逐行核对）：第 298 行声明 core.modules、第 301 行声明 core.setConfig，而 src/core/module-code.js:83 的 hidden 集合（modules、mindFor、setConfig）已把两者从 api.core 上藏掉；模块实际在用的 api.core.tasks 与 api.core.taskRequesters（src/modules/imagegen/index.js、src/modules/song/index.js）、api.core.herVoice（src/modules/song/index.js）在第 284-303 行的 core 声明里没有。→ 保留并同步类型声明与 src/core/module-api.js 的真实面；api.core 是黑名单代理，src/host.js:486 的 core.bridge 与 :501 的 core.dangerGuard 在 createModules 之后加入、对模块自动可见，这一点必须写进说明。 |
 | `src/modules/bili/auth.js` | source | modules | 356 | 3 | 1 | 保留 | module-bili | Phase 2-B1 任务 2 Clean-Room 实现 Bilibili Web 扫码登录（接入 core.qr）、Set-Cookie 解析、buvid 指纹、0o600 b站凭据存储与 -101/-412 自动暂停护栏，受 test/bili.test.js 覆盖。 |
 | `src/modules/bili/client.js` | source | modules | 428 | 3 | 1 | 保留 | module-bili | Phase 2-B1 任务 2 实现 Bilibili 客户端：B 站官方域名白名单与 SSRF 防护、b23.tv 短链手动安全展开、WBI 签名、字幕/弹幕/热评/搜索/动态解析，受 test/bili.test.js 覆盖。 |

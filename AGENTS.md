@@ -26,7 +26,7 @@
 ## B. 现代代码与现代桌面 UI 基线
 
 - **后端代码**：优先使用 Node 24+ 原生能力（`fetch`、`WebSocket`、`AbortSignal.timeout`、`import.meta.dirname`、`node:test`、`node:sqlite`、`Object.groupBy` 等）与现代 ES2024+ / 严格 TypeScript；顺手清理确认无引用的死代码和冗余旧兼容。
-- **前端代码**：朝「模块化 React TSX + 单文件打包 `client/client.js`」演进（完成打包迁移前，修改 `client/parts/*.js` 后必须执行 `npm run build:client`）；样式使用现代 CSS（CSS 变量、`@container`、`:has()`、CSS Nesting、`color-mix()`、逻辑属性），以样式表类代替大段内联 `style={{}}` 堆砌。
+- **前端代码**：采用「模块化 React TSX (`client/src/`) + `esbuild` 单文件打包 `client/client.js`」，修改 `client/src/` 后必须执行 `npm run build:client`；样式使用现代 CSS（CSS 变量、`@container`、`:has()`、CSS Nesting、`color-mix()`、逻辑属性），以样式表类代替大段内联 `style={{}}` 堆砌。
 - **现代桌面 UI 标准**：对标 **现代 macOS 原生 + Linear / Raycast 风格工具工作台**——高信噪比、克制留白、清晰排版层级、细腻 1px 半透明表面分隔、键盘优先（`⌥ K`）、骨架屏 / 乐观反馈 / Toast、流畅克制的原生 CSS / Web Animations 过渡（零第三方重型动画库，尊重 `prefers-reduced-motion`）。必须复用 DSH 宿主主题变量，原生适配亮/暗双主题及桌面窄窗 / Web 宽屏；用轻量分层布局替代厚重卡片堆砌、无意义渐变、拥挤表单墙和阻塞式 `alert` / `confirm`。
 - **UI 强制验收闭环**：每次修改 UI 必须使用 **Chrome DevTools** 在 **亮色窄窗、亮色宽屏、暗色窄窗、暗色宽屏** 四个视口实拍截图自审；若出现拥挤、错位、对比度不足或观感陈旧，立即自行返工直到四个视口全部达标。
 
@@ -40,9 +40,9 @@
 4. **架构禁区与冻结契约**：
    - 保持 `src/mind/` 现有内部结构，禁止盲目拆散（SQLite 事务 / 快照 / 隐私版本强耦合）。
    - 保留 `src/song/` 下的 7 个音频 DSP Python 脚本（仅 `fetch_file.py` 可迁移至 Node 24 原生 `fetch`）。
-   - `dsh-purge` 集成已明确废弃并计划移除，停止维护或新增任何 `dsh-purge` 专属适配。
+   - `dsh-purge` 专属集成已彻底移除，禁止恢复或新增任何 `dsh-purge` 专属适配（通用宿主工具发现边界保留在 `src/integration/host-tools.js`）。
    - 严格遵守 [docs/REFACTOR-PLAN.md](docs/REFACTOR-PLAN.md) 第 1.1 节列出的外部接口与存储冻结契约（`package.json` 导出与 `files` 白名单、`cordis.patch.yml`、`/aurabot/api/*`、`config.json` 与数据目录、会话 ID 映射、`API_VERSION`、`/ext/<id>/...`）。
 5. **验证与安全门禁**：
-   - 每次修改完成后必须依次通过：`npm run check`、`npm run lint`、`npm test`；阶段收尾加跑 `npm run verify -- --skip-remote`。
+   - 每次修改完成后必须依次通过：`npm run typecheck`、`npm run lint`、`npm run arch:check`、`npm run check`、`npm test`；阶段收尾加跑 `npm run inventory` 与 `npm run verify -- --skip-remote`。
    - 严禁提交密钥、Token 或真实账号配置；QQ 实测仅限测试小号，严禁群发刷接口。
    - 仅在 `ag-optimize` 分支开发，**绝不推送到 `main`**。
