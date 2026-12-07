@@ -3,8 +3,57 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { chatIdOf } from '../ids.js'
 import { assertPublicUrl, readResponseBytes } from '../../core/net.js'
+import { redact } from '../../core/redact.js'
 
 const MAX_INBOUND_MEDIA_BYTES = 20 * 1024 * 1024
+
+/**
+ * 统一对异常消息进行密钥脱敏。
+ * @param {unknown} err
+ */
+export const errMsg = (err) => redact(err instanceof Error ? err.message : String(err))
+
+/**
+ * 校验 WebSocket 连接地址格式，拒绝非 ws:/wss: 协议与内嵌认证凭据。
+ * @param {string} rawUrl
+ * @param {string} [label]
+ */
+export function assertSafeWsUrl(rawUrl, label = 'WebSocket') {
+  const u = URL.parse(String(rawUrl || '').trim())
+  if (!u || !['ws:', 'wss:'].includes(u.protocol)) throw new Error(`${label} 地址必须是 ws:// 或 wss://`)
+  if (u.username || u.password) throw new Error(`拒绝在 ${label} URL 中内嵌认证凭据`)
+  return u.toString()
+}
+
+/**
+ * 统一 SSRF 门控、禁止重定向、有限时长与有限体积的远程媒体下载。
+ * @param {string} url
+ * @param {{
+ *   fetchImpl?: typeof globalThis.fetch,
+ *   checkPublicUrl?: typeof assertPublicUrl,
+ *   timeoutMs?: number,
+ *   maxBytes?: number,
+ *   label?: string,
+ * }} [opts]
+ */
+export async function fetchPublicMedia(url, opts = {}) {
+  const {
+    fetchImpl = globalThis.fetch,
+    checkPublicUrl = assertPublicUrl,
+    timeoutMs = 15_000,
+    maxBytes = MAX_INBOUND_MEDIA_BYTES,
+    label = '远程媒体',
+  } = opts
+  await checkPublicUrl(url)
+  const res = await fetchImpl(url, { method: 'GET', signal: AbortSignal.timeout(timeoutMs), redirect: 'error' })
+  if (!res.ok) {
+    await res.body?.cancel().catch(() => {})
+    throw new Error(`拉取${label}失败（HTTP ${res.status}）`)
+  }
+  const buffer = await readResponseBytes(res, maxBytes, `${label}体积超过上限`)
+  const mime = String(res.headers?.get?.('content-type') || 'application/octet-stream').split(';')[0].trim()
+  return { buffer, mime }
+}
 
 /**
  * 有界 LRU + TTL 消息/事件去重缓存。
@@ -62,11 +111,11 @@ export function isAllowedInbound({ cfg, platform, kind, userId, groupId = '' }) 
   if (kind === 'private') {
     const uid = norm(userId)
     if (owner && uid === norm(owner)) return true
-    if (!privList.length) return !owner
+    if (!privList.length) return false
     return privList.some((x) => norm(x) === uid)
   }
   const gid = norm(groupId)
-  if (!grpList.length) return true
+  if (!grpList.length) return false
   return grpList.some((x) => norm(x) === gid)
 }
 
@@ -153,16 +202,10 @@ export async function resolveMediaBuffer(seg, {
     return { buffer: buf, mime: dataMatch[1], filename: String(seg?.data?.name || 'media.bin') }
   }
   if (/^https?:\/\//i.test(src)) {
-    await checkPublicUrl(src)
-    const res = await fetchImpl(src, { method: 'GET', signal: AbortSignal.timeout(20_000), redirect: 'error' })
-    if (!res.ok) {
-      await res.body?.cancel().catch(() => {})
-      throw new Error(`拉取远程媒体失败（HTTP ${res.status}）`)
-    }
-    const buf = await readResponseBytes(res, maxBytes, '远程媒体体积超过上限')
+    const { buffer, mime } = await fetchPublicMedia(src, { fetchImpl, checkPublicUrl, timeoutMs: 20_000, maxBytes, label: '远程媒体' })
     return {
-      buffer: buf,
-      mime: String(res.headers?.get?.('content-type') || 'application/octet-stream').split(';')[0].trim(),
+      buffer,
+      mime,
       filename: String(seg?.data?.name || 'media.bin'),
     }
   }

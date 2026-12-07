@@ -9,7 +9,7 @@ import { PANEL_CACHE } from '../lib/cache'
 import { clone } from '../lib/format'
 import { FIND_SECTIONS, navIcon, visibleTabs } from '../lib/navData'
 import { buildPageModel } from '../lib/pageModel'
-import { isPlatformAdded, platformNavId } from '../lib/platforms'
+import { isPlatformAdded } from '../lib/platforms'
 import { isMacLike, primitives } from '../lib/primitives'
 import { TAB_CONTENT } from '../lib/tabContent'
 import { AB_TOAST } from '../lib/toastBus'
@@ -251,23 +251,21 @@ export function AurabotPage() {
   }
   const cfg = st.config
   const qqConn = st.onebot.state === 'connected' && !st.onebot.problem
-  const connectedChannels = (st.channels || []).filter((c) => c.ready === true || c.state === 'connected')
-  const anyConn = qqConn || connectedChannels.length > 0
-  const connection: ConnectionSummary = qqConn
-    ? { ok: true, cls: 'ok', text: 'QQ 已连接', detail: '' }
-    : connectedChannels.length > 0
-      ? {
-          ok: true,
-          cls: 'ok',
-          text: connectedChannels.length === 1 ? `${connectedChannels[0]!.label} 已连接` : `${connectedChannels.length} 个平台已连接`,
-          detail: '',
-        }
-      : {
-          ok: false,
-          cls: cfg.enabled && st.onebot.state === 'connecting' ? 'warn' : cfg.enabled ? 'err' : '',
-          text: cfg.enabled ? (isPlatformAdded(cfg, st, platformNavId('qq').slice(9)) ? '平台未就绪' : '等待接入平台') : '平台未连接',
-          detail: '',
-        }
+  const connectedOthers = (st.channels || []).filter((c) => c.platform !== 'qq' && (c.ready === true || c.state === 'connected'))
+  const totalConnected = (qqConn ? 1 : 0) + connectedOthers.length
+  const connection: ConnectionSummary = totalConnected > 0
+    ? {
+        ok: true,
+        cls: 'ok',
+        text: totalConnected === 1 ? (qqConn ? 'QQ 已连接' : `${connectedOthers[0]!.label} 已连接`) : `${totalConnected} 个平台已连接`,
+        detail: '',
+      }
+    : {
+        ok: false,
+        cls: cfg.enabled && st.onebot.state === 'connecting' ? 'warn' : cfg.enabled ? 'err' : '',
+        text: cfg.enabled ? (isPlatformAdded(cfg, st, 'qq') ? '平台未就绪' : '等待接入平台') : '平台未连接',
+        detail: '',
+      }
   const persona = (st.personas || []).find((p) => p.id === cfg.persona.current)
   const displayName = st.onebot.login?.nickname || persona?.name || '大肥鱼'
   const props: TabPageProps = {
@@ -299,7 +297,6 @@ export function AurabotPage() {
     tabContent: TAB_CONTENT,
     extPage: ExtPage,
   })
-  void anyConn
   if (showWizard) {
     return (
       <div className="ab-root" ref={scrollRef}>

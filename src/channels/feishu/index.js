@@ -4,17 +4,24 @@ import { createPlatformAdapter } from '../adapter-facade.js'
 import { parseChat } from '../ids.js'
 import { decodePbbp2Frame, encodePbbp2Frame } from './pbbp2.js'
 import {
+  assertSafeWsUrl,
   buildInboundMessage,
   createDedupeCache,
   createTokenCache,
+  errMsg,
   extractOutboundParts,
   isAllowedInbound,
   resolveMediaBuffer,
 } from '../shared/adapter-helpers.js'
-import { assertWebhookBodySize, decryptFeishuAes, verifyFeishuSignature } from '../shared/webhook-crypto.js'
+import {
+  assertWebhookBodySize,
+  constantTimeEqualText,
+  decryptFeishuAes,
+  isTimestampFresh,
+  verifyFeishuSignature,
+} from '../shared/webhook-crypto.js'
 import { createReconnectingWsClient } from '../shared/ws-client.js'
 import { assertPublicUrl, readResponseBytes } from '../../core/net.js'
-import { redact } from '../../core/redact.js'
 
 export const PLATFORM = 'feishu'
 
@@ -35,9 +42,6 @@ export const FEISHU_L2_CAPS = Object.freeze({
   audioNative: false,
   threads: true,
 })
-
-/** @param {unknown} err */
-const errMsg = (err) => redact(err instanceof Error ? err.message : String(err))
 
 /** @param {string} domain */
 function apiOriginOf(domain) {
@@ -263,11 +267,13 @@ export function createFeishuChannel(deps = {}) {
     }
 
     const mentions = Array.isArray(msg.mentions) ? /** @type {Array<Record<string, unknown>>} */ (msg.mentions) : []
-    const mentioned = kind === 'private' || mentions.some((m) => {
+    const botMentioned = mentions.some((m) => {
       const mid = m.id && typeof m.id === 'object' ? /** @type {Record<string, unknown>} */ (m.id) : {}
       const openId = String(mid.open_id || '')
-      return (selfOpenId && openId === selfOpenId) || String(m.name || '') === c.appId || mentions.length > 0
+      return (selfOpenId && openId === selfOpenId) || String(m.name || '') === c.appId
     })
+    const mentioned = kind === 'private' || botMentioned
+    const atOthers = kind === 'group' && mentions.length > 0 && !botMentioned
     // 清理飞书 @_user_1 占位前缀，仅保留可读内容
     for (const m of mentions) {
       const key = String(m.key || '')
@@ -285,7 +291,7 @@ export function createFeishuChannel(deps = {}) {
         groupId: kind === 'group' ? peerId : '',
         text: text.trim(),
         mentioned,
-        atOthers: false,
+        atOthers,
         messageId,
         selfId: selfOpenId || c.appId,
         replyId: String(msg.parent_id || msg.root_id || ''),
@@ -311,11 +317,13 @@ export function createFeishuChannel(deps = {}) {
     const nonce = String(headers['x-lark-request-nonce'] || '')
     const sig = String(headers['x-lark-signature'] || '')
     if (c.encryptKey) {
-      if (!verifyFeishuSignature({ encryptKey: c.encryptKey, timestamp: ts, nonce, rawBody: bodyText, signature: sig })) {
-        return { status: 401, body: { ok: false, message: '飞书回调签名验证失败' } }
+      if (!isTimestampFresh(ts, 300, now()) || !verifyFeishuSignature({ encryptKey: c.encryptKey, timestamp: ts, nonce, rawBody: bodyText, signature: sig })) {
+        return { status: 401, body: { ok: false, message: '飞书回调签名验证或时间窗失败' } }
       }
     } else if (!c.verificationToken) {
       return { status: 403, body: { ok: false, message: '飞书 Webhook 必须配置 Encrypt Key 或 Verification Token' } }
+    } else if (ts && !isTimestampFresh(ts, 300, now())) {
+      return { status: 401, body: { ok: false, message: '飞书回调时间戳已过期' } }
     }
 
     /** @type {Record<string, unknown>} */
@@ -329,7 +337,7 @@ export function createFeishuChannel(deps = {}) {
     }
 
     const tok = String(payload.token || /** @type {Record<string, unknown>} */ (payload.header || {}).token || '')
-    if (c.verificationToken && tok !== c.verificationToken) {
+    if (c.verificationToken && !constantTimeEqualText(tok, c.verificationToken)) {
       return { status: 401, body: { ok: false, message: 'Verification Token 不匹配' } }
     }
     if (payload.type === 'url_verification') {
@@ -453,17 +461,25 @@ export function createFeishuChannel(deps = {}) {
       lastError = ''
       unregisterHook?.()
       unregisterHook = registerWebhook?.(PLATFORM, handleWebhook) || null
-      try {
-        const botInfo = /** @type {{ bot?: { open_id?: unknown } }} */ (await apiCall('/open-apis/bot/v3/info/', { method: 'GET' }).catch(() => ({})))
-        if (botInfo.bot?.open_id) selfOpenId = String(botInfo.bot.open_id)
-      } catch {}
-
       if (c.mode === 'webhook') {
+        await tokenCache.get().catch((e) => {
+          lastError = errMsg(e)
+          setState('stopped')
+          throw e
+        })
+        try {
+          const botInfo = /** @type {{ bot?: { open_id?: unknown } }} */ (await apiCall('/open-apis/bot/v3/info/', { method: 'GET' }))
+          if (botInfo.bot?.open_id) selfOpenId = String(botInfo.bot.open_id)
+        } catch {}
         webhookReady = true
         setState('connected')
         return
       }
       webhookReady = false
+      try {
+        const botInfo = /** @type {{ bot?: { open_id?: unknown } }} */ (await apiCall('/open-apis/bot/v3/info/', { method: 'GET' }).catch(() => ({})))
+        if (botInfo.bot?.open_id) selfOpenId = String(botInfo.bot.open_id)
+      } catch {}
       if (!wsClient) {
         wsClient = createReconnectingWsClient({
           log,
@@ -484,9 +500,12 @@ export function createFeishuChannel(deps = {}) {
             if (!res.ok || json.code !== 0 || !json.data?.URL) {
               throw new Error(`获取飞书 WS 端点失败：${json.msg || `HTTP ${res.status}`}`)
             }
-            return json.data.URL
+            return assertSafeWsUrl(json.data.URL, '飞书 WS')
           },
-          onBuildHeartbeat: () => JSON.stringify({ type: 'ping' }),
+          onBuildHeartbeat: () => (deps.pbbp2Codec ?? { encode: encodePbbp2Frame }).encode({
+            method: 0,
+            headers: [{ key: 'type', value: 'ping' }],
+          }),
           onMessage: (d) => onWsMessage(d),
           onError: (msg) => { lastError = msg },
           onState: (next) => setState(next),

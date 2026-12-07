@@ -5,7 +5,7 @@ import { cx, type ToastFn } from '../lib/format'
 import { modOn } from '../lib/navData'
 import {
   AUTH_LABELS, PLATFORM_CATALOG, STATE_LABELS, addedPlatformItems,
-  buildAddedPlatformDraft, buildClearedPlatformDraft, findChannelStatus,
+  buildAddedPlatformDraft, buildClearedPlatformSavePatch, findChannelStatus,
   isPlatformAdded, platformNavId, resolvePlatformMeta, restorePlatformDraft,
   unaddedPlatformItems, type PlatformCatalogItem,
 } from '../lib/platforms'
@@ -391,8 +391,8 @@ export function QqPlatform(props: TabPageProps & { defaultSubTab?: 'connect' | '
       hint: '将清空已填写的 OneBot 网关地址与令牌并停用 QQ 接入；白名单和记忆数据不会删除，可随时在「+ 添加平台」重新接回。',
       confirmLabel: '确认移除',
     }))) return
-    const next = buildClearedPlatformDraft(st.config, 'qq')
-    const ok = await save({ platforms: next.platforms, botQQ: '', snowluma: next.snowluma }, true)
+    const patch = buildClearedPlatformSavePatch(st.config, 'qq')
+    const ok = await save(patch, true)
     if (ok) {
       toast('已移除 QQ 平台，可随时从「+ 添加平台」重新接入', 'ok')
       go('platforms')
@@ -439,10 +439,8 @@ export function QqPlatform(props: TabPageProps & { defaultSubTab?: 'connect' | '
   )
 }
 
-export function PlatformDetail(props: TabPageProps) {
+function GenericPlatformDetail(props: TabPageProps) {
   const { st, draft, setDraft, save, toast, reload, go, platformId = 'telegram' } = props
-  if (platformId === 'qq') return <QqPlatform {...props} />
-
   const f = useField(draft, setDraft)
   const confirm = useConfirm()
   const meta = resolvePlatformMeta(platformId, st)
@@ -460,9 +458,13 @@ export function PlatformDetail(props: TabPageProps) {
       hint: '将清空本平台已保存的密钥、令牌、回调地址与白名单并停用；随时可以从「+ 添加平台」重新接入。',
       confirmLabel: '确认移除',
     }))) return
-    const next = buildClearedPlatformDraft(st.config, platformId)
-    const ok = await save({ platforms: next.platforms }, true)
+    if (meta.qrRoutes?.logoutPath) {
+      await post(meta.qrRoutes.logoutPath, {}).catch(() => {})
+    }
+    const patch = buildClearedPlatformSavePatch(st.config, platformId)
+    const ok = await save(patch, true)
     if (ok) {
+      await reload()
       toast(`已移除 ${meta.label}`, 'ok')
       go('platforms')
     }
@@ -511,4 +513,8 @@ export function PlatformDetail(props: TabPageProps) {
       {confirm.node}
     </div>
   )
+}
+
+export function PlatformDetail(props: TabPageProps) {
+  return props.platformId === 'qq' ? <QqPlatform {...props} /> : <GenericPlatformDetail {...props} />
 }

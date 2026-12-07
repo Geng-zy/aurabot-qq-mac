@@ -3,9 +3,11 @@
 import { createPlatformAdapter } from '../adapter-facade.js'
 import { parseChat } from '../ids.js'
 import {
+  assertSafeWsUrl,
   buildInboundMessage,
   createDedupeCache,
   createTokenCache,
+  errMsg,
   extractOutboundParts,
   isAllowedInbound,
   resolveMediaBuffer,
@@ -13,11 +15,11 @@ import {
 import {
   assertWebhookBodySize,
   decryptWecomAes,
+  isTimestampFresh,
   verifyWecomSignature,
 } from '../shared/webhook-crypto.js'
 import { createReconnectingWsClient } from '../shared/ws-client.js'
 import { assertPublicUrl, readResponseBytes } from '../../core/net.js'
-import { redact } from '../../core/redact.js'
 
 export const PLATFORM = 'wecom'
 
@@ -41,19 +43,28 @@ export const WECOM_L2_CAPS = Object.freeze({
 
 const API_BASE = 'https://qyapi.weixin.qq.com'
 
-/** @param {unknown} err */
-const errMsg = (err) => redact(err instanceof Error ? err.message : String(err))
-
 /**
- * 极简安全 XML 标签抽取（不使用任何带实体展开的 XML 解析器，防 XXE）。
+ * 极简安全 XML 标签抽取（线性 indexOf 切片，无回溯 ReDoS 与实体展开 XXE）。
  * @param {string} xml
  * @param {string} tag
  */
 export function extractXmlTag(xml, tag) {
+  const src = String(xml || '')
   const safeTag = tag.replace(/[^A-Za-z0-9_:-]/g, '')
-  const re = new RegExp(`<${safeTag}>\\s*(?:<!\\[CDATA\\[([\\s\\S]*?)\\]\\]>|([^<]*))\\s*</${safeTag}>`, 'i')
-  const m = re.exec(String(xml || ''))
-  return m ? String(m[1] ?? m[2] ?? '').trim() : ''
+  if (!safeTag) return ''
+  const lower = src.toLowerCase()
+  const openTag = `<${safeTag.toLowerCase()}>`
+  const closeTag = `</${safeTag.toLowerCase()}>`
+  const start = lower.indexOf(openTag)
+  if (start < 0) return ''
+  const bodyStart = start + openTag.length
+  const end = lower.indexOf(closeTag, bodyStart)
+  if (end < 0) return ''
+  let inner = src.slice(bodyStart, end).trim()
+  if (inner.startsWith('<![CDATA[') && inner.endsWith(']]>')) {
+    inner = inner.slice(9, -3).trim()
+  }
+  return inner
 }
 
 /**
@@ -207,8 +218,8 @@ export function createWeComChannel(deps = {}) {
   /** @param {Record<string, unknown>} req */
   async function handleWebhook(req) {
     const c = cfg()
-    if (!c.globalEnabled || !c.enabled) {
-      return { status: 404, body: { ok: false, message: '企业微信适配器未启用' } }
+    if (!c.globalEnabled || !c.enabled || c.mode !== 'webhook') {
+      return { status: 404, body: { ok: false, message: '企业微信 Webhook 模式未启用' } }
     }
     if (!c.token || !c.encodingAesKey) {
       return { status: 403, body: { ok: false, message: '缺少企业微信回调 Token 或 EncodingAESKey' } }
@@ -218,6 +229,9 @@ export function createWeComChannel(deps = {}) {
     const timestamp = String(q.timestamp || '')
     const nonce = String(q.nonce || '')
     const method = String(req.method || 'GET').toUpperCase()
+    if (!isTimestampFresh(timestamp, 300, now())) {
+      return { status: 401, body: { ok: false, message: '企业微信回调时间戳缺失或已过期' } }
+    }
 
     if (method === 'GET') {
       const echostr = String(q.echostr || '')
@@ -328,12 +342,17 @@ export function createWeComChannel(deps = {}) {
       lastError = ''
       unregisterHook?.()
       unregisterHook = registerWebhook?.(PLATFORM, handleWebhook) || null
-      if (c.mode === 'ws' && c.wsUrl) {
+      if (c.mode === 'ws') {
+        if (!c.wsUrl) {
+          lastError = '企业微信 WS 模式需要配置 wsUrl'
+          setState('stopped')
+          return
+        }
         if (!wsClient) {
           wsClient = createReconnectingWsClient({
             log,
             wsFactory,
-            url: () => cfg().wsUrl,
+            url: () => assertSafeWsUrl(cfg().wsUrl, '企业微信 WS'),
             headers: () => ({ authorization: `Bearer ${cfg().token}` }),
             onBuildHeartbeat: () => JSON.stringify({ type: 'ping' }),
             onMessage: (d) => {
@@ -343,7 +362,9 @@ export function createWeComChannel(deps = {}) {
                 try {
                   const obj = JSON.parse(s)
                   if (obj?.xml) void handlePlainXml(String(obj.xml))
-                } catch {}
+                } catch (err) {
+                  log.warn?.('企业微信 WS 消息解析失败：', errMsg(err))
+                }
               }
             },
             onError: (msg) => { lastError = msg },

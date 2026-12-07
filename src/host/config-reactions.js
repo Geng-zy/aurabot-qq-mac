@@ -129,7 +129,7 @@ export function applyConfigTransitions({
     const ch = /** @type {{ stop?: () => void, restart?: () => Promise<void>, start?: () => Promise<void>, state?: () => string } | undefined} */ (channels.get(key))
     if (!ch) continue
     if (turnedOff || !afterP.enabled) {
-      try { ch.stop?.() } catch {}
+      try { ch.stop?.() } catch (err) { log.warn(`${key} 停止失败：`, err instanceof Error ? err.message : String(err)) }
     } else if (changed) {
       Promise.resolve(ch.restart ? ch.restart() : ch.start?.()).catch((err) => log.warn(`${key} 重启失败：`, err instanceof Error ? err.message : String(err)))
     } else if (turnedOn && afterP.enabled && ch.state?.() === 'stopped') {

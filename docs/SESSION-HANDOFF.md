@@ -19,7 +19,7 @@
 ```text
 上一个发布             v1.7.50（终验版本；1.6.31–1.6.49 共 19 个批发布都在 docs/ACCEPTANCE-LOG.md）
 package.json           1.7.50
-当前分支               ag-optimize（已完成 P0 + Phase 1-A/1-B/1-B2 + Phase 1-C1/1-C2 + Phase 2-A + Phase 2-B1 Clean-Room 交付）
+当前分支               ag-optimize（已完成 P0 + Phase 1-A/1-B/1-B2 + Phase 1-C1/1-C2 + Phase 2-A + Phase 2-B1 + Phase 2-B2 Clean-Room 全量交付）
 类型检查               npm run typecheck → 0 errors（前后端全量 strict + checkJs: true + noImplicitAny: true，零 any/压制）
 架构依赖检查           npm run arch:check → 0 violations（485 modules, 1400 dependencies, 0 circular）
 语法检查               641 个文件通过
@@ -28,6 +28,19 @@ oxlint                 0 errors / 0 warnings（oxlint src client/src scripts，4
 终验脚本               node scripts/verify-release.mjs --skip-remote（清单 0 待审 + 48 个版本哈希 + 版本一致）
 Mac mini               装的是 1.7.50；每批实机证据见 ACCEPTANCE-LOG
 ```
+
+### 0.1.4 Phase 2-B2 8 平台适配器家族与按需动态多平台工作台
+
+- **零依赖 Node 24 多平台公共底座**：新增 `src/channels/shared/ws-client.js`（原生 `WebSocket` 心跳、指数退避重连与同步异常兜底）、`webhook-crypto.js`（SHA-1 / SHA-256 / HMAC-SHA256 / AES-256-CBC / Ed25519 / 常量时间比较 / `±5 分钟` 防重放时间窗 / 1 MiB 限流）、`audio-transcode.js`（魔数嗅探与托管 FFmpeg SILK 优雅降级）及 `adapter-helpers.js`（有界 LRU 去重、独立白名单门控、`createTokenCache`、`fetchPublicMedia` SSRF 防护与 `assertSafeWsUrl`）。
+- **6 个全新 Clean-Room 平台适配器与宿主隔离路由**：
+  - `feishu`（`src/channels/feishu/{pbbp2,index}.js`，PBBP2 二进制长连接与加密 Webhook、`feishu`/`lark` 切换、精确群聊 `@` 判定）；
+  - `qqbot`（`src/channels/qqbot/index.js`，Gateway WS、`msg_seq` 递增、`sandbox`、Ed25519 Webhook 严格 `op=13` 校验防预言机）；
+  - `dingtalk`（`src/channels/dingtalk/index.js`，Stream Mode、`sessionWebhook` 优先与 OpenAPI 降级、HMAC Webhook）；
+  - `wecom`（`src/channels/wecom/index.js`，`GET echostr` + AES-256-CBC 加密 Webhook、线性防 ReDoS XML 解析、可选 WS 中继）；
+  - `wechat-clawbot`（`src/channels/wechat-clawbot/index.js`，`core.qr` 扫码、`0o600` 凭据隔离、`https` baseurl 校验、SILK 降级、失效暂停）；
+  - `bridge`（`src/channels/bridge/index.js`，出站 WS 与 `HMAC-SHA256` Webhook + 禁重定向出站 POST）。
+  - 宿主在 `src/host/web-routes.js` 与 `src/host/channel-wiring.js` 提供隔离 Fail-Closed `/aurabot/api/webhook/<platform>`、面板 POST-only `/aurabot/api/platforms/<id>/qr/*` 与非 QQ 私聊审批文本分发，并在 `config-reactions.js` 与 `config.js` 完成全 8 平台统一配置归一化、脱敏与启停联动。
+- **按需动态「+ 添加平台」工作台 UI**：`client/src/lib/{platforms,navData,tabContent,pageModel}.ts(x)`、`client/src/components/PlatformForms.tsx` 与 `client/src/pages/{Platforms,AurabotPage,Overview}.tsx` 实现左侧栏「平台总览」+ 按需动态平台子项、原生 `<dialog>` `+ 添加平台` 选择器、统一 `QQ` 页（`OneBot 连接` / `QQ 空间` 分段切换并兼容 `connect`/`diary` 路由）、原 `QQ 会话` 改名「会话」、以及发送 `null` + `qr/logout` 彻底清零秘密凭据的「移除平台」动作。
 
 ### 0.1.3 Phase 2-B1 L2 能力矩阵与 Clean-Room Bilibili 模块
 

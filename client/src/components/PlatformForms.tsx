@@ -83,6 +83,7 @@ export function PlatformPickerDialog({
 }) {
   const dialogRef = useRef<HTMLDialogElement | null>(null)
   const searchRef = useRef<HTMLInputElement | null>(null)
+  const restoreFocusRef = useRef<HTMLElement | null>(null)
   const pressedOutsideRef = useRef(false)
   const titleId = useId()
   const [query, setQuery] = useState('')
@@ -91,6 +92,7 @@ export function PlatformPickerDialog({
     const dialog = dialogRef.current
     if (!dialog) return
     if (open) {
+      restoreFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
       setQuery('')
       if (typeof dialog.showModal === 'function' && !dialog.open) {
         try { dialog.showModal() } catch {}
@@ -104,6 +106,8 @@ export function PlatformPickerDialog({
         } else {
           dialog.removeAttribute('open')
         }
+        restoreFocusRef.current?.focus?.()
+        restoreFocusRef.current = null
       }
     }
     if (typeof dialog.close === 'function' && dialog.open) {

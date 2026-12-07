@@ -557,15 +557,15 @@ window.__ModuleLoader__.load({
     function unaddedPlatformItems(cfg, st) {
       return PLATFORM_CATALOG.filter((p) => !isPlatformAdded(cfg, st, p.id));
     }
-    var CLEARED_FIELDS = {
-      qq: { enabled: false, wsUrl: "", httpUrl: "", wsToken: "", httpToken: "", botQQ: "", wsTokenSet: false, httpTokenSet: false },
-      telegram: { enabled: false, token: "", tokenSet: false, ownerQQ: "", allow: { private: [], groups: [] } },
-      feishu: { enabled: false, appId: "", appSecret: "", appSecretSet: false, encryptKey: "", encryptKeySet: false, verificationToken: "", verificationTokenSet: false, ownerQQ: "", allow: { private: [], groups: [] } },
-      qqbot: { enabled: false, appId: "", clientSecret: "", clientSecretSet: false, ownerQQ: "", allow: { private: [], groups: [] } },
-      dingtalk: { enabled: false, clientId: "", clientSecret: "", clientSecretSet: false, robotCode: "", ownerQQ: "", allow: { private: [], groups: [] } },
-      wecom: { enabled: false, corpId: "", agentId: "", secret: "", secretSet: false, token: "", tokenSet: false, encodingAesKey: "", encodingAesKeySet: false, wsUrl: "", ownerQQ: "", allow: { private: [], groups: [] } },
-      "wechat-clawbot": { enabled: false, botToken: "", botTokenSet: false, ownerQQ: "", allow: { private: [], groups: [] } },
-      bridge: { enabled: false, wsUrl: "", httpPostUrl: "", accessToken: "", accessTokenSet: false, webhookSecret: "", webhookSecretSet: false, ownerQQ: "", allow: { private: [], groups: [] } }
+    var CLEARED_SAVE_FIELDS = {
+      qq: { enabled: false, wsUrl: "", httpUrl: "", wsToken: null, httpToken: null, botQQ: "" },
+      telegram: { enabled: false, token: null, ownerQQ: "", allow: { private: [], groups: [] } },
+      feishu: { enabled: false, appId: "", appSecret: null, encryptKey: null, verificationToken: null, ownerQQ: "", allow: { private: [], groups: [] } },
+      qqbot: { enabled: false, appId: "", clientSecret: null, ownerQQ: "", allow: { private: [], groups: [] } },
+      dingtalk: { enabled: false, clientId: "", clientSecret: null, robotCode: "", ownerQQ: "", allow: { private: [], groups: [] } },
+      wecom: { enabled: false, corpId: "", agentId: "", secret: null, token: null, encodingAesKey: null, wsUrl: "", ownerQQ: "", allow: { private: [], groups: [] } },
+      "wechat-clawbot": { enabled: false, botToken: null, ownerQQ: "", allow: { private: [], groups: [] } },
+      bridge: { enabled: false, wsUrl: "", httpPostUrl: "", accessToken: null, webhookSecret: null, ownerQQ: "", allow: { private: [], groups: [] } }
     };
     var ADDED_DEFAULTS = {
       qq: { enabled: true },
@@ -594,18 +594,17 @@ window.__ModuleLoader__.load({
       next.platforms = platforms;
       return next;
     }
-    function buildClearedPlatformDraft(draft, id) {
-      const next = clone(draft);
-      const platforms = next.platforms || {};
-      const cur = platforms[id] || {};
-      const cleared = CLEARED_FIELDS[id] || { enabled: false, allow: { private: [], groups: [] } };
-      platforms[id] = { ...cur, ...clone(cleared) };
-      next.platforms = platforms;
+    function buildClearedPlatformSavePatch(savedCfg, id) {
+      const nextPlatforms = clone(savedCfg.platforms || {});
+      const cur = nextPlatforms[id] && typeof nextPlatforms[id] === "object" ? nextPlatforms[id] : {};
+      const cleared = CLEARED_SAVE_FIELDS[id] || { enabled: false, allow: { private: [], groups: [] } };
+      nextPlatforms[id] = { ...cur, ...clone(cleared) };
+      const patch = { platforms: nextPlatforms };
       if (id === "qq") {
-        next.botQQ = "";
-        next.snowluma = { ...next.snowluma, wsUrl: "", httpUrl: "", wsToken: "", httpToken: "", wsTokenSet: false, httpTokenSet: false };
+        patch.botQQ = "";
+        patch.snowluma = { ...savedCfg.snowluma, wsUrl: "", httpUrl: "", wsToken: null, httpToken: null };
       }
-      return next;
+      return patch;
     }
     function webhookEndpointUrl(platformId) {
       const origin = typeof window !== "undefined" && window.location?.origin ? window.location.origin : "http://127.0.0.1";
@@ -5964,6 +5963,7 @@ window.__ModuleLoader__.load({
     }) {
       const dialogRef = (0, import_react33.useRef)(null);
       const searchRef = (0, import_react33.useRef)(null);
+      const restoreFocusRef = (0, import_react33.useRef)(null);
       const pressedOutsideRef = (0, import_react33.useRef)(false);
       const titleId = (0, import_react33.useId)();
       const [query, setQuery] = (0, import_react33.useState)("");
@@ -5971,6 +5971,7 @@ window.__ModuleLoader__.load({
         const dialog = dialogRef.current;
         if (!dialog) return;
         if (open) {
+          restoreFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
           setQuery("");
           if (typeof dialog.showModal === "function" && !dialog.open) {
             try {
@@ -5990,6 +5991,8 @@ window.__ModuleLoader__.load({
             } else {
               dialog.removeAttribute("open");
             }
+            restoreFocusRef.current?.focus?.();
+            restoreFocusRef.current = null;
           };
         }
         if (typeof dialog.close === "function" && dialog.open) {
@@ -6342,8 +6345,8 @@ window.__ModuleLoader__.load({
           hint: "将清空已填写的 OneBot 网关地址与令牌并停用 QQ 接入；白名单和记忆数据不会删除，可随时在「+ 添加平台」重新接回。",
           confirmLabel: "确认移除"
         })) return;
-        const next = buildClearedPlatformDraft(st.config, "qq");
-        const ok = await save({ platforms: next.platforms, botQQ: "", snowluma: next.snowluma }, true);
+        const patch = buildClearedPlatformSavePatch(st.config, "qq");
+        const ok = await save(patch, true);
         if (ok) {
           toast("已移除 QQ 平台，可随时从「+ 添加平台」重新接入", "ok");
           go("platforms");
@@ -6381,9 +6384,8 @@ window.__ModuleLoader__.load({
         diaryOn ? "QQ 空间" : "QQ 空间（未启用）"
       )), subTab === "diary" ? /* @__PURE__ */ import_react34.default.createElement(Diary, { st, draft, setDraft, toast, go }) : /* @__PURE__ */ import_react34.default.createElement(Connect, { st, draft, setDraft, toast, reload, openWizard }), confirm.node);
     }
-    function PlatformDetail(props) {
+    function GenericPlatformDetail(props) {
       const { st, draft, setDraft, save, toast, reload, go, platformId = "telegram" } = props;
-      if (platformId === "qq") return /* @__PURE__ */ import_react34.default.createElement(QqPlatform, { ...props });
       const f = useField(draft, setDraft);
       const confirm = useConfirm();
       const meta = resolvePlatformMeta(platformId, st);
@@ -6399,9 +6401,14 @@ window.__ModuleLoader__.load({
           hint: "将清空本平台已保存的密钥、令牌、回调地址与白名单并停用；随时可以从「+ 添加平台」重新接入。",
           confirmLabel: "确认移除"
         })) return;
-        const next = buildClearedPlatformDraft(st.config, platformId);
-        const ok = await save({ platforms: next.platforms }, true);
+        if (meta.qrRoutes?.logoutPath) {
+          await post(meta.qrRoutes.logoutPath, {}).catch(() => {
+          });
+        }
+        const patch = buildClearedPlatformSavePatch(st.config, platformId);
+        const ok = await save(patch, true);
         if (ok) {
+          await reload();
           toast(`已移除 ${meta.label}`, "ok");
           go("platforms");
         }
@@ -6433,6 +6440,9 @@ window.__ModuleLoader__.load({
         if (!activeItems.length) return null;
         return /* @__PURE__ */ import_react34.default.createElement("div", { key: cat.id, className: "ab-cap-group" }, /* @__PURE__ */ import_react34.default.createElement("span", { className: "ab-small ab-muted" }, cat.label), /* @__PURE__ */ import_react34.default.createElement("div", { className: "ab-platform-caps" }, activeItems.map((it) => /* @__PURE__ */ import_react34.default.createElement("span", { key: it.key, className: "ab-platform-chip" }, it.label))));
       }))) : null, confirm.node);
+    }
+    function PlatformDetail(props) {
+      return props.platformId === "qq" ? /* @__PURE__ */ import_react34.default.createElement(QqPlatform, { ...props }) : /* @__PURE__ */ import_react34.default.createElement(GenericPlatformDetail, { ...props });
     }
 
     // client/src/pages/Security.tsx
@@ -7934,17 +7944,17 @@ window.__ModuleLoader__.load({
       }
       const cfg = st.config;
       const qqConn = st.onebot.state === "connected" && !st.onebot.problem;
-      const connectedChannels = (st.channels || []).filter((c) => c.ready === true || c.state === "connected");
-      const anyConn = qqConn || connectedChannels.length > 0;
-      const connection = qqConn ? { ok: true, cls: "ok", text: "QQ 已连接", detail: "" } : connectedChannels.length > 0 ? {
+      const connectedOthers = (st.channels || []).filter((c) => c.platform !== "qq" && (c.ready === true || c.state === "connected"));
+      const totalConnected = (qqConn ? 1 : 0) + connectedOthers.length;
+      const connection = totalConnected > 0 ? {
         ok: true,
         cls: "ok",
-        text: connectedChannels.length === 1 ? `${connectedChannels[0].label} 已连接` : `${connectedChannels.length} 个平台已连接`,
+        text: totalConnected === 1 ? qqConn ? "QQ 已连接" : `${connectedOthers[0].label} 已连接` : `${totalConnected} 个平台已连接`,
         detail: ""
       } : {
         ok: false,
         cls: cfg.enabled && st.onebot.state === "connecting" ? "warn" : cfg.enabled ? "err" : "",
-        text: cfg.enabled ? isPlatformAdded(cfg, st, platformNavId("qq").slice(9)) ? "平台未就绪" : "等待接入平台" : "平台未连接",
+        text: cfg.enabled ? isPlatformAdded(cfg, st, "qq") ? "平台未就绪" : "等待接入平台" : "平台未连接",
         detail: ""
       };
       const persona = (st.personas || []).find((p) => p.id === cfg.persona.current);
@@ -7977,7 +7987,6 @@ window.__ModuleLoader__.load({
         tabContent: TAB_CONTENT,
         extPage: ExtPage
       });
-      void anyConn;
       if (showWizard) {
         return /* @__PURE__ */ import_react42.default.createElement("div", { className: "ab-root", ref: scrollRef }, /* @__PURE__ */ import_react42.default.createElement("div", { className: "ab-standalone" }, /* @__PURE__ */ import_react42.default.createElement(Wizard, { st, draft, setDraft, save, toast, reload, onClose: () => setWizardOpen(false) }), toastMsg && !AB_TOAST.hosted() ? toastView(toastMsg) : null));
       }
@@ -8082,6 +8091,7 @@ window.__ModuleLoader__.load({
       buildPageModel,
       isPlatformAdded,
       addedPlatformItems,
+      buildClearedPlatformSavePatch,
       PLATFORM_CATALOG
     };
     return module.exports;

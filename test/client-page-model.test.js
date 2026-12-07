@@ -4,6 +4,7 @@ import { dirname, join } from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { runInNewContext } from 'node:vm'
+import { mergeFromPanel, normalize, publicConfig } from '../src/core/config.js'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const bundle = readFileSync(join(ROOT, 'client/client.js'), 'utf8')
@@ -112,4 +113,31 @@ test('动态平台接入模型：未保存新平台不污染侧栏，仅已接�
   assert.equal(typeof pendingModel.body, 'function', '对应配置页组件可渲染')
   const sidebarPlatformIds = [...pendingModel.groups.find((g) => g.id === 'platforms').pages].map((p) => p.id)
   assert.deepEqual(sidebarPlatformIds, ['platforms', 'platform:qq'], '取消或保存前侧栏只保留已接入平台')
+})
+
+test('移除平台真清空：buildClearedPlatformSavePatch 经 mergeFromPanel 后不留残余密钥且从侧栏消失', () => {
+  const populated = normalize({
+    enabled: true,
+    botQQ: '123456',
+    platforms: {
+      qq: { enabled: true, wsUrl: 'ws://127.0.0.1:3001', wsToken: 'tok_qq', httpToken: 'http_qq', botQQ: '123456' },
+      telegram: { enabled: true, token: '123:tg_sec' },
+      feishu: { enabled: true, appId: 'cli_1', appSecret: 'fs_sec', encryptKey: 'fs_enc', verificationToken: 'fs_vtok' },
+      qqbot: { enabled: true, appId: 'qb_1', clientSecret: 'qb_sec' },
+      dingtalk: { enabled: true, clientId: 'dt_1', clientSecret: 'dt_sec' },
+      wecom: { enabled: true, corpId: 'ww_1', secret: 'wc_sec', token: 'wc_tok', encodingAesKey: 'wc_aes' },
+      'wechat-clawbot': { enabled: true, botToken: 'wx_tok' },
+      bridge: { enabled: true, wsUrl: 'wss://b.test/ws', accessToken: 'br_acc', webhookSecret: 'br_wh' },
+    },
+  })
+
+  let cur = populated
+  for (const pid of ['qq', 'telegram', 'feishu', 'qqbot', 'dingtalk', 'wecom', 'wechat-clawbot', 'bridge']) {
+    const pubBefore = publicConfig(cur)
+    assert.equal(panel.isPlatformAdded(pubBefore, null, pid), true, `${pid} 移除前应判定为已接入`)
+    const patch = panel.buildClearedPlatformSavePatch(pubBefore, pid)
+    cur = normalize(mergeFromPanel(cur, patch))
+    const pubAfter = publicConfig(cur)
+    assert.equal(panel.isPlatformAdded(pubAfter, null, pid), false, `${pid} 移除保存后不得留存密钥或重新复活`)
+  }
 })

@@ -49,6 +49,7 @@ test('企业微信适配器：GET echostr 核验、AES 解密、POST XML 收发�
   const adapter = createWeComAdapter({
     getConfig: () => cfg,
     log: noopLog,
+    now: () => 1_700_000_000_000,
     checkPublicUrl: noopCheckPublicUrl,
     registerWebhook: (p, fn) => { hooks[p] = fn; return () => delete hooks[p] },
     fetchImpl: async (url, init) => {
@@ -69,12 +70,12 @@ test('企业微信适配器：GET echostr 核验、AES 解密、POST XML 收发�
   await adapter.start()
   assert.equal(adapter.ready(), true)
 
-  // GET echostr 验证成功 & 错误签名 fail-closed
+  // GET echostr 验证成功 & 错误签名 / 过期时间戳 fail-closed
   const echostrCipher = encryptWecomAes({ encodingAesKey: aesKey, plainText: 'echo_ok_999', receiveId: 'ww_corp_1' })
-  const sigEcho = createHash('sha1').update(['wc_tok_123', '1700', 'nonce1', echostrCipher].sort().join('')).digest('hex')
+  const sigEcho = createHash('sha1').update(['wc_tok_123', '1700000000', 'nonce1', echostrCipher].sort().join('')).digest('hex')
   const echoRes = await hooks.wecom({
     method: 'GET',
-    query: { msg_signature: sigEcho, timestamp: '1700', nonce: 'nonce1', echostr: echostrCipher },
+    query: { msg_signature: sigEcho, timestamp: '1700000000', nonce: 'nonce1', echostr: echostrCipher },
     rawBody: Buffer.alloc(0),
     bodyText: '',
   })
@@ -84,28 +85,53 @@ test('企业微信适配器：GET echostr 核验、AES 解密、POST XML 收发�
 
   const badEcho = await hooks.wecom({
     method: 'GET',
-    query: { msg_signature: 'bad', timestamp: '1700', nonce: 'nonce1', echostr: echostrCipher },
+    query: { msg_signature: 'bad', timestamp: '1700000000', nonce: 'nonce1', echostr: echostrCipher },
     rawBody: Buffer.alloc(0),
     bodyText: '',
   })
   assert.equal(badEcho.status, 401)
 
-  // POST 加密 XML 消息（含重复投递与白名单阻断）
+  const staleEcho = await hooks.wecom({
+    method: 'GET',
+    query: { msg_signature: sigEcho, timestamp: '1700', nonce: 'nonce1', echostr: echostrCipher },
+    rawBody: Buffer.alloc(0),
+    bodyText: '',
+  })
+  assert.equal(staleEcho.status, 401)
+
+  // POST 加密 XML 消息（含重复投递、白名单阻断与无 ReDoS 线性抽取）
   const postXml = (id, user, text) => {
     const inner = `<xml><FromUserName><![CDATA[${user}]]></FromUserName><MsgType><![CDATA[text]]></MsgType><Content><![CDATA[${text}]]></Content><MsgId>${id}</MsgId></xml>`
     const enc = encryptWecomAes({ encodingAesKey: aesKey, plainText: inner, receiveId: 'ww_corp_1' })
-    const sig = createHash('sha1').update(['wc_tok_123', '1700', 'n2', enc].sort().join('')).digest('hex')
+    const sig = createHash('sha1').update(['wc_tok_123', '1700000000', 'n2', enc].sort().join('')).digest('hex')
     const body = `<xml><Encrypt><![CDATA[${enc}]]></Encrypt></xml>`
     return { sig, body }
   }
 
   const p1 = postXml('m_wc_1', 'zhangsan', '你好企微')
-  const r1 = await hooks.wecom({ method: 'POST', query: { msg_signature: p1.sig, timestamp: '1700', nonce: 'n2' }, bodyText: p1.body, rawBody: Buffer.from(p1.body) })
+  const r1 = await hooks.wecom({ method: 'POST', query: { msg_signature: p1.sig, timestamp: '1700000000', nonce: 'n2' }, bodyText: p1.body, rawBody: Buffer.from(p1.body) })
   assert.equal(r1.body, 'success')
-  await hooks.wecom({ method: 'POST', query: { msg_signature: p1.sig, timestamp: '1700', nonce: 'n2' }, bodyText: p1.body, rawBody: Buffer.from(p1.body) })
+  await hooks.wecom({ method: 'POST', query: { msg_signature: p1.sig, timestamp: '1700000000', nonce: 'n2' }, bodyText: p1.body, rawBody: Buffer.from(p1.body) })
 
   const pDeny = postXml('m_wc_2', 'outsider', '非法用户')
-  await hooks.wecom({ method: 'POST', query: { msg_signature: pDeny.sig, timestamp: '1700', nonce: 'n2' }, bodyText: pDeny.body, rawBody: Buffer.from(pDeny.body) })
+  await hooks.wecom({ method: 'POST', query: { msg_signature: pDeny.sig, timestamp: '1700000000', nonce: 'n2' }, bodyText: pDeny.body, rawBody: Buffer.from(pDeny.body) })
+
+  // ReDoS 防护：畸形 100KB 空白无闭合标签快速拒绝
+  const dosStart = Date.now()
+  const dosRes = await hooks.wecom({
+    method: 'POST',
+    query: { msg_signature: p1.sig, timestamp: '1700000000', nonce: 'n2' },
+    bodyText: '<xml><Encrypt>' + ' '.repeat(100_000),
+    rawBody: Buffer.alloc(100),
+  })
+  assert.equal(dosRes.status, 401)
+  assert.ok(Date.now() - dosStart < 500, '畸形 XML 抽取必须线性完成，不能阻塞事件循环')
+
+  // ws 模式下禁止 webhook 入口激活
+  cfg.platforms.wecom.mode = 'ws'
+  const wsModeWh = await hooks.wecom({ method: 'POST', query: { msg_signature: p1.sig, timestamp: '1700000000', nonce: 'n2' }, bodyText: p1.body, rawBody: Buffer.from(p1.body) })
+  assert.equal(wsModeWh.status, 404)
+  cfg.platforms.wecom.mode = 'webhook'
 
   await new Promise((r) => setTimeout(r, 20))
   const msgs = events.filter((e) => e.type === 'message').map((e) => e.msg)

@@ -6,14 +6,15 @@ import {
   buildInboundMessage,
   createDedupeCache,
   createTokenCache,
+  errMsg,
   extractOutboundParts,
+  fetchPublicMedia,
   isAllowedInbound,
   resolveMediaBuffer,
 } from '../shared/adapter-helpers.js'
-import { assertWebhookBodySize, signQqBotEd25519, verifyQqBotEd25519 } from '../shared/webhook-crypto.js'
+import { assertWebhookBodySize, isTimestampFresh, signQqBotEd25519, verifyQqBotEd25519 } from '../shared/webhook-crypto.js'
 import { createReconnectingWsClient } from '../shared/ws-client.js'
-import { assertPublicUrl, readResponseBytes } from '../../core/net.js'
-import { redact } from '../../core/redact.js'
+import { assertPublicUrl } from '../../core/net.js'
 
 export const PLATFORM = 'qqbot'
 
@@ -37,9 +38,6 @@ export const QQBOT_L2_CAPS = Object.freeze({
 
 const TOKEN_URL = 'https://bots.qq.com/app/getAppAccessToken'
 const DEFAULT_INTENTS = (1 << 25) | (1 << 30) | (1 << 12) // C2C/Group + Guild DM + Public Guild AT
-
-/** @param {unknown} err */
-const errMsg = (err) => redact(err instanceof Error ? err.message : String(err))
 
 /**
  * @param {{
@@ -171,14 +169,8 @@ export function createQqBotChannel(deps = {}) {
       const url = rawUrl.startsWith('//') ? `https:${rawUrl}` : rawUrl
       if (!/^https?:\/\//i.test(url)) continue
       try {
-        await checkPublicUrl(url)
-        const r = await fetchImpl(url, { method: 'GET', signal: AbortSignal.timeout(15_000), redirect: 'error' })
-        if (!r.ok) {
-          await r.body?.cancel().catch(() => {})
-          continue
-        }
-        const buf = await readResponseBytes(r, 20 * 1024 * 1024, 'QQ Bot 媒体超过上限')
-        const mime = String(att.content_type || r.headers?.get?.('content-type') || 'application/octet-stream').split(';')[0].trim()
+        const { buffer: buf, mime: hdrMime } = await fetchPublicMedia(url, { fetchImpl, checkPublicUrl, timeoutMs: 15_000, label: 'QQ Bot 媒体' })
+        const mime = String(att.content_type || hdrMime || 'application/octet-stream').split(';')[0].trim()
         const b64 = `base64://${buf.toString('base64')}`
         if (mime.startsWith('image/')) images.push({ type: 'image', data: { file: b64 }, mediaType: mime })
         else files.push({ type: 'file', data: { name: String(att.filename || 'attachment'), file: b64 }, mediaType: mime })
@@ -320,19 +312,21 @@ export function createQqBotChannel(deps = {}) {
     let payload
     try { payload = JSON.parse(bodyText || '{}') } catch { return { status: 400, body: { ok: false, message: '非法 JSON' } } }
 
-    // 开放平台 Webhook 回调地址配置核验（op=13）
+    // 开放平台 Webhook 回调地址配置核验（op=13：严格限制 token 格式与时间窗，防签名预言机滥用）
     if (Number(payload.op) === 13 && payload.d) {
       const plainToken = String(payload.d.plain_token || '')
       const eventTs = String(payload.d.event_ts || '')
-      if (!plainToken || !eventTs) return { status: 400, body: { ok: false, message: '缺少 plain_token 或 event_ts' } }
+      if (!/^[A-Za-z0-9_-]{1,128}$/.test(plainToken) || !/^\d{10,13}$/.test(eventTs) || !isTimestampFresh(eventTs, 300, now())) {
+        return { status: 400, body: { ok: false, message: 'plain_token 或 event_ts 格式非法或已过期' } }
+      }
       const signature = signQqBotEd25519({ botSecret: c.clientSecret, timestamp: eventTs, plainToken })
       return { status: 200, body: { plain_token: plainToken, signature } }
     }
 
     const sig = String(headers['x-signature-ed25519'] || '')
     const ts = String(headers['x-signature-timestamp'] || '')
-    if (!verifyQqBotEd25519({ botSecret: c.clientSecret, timestamp: ts, rawBody: bodyText, signatureHex: sig })) {
-      return { status: 401, body: { ok: false, message: 'QQ 官方 Bot Ed25519 签名验证失败' } }
+    if (!isTimestampFresh(ts, 300, now()) || !verifyQqBotEd25519({ botSecret: c.clientSecret, timestamp: ts, rawBody: bodyText, signatureHex: sig })) {
+      return { status: 401, body: { ok: false, message: 'QQ 官方 Bot Ed25519 签名验证或时间窗失败' } }
     }
     if (Number(payload.op) === 0 && payload.t) {
       void handleDispatch(String(payload.t), /** @type {Record<string, unknown>} */ (payload.d || {})).catch((err) => log.warn?.('QQ Bot Webhook 分发失败：', errMsg(err)))

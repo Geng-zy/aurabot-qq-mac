@@ -22,7 +22,7 @@ import { PANEL_CACHE } from './lib/cache'
 import { AB_CONFIRM, useConfirm } from './lib/confirmBus'
 import { FIND_SECTIONS, TABS, visibleTabs } from './lib/navData'
 import { buildPageModel } from './lib/pageModel'
-import { PLATFORM_CATALOG, addedPlatformItems, isPlatformAdded } from './lib/platforms'
+import { PLATFORM_CATALOG, addedPlatformItems, buildClearedPlatformSavePatch, isPlatformAdded } from './lib/platforms'
 import { AB_TOAST } from './lib/toastBus'
 import { About } from './pages/About'
 import { DrawChatPermissions } from './pages/Access'
@@ -94,5 +94,6 @@ export const __panelTest = {
   buildPageModel,
   isPlatformAdded,
   addedPlatformItems,
+  buildClearedPlatformSavePatch,
   PLATFORM_CATALOG,
 }

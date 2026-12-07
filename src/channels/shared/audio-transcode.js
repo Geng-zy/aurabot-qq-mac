@@ -6,13 +6,11 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
+import { errMsg } from './adapter-helpers.js'
 import { probeFfmpegStatus } from '../../core/tools-managed.js'
 
 const execFileAsync = promisify(execFile)
 const SAFE_FORMATS = new Set(['wav', 'mp3', 'ogg', 'amr'])
-
-/** @param {unknown} err */
-const errMsg = (err) => (err instanceof Error ? err.message : String(err))
 
 /**
  * 按魔数嗅探音频容器格式（不轻信文件后缀）。
@@ -137,21 +135,20 @@ export async function transcodeAudio({
   mkdirSync(sandboxDir, { recursive: true })
   const srcFile = join(sandboxDir, `in.${sourceFormat === 'ogg-opus' ? 'ogg' : sourceFormat === 'unknown' ? 'bin' : sourceFormat}`)
   const outFile = join(sandboxDir, `out.${safeTarget}`)
-  writeFileSync(srcFile, rawBuf)
-
-  /** @type {string[]} */
-  const args = ['-y', '-v', 'error', '-i', srcFile, '-ac', String(safeCh), '-ar', String(safeRate)]
-  if (safeTarget === 'ogg') {
-    args.push('-c:a', 'libopus', '-b:a', safeBitrate, outFile)
-  } else if (safeTarget === 'mp3') {
-    args.push('-c:a', 'libmp3lame', '-b:a', safeBitrate, outFile)
-  } else if (safeTarget === 'amr') {
-    args.push('-ar', '8000', '-ac', '1', '-c:a', 'amr_nb', '-b:a', '12.2k', outFile)
-  } else {
-    args.push('-c:a', 'pcm_s16le', outFile)
-  }
 
   try {
+    writeFileSync(srcFile, rawBuf)
+    /** @type {string[]} */
+    const args = ['-y', '-v', 'error', '-i', srcFile, '-ac', String(safeCh), '-ar', String(safeRate)]
+    if (safeTarget === 'ogg') {
+      args.push('-c:a', 'libopus', '-b:a', safeBitrate, outFile)
+    } else if (safeTarget === 'mp3') {
+      args.push('-c:a', 'libmp3lame', '-b:a', safeBitrate, outFile)
+    } else if (safeTarget === 'amr') {
+      args.push('-ar', '8000', '-ac', '1', '-c:a', 'amr_nb', '-b:a', '12.2k', outFile)
+    } else {
+      args.push('-c:a', 'pcm_s16le', outFile)
+    }
     await execFileImpl(bin, args, { timeout: timeoutMs })
     if (!existsSync(outFile)) {
       return { ok: false, degraded: true, sourceFormat, targetFormat: safeTarget, fallbackReason: 'missing-output', message: 'FFmpeg 未生成转码输出文件，已降级处理' }

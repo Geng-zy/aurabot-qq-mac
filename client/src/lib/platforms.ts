@@ -225,15 +225,15 @@ export function unaddedPlatformItems(
   return PLATFORM_CATALOG.filter((p) => !isPlatformAdded(cfg, st, p.id))
 }
 
-const CLEARED_FIELDS: Record<string, Record<string, unknown>> = {
-  qq: { enabled: false, wsUrl: '', httpUrl: '', wsToken: '', httpToken: '', botQQ: '', wsTokenSet: false, httpTokenSet: false },
-  telegram: { enabled: false, token: '', tokenSet: false, ownerQQ: '', allow: { private: [], groups: [] } },
-  feishu: { enabled: false, appId: '', appSecret: '', appSecretSet: false, encryptKey: '', encryptKeySet: false, verificationToken: '', verificationTokenSet: false, ownerQQ: '', allow: { private: [], groups: [] } },
-  qqbot: { enabled: false, appId: '', clientSecret: '', clientSecretSet: false, ownerQQ: '', allow: { private: [], groups: [] } },
-  dingtalk: { enabled: false, clientId: '', clientSecret: '', clientSecretSet: false, robotCode: '', ownerQQ: '', allow: { private: [], groups: [] } },
-  wecom: { enabled: false, corpId: '', agentId: '', secret: '', secretSet: false, token: '', tokenSet: false, encodingAesKey: '', encodingAesKeySet: false, wsUrl: '', ownerQQ: '', allow: { private: [], groups: [] } },
-  'wechat-clawbot': { enabled: false, botToken: '', botTokenSet: false, ownerQQ: '', allow: { private: [], groups: [] } },
-  bridge: { enabled: false, wsUrl: '', httpPostUrl: '', accessToken: '', accessTokenSet: false, webhookSecret: '', webhookSecretSet: false, ownerQQ: '', allow: { private: [], groups: [] } },
+const CLEARED_SAVE_FIELDS: Record<string, Record<string, unknown>> = {
+  qq: { enabled: false, wsUrl: '', httpUrl: '', wsToken: null, httpToken: null, botQQ: '' },
+  telegram: { enabled: false, token: null, ownerQQ: '', allow: { private: [], groups: [] } },
+  feishu: { enabled: false, appId: '', appSecret: null, encryptKey: null, verificationToken: null, ownerQQ: '', allow: { private: [], groups: [] } },
+  qqbot: { enabled: false, appId: '', clientSecret: null, ownerQQ: '', allow: { private: [], groups: [] } },
+  dingtalk: { enabled: false, clientId: '', clientSecret: null, robotCode: '', ownerQQ: '', allow: { private: [], groups: [] } },
+  wecom: { enabled: false, corpId: '', agentId: '', secret: null, token: null, encodingAesKey: null, wsUrl: '', ownerQQ: '', allow: { private: [], groups: [] } },
+  'wechat-clawbot': { enabled: false, botToken: null, ownerQQ: '', allow: { private: [], groups: [] } },
+  bridge: { enabled: false, wsUrl: '', httpPostUrl: '', accessToken: null, webhookSecret: null, ownerQQ: '', allow: { private: [], groups: [] } },
 }
 
 const ADDED_DEFAULTS: Record<string, Record<string, unknown>> = {
@@ -266,18 +266,20 @@ export function restorePlatformDraft(draft: AurabotConfig, savedCfg: Partial<Aur
   return next
 }
 
-export function buildClearedPlatformDraft(draft: AurabotConfig, id: string): AurabotConfig {
-  const next = clone(draft)
-  const platforms = next.platforms || ({} as AurabotConfig['platforms'])
-  const cur = (platforms[id] || {}) as Record<string, unknown>
-  const cleared = CLEARED_FIELDS[id] || { enabled: false, allow: { private: [], groups: [] } }
-  platforms[id] = { ...cur, ...clone(cleared) } as PlatformEntryConfig
-  next.platforms = platforms
+/**
+ * 构造发送给 /save 的平台移除补丁：将所有密码/密钥显式置为 null（触发 mergeFromPanel 从磁盘真清理，而不是留空保留旧密）。
+ */
+export function buildClearedPlatformSavePatch(savedCfg: Partial<AurabotConfig>, id: string): Partial<AurabotConfig> {
+  const nextPlatforms = clone(savedCfg.platforms || {}) as Record<string, unknown>
+  const cur = (nextPlatforms[id] && typeof nextPlatforms[id] === 'object' ? nextPlatforms[id] : {}) as Record<string, unknown>
+  const cleared = CLEARED_SAVE_FIELDS[id] || { enabled: false, allow: { private: [], groups: [] } }
+  nextPlatforms[id] = { ...cur, ...clone(cleared) }
+  const patch: Record<string, unknown> = { platforms: nextPlatforms }
   if (id === 'qq') {
-    next.botQQ = ''
-    next.snowluma = { ...next.snowluma, wsUrl: '', httpUrl: '', wsToken: '', httpToken: '', wsTokenSet: false, httpTokenSet: false }
+    patch.botQQ = ''
+    patch.snowluma = { ...savedCfg.snowluma, wsUrl: '', httpUrl: '', wsToken: null, httpToken: null }
   }
-  return next
+  return patch as Partial<AurabotConfig>
 }
 
 export function webhookEndpointUrl(platformId: string): string {

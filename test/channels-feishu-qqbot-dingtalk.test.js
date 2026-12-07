@@ -69,6 +69,7 @@ test('飞书适配器：PBBP2 长连接收发/Ping-ACK、Token 刷新、去重�
   const adapter = createFeishuAdapter({
     getConfig: () => cfg,
     log: noopLog,
+    now: () => 1_700_000_000_000,
     checkPublicUrl: noopCheckPublicUrl,
     wsFactory: makeMockWsFactory(wsList),
     registerWebhook: (p, fn) => { hooks[p] = fn; return () => delete hooks[p] },
@@ -147,6 +148,35 @@ test('飞书适配器：PBBP2 长连接收发/Ping-ACK、Token 刷新、去重�
   assert.equal(msgs[0].chatId, 'feishu:private:ou_ok')
   assert.equal(msgs[0].text, '你好飞书')
 
+  // 群里 @ 别人不能算 @ 机器人（mentioned=false, atOthers=true）
+  await wsList[0].onmessage?.({
+    data: encodePbbp2Frame({
+      seqId: 3n,
+      logId: 10n,
+      service: 1,
+      method: 1,
+      headers: [{ key: 'type', value: 'event' }],
+      payload: JSON.stringify({
+        header: { event_id: 'ev_at_other', event_type: 'im.message.receive_v1' },
+        event: {
+          sender: { sender_type: 'user', sender_id: { open_id: 'ou_ok' } },
+          message: {
+            message_id: 'm_at_other',
+            chat_id: 'oc_grp1',
+            chat_type: 'group',
+            message_type: 'text',
+            content: JSON.stringify({ text: '@_user_1 帮我看下' }),
+            mentions: [{ key: '@_user_1', id: { open_id: 'ou_other_person' }, name: '路人甲' }],
+          },
+        },
+      }),
+    }),
+  })
+  await new Promise((r) => setTimeout(r, 15))
+  const grpMsg = events.filter((e) => e.type === 'message').map((e) => e.msg).at(-1)
+  assert.equal(grpMsg.mentioned, false)
+  assert.equal(grpMsg.atOthers, true)
+
   // 发送引用图文消息
   const sendRes = await adapter.send('feishu:private:ou_ok', [
     { type: 'reply', data: { id: 'm_in_1' } },
@@ -157,7 +187,7 @@ test('飞书适配器：PBBP2 长连接收发/Ping-ACK、Token 刷新、去重�
   assert.equal(apiRequests.some((r) => r.url.includes('/im/v1/images')), true)
   assert.equal(apiRequests.some((r) => r.url.includes('/messages/m_in_1/reply')), true)
 
-  // Webhook 加密挑战 & 非法签名拒绝（fail-closed）
+  // Webhook 加密挑战、防重放时间窗与非法签名拒绝（fail-closed）
   cfg.platforms.feishu.mode = 'webhook'
   const rawBodyObj = { type: 'url_verification', challenge: 'chal_abc', token: 'fs_vtok_789' }
   const key = createHash('sha256').update('fs_enc_key_456', 'utf8').digest()
@@ -165,14 +195,25 @@ test('飞书适配器：PBBP2 长连接收发/Ping-ACK、Token 刷新、去重�
   const enc = createCipheriv('aes-256-cbc', key, iv)
   const cipherB64 = Buffer.concat([iv, enc.update(JSON.stringify(rawBodyObj), 'utf8'), enc.final()]).toString('base64')
   const hookBody = JSON.stringify({ encrypt: cipherB64 })
-  const sig = createHash('sha256').update(`1700n1fs_enc_key_456${hookBody}`, 'utf8').digest('hex')
+  const sig = createHash('sha256').update(`1700000000n1fs_enc_key_456${hookBody}`, 'utf8').digest('hex')
 
   const okHook = await hooks.feishu({
     method: 'POST',
-    headers: { 'x-lark-request-timestamp': '1700', 'x-lark-request-nonce': 'n1', 'x-lark-signature': sig },
+    headers: { 'x-lark-request-timestamp': '1700000000', 'x-lark-request-nonce': 'n1', 'x-lark-signature': sig },
     bodyText: hookBody,
     rawBody: Buffer.from(hookBody),
   })
+  assert.equal(okHook.status, 200)
+  assert.equal(okHook.body.challenge, 'chal_abc')
+
+  const staleSig = createHash('sha256').update(`1700n1fs_enc_key_456${hookBody}`, 'utf8').digest('hex')
+  const staleHook = await hooks.feishu({
+    method: 'POST',
+    headers: { 'x-lark-request-timestamp': '1700', 'x-lark-request-nonce': 'n1', 'x-lark-signature': staleSig },
+    bodyText: hookBody,
+    rawBody: Buffer.from(hookBody),
+  })
+  assert.equal(staleHook.status, 401)
   assert.equal(okHook.status, 200)
   assert.equal(okHook.body.challenge, 'chal_abc')
 
@@ -210,6 +251,7 @@ test('QQ 官方 Bot 适配器：Gateway Identify/READY/Heartbeat、C2C 与群消
   const adapter = createQqBotAdapter({
     getConfig: () => cfg,
     log: noopLog,
+    now: () => 1_700_000_000_000,
     checkPublicUrl: noopCheckPublicUrl,
     wsFactory: makeMockWsFactory(wsList),
     registerWebhook: (p, fn) => { hooks[p] = fn; return () => delete hooks[p] },
@@ -290,6 +332,23 @@ test('QQ 官方 Bot 适配器：Gateway Identify/READY/Heartbeat、C2C 与群消
   })
   assert.equal(valRes.status, 200)
   assert.equal(valRes.body.signature, signQqBotEd25519({ botSecret: 'qqbot_secret_xyz', timestamp: '1700000000', plainToken: 'pt_123' }))
+
+  // op=13 拒绝伪造 JSON 签名预言机与过期时间戳
+  const oracleRes = await hooks.qqbot({
+    method: 'POST',
+    headers: {},
+    bodyText: JSON.stringify({ op: 13, d: { plain_token: '{"op":0,"t":"C2C_MESSAGE_CREATE"}', event_ts: '1700000000' } }),
+    rawBody: Buffer.from('{}'),
+  })
+  assert.equal(oracleRes.status, 400)
+
+  const staleOp13 = await hooks.qqbot({
+    method: 'POST',
+    headers: {},
+    bodyText: JSON.stringify({ op: 13, d: { plain_token: 'pt_123', event_ts: '1700000999' } }),
+    rawBody: Buffer.from('{}'),
+  })
+  assert.equal(staleOp13.status, 400)
 
   const badEd = await hooks.qqbot({
     method: 'POST',

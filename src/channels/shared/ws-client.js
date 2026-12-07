@@ -196,14 +196,14 @@ export function createReconnectingWsClient(opts) {
           }, Math.max(1000, heartbeatIntervalMs))
           hbTimer.unref?.()
         }
-        Promise.resolve(onOpen?.(ws)).catch((err) => {
+        void (async () => onOpen?.(ws))().catch((err) => {
           log?.warn?.('WS onOpen 回调异常：', errMsg(err))
         })
       }
 
       ws.onmessage = (ev) => {
         if (stopped || gen !== generation || socket !== ws) return
-        Promise.resolve(onMessage?.(ev?.data, ws)).catch((err) => {
+        void (async () => onMessage?.(ev?.data, ws))().catch((err) => {
           log?.warn?.('WS onMessage 回调异常：', errMsg(err))
         })
       }
@@ -261,8 +261,13 @@ export function createReconnectingWsClient(opts) {
     /** @param {string | Uint8Array} data */
     send(data) {
       if (!socket || socket.readyState !== 1) return false
-      socket.send(data)
-      return true
+      try {
+        socket.send(data)
+        return true
+      } catch (err) {
+        log?.debug?.('WS 发送失败：', errMsg(err))
+        return false
+      }
     },
     /** @param {unknown} obj */
     sendJson(obj) {

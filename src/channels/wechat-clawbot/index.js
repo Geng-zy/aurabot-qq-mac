@@ -8,13 +8,15 @@ import { parseChat } from '../ids.js'
 import {
   buildInboundMessage,
   createDedupeCache,
+  errMsg,
   extractOutboundParts,
+  fetchPublicMedia,
   isAllowedInbound,
   resolveMediaBuffer,
 } from '../shared/adapter-helpers.js'
 import { sniffAudioFormat, transcodeAudio } from '../shared/audio-transcode.js'
-import { assertPublicUrl, readResponseBytes } from '../../core/net.js'
-import { redact, registerSecret } from '../../core/redact.js'
+import { assertPublicUrl } from '../../core/net.js'
+import { registerSecret } from '../../core/redact.js'
 
 export const PLATFORM = 'wechat-clawbot'
 
@@ -38,11 +40,23 @@ export const WECHAT_L2_CAPS = Object.freeze({
 
 const DEFAULT_API_BASE = 'https://ilinkai.weixin.qq.com'
 
-/** @param {unknown} err */
-const errMsg = (err) => redact(err instanceof Error ? err.message : String(err))
-
-/** @param {number} ms */
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+/**
+ * 可取消、不阻塞退出的异步等待。
+ * @param {number} ms
+ * @param {AbortSignal} [signal]
+ */
+function sleep(ms, signal) {
+  if (signal?.aborted) return Promise.resolve()
+  return new Promise((resolve) => {
+    const onAbort = () => { clearTimeout(timer); resolve(undefined) }
+    const timer = setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort)
+      resolve(undefined)
+    }, ms)
+    timer.unref?.()
+    signal?.addEventListener('abort', onAbort, { once: true })
+  })
+}
 
 /**
  * @param {{
@@ -128,7 +142,9 @@ export function createWeChatClawBotChannel(deps = {}) {
         }
         registerSecret(cred.botToken)
       }
-    } catch {}
+    } catch (error) {
+      log.warn?.('读取微信 ClawBot 凭据失败，将重置内存凭据：', errMsg(error))
+    }
     return cred
   }
 
@@ -204,7 +220,14 @@ export function createWeChatClawBotChannel(deps = {}) {
     if (!isAllowedInbound({ cfg: c, platform: PLATFORM, kind, userId: fromUser, groupId })) return
 
     if (typeof msg.context_token === 'string' && msg.context_token) {
-      contextTokens.set(`${PLATFORM}:${kind}:${peerId}`, msg.context_token)
+      const ctxKey = `${PLATFORM}:${kind}:${peerId}`
+      contextTokens.delete(ctxKey)
+      contextTokens.set(ctxKey, msg.context_token)
+      while (contextTokens.size > 512) {
+        const oldest = contextTokens.keys().next().value
+        if (oldest === undefined) break
+        contextTokens.delete(oldest)
+      }
     }
 
     const items = Array.isArray(msg.item_list) ? /** @type {Array<Record<string, unknown>>} */ (msg.item_list) : []
@@ -228,15 +251,11 @@ export function createWeChatClawBotChannel(deps = {}) {
           images.push({ type: 'image', data: { file: `base64://${img.data}` }, mediaType: 'image/jpeg' })
         } else if (img?.url && /^https?:\/\//i.test(img.url)) {
           try {
-            await checkPublicUrl(img.url)
-            const r = await fetchImpl(img.url, { method: 'GET', signal: AbortSignal.timeout(15_000), redirect: 'error' })
-            if (r.ok) {
-              const b = await readResponseBytes(r, 20 * 1024 * 1024, '微信图片体积超过上限')
-              images.push({ type: 'image', data: { file: `base64://${b.toString('base64')}` }, mediaType: 'image/jpeg' })
-            } else {
-              await r.body?.cancel().catch(() => {})
-            }
-          } catch {}
+            const { buffer: b, mime } = await fetchPublicMedia(img.url, { fetchImpl, checkPublicUrl, timeoutMs: 15_000, label: '微信图片' })
+            images.push({ type: 'image', data: { file: `base64://${b.toString('base64')}` }, mediaType: mime || 'image/jpeg' })
+          } catch (error) {
+            log.warn?.('微信图片拉取失败：', errMsg(error))
+          }
         }
       } else if (itType === 3) {
         const v = /** @type {{ text?: unknown, data?: string } | undefined} */ (item.voice_item)
@@ -290,6 +309,7 @@ export function createWeChatClawBotChannel(deps = {}) {
       try {
         const res = await ilinkPost('/ilink/bot/getupdates', { get_updates_buf: cred.getUpdatesBuf || '' }, { signal: ctl.signal, timeoutMs: 40_000 })
         backoffMs = 1000
+        setState('connected')
         if (typeof res.get_updates_buf === 'string' && res.get_updates_buf !== cred.getUpdatesBuf) {
           cred.getUpdatesBuf = res.get_updates_buf
           persistCred()
@@ -308,7 +328,8 @@ export function createWeChatClawBotChannel(deps = {}) {
           setState('paused')
           return
         }
-        await sleep(backoffMs)
+        setState('connecting')
+        await sleep(backoffMs, ctl.signal)
         backoffMs = Math.min(30_000, backoffMs * 2)
       }
     }
@@ -342,7 +363,7 @@ export function createWeChatClawBotChannel(deps = {}) {
       const gen = ++generation
       const ctl = new AbortController()
       pollCtl = ctl
-      setState('connected')
+      setState('connecting')
       void pollUpdatesLoop(ctl, gen)
     },
     stop: () => {
@@ -417,6 +438,11 @@ export function createWeChatClawBotChannel(deps = {}) {
             if (pj.status === 'scaned') return { status: 'scanned', message: '已扫码，请在微信上确认登录' }
             if (pj.status === 'expired') return { status: 'expired', message: '二维码已过期，请刷新' }
             if (pj.status === 'confirmed' && pj.bot_token) {
+              const rawBase = String(pj.baseurl || '').trim()
+              const parsedBase = rawBase ? URL.parse(rawBase) : null
+              const safeBase = parsedBase && parsedBase.protocol === 'https:' && !parsedBase.username && !parsedBase.password
+                ? parsedBase.toString().replace(/\/+$/, '')
+                : ''
               return {
                 status: 'confirmed',
                 message: '微信 ClawBot 扫码登录成功',
@@ -424,7 +450,7 @@ export function createWeChatClawBotChannel(deps = {}) {
                 credential: {
                   botToken: String(pj.bot_token),
                   botId: String(pj.ilink_bot_id || ''),
-                  baseUrl: String(pj.baseurl || ''),
+                  baseUrl: safeBase,
                   ilinkUserId: String(pj.ilink_user_id || ''),
                 },
               }

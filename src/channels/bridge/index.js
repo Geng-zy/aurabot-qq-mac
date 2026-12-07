@@ -3,16 +3,18 @@
 import { createPlatformAdapter } from '../adapter-facade.js'
 import { parseChat } from '../ids.js'
 import {
+  assertSafeWsUrl,
   buildInboundMessage,
   createDedupeCache,
+  errMsg,
   extractOutboundParts,
+  fetchPublicMedia,
   isAllowedInbound,
   resolveMediaBuffer,
 } from '../shared/adapter-helpers.js'
 import { assertWebhookBodySize, isTimestampFresh, verifyHmacSignature } from '../shared/webhook-crypto.js'
 import { createReconnectingWsClient } from '../shared/ws-client.js'
-import { assertPublicUrl, readResponseBytes } from '../../core/net.js'
-import { redact } from '../../core/redact.js'
+import { assertPublicUrl } from '../../core/net.js'
 
 export const PLATFORM = 'bridge'
 
@@ -33,9 +35,6 @@ export const BRIDGE_L2_CAPS = Object.freeze({
   audioNative: false,
   threads: true,
 })
-
-/** @param {unknown} err */
-const errMsg = (err) => redact(err instanceof Error ? err.message : String(err))
 
 /**
  * 校验 Bridge 主动投递出口地址（允许运维显式配置的回环本地网关，但拒绝携带 userinfo 与非 HTTP(S)）。
@@ -127,15 +126,9 @@ export function createBridgeChannel(deps = {}) {
       let mime = String(att.mime || (aType === 'image' ? 'image/jpeg' : 'application/octet-stream'))
       if (!b64 && typeof att.url === 'string' && /^https?:\/\//i.test(att.url)) {
         try {
-          await checkPublicUrl(att.url)
-          const r = await fetchImpl(att.url, { method: 'GET', signal: AbortSignal.timeout(15_000), redirect: 'error' })
-          if (r.ok) {
-            const buf = await readResponseBytes(r, 20 * 1024 * 1024, 'Bridge 附件体积超过上限')
-            b64 = buf.toString('base64')
-            mime = String(r.headers?.get?.('content-type') || mime).split(';')[0].trim()
-          } else {
-            await r.body?.cancel().catch(() => {})
-          }
+          const dl = await fetchPublicMedia(att.url, { fetchImpl, checkPublicUrl, timeoutMs: 15_000, label: 'Bridge 附件' })
+          b64 = dl.buffer.toString('base64')
+          mime = dl.mime || mime
         } catch (err) {
           log.warn?.('Bridge 拉取附件失败：', errMsg(err))
         }
@@ -234,6 +227,7 @@ export function createBridgeChannel(deps = {}) {
       },
       body: JSON.stringify(packet),
       signal: AbortSignal.timeout(15_000),
+      redirect: 'error',
     })
     const json = /** @type {{ messageId?: string, message?: string }} */ (await res.json().catch(() => ({})))
     if (!res.ok) throw new Error(`Bridge 出站请求失败：${json.message || `HTTP ${res.status}`}`)
@@ -265,7 +259,7 @@ export function createBridgeChannel(deps = {}) {
         wsClient = createReconnectingWsClient({
           log,
           wsFactory,
-          url: () => cfg().wsUrl,
+          url: () => assertSafeWsUrl(cfg().wsUrl, 'Bridge WS'),
           headers: () => {
             const tok = cfg().accessToken
             /** @type {Record<string, string>} */
@@ -278,7 +272,9 @@ export function createBridgeChannel(deps = {}) {
             try {
               const pkt = JSON.parse(String(d || '{}'))
               void handleInboundPacket(pkt).catch((err) => log.warn?.('Bridge WS 消息处理失败：', errMsg(err)))
-            } catch {}
+            } catch (err) {
+              log.warn?.('Bridge WS 收到非 JSON 帧：', errMsg(err))
+            }
           },
           onError: (msg) => { lastError = msg },
           onState: (next) => setState(next),

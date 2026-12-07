@@ -62,6 +62,7 @@ function decodeHeaders(buf) {
     if (wire === 2) {
       const len = readVarint(buf, pos)
       const end = len.next + Number(len.val)
+      if (end > buf.length) throw new Error('PBBP2 Header 长度越界')
       const slice = buf.subarray(len.next, end).toString('utf8')
       if (field === 1) key = slice
       else if (field === 2) value = slice
