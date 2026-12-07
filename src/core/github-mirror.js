@@ -1,7 +1,10 @@
 // @ts-check
 // GitHub 镜像加速与直连回退：供插件自更新与社区模块索引/压缩包下载共用。
 
-import { assertPublicUrl } from './net.js'
+import { isIP } from 'node:net'
+import { assertPublicUrl, ssrfBlocked } from './net.js'
+
+const MAX_MIRROR_REDIRECTS = 5
 
 /** @typedef {'direct' | 'gh-proxy' | 'ghfast' | 'custom'} MirrorMode */
 /** @typedef {{ mode: MirrorMode, customUrl: string }} MirrorConfig */
@@ -74,27 +77,58 @@ export async function mirrorCandidates(url, mirror) {
 }
 
 /**
- * 按候选列表顺序拉取资源（镜像失败时自动回退直连 GitHub）。
+ * 校验跳转目标是 HTTPS 且不命中本机/内网地址。
  * @param {string} url
- * @param {RequestInit & { mirror?: unknown, timeoutMs?: number }} [opts]
+ * @param {boolean} resolveDns
+ */
+async function assertSafeHttpsTarget(url, resolveDns) {
+  const parsed = new URL(url)
+  if (parsed.protocol !== 'https:') throw new Error('只允许 https:// 下载地址')
+  const host = parsed.hostname.replace(/^\[|\]$/g, '').replace(/\.$/, '').toLowerCase()
+  if (!host || host === 'localhost' || host.endsWith('.localhost')) throw new Error('不允许访问本机地址')
+  if (isIP(host) && ssrfBlocked([host])) throw new Error('不允许访问内网地址')
+  if (resolveDns) await assertPublicUrl(url)
+}
+
+/**
+ * 按候选列表顺序拉取资源（镜像失败时自动回退直连 GitHub）。
+ * 手动跟随重定向并在每一跳执行 HTTPS + SSRF 防护，避免公网镜像 302 到内网或降级到 http://。
+ * @param {string} url
+ * @param {RequestInit & { mirror?: unknown, timeoutMs?: number, maxRedirects?: number }} [opts]
  * @param {typeof fetch} [fetchImpl]
  * @returns {Promise<{ response: Response, url: string, viaMirror: boolean }>}
  */
 export async function fetchWithMirrorFallback(url, opts = {}, fetchImpl = fetch) {
-  const { mirror, timeoutMs = 20_000, ...init } = opts
+  const { mirror, timeoutMs = 20_000, maxRedirects = MAX_MIRROR_REDIRECTS, ...init } = opts
   const candidates = await mirrorCandidates(url, mirror)
   /** @type {unknown} */
   let lastError = null
   for (let i = 0; i < candidates.length; i++) {
     const candidate = candidates[i]
+    const viaMirror = i === 0 && candidates.length > 1
     try {
       const signal = init.signal || AbortSignal.timeout(timeoutMs)
-      const response = await fetchImpl(candidate, { ...init, signal })
-      if (response.ok) {
-        return { response, url: candidate, viaMirror: i === 0 && candidates.length > 1 }
+      let current = candidate
+      for (let hop = 0; hop <= maxRedirects; hop++) {
+        signal.throwIfAborted()
+        await assertSafeHttpsTarget(current, hop > 0 || fetchImpl === fetch)
+        const response = await fetchImpl(current, { ...init, signal, redirect: 'manual' })
+        if ([301, 302, 303, 307, 308].includes(response.status)) {
+          const loc = response.headers.get('location')
+          await response.body?.cancel().catch(() => {})
+          if (!loc) throw new Error(`HTTP ${response.status} 缺少 Location`)
+          if (hop >= maxRedirects) throw new Error('重定向次数太多')
+          const next = new URL(loc, current).href
+          current = next
+          continue
+        }
+        if (response.ok) {
+          return { response, url: current, viaMirror }
+        }
+        await response.body?.cancel().catch(() => {})
+        lastError = new Error(`HTTP ${response.status}`)
+        break
       }
-      await response.body?.cancel().catch(() => {})
-      lastError = new Error(`HTTP ${response.status}`)
     } catch (error) {
       lastError = error
     }

@@ -64,6 +64,10 @@ export function registerConfigSecrets(cfg) {
   const video = /** @type {{ minimax?: { apiKey?: string }, custom?: { apiKey?: string } } | undefined} */ (cfg.video)
   registerSecret(video?.minimax?.apiKey)
   registerSecret(video?.custom?.apiKey)
+  const song = /** @type {{ neteaseCookie?: string } | undefined} */ (cfg.song)
+  registerSecret(song?.neteaseCookie)
+  const alerts = /** @type {{ disconnect?: { webhookSecret?: string } } | undefined} */ (cfg.alerts)
+  registerSecret(alerts?.disconnect?.webhookSecret)
 }
 
 /**

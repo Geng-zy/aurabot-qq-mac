@@ -5,7 +5,7 @@
 // 不往 ~/.local/share/uv、~/.local/bin、~/.cache/uv 放任何东西。
 
 import { spawn } from 'node:child_process'
-import { existsSync, mkdirSync, readdirSync, statSync, writeFileSync, readFileSync, rmSync, copyFileSync, chmodSync, renameSync, cpSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, statSync, writeFileSync, readFileSync, rmSync, copyFileSync, chmodSync } from 'node:fs'
 import { join, basename, dirname, resolve as resolvePath, sep } from 'node:path'
 import { homedir } from 'node:os'
 import { createHash } from 'node:crypto'

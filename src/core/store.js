@@ -1,6 +1,6 @@
 // 数据目录、JSON 读写（UTF-8 无 BOM、先写临时文件再改名）。
 
-import { readFileSync, writeFileSync, mkdirSync, renameSync, openSync, closeSync, fsyncSync, unlinkSync, cpSync, rmSync } from 'node:fs'
+import { readFileSync, writeFileSync, mkdirSync, renameSync, openSync, closeSync, fsyncSync, unlinkSync, cpSync, rmSync, chmodSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join, dirname } from 'node:path'
 
@@ -62,13 +62,14 @@ let tmpSeq = 0
  * 唯一的并发风险来自跨进程，靠临时文件名里的 pid + 序号 + 时间区分。
  * @param {string} file
  * @param {unknown} value
- * @param {{ durable?: boolean }} [opts]
+ * @param {{ durable?: boolean, mode?: number }} [opts]
  */
-export function writeJson(file, value, { durable = false } = {}) {
+export function writeJson(file, value, { durable = false, mode } = {}) {
   ensureDir(dirname(file))
   const tmp = `${file}.tmp-${process.pid}-${(tmpSeq = (tmpSeq + 1) % 1e9)}-${Date.now().toString(36)}`
   try {
-    writeFileSync(tmp, JSON.stringify(value, null, 2), 'utf8')
+    writeFileSync(tmp, JSON.stringify(value, null, 2), mode !== undefined ? { encoding: 'utf8', mode } : 'utf8')
+    if (mode !== undefined) chmodSync(tmp, mode)
     if (durable) {
       try { const fd = openSync(tmp, 'r'); try { fsyncSync(fd) } finally { closeSync(fd) } } catch {}
     }
@@ -77,6 +78,19 @@ export function writeJson(file, value, { durable = false } = {}) {
     try { unlinkSync(tmp) } catch {}
     throw error
   }
+}
+
+/**
+ * 若敏感文件权限过宽（如 0o644/0o666），收紧为指定权限（默认 0o600）。
+ * 忽略不存在或只读文件系统错误，不阻塞正常启动读取。
+ * @param {string} file
+ * @param {number} [mode]
+ */
+export function tightenFileMode(file, mode = 0o600) {
+  try {
+    const st = statSync(file)
+    if (((st.mode & 0o777) & ~mode) !== 0) chmodSync(file, mode)
+  } catch {}
 }
 
 /**

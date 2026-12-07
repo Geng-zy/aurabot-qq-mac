@@ -3,7 +3,7 @@
 // 配置文件 ~/.dsh/plugins-data/aurabot/config.json
 
 import { randomUUID } from 'node:crypto'
-import { dataDir, readJsonStrict, writeJson } from './store.js'
+import { dataDir, readJsonStrict, tightenFileMode, writeJson } from './store.js'
 import { deepMerge, isObj, normalize } from './config-normalize.js'
 
 // 对外契约不变：这两样一直是从 config.js 导出的，测试与面板都在用
@@ -67,7 +67,9 @@ const FILE = () => dataDir('config.json')
 export const OPT_IN_ON_UPDATE = ['qzoneSocial']
 
 export function loadConfig() {
-  const raw = readJsonStrict(FILE(), {})
+  const file = FILE()
+  tightenFileMode(file, 0o600)
+  const raw = readJsonStrict(file, {})
   // 老配置（向导上线前就填好了两个号）直接算向导已完成
   if (raw && raw.setupDone === undefined && raw.botQQ && raw.ownerQQ) raw.setupDone = true
   // 更新插件后新增的、会公开发东西的功能：老用户先关着，等他们自己在面板里打开（新安装照常默认开）
@@ -115,7 +117,7 @@ export function saveConfig(cfg, previous = loadConfig()) {
     const revision = c.ownerQQ === previous.ownerQQ ? ownerAuthorizationRevision(previous) : ''
     c.ownerAuthorization = { owner: c.ownerQQ, revision: revision || randomUUID() }
   } else delete c.ownerAuthorization
-  writeJson(FILE(), c, { durable: true })
+  writeJson(FILE(), c, { durable: true, mode: 0o600 })
   return c
 }
 

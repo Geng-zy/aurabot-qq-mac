@@ -124,8 +124,8 @@ export function createHttpKit({ getConfig, log, prefix: PREFIX }) {
     return isLoopbackAddr(sock) // ③ 本机直连
   }
   const panelNeedsLocal = () => getConfig().security?.panelRemoteAccess !== true
-  /** 管理面白名单：这些前缀之外的一律不算管理接口（客户端直连用的模块接口与素材不拦）。 */
-  const ADMIN_EXEMPT_PREFIXES = [PREFIX + '/ext/', PREFIX + '/asset/', PREFIX + '/open/']
+  /** 管理面白名单：这些前缀之外的一律不算管理接口（客户端直连用的模块接口与开放接口不拦）。 */
+  const ADMIN_EXEMPT_PREFIXES = [PREFIX + '/ext/', PREFIX + '/open/']
   /** 面板闸：命中管理面且不允许远端时拒绝。
    *  【首审 P1-1】从「只拦 /panel/*」扩到「拦整个 PREFIX 下除客户端接口外的所有路由」——
    *  默认拒绝比逐条列举安全：将来新增管理路由忘了登记也不会裸奔。

@@ -11,7 +11,7 @@
 // 直接 403 Request origin is not allowed），所以站点那几个请求走 node:https 手动发。
 import { request as httpsRequest } from 'node:https'
 import { request as httpRequest } from 'node:http'
-import { dataDir, readJson, writeJson } from '../core/store.js'
+import { dataDir, readJson, tightenFileMode, writeJson } from '../core/store.js'
 
 const DEFAULT_SITE = 'https://breezeblue.ai'
 const DEFAULT_BASE = 'https://api.breeze.blue'
@@ -67,13 +67,15 @@ function siteRequest(url, { method = 'GET', headers = {}, body = null, timeoutMs
 
 /** 上次领额度的状态（面板用）。 @returns {(BreezeCfg & { cookie?: string, siteUrl?: string, email?: string, lastClaimAt?: number, lastTier?: string }) | null} */
 export function breezeSession() {
-  const s = readJson(sessionFile(), null)
+  const file = sessionFile()
+  tightenFileMode(file, 0o600)
+  const s = readJson(file, null)
   return s && typeof s === 'object' ? /** @type {BreezeCfg} */ (s) : null
 }
 
 /** 清掉保存的会话（换账号时用）。 */
 export function clearBreezeSession() {
-  try { writeJson(sessionFile(), {}) } catch {}
+  try { writeJson(sessionFile(), {}, { mode: 0o600 }) } catch {}
 }
 
 /**
@@ -151,7 +153,7 @@ export async function breezeLogin(c = {}, { log } = {}) {
   if (!r.cookies.length) throw new Error('Breeze 登录没拿到会话 Cookie')
   const cookie = r.cookies.join('; ')
   const session = { cookie, email, siteUrl: siteOf(c), loginAt: Date.now() }
-  writeJson(sessionFile(), session)
+  writeJson(sessionFile(), session, { mode: 0o600 })
   log?.info?.('Breeze 已登录，额度领取就绪')
   return cookie
 }
@@ -196,7 +198,7 @@ export async function breezeClaim(c = {}, { log, tier = 'discord' } = {}) {
   const jData = j.data && typeof j.data === 'object' ? /** @type {BreezeCfg} */ (j.data) : null
   const reward = Number(j.credits_issued ?? j.reward ?? j.amount ?? jData?.reward ?? jData?.amount)
   const balance = Number(j.balance ?? jData?.balance)
-  writeJson(sessionFile(), { ...session, email, lastClaimAt: Date.now(), lastTier: used })
+  writeJson(sessionFile(), { ...session, email, lastClaimAt: Date.now(), lastTier: used }, { mode: 0o600 })
   const msg = j.claimed === true
     ? `领到 ${Number.isFinite(reward) ? reward : '?'} 额度` + (Number.isFinite(balance) ? `，当前 ${balance}` : '')
     : already(out)

@@ -15,6 +15,16 @@ const MAX_RELEASE_BYTES = 50 * 1024 * 1024
 const REPO_RE = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/
 
 /**
+ * 校验 GitHub owner/repo 标识，显式拒绝 `.` / `..` 路径穿越段。
+ * @param {string} repo
+ */
+function isValidRepo(repo) {
+  if (!REPO_RE.test(repo)) return false
+  const parts = repo.split('/')
+  return parts.length === 2 && parts.every((seg) => seg !== '.' && seg !== '..')
+}
+
+/**
  * 识别当前插件根目录安装形态，避免误覆盖软链接开发目录或 Git 工作区。
  * @param {string} root
  * @returns {'link' | 'git' | 'package'}
@@ -110,7 +120,7 @@ export async function checkPluginUpdate({
   mirror,
   fetchImpl = fetch,
 }) {
-  if (!REPO_RE.test(repo)) throw new Error('仓库格式无效')
+  if (!isValidRepo(repo)) throw new Error('仓库格式无效')
   const installKind = detectInstallKind(root)
   const apiUrl = `https://api.github.com/repos/${repo}/releases/latest`
   const r = await fetchImpl(apiUrl, {
