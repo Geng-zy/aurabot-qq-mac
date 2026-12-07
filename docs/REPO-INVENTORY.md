@@ -99,10 +99,10 @@
 | `docs/DESIGN.md` | doc | docs | 34 | 0 | 0 | 保留 | doc | 34 行；讲子系统设计取舍（人设/心情/记忆进上下文、每步可插拔、安全放执行层），被 README.md 与 docs/FEATURES-AND-IMPLEMENTATION.md 的导航链接引用；不含版本号，不需随版本改 |
 | `docs/EXTERNAL-ACCEPTANCE.md` | doc | docs | — | 0 | 0 | 保留 | doc | 57 行；列需要真实账号/密钥/硬件的验收项，与 docs/HANDOFF.md:30「离线用例不能替代实机验收」同一口径；被 README.md 末尾导航引用 |
 | `docs/FEATURES-AND-IMPLEMENTATION.md` | doc | docs | 88 | 0 | 0 | 保留 | doc | 88 行；以 v1.7.50 源码为准，按「工作台与功能入口」分节给功能→文件对应，被 README.md 引用 |
-| `docs/HOST-COMPAT.md` | doc | docs | 72 | 0 | 0 | 保留 | docs | 71 行；逐条列出插件用到的宿主符号（5 个事件、6 个服务、stopReason 等）与 rc.3 安装目录里的证据文件，结论「无 rc.5 专属代码」；核对命令可复跑。 |
+| `docs/HOST-COMPAT.md` | doc | docs | — | 0 | 0 | 保留 | docs | 71 行；逐条列出插件用到的宿主符号（5 个事件、6 个服务、stopReason 等）与 rc.3 安装目录里的证据文件，结论「无 rc.5 专属代码」；核对命令可复跑。 |
 | `docs/MODULE-TUTORIAL.md` | doc | docs | 120 | 0 | 0 | 保留·补文档 | doc | 118 行；示例模块的 api 版本/路由/工具写法与 src/modules/API.md 对齐（test/module-copy.test.js 断言 API.md 含 group-admin 表格）；L5「Node.js 22.13 或更高版本」与 package.json engines >=24.0.0、README.md:221 的 24 不一致 |
-| `docs/OVERLAP-AUDIT.md` | doc | docs | 44 | 0 | 0 | 保留 | doc | 47 行；对照 DSH 0.2.2-rc.3 的 @deepseek-ai/dsh-* 包清单分「真重复/名义重复/AuraBot 独有」三类，与 docs/REFACTOR-PLAN.md 同一口径；同步 24/7 加固与现代架构状态 |
-| `docs/REFACTOR-PLAN.md` | doc | docs | 165 | 0 | 0 | 保留 | docs | 133 行；定义目标分层（host/core/channels/chat/panel/feature/mind/mind-adapter/media/modules/security/integration/client/tooling/test）、verdict 口径与 B0-B10 批次表；被 docs/HOST-COMPAT.md 与 docs/REPO-INVENTORY.md 引用。 |
+| `docs/OVERLAP-AUDIT.md` | doc | docs | — | 0 | 0 | 保留 | doc | 47 行；对照 DSH 0.2.2-rc.3 的 @deepseek-ai/dsh-* 包清单分「真重复/名义重复/AuraBot 独有」三类，与 docs/REFACTOR-PLAN.md 同一口径；同步 24/7 加固与现代架构状态 |
+| `docs/REFACTOR-PLAN.md` | doc | docs | — | 0 | 0 | 保留 | docs | 133 行；定义目标分层（host/core/channels/chat/panel/feature/mind/mind-adapter/media/modules/security/integration/client/tooling/test）、verdict 口径与 B0-B10 批次表；被 docs/HOST-COMPAT.md 与 docs/REPO-INVENTORY.md 引用。 |
 | `docs/repo-audit/batch0-additions.json` | doc | docs | — | 0 | 0 | 保留·生成物 | audit | 审计数据（本清单的输入）；由 scripts/repo-inventory.mjs 读取，test/repo-inventory.test.js 校验结构。 |
 | `docs/repo-audit/batch1-additions.json` | doc | docs | — | 0 | 0 | 保留·生成物 | audit | 审计数据（本清单的输入）；由 scripts/repo-inventory.mjs 读取，test/repo-inventory.test.js 校验结构。 |
 | `docs/repo-audit/batch10-moves.json` | doc | docs | — | 0 | 0 | 保留·生成物 | audit | 审计数据（本清单的输入）；由 scripts/repo-inventory.mjs 读取，test/repo-inventory.test.js 校验结构。 |
@@ -168,7 +168,7 @@
 | `docs/screenshots/aurabot-theme-dark.png` | doc | docs | — | 0 | 0 | 保留 | docs | README.md Obsidian 深色主题概览示例图，来自 docs/ui-baseline/theme-dark.png。 |
 | `docs/screenshots/aurabot-whitelist.png` | doc | docs | — | 0 | 0 | 保留 | docs | README.md 白名单页示例图（号码名单校验），来自 docs/ui-baseline/pages/access.png；1.7.4 起引用。 |
 | `docs/screenshots/aurabot-workbench-overview.png` | doc | docs | — | 0 | 0 | 保留 | docs | README.md 与 README_EN.md 的面板导览直接 <img> 引用（工作台截图）；由 scripts/ui-shot.mjs 从 docs/ui-baseline/pages/overview.png 复制而来。 |
-| `docs/SESSION-HANDOFF.md` | doc | docs | 1331 | 0 | 0 | 保留 | docs | 随发布更新（行数见清单「行」列）：交接文档；含接手五步、机器与路径、部署流程、测试体系、排障 playbook（10.8.1 语音条）；test/wording.test.js 扫全仓时约束它的用词。 |
+| `docs/SESSION-HANDOFF.md` | doc | docs | — | 0 | 0 | 保留 | docs | 随发布更新（行数见清单「行」列）：交接文档；含接手五步、机器与路径、部署流程、测试体系、排障 playbook（10.8.1 语音条）；test/wording.test.js 扫全仓时约束它的用词。 |
 | `docs/ui-baseline/api-fixtures.json` | doc | docs | — | 0 | 0 | 保留 | docs | 真机接口抓包快照（/mind/* /modules /song/status /image/status 等 19 个接口），供 scripts/ui-preview.mjs 渲染真实形状；由 Mini 上一次性抓取，不参与产品运行。 |
 | `docs/ui-baseline/dsh-plugins.png` | doc | docs | — | 0 | 0 | 保留 | docs | 同一轮拍的宿主插件列表页截图，用于确认 rc.3 的 sidebar.panellist 座位形状，参见 docs/ui-baseline/README.md 与 client/src/index.ts。 |
 | `docs/ui-baseline/dsh-shell.png` | doc | docs | — | 0 | 0 | 保留 | docs | Air 上 Playwright 拍的 DSH 宿主壳截图（参照物，不是产品资源）；Chromium 由 scripts/ui-shot.mjs 同一套 playwright-core 驱动。 |
