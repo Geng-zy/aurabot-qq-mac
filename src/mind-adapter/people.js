@@ -1,5 +1,16 @@
 // 忘掉/恢复一个人：关系、记忆和恢复区。
+/**
+ * @param {{
+ *   mind: ReturnType<typeof import('../mind/index.js').createMind>,
+ *   mem: ReturnType<typeof import('../mind/index.js').createMind>['memory'],
+ *   syncOwner: () => void,
+ *   personOf: (ref: unknown) => string,
+ *   privateChatOf: (id: string) => string,
+ *   clearWorking: () => void,
+ * }} deps
+ */
 export function createPeople({ mind, mem, syncOwner, personOf, privateChatOf, clearWorking }) {
+  /** @param {unknown} ref @param {'delete' | 'stop' | 'resume' | string} mode @param {{ clear?: boolean }} [opts] */
   function forgetPerson(ref, mode, { clear = false } = {}) {
     syncOwner()
     const pid = personOf(ref)
@@ -17,6 +28,7 @@ export function createPeople({ mind, mem, syncOwner, personOf, privateChatOf, cl
     return { ok: false, message: '不认识的操作' }
   }
 
+  /** @param {unknown} ref */
   async function restorePerson(ref) {
     const ids = mind.restorePerson(personOf(ref))
     if (!ids) return { ok: false, message: '恢复区里没有这个人（可能已经过了 30 天）' }

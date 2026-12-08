@@ -1,24 +1,32 @@
 import { createDiaryAssets } from './assets.js'
 import { collectSources, publicText } from './sources.js'
 
+/**
+ * @typedef {{ id: string, kind: string, recent?: boolean, caption?: unknown, at: number, src: string, root?: string, sourceKind?: string, title?: string, author?: string, platform?: string, url?: string }} MediaCandidate
+ * @typedef {Awaited<ReturnType<ReturnType<typeof createDiaryAssets>['materialize']>>} MaterializedMedia
+ * @param {unknown} output
+ * @param {MediaCandidate[]} candidates
+ * @param {number} maxChars
+ */
 export function parseDraft(output, candidates, maxChars) {
   const raw = String(output || '').trim().replace(/^```(?:json)?\s*|\s*```$/gi, '')
+  /** @type {{ text?: unknown, imageIds?: unknown }} */
   let draft
   try { draft = JSON.parse(raw) } catch { throw new Error('图文日记草稿格式不完整，本次未发布') }
   const text = String(draft?.text || '').replace(/\|\|\|/g, ' ').replace(/<[^>]*>/g, '').trim()
   if (!text || text === '[沉默]' || text.length > maxChars + 20 || !publicText(text)) throw new Error('日记正文为空、过长或含敏感信息，本次未发布')
   const ids = [...new Set(Array.isArray(draft.imageIds) ? draft.imageIds : [])]
-  const selected = ids.map((id) => candidates.find((picture) => picture.id === id)).filter(Boolean)
+  const selected = ids.map((id) => candidates.find((picture) => picture.id === id)).filter((p) => p !== undefined)
   return { text, selected, unmatchedCount: ids.length - selected.length }
 }
 
-/** 只替换错误编号，不替模型主动留空的日记加图，也不接受候选外的路径或网址。 */
+/** 只替换错误编号，不替模型主动留空的日记加图，也不接受候选外的路径或网址。 @param {{ text: string, selected: MediaCandidate[], unmatchedCount: number }} draft @param {MediaCandidate[]} candidates @param {number} maxImages */
 export function reselectPictures(draft, candidates, maxImages) {
   const selected = draft.selected.slice(0, maxImages)
   const remaining = Math.min(draft.unmatchedCount, maxImages - selected.length)
   if (remaining <= 0) return selected
   const words = draft.text.match(/[\p{Script=Han}]{2,}|[a-z]{3,}/giu) || []
-  const score = (picture) => {
+  const score = (/** @type {MediaCandidate} */ picture) => {
     const caption = String(picture.caption || '').toLowerCase()
     let value = picture.recent ? -10 : 0
     for (const word of words) {
@@ -33,18 +41,29 @@ export function reselectPictures(draft, candidates, maxImages) {
   return [...selected, ...alternatives.slice(0, remaining)]
 }
 
+/** @param {string} text @param {MaterializedMedia[]} images */
 export function withCredits(text, images) {
   const credits = images.filter((image) => image.kind === 'browsing' || image.sourceKind === 'browsing').map((image) =>
     `配图摘自${image.platform}《${image.title}》${image.author ? ' · ' + image.author : ''}\n${image.url}`)
   return [text, ...new Set(credits)].join('\n\n')
 }
 
+/**
+ * @param {{
+ *   dataDir: (...p: string[]) => string,
+ *   config: () => { diary: { rich?: Record<string, unknown>, minChars: number, maxChars: number } },
+ *   core: { hub: { runSystemTurn: (id: string, title: string, prompt: string, opts?: Record<string, unknown>) => Promise<unknown> } },
+ *   use?: (id: string) => { state?: () => { history?: unknown[] }, library?: () => { items?: unknown[] } } | null,
+ * }} api
+ * @param {{ assets?: ReturnType<typeof createDiaryAssets>, now?: () => number }} [opts]
+ */
 export function createDiaryMedia(api, { assets = createDiaryAssets(api.dataDir('images')), now = Date.now } = {}) {
   let stopped = false
   const settings = () => api.config().diary.rich || {}
   const assertActive = () => {
     if (stopped || settings().enabled !== true) throw new Error('图文日记已关闭，本次未发布')
   }
+  /** @param {Record<string, unknown>} snapshot */
   function canPublish(snapshot) {
     assertActive()
     const current = settings()
@@ -52,6 +71,7 @@ export function createDiaryMedia(api, { assets = createDiaryAssets(api.dataDir('
       if (current[field] !== snapshot[field]) throw new Error('配图设置已变化，请重新生成预览')
     }
   }
+  /** @param {{ history?: Array<Record<string, unknown>> }} [opts] */
   async function compose({ history = [] } = {}) {
     assertActive()
     const snapshot = { ...settings() }
@@ -72,6 +92,7 @@ export function createDiaryMedia(api, { assets = createDiaryAssets(api.dataDir('
     const output = await api.core.hub.runSystemTurn('diary', '空间图文日记', prompt, { noTools: true, publicOnly: true, key: 'public-media' })
     canPublish(snapshot)
     const draft = parseDraft(output, candidates, cfg.maxChars)
+    /** @type {MaterializedMedia[]} */
     const images = []
     const warnings = pool.folderError ? [pool.folderError] : []
     const selected = reselectPictures(draft, candidates, maxImages)
@@ -92,6 +113,7 @@ export function createDiaryMedia(api, { assets = createDiaryAssets(api.dataDir('
       media: images, warnings: [...new Set(warnings)], beforeSend: () => canPublish(snapshot),
     }
   }
+  /** @param {{ media?: MaterializedMedia[] } & Record<string, unknown>} result */
   function view(result) {
     return {
       ...result,

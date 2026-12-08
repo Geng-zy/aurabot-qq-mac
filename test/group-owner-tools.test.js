@@ -103,9 +103,9 @@ test('接线契约：preset、人格变量、闸门、面板开关都在', () =>
   assert.ok(hub.includes("level === 'group-full'"), 'mount 没给 group-full 登记闸门')
 
   const client = read('client/client.js')
-  assert.ok(client.includes("f.choices('group.ownerTools'"), '面板缺 group.ownerTools 选择')
-  assert.ok(!/group\.ownerTools'[^)]*value: 'all'/.test(client), '面板不得再提供 all 档')
-  assert.ok(client.includes("f.list('group.ownerToolsGroups'"), '面板缺 ownerToolsGroups 列表')
+  assert.match(client, /f\.choices\(["']group\.ownerTools["']/, '面板缺 group.ownerTools 选择')
+  assert.doesNotMatch(client, /group\.ownerTools["'][^)]*value:\s*["']all["']/, '面板不得再提供 all 档')
+  assert.match(client, /f\.list\(["']group\.ownerToolsGroups["']/, '面板缺 ownerToolsGroups 列表')
 })
 
 test('闸门：群里非管理员说话时本机工具被收走', async () => {
@@ -139,76 +139,4 @@ test('闸门：群里非管理员说话时本机工具被收走', async () => {
   assert.equal(hub.turnSendersAllOwner(sid), false, '掺了别人就要收紧')
   hub.simulateTurn(sid, [OTHER])
   assert.equal(hub.turnSendersAllOwner(sid), false, '只有别人时收紧')
-})
-
-test('宿主维护工具（purge_*）只在完整权限的管理员私聊可见', async (t) => {
-  const { mkdtempSync, rmSync } = await import('node:fs')
-  const { tmpdir } = await import('node:os')
-  const { join } = await import('node:path')
-  const { createFakeDsh } = await import('./helpers/fake-dsh.js')
-  const { createHub } = await import('../src/chat/hub.js')
-  const dir = mkdtempSync(join(tmpdir(), 'aurabot-purge-tools-'))
-  const originalDataDir = process.env.AURABOT_DATA_DIR
-  process.env.AURABOT_DATA_DIR = join(dir, 'data')
-  const fake = createFakeDsh({ brain: () => '好' })
-  const cfg = normalize({ enabled: true, dryRun: true, ownerQQ: '10001', group: { ownerTools: 'owner' }, workspaceDir: join(dir, 'ws') })
-  const log = { info() {}, warn() {}, debug() {}, error() {} }
-  const hub = createHub({ dsh: fake.ctx, getConfig: () => cfg, log, onebot: { call: async () => ({}) } })
-  t.after(() => {
-    hub.dispose()
-    fake.dispose()
-    if (originalDataDir === undefined) delete process.env.AURABOT_DATA_DIR
-    else process.env.AURABOT_DATA_DIR = originalDataDir
-    rmSync(dir, { recursive: true, force: true })
-  })
-  const controller = fake.ctx.services.sessionController
-  const create = controller.create.bind(controller)
-  const maintenance = ['purge_apply', 'purge_revert', 'purge_status']
-  const registered = [...maintenance, 'present'].map((name) => ({ name }))
-  let definitionsRead = 0
-  controller.create = async (request) => {
-    const result = await create(request)
-    const agent = fake.agents.get(result.sessionId)
-    if (request.agentPreset === 'aurabot-group-owner') {
-      agent.ctx.tools.definitions = () => { definitionsRead++; return registered }
-      agent.ctx.tools.view = () => ({ restrictableNames: new Set(registered.map(({ name }) => name)) })
-    }
-    agent.ctx.tools.guard = (check) => { agent.guard = check; return () => { agent.guard = null } }
-    const restrict = agent.ctx.tools.restrict
-    agent.ctx.tools.restrict = (filter) => {
-      if (filter.deny?.includes('aurabot__probe__')) {
-        throw new Error('tools.restrict() names unknown global tool "aurabot__probe__"; known global tools: ' + [...maintenance, 'present'].join(', '))
-      }
-      return restrict(filter)
-    }
-    return result
-  }
-  const chats = [
-    { kind: 'private', chatId: 'private:10001', userId: '10001' },
-    { kind: 'private', chatId: 'private:20002', userId: '20002' },
-    { kind: 'group', chatId: 'group:100200300', groupId: '100200300', userId: '10001' },
-  ]
-  for (const chat of chats) {
-    await hub.pushToSession(chat, [{ type: 'text', text: '你好' }], chat.userId)
-    const agent = [...fake.agents.values()].at(-1)
-    const expected = chat.chatId === 'private:10001' ? [] : maintenance
-    assert.deepEqual([...agent.denied], expected, chat.chatId)
-    if (expected.length) assert.match(agent.guard({ name: 'purge_apply' }), /仅限完整权限的管理员私聊/)
-    else {
-      assert.equal(agent.guard({ name: 'purge_status' }), undefined)
-      cfg.ownerLevel = 'social'
-      assert.match(agent.guard({ name: 'purge_apply' }), /仅限完整权限的管理员私聊/)
-      cfg.ownerLevel = 'full'
-      cfg.ownerAuthorization = { owner: cfg.ownerQQ, revision: 'c06d7781-9788-4c5a-9cbb-e8b81b2c8432' }
-      assert.match(agent.guard({ name: 'purge_apply' }), /仅限完整权限的管理员私聊/)
-      await hub.pushToSession(chat, [{ type: 'text', text: '用新权限进入下一轮' }], chat.userId)
-      assert.equal([...fake.agents.values()].at(-1).guard({ name: 'purge_status' }), undefined)
-    }
-  }
-  const groupAgent = [...fake.agents.values()].at(-1)
-  assert.equal(definitionsRead, 1, '有公开定义接口的宿主直接查询 Purge 工具')
-  registered.push({ name: 'purge_extra' })
-  const group = chats.at(-1)
-  await hub.pushToSession(group, [{ type: 'text', text: '重载后的工具' }], group.userId)
-  assert.ok(groupAgent.denied.has('purge_extra'), '已存在的会话也会识别热加载增加的工具')
 })

@@ -12,9 +12,11 @@ const MAX_DEPTH = 3
 const SKIP_DIRS = new Set(['Music', 'iTunes', 'GarageBand', 'Audio Music Apps', 'Logic']) // 系统音乐 App 的资料库
 
 // 只留汉字、字母、数字，统一小写，全角转半角
+/** @param {unknown} s */
 export const norm = (s) => String(s || '').normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '')
 
 // 点歌文字里，歌名（已 norm）后面是不是紧跟一个空格或标点
+/** @param {string} query @param {string} nameNorm */
 function spacedAfter(query, nameNorm) {
   const src = String(query || '').normalize('NFKC').toLowerCase()
   let k = 0
@@ -28,7 +30,9 @@ function spacedAfter(query, nameNorm) {
   return true
 }
 
+/** @param {string} dir @param {number} depth @param {Array<{ path: string, mtime: number, size: number }>} out */
 function walk(dir, depth, out) {
+  /** @type {string[]} */
   let names = []
   try { names = readdirSync(dir) } catch { return }
   for (const n of names) {
@@ -44,9 +48,9 @@ function walk(dir, depth, out) {
   }
 }
 
-/** 文件名 → { title, artists, names }；names 是能拿来匹配的歌名写法 */
+/** 文件名 → { title, artists, names }；names 是能拿来匹配的歌名写法 @param {string} file */
 export function parseName(file) {
-  let stem = basename(file, extname(file)).replace(/\[[^\]]*\]\s*$/, '').trim() // 去掉「[专辑]」
+  const stem = basename(file, extname(file)).replace(/\[[^\]]*\]\s*$/, '').trim() // 去掉「[专辑]」
   const i = stem.lastIndexOf(' - ')
   const title = (i > 0 ? stem.slice(0, i) : stem).trim()
   const artists = (i > 0 ? stem.slice(i + 3) : '').trim()
@@ -57,12 +61,19 @@ export function parseName(file) {
   return { title, artists, names: [...names].map(norm).filter((n) => n.length >= 2) }
 }
 
-/** 按点歌的文字找本地原唱；skip 里是试过不行（比如没有人声）的文件。找不到返回 null。 */
+/**
+ * 按点歌的文字找本地原唱；skip 里是试过不行（比如没有人声）的文件。找不到返回 null。
+ * @param {string} query
+ * @param {{ dir?: string, skip?: string[] }} [opts]
+ * @returns {{ path: string, title: string, artists: string, artistHit: boolean } | null}
+ */
 export function findLocalSong(query, { dir = MUSIC_DIR, skip = [] } = {}) {
   const q = norm(query)
   if (q.length < 2) return null
+  /** @type {Array<{ path: string, mtime: number, size: number }>} */
   const files = []
   walk(dir, 0, files)
+  /** @type {( { path: string, mtime: number, size: number, title: string, artists: string, names: string[], artistHit: boolean, score: [number, number, number] } ) | null} */
   let best = null
   for (const f of files) {
     if (skip.includes('local:' + f.path)) continue
@@ -75,6 +86,7 @@ export function findLocalSong(query, { dir = MUSIC_DIR, skip = [] } = {}) {
     // 歌名后面要么没东西、要么隔着空格、要么紧跟的是对得上的歌手；「演员表」「屋顶上的猫」这种不算「演员」「屋顶」
     if (rest && !artistHit && !spacedAfter(query, hit)) continue
     // 优先：歌名对上的部分更长 > 歌手也对上 > 文件更新
+    /** @type {[number, number, number]} */
     const score = [hit.length, artistHit ? 1 : 0, f.mtime]
     if (!best || score[0] > best.score[0] || (score[0] === best.score[0] && (score[1] > best.score[1] || (score[1] === best.score[1] && score[2] > best.score[2])))) {
       best = { ...f, ...info, artistHit, score }

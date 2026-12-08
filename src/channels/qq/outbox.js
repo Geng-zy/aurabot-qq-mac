@@ -10,15 +10,25 @@ const DEFAULT_TTL = 5 * 60_000
 const DEFAULT_MAX_ITEMS = 300
 const DEFAULT_MAX_BYTES = 8 * 1024 * 1024
 
-const ttlForKind = (kind) => {
+const ttlForKind = (/** @type {string} */ kind) => {
   if (kind === 'proactive') return 60_000
   if (kind === 'diary' || kind === 'qzone') return 10 * 60_000
   return DEFAULT_TTL
 }
 
+/**
+ * @typedef {{
+ *   id: string, action: string, params: Record<string, unknown>, chatId: string, note: string, kind: string,
+ *   privacyRevision?: string, replyJournal?: string, replyFeed?: unknown, createdAt: number, expiresAt: number,
+ *   attempts: number, nextAt: number,
+ * }} OutboxItem
+ * @param {{ file?: string, log?: import('../../../types/aurabot-core.d.ts').Logger, now?: () => number, maxItems?: number, maxBytes?: number }} [opts]
+ */
 export function createOutbox ({ file = dataDir('outbox', 'queue.json'), log, now = Date.now, maxItems = DEFAULT_MAX_ITEMS, maxBytes = DEFAULT_MAX_BYTES } = {}) {
+  /** @type {OutboxItem[]} */
   let items = []
   let loaded = false
+  /** @type {Promise<{ sent: number, dropped: number, left: number }> | null} */
   let flushing = null
 
   function load () {
@@ -29,11 +39,12 @@ export function createOutbox ({ file = dataDir('outbox', 'queue.json'), log, now
       const parsed = JSON.parse(readFileSync(file, 'utf8'))
       items = Array.isArray(parsed) ? parsed.filter((x) => x && x.id && x.action) : []
     } catch (error) {
-      log?.warn?.('发送队列读不出来，已忽略旧文件：', error.message)
+      log?.warn?.('发送队列读不出来，已忽略旧文件：', error instanceof Error ? error.message : String(error))
       items = []
     }
   }
 
+  /** @param {OutboxItem[]} next */
   function save (next) {
     try {
       ensureDir(dirname(file))
@@ -44,7 +55,7 @@ export function createOutbox ({ file = dataDir('outbox', 'queue.json'), log, now
       items = next
       return true
     } catch (error) {
-      log?.warn?.('发送队列落盘失败：', error.message)
+      log?.warn?.('发送队列落盘失败：', error instanceof Error ? error.message : String(error))
       return false
     }
   }
@@ -63,6 +74,7 @@ export function createOutbox ({ file = dataDir('outbox', 'queue.json'), log, now
   /**
    * 加入一条待发送消息。只接受 send_private_msg / send_group_msg；
    * 图片 base64 等过大内容不入队，避免队列文件失控。
+   * @param {{ action?: string, params?: Record<string, unknown>, chatId?: string, note?: string, kind?: string, ttlMs?: number, privacyRevision?: string, replyJournal?: string, replyFeed?: unknown }} [opts]
    */
   function add ({ action, params, chatId = '', note = '', kind = 'reply', ttlMs, privacyRevision = '', replyJournal, replyFeed } = {}) {
     if (action !== 'send_private_msg' && action !== 'send_group_msg') {
@@ -78,6 +90,7 @@ export function createOutbox ({ file = dataDir('outbox', 'queue.json'), log, now
     if (Buffer.byteLength(text, 'utf8') > maxBytes) return { ok: false, message: '消息太大，不放进补发队列' }
     prune()
     const at = now()
+    /** @type {OutboxItem} */
     const item = {
       id: randomUUID(),
       action,
@@ -86,7 +99,7 @@ export function createOutbox ({ file = dataDir('outbox', 'queue.json'), log, now
       note: String(note || '').slice(0, 120),
       kind,
       ...(privacyRevision ? { privacyRevision } : {}),
-      ...(['own', 'external'].includes(replyJournal) ? { replyJournal } : {}),
+      ...(replyJournal && ['own', 'external'].includes(replyJournal) ? { replyJournal } : {}),
       ...(kind === 'reply' && replyFeed ? { replyFeed } : {}),
       createdAt: at,
       expiresAt: at + Math.max(10_000, Number(ttlMs) || ttlForKind(kind)),
@@ -99,6 +112,7 @@ export function createOutbox ({ file = dataDir('outbox', 'queue.json'), log, now
     return { ok: true, id: item.id, expiresAt: item.expiresAt }
   }
 
+  /** @param {string} id */
   function remove (id) {
     load()
     const next = items.filter((x) => x.id !== id)
@@ -108,12 +122,22 @@ export function createOutbox ({ file = dataDir('outbox', 'queue.json'), log, now
   /**
    * 连接后按顺序补发。call(action, params, { retries: 0 }) 由调用方提供。
    * 仅 transport 失败保留；uncertain / 业务错误丢弃，避免重复发或永远堵住队列。
+   * @typedef {(action: string, params: Record<string, unknown>, opts: { retries: number, timeoutMs: number }) => Promise<unknown>} OutboxCall
+   * @param {OutboxCall} call
+   * @param {{ onSent?: (item: OutboxItem, result: unknown) => void, canSend?: (item: OutboxItem) => boolean, isReady?: () => boolean, beforeSend?: ((chatId: string) => Promise<void>) | null }} [opts]
    */
   function flush (call, { onSent, canSend, isReady = () => true, beforeSend = null } = {}) {
     if (!flushing) flushing = Promise.resolve().then(() => drain(call, onSent, canSend, isReady, beforeSend)).finally(() => { flushing = null })
     return flushing
   }
 
+  /**
+   * @param {OutboxCall} call
+   * @param {((item: OutboxItem, result: unknown) => void) | undefined} onSent
+   * @param {((item: OutboxItem) => boolean) | undefined} canSend
+   * @param {() => boolean} isReady
+   * @param {((chatId: string) => Promise<void>) | null} [beforeSend]
+   */
   async function drain (call, onSent, canSend, isReady, beforeSend = null) {
     load()
     let sent = 0
@@ -141,17 +165,18 @@ export function createOutbox ({ file = dataDir('outbox', 'queue.json'), log, now
         const result = await call(item.action, item.params, { retries: 0, timeoutMs: 30_000 })
         sent++
         log?.info?.(`补发成功：${item.note || item.chatId || item.action}`)
-        try { onSent?.(item, result) } catch (error) { log?.warn?.('记录补发结果失败：', error.message) }
+        try { onSent?.(item, result) } catch (error) { log?.warn?.('记录补发结果失败：', error instanceof Error ? error.message : String(error)) }
       } catch (error) {
-        if (error?.uncertain) {
+        const err = error && typeof error === 'object' ? /** @type {{ uncertain?: boolean, transport?: boolean, message?: string }} */ (error) : null
+        if (err?.uncertain) {
           // 可能已经发出去了，宁可少发一次，不能重复。
           dropped++
           log?.warn?.(`补发结果不确定，丢弃避免重复：${item.note || item.chatId || item.action}`)
           continue
         }
-        if (!error?.transport) {
+        if (!err?.transport) {
           dropped++
-          log?.warn?.(`补发失败（非网络）：${error?.message || error}`)
+          log?.warn?.(`补发失败（非网络）：${err?.message || error}`)
           continue
         }
         item.attempts = Number(item.attempts || 0) + 1

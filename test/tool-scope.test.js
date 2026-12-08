@@ -31,7 +31,7 @@ test('白名单只留会话内交互工具', () => {
 
 test('限制访客：有名单时只放行白名单，没名单时 allow 为空', () => {
   const scope = createToolScope()
-  const agent = fakeAgent(['todo_write', 'bash', 'purge_status'])
+  const agent = fakeAgent(['todo_write', 'bash', 'web_search'])
   scope.restrictGuest(agent)
   assert.deepEqual(agent.calls.at(-1), { allow: ['todo_write'] })
 

@@ -8,47 +8,57 @@
 // 下载的官方原版权重（约 18 GB）转换完就移到废纸篓，不直接删。
 
 import { spawn } from 'node:child_process'
-import { existsSync, mkdirSync, readFileSync, renameSync } from 'node:fs'
-import { dirname, join } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { existsSync, mkdirSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { LOCAL_DEFAULT } from './index.js'
 import { hasLocalModel } from './local-runner.js'
-import { ensurePinnedUv, shouldUseCnMirror, CN_PYPI, uvBaseEnv, sharedUvDir, sharedPythonDir, PY_VERSION } from '../core/python.js'
+// 注：mflux==0.22.0 锁定 huggingface-hub<2.0,>=1.1.6，与 local-image 无法单环境合并；但两者共用 ~/Aurabot/cache/uv 与 ~/Aurabot/cache/hf 缓存。
+import { ensurePinnedUv, shouldUseCnMirror, CN_PYPI, uvBaseEnv, sharedUvDir, sharedPythonDir, sharedUvCacheDir, sharedHfHome, PY_VERSION, terminateChild } from '../core/python.js'
+import { moveToTrashSafe } from '../core/store.js'
 
 export const LOCAL_STACK = {
   python: PY_VERSION,
   repo: 'Qwen/Qwen3.5-9B', // 官方仓库（Hugging Face）
   name: 'Qwen3.5-9B-mlx4',
-  requirements: join(dirname(fileURLToPath(import.meta.url)), 'local-requirements.txt'),
+  requirements: join(import.meta.dirname, 'local-requirements.txt'),
 }
 export const LOCAL_STEPS = ['准备安装工具', '创建 Python 环境', '安装 MLX', '下载官方模型', '转成 4 位']
 
-/** 跑一个命令，逐行回报输出。 */
+/** 跑一个命令，逐行回报输出。
+ * @param {string} cmd
+ * @param {string[]} args
+ * @param {{ env?: Record<string, string | undefined>, onLine?: (line: string) => void, timeoutMs?: number, spawnImpl?: typeof spawn }} [opts]
+ * @returns {Promise<string>}
+ */
 function run(cmd, args, { env, onLine, timeoutMs = 60 * 60_000, spawnImpl = spawn } = {}) {
   return new Promise((resolve, reject) => {
     const p = spawnImpl(cmd, args, { env: { ...process.env, ...env }, stdio: ['ignore', 'pipe', 'pipe'] })
     let tail = ''
+    /** @param {unknown} d */
     const take = (d) => {
       tail = (tail + d).slice(-4000)
       for (const line of String(d).split(/\r?\n/)) if (line.trim()) onLine?.(line.trim().slice(0, 200))
     }
     p.stdout?.on('data', take)
     p.stderr?.on('data', take)
-    const timer = setTimeout(() => { try { p.kill('SIGTERM') } catch {} ; reject(new Error('超时')) }, timeoutMs)
+    const timer = setTimeout(() => { terminateChild(p); reject(new Error('超时')) }, timeoutMs)
+    timer.unref?.()
     p.on('error', (e) => { clearTimeout(timer); reject(e) })
     p.on('close', (code) => { clearTimeout(timer); if (code === 0) resolve(tail); else reject(new Error(tail.trim().split('\n').slice(-3).join(' ') || '退出码 ' + code)) })
   })
 }
 
 /**
- * @param {{ root?: string, trashDir: string, mirror?: () => string, log?: any, runImpl?: typeof run, ensureUv?: typeof ensurePinnedUv, cnCheck?: (mode: string) => Promise<boolean> }} o
+ * @typedef {{ running: boolean, step: string, stepIndex: number, steps: string[], log: string[], ok: boolean | null, message: string, startedAt: number }} InstallJobState
+ * @param {{ root?: string, trashDir: string, mirror?: () => string, log?: import('../../types/aurabot-mind.d.ts').MindLog, runImpl?: typeof run, ensureUv?: typeof ensurePinnedUv, cnCheck?: (mode: string) => Promise<boolean> }} o
  */
 export function createLocalInstaller(o) {
-  const log = o.log || { info() {}, warn() {}, debug() {} }
+  const log = o.log || { debug() {}, info() {}, warn() {}, error() {} }
   const root = o.root || LOCAL_DEFAULT.root()
   const runImpl = o.runImpl || run
   const ensureUv = o.ensureUv || ensurePinnedUv
   const cnCheck = o.cnCheck || shouldUseCnMirror
+  /** @type {InstallJobState} */
   let job = { running: false, step: '', stepIndex: -1, steps: LOCAL_STEPS, log: [], ok: null, message: '', startedAt: 0 }
 
   const paths = () => ({
@@ -59,8 +69,8 @@ export function createLocalInstaller(o) {
     models: join(root, 'models'),
     model: join(root, 'models', LOCAL_STACK.name),
     official: join(root, 'downloads', LOCAL_STACK.name.replace('-mlx4', '-official')),
-    cache: join(root, 'uv-cache'),
-    hfHome: join(root, 'hf-home'),
+    cache: sharedUvCacheDir(),
+    hfHome: sharedHfHome(),
   })
 
   /** 已经装好了没有。 */
@@ -68,6 +78,7 @@ export function createLocalInstaller(o) {
 
   const supported = process.platform === 'darwin' && process.arch === 'arm64'
 
+  /** @param {string} python */
   async function checkPython(python) {
     if (!existsSync(python)) return false
     try {
@@ -76,11 +87,14 @@ export function createLocalInstaller(o) {
     } catch { return false }
   }
 
+  /** @param {{ python?: string, model?: string }} [arg] */
   async function install({ python, model } = {}) {
     if (job.running) return { ok: false, message: '已经在装了' }
     const p = paths()
     job = { running: true, step: '', stepIndex: -1, steps: LOCAL_STEPS, log: [], ok: null, message: '', startedAt: Date.now() }
+    /** @param {string} s */
     const note = (s) => { job.log.push(s); if (job.log.length > 200) job.log.shift() }
+    /** @param {string} name @param {() => Promise<void>} fn */
     const step = async (name, fn) => {
       Object.assign(job, { step: name, stepIndex: LOCAL_STEPS.indexOf(name) })
       note('▶ ' + name)
@@ -127,16 +141,16 @@ export function createLocalInstaller(o) {
         if (!hasLocalModel(p.model)) throw new Error('转换结束后没有找到模型权重')
         // 官方原版权重用完了：移到废纸篓（不直接删），约 18 GB
         if (existsSync(p.official) && o.trashDir) {
-          mkdirSync(o.trashDir, { recursive: true })
-          renameSync(p.official, join(o.trashDir, `${LOCAL_STACK.name.replace('-mlx4', '-official')}-${Date.now()}`))
-          note('  官方原版权重已移到废纸篓（约 18 GB），确认能用后可以自己清空')
+          const mv = moveToTrashSafe(p.official, join(o.trashDir, `${LOCAL_STACK.name.replace('-mlx4', '-official')}-${Date.now()}`))
+          note(mv.moved ? '  官方原版权重已移到废纸篓（约 18 GB），确认能用后可以自己清空' : '  废纸篓无权限，已直接清理官方原版权重')
         }
       })
       if (!reusedPython && !await checkPython(p.python)) throw new Error('Python 环境未能加载 MLX，请重新安装')
       Object.assign(job, { running: false, ok: true, message: '装好了' })
     } catch (error) {
-      log.warn('本地小模型安装失败：', error.message)
-      Object.assign(job, { running: false, ok: false, message: '没装成：' + error.message.slice(0, 300) })
+      const msg = error instanceof Error ? error.message : String(error)
+      log.warn('本地小模型安装失败：', msg)
+      Object.assign(job, { running: false, ok: false, message: '没装成：' + msg.slice(0, 300) })
     }
     return { ok: job.ok, message: job.message, ...(job.ok ? { python: reusedPython || p.python } : {}) }
   }

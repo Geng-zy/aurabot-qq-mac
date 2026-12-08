@@ -9,8 +9,9 @@ const STOP_WORDS = new Set([
   '那样', '如何', '干嘛', '之前', '以后', '刚才', '今天', '昨天', '明天', '前天', '大前天', '昨晚', '昨夜', '今晚', '明晚', '后天', '大后天', '今日', '怎么办', '一点', '应该', '可能', '这么', '那么', '不会', '不要', '告诉',
 ])
 // 这些字组成的二字组合基本是虚的（了吗、我说……）
-const STOP_CHARS = new Set([...'了吗呢吧啊呀哦嗯的地得是我你他她它们在有就都也还很太不没说去要会能想看给让把被和跟与这那个些吃'])
+const STOP_CHARS = new Set('了吗呢吧啊呀哦嗯的地得是我你他她它们在有就都也还很太不没说去要会能想看给让把被和跟与这那个些吃')
 
+/** @type {Intl.Segmenter | null} */
 let seg = null
 try { seg = new Intl.Segmenter('zh', { granularity: 'word' }) } catch {}
 
@@ -21,8 +22,10 @@ try { seg = new Intl.Segmenter('zh', { granularity: 'word' }) } catch {}
  */
 export function keywords(text, { limit = 8 } = {}) {
   const s = String(text || '').slice(0, 600)
+  /** @type {Map<string, number>} */
   const out = new Map()
-  const add = (w, weight) => { if (!out.has(w) || out.get(w) < weight) out.set(w, weight) }
+  /** @param {string} w @param {number} weight */
+  const add = (w, weight) => { if (!out.has(w) || (out.get(w) ?? 0) < weight) out.set(w, weight) }
   const pieces = seg ? [...seg.segment(s)] : [...s].map((c) => ({ segment: c, isWordLike: /[\p{L}\p{N}]/u.test(c) }))
   let run = ''
   const flush = () => {

@@ -1,6 +1,22 @@
 // 面板「保存设置」的副作用编排：合并配置、模型缓存、总开关、模块同步和调试会话。
 // HTTP 读取和 overview 仍由宿主负责。
 
+/**
+ * @typedef {{ enabled?: boolean, dryRun?: boolean, debug?: boolean, model: { provider?: string, model?: string } }} PanelSaveConfig
+ * @param {{
+ *   body: unknown,
+ *   getConfig: () => PanelSaveConfig,
+ *   setConfig: (c: PanelSaveConfig) => void,
+ *   mergeFromPanel: (before: PanelSaveConfig, body: unknown) => PanelSaveConfig,
+ *   clearReasoningCache: () => void,
+ *   clearVisionCache: () => void,
+ *   startWatchdog: () => void,
+ *   qq: { stop: () => void },
+ *   log: { info: (...a: unknown[]) => void, debug: (...a: unknown[]) => void },
+ *   mods: { sync: () => Promise<unknown> },
+ *   hub: { ensureDebugSession: () => Promise<{ created?: boolean }> },
+ * }} deps
+ */
 export async function applyPanelSave({
   body, getConfig, setConfig, mergeFromPanel,
   clearReasoningCache, clearVisionCache, startWatchdog, qq, log, mods, hub,
@@ -20,7 +36,7 @@ export async function applyPanelSave({
       const d = await hub.ensureDebugSession()
       debugNote = d.created ? '，调试会话已建好' : ''
     } catch (error) {
-      log.debug('建调试会话失败：', error.message)
+      log.debug('建调试会话失败：', error instanceof Error ? error.message : String(error))
     }
   }
   return { message: '保存好了' + debugNote }

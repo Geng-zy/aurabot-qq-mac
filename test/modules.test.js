@@ -192,7 +192,7 @@ test('复制内置模块来改：复制出来的能直接跑（连翻唱这种�
   assert.ok(existsSync(join(modDir('qq-api'), 'actions.js')))
   assert.equal((await fake.call('/qzone/social/state')).json().ok, true)
   assert.ok(existsSync(join(modDir('song'), 'studio.js')))
-  assert.match(readFileSync(join(modDir('song'), 'studio.js'), 'utf8'), /new URL\('song\/fetch_file\.py', globalThis\.aurabot\.src\)/)
+  assert.match(readFileSync(join(modDir('song'), 'separator-env.js'), 'utf8'), /new URL\('song\/separator_run\.py', globalThis\.aurabot\.src\)/)
   assert.equal((await fake.call('/song/status')).json().ok, true)
   // 说明文档放进了 modules/
   assert.match(readFileSync(join(dataDir, 'modules', 'API.md'), 'utf8'), /api\.on\('message'/)
@@ -458,4 +458,11 @@ test('模块代际：重载会让 generation 递增，会话工具缓存能失�
   const after = api.modules.generation()
   assert.ok(after > before, `generation 应递增：${before} → ${after}`)
   assert.equal((await mod('echo')).running, 'user')
+})
+
+test('模块面板沙箱边界：收口 origin、根路由白名单且不把 TOKEN 暴露在全局作用域', () => {
+  const src = readFileSync(new URL('../client/src/pages/Modules.tsx', import.meta.url), 'utf8')
+  assert.match(src, /event\.origin !== 'null'/)
+  assert.match(src, /allowedRootRoutes\s*&&\s*!allowedRootRoutes\.has\(u\.pathname\)/)
+  assert.match(src, /'\(function\(\)\{'[\s\S]*const TOKEN=[\s\S]*'\}\)\(\);'/)
 })

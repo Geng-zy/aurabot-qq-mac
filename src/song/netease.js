@@ -9,11 +9,13 @@ const MODULUS = BigInt('0x00e0b509f6259df8642dbc35662901477df22677ec152b5ff68ace
 const EXPONENT = 0x010001n
 const BASE62 = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'
 
+/** @param {string} text @param {string} key */
 function aes(text, key) {
   const c = createCipheriv('aes-128-cbc', Buffer.from(key), Buffer.from(IV))
   return Buffer.concat([c.update(text, 'utf8'), c.final()]).toString('base64')
 }
 
+/** @param {bigint} base @param {bigint} exp @param {bigint} mod */
 function modPow(base, exp, mod) {
   let r = 1n
   base %= mod
@@ -25,19 +27,19 @@ function modPow(base, exp, mod) {
   return r
 }
 
-/** RSA（无填充）：网易云要求把密钥倒过来再加密。 */
+/** RSA（无填充）：网易云要求把密钥倒过来再加密。 @param {string} secKey */
 function rsa(secKey) {
   const m = BigInt('0x' + Buffer.from([...secKey].reverse().join('')).toString('hex'))
   return modPow(m, EXPONENT, MODULUS).toString(16).padStart(256, '0')
 }
 
-/** weapi 加密：返回要 POST 的表单。 */
+/** weapi 加密：返回要 POST 的表单。 @param {Record<string, unknown>} data */
 export function weapi(data) {
   const secKey = [...randomBytes(16)].map((b) => BASE62[b % 62]).join('')
   return { params: aes(aes(JSON.stringify(data), PRESET_KEY), secKey), encSecKey: rsa(secKey) }
 }
 
-/** 从用户粘贴的 Cookie 里只取 MUSIC_U（粘整段 Cookie 或只粘值都行）。 */
+/** 从用户粘贴的 Cookie 里只取 MUSIC_U（粘整段 Cookie 或只粘值都行）。 @param {unknown} cookie */
 export function musicU(cookie) {
   const s = String(cookie || '').trim()
   if (!s) return ''
@@ -45,6 +47,7 @@ export function musicU(cookie) {
   return m ? m[1] : s.includes('=') ? '' : s
 }
 
+/** @param {string} path @param {Record<string, unknown>} data @param {string | undefined} cookie @param {AbortSignal | undefined} [signal] */
 async function post(path, data, cookie, signal) {
   const timeout = AbortSignal.timeout(20000)
   const u = musicU(cookie)
@@ -64,34 +67,44 @@ async function post(path, data, cookie, signal) {
   return j
 }
 
-/** 搜歌：[{id, name, artists, durationSec, vip}] */
+/**
+ * 搜歌：[{id, name, artists, durationSec, vip}]
+ * @param {string} keyword
+ * @param {{ cookie?: string, limit?: number, signal?: AbortSignal }} [opts]
+ * @returns {Promise<Array<{ id: string | number, name: string, alias: string, artists: string, durationSec: number, vip: boolean }>>}
+ */
 export async function searchSongs(keyword, { cookie, limit = 5, signal } = {}) {
   const j = await post('/cloudsearch/pc', { s: String(keyword), type: 1, limit, offset: 0 }, cookie, signal)
-  return (j.result?.songs || []).map((s) => ({
-    id: s.id,
-    name: s.name,
-    alias: (s.alia || []).join(" "),
-    artists: (s.ar || []).map((a) => a.name).join(' / '),
-    durationSec: Math.round((s.dt || 0) / 1000),
+  return (j.result?.songs || []).map((/** @type {Record<string, unknown>} */ s) => ({
+    id: /** @type {string | number} */ (s.id),
+    name: String(s.name || ''),
+    alias: (Array.isArray(s.alia) ? s.alia : []).join(' '),
+    artists: (Array.isArray(s.ar) ? s.ar : []).map((/** @type {{ name?: string }} */ a) => a.name).join(' / '),
+    durationSec: Math.round((Number(s.dt) || 0) / 1000),
     vip: s.fee === 1 || s.fee === 4,
   }))
 }
 
-/** 拿下载地址：{url, trial}。拿不到返回 url=''。trial = 只给了试听片段（没登录或不是会员）。 */
+/**
+ * 拿下载地址：{url, trial}。拿不到返回 url=''。trial = 只给了试听片段（没登录或不是会员）。
+ * @param {string | number} id
+ * @param {{ cookie?: string, signal?: AbortSignal }} [opts]
+ * @returns {Promise<{ url: string, trial: boolean, type: string }>}
+ */
 export async function songUrl(id, { cookie, signal } = {}) {
   const j = await post('/song/enhance/player/url/v1', { ids: `[${id}]`, level: 'exhigh', encodeType: 'mp3' }, cookie, signal)
   const d = (j.data || [])[0] || {}
   return { url: d.url || '', trial: Boolean(d.freeTrialInfo), type: d.type || 'mp3' }
 }
 
-/** 查登录状态：Cookie 有没有用。 */
+/** 查登录状态：Cookie 有没有用。 @param {unknown} cookie */
 export async function account(cookie) {
   if (!musicU(cookie)) return { ok: false, message: '没填 Cookie' }
   try {
-    const j = await post('/w/nuser/account/get', {}, cookie)
+    const j = await post('/w/nuser/account/get', {}, String(cookie || ''))
     if (!j.profile) return { ok: false, message: 'Cookie 失效了，重新复制一份' }
     return { ok: true, nickname: j.profile.nickname, vip: (j.account?.vipType || 0) > 0 }
   } catch (error) {
-    return { ok: false, message: error.message }
+    return { ok: false, message: error instanceof Error ? error.message : String(error) }
   }
 }

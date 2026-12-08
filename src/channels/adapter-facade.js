@@ -6,6 +6,24 @@ const WRAPPER_KEYS = new Set([
   'status', 'on', 'convert', 'send', 'sendBySession', 'commitEvent', 'transport',
 ])
 
+/**
+ * @typedef {Record<string, unknown>} FacadeRec
+ * @typedef {{
+ *   caps?: Record<string, boolean>,
+ *   meta?: () => FacadeRec,
+ *   start: () => unknown,
+ *   stop: () => unknown,
+ *   restart?: () => unknown,
+ *   ready: () => boolean,
+ *   state?: () => string,
+ *   status?: () => Promise<FacadeRec>,
+ *   on: (fn: (e: FacadeRec) => void) => () => void,
+ *   convert?: (raw: FacadeRec) => unknown,
+ *   send: (chatId: string, segments: FacadeRec[], opts?: FacadeRec) => Promise<unknown>,
+ * } & FacadeRec} AdapterTransport
+ * @param {string | { chatId?: unknown, kind?: string, groupId?: unknown, userId?: unknown } | null | undefined} session
+ * @param {string} platform
+ */
 export function sessionChatId(session, platform) {
   if (typeof session === 'string') return session
   if (session?.chatId) return String(session.chatId)
@@ -14,8 +32,17 @@ export function sessionChatId(session, platform) {
   return ''
 }
 
+/**
+ * @param {{
+ *   platform: string,
+ *   label: string,
+ *   transport: AdapterTransport,
+ *   sessionToChatId?: typeof sessionChatId,
+ * }} opts
+ */
 export function createPlatformAdapter({ platform, label, transport, sessionToChatId = sessionChatId }) {
   if (!transport) throw new Error(`${platform} 适配器缺少 transport`)
+  /** @type {FacadeRec & { platform: string, label: string, caps: Record<string, boolean>, convert: (raw: FacadeRec) => unknown }} */
   const adapter = {
     platform,
     label,
@@ -28,11 +55,11 @@ export function createPlatformAdapter({ platform, label, transport, sessionToCha
     ready: () => transport.ready(),
     state: () => transport.state?.(),
     status: () => transport.status?.(),
-    on: (fn) => transport.on(fn),
-    convert: (raw) => transport.convert(raw),
-    send: (chatId, segments, opts) => transport.send(chatId, segments, opts),
-    sendBySession: (session, segments, opts) => transport.send(sessionToChatId(session, platform), segments, opts),
-    commitEvent: (fn) => transport.on(fn),
+    on: (/** @type {(e: FacadeRec) => void} */ fn) => transport.on(fn),
+    convert: (/** @type {FacadeRec} */ raw) => transport.convert?.(raw),
+    send: (/** @type {string} */ chatId, /** @type {FacadeRec[]} */ segments, /** @type {FacadeRec} */ opts) => transport.send(chatId, segments, opts),
+    sendBySession: (/** @type {Parameters<typeof sessionChatId>[0]} */ session, /** @type {FacadeRec[]} */ segments, /** @type {FacadeRec} */ opts) => transport.send(sessionToChatId(session, platform), segments, opts),
+    commitEvent: (/** @type {(e: FacadeRec) => void} */ fn) => transport.on(fn),
     transport,
   }
   for (const [key, value] of Object.entries(transport)) {

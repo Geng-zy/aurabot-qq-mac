@@ -1,4 +1,33 @@
+/**
+ * @typedef {import('../../types/aurabot-chat.d.ts').GroupContextEntry & { fed?: boolean, inputRejected?: boolean, quote?: { ok?: boolean, isBot?: boolean, uid?: unknown, who?: unknown, text?: unknown, images: unknown[], stickers: unknown[], records?: unknown, time?: number } | null }} CtxGroupRow
+ * @typedef {{ type: string, data?: unknown, mediaType?: string, name?: string, text?: string, groupEntry?: CtxGroupRow | null, imageSource?: string }} PendingImageBlock
+ * @param {{
+ *   IMAGE_SOURCE_PREFIX: string,
+ *   MAX_MESSAGE_IMAGES: number,
+ *   animatedNote: (imgs: Array<{ frames: number }>) => string,
+ *   canSeeFor: (chat: { chatId: string }) => Promise<boolean | null | undefined>,
+ *   engagedHint: (n: number) => string,
+ *   groupBuf: Map<string, CtxGroupRow[]>,
+ *   groupEngagedRun: Map<string, number>,
+ *   groupKey: (chatId: string) => string,
+ *   groupName: (groupId: unknown) => Promise<string>,
+ *   groupRefs: Map<string, Record<string, { mid: string, uid: string, direct?: boolean }>>,
+ *   imagesOf: (msg: { chatId: string, stickers: unknown[], images: unknown[] }) => Promise<Array<{ data: string, mediaType: string, frames: number }>>,
+ *   indentBody: (body: unknown) => string,
+ *   inlineLabel: (name: unknown) => string,
+ *   log: { debug: (...a: unknown[]) => void },
+ *   pickAutoReply: (fresh: CtxGroupRow[]) => unknown,
+ *   quoteImages: (q: { ok?: boolean, chatId?: string, uid?: unknown, images: unknown[], stickers: unknown[] } | null | undefined, take?: number) => Promise<Array<{ type: string, data: unknown, mediaType: string, name: string }>>,
+ *   quoteInline: (q: NonNullable<CtxGroupRow['quote']> | null | undefined) => string,
+ *   quoteWho: (q: NonNullable<CtxGroupRow['quote']>) => string,
+ *   quotedInfo: (replyId: unknown, chat?: unknown) => Promise<CtxGroupRow['quote']>,
+ *   sameNameNote: (entries: CtxGroupRow[]) => string,
+ *   senderLabel: (chatId: string, uid: unknown) => string,
+ *   pending: Map<string, { chat: { chatId: string }, images: Array<Record<string, unknown>> }>,
+ * }} deps
+ */
 export function createGroupContext({ IMAGE_SOURCE_PREFIX, MAX_MESSAGE_IMAGES, animatedNote, canSeeFor, engagedHint, groupBuf, groupEngagedRun, groupKey, groupName, groupRefs, imagesOf, indentBody, inlineLabel, log, pickAutoReply, quoteImages, quoteInline, quoteWho, quotedInfo, sameNameNote, senderLabel, pending }) {
+  /** @param {{ chatId: string, messageId?: string, stickers: unknown[], images: unknown[] }} msg @param {CtxGroupRow | null} [entry] */
   async function addGroupImages(msg, entry = null) {
     const p = pending.get(msg.chatId)
     if (!p || p.images.length >= MAX_MESSAGE_IMAGES) return
@@ -14,9 +43,11 @@ export function createGroupContext({ IMAGE_SOURCE_PREFIX, MAX_MESSAGE_IMAGES, an
   const GROUP_IMAGE_WINDOW_MS = 5 * 60_000
   const GROUP_IMAGE_MAX = 2
 
-  async function freshGroupImages(fresh, room) {
+  /** @param {string} chatId @param {CtxGroupRow[]} fresh @param {number} room */
+  async function freshGroupImages(chatId, fresh, room) {
     const take = Math.min(GROUP_IMAGE_MAX, room)
     if (take <= 0) return []
+    /** @type {PendingImageBlock[]} */
     const out = []
     let got = 0
     const cutoff = Date.now() - GROUP_IMAGE_WINDOW_MS
@@ -24,7 +55,7 @@ export function createGroupContext({ IMAGE_SOURCE_PREFIX, MAX_MESSAGE_IMAGES, an
       if (got >= take) break
       if (x.mediaPending || !x.t || x.t < cutoff || (!x.images?.length && !x.stickers?.length)) continue
       try {
-        const imgs = await imagesOf(x)
+        const imgs = await imagesOf({ chatId, stickers: x.stickers || [], images: x.images || [] })
         for (const img of imgs) {
           if (got >= take) break
           got++
@@ -33,14 +64,16 @@ export function createGroupContext({ IMAGE_SOURCE_PREFIX, MAX_MESSAGE_IMAGES, an
         const note = animatedNote(imgs)
         if (note) out.push({ type: 'text', text: note })
       } catch (error) {
-        log.debug('群聊图片读取失败：', error.message)
+        log.debug('群聊图片读取失败：', error instanceof Error ? error.message : String(error))
       }
     }
     return out
   }
 
+  /** @param {CtxGroupRow} entry */
   const hasGroupPhoto = (entry) => Boolean(entry.images?.length)
   const imageCorrection = /(?:看|认|读|算|说|搞)(?:错|串|反)|(?:不是|并非).{0,8}(?:小时|分钟|张图)|(?:重新|再|仔细)看.{0,6}(?:图|截图)/u
+  /** @param {PendingImageBlock[]} images @param {Map<CtxGroupRow, number>} refs */
   const groupImageBlocks = (images, refs) => images.flatMap(({ groupEntry, imageSource, ...part }) => {
     if (part.type !== 'image') return [part]
     const index = groupEntry && refs.get(groupEntry)
@@ -48,10 +81,12 @@ export function createGroupContext({ IMAGE_SOURCE_PREFIX, MAX_MESSAGE_IMAGES, an
     return [{ type: 'text', text: IMAGE_SOURCE_PREFIX + (label || '本轮群聊，未能定位到具体消息') }, part]
   })
 
-  /** 群聊这一段的提示词：之前的几句当背景，上次交给她之后群里新说的话全部列出来，让她看完整段再回。 */
+  /** 群聊这一段的提示词：之前的几句当背景，上次交给她之后群里新说的话全部列出来，让她看完整段再回。
+   * @param {{ chatId: string, kind?: string, groupId?: unknown }} chat @param {string} mode @param {Array<Record<string, unknown>>} pendingImages @param {number} [refOffset]
+   */
   async function groupPrompt(chat, mode, pendingImages, refOffset = 0) {
     const name = await groupName(chat.groupId)
-    const buf = (groupBuf.get(groupKey(chat.chatId)) || []).slice()
+    const buf = (groupBuf.get(groupKey(chat.chatId)) || []).filter((x) => !x.inputRejected && !x.systemCard)
     // 时间戳可能同一毫秒：直接取上一轮之后的消息，避免紧接着到达的消息丢失。
     const allFresh = buf.filter((x) => !x.fed)
     const fresh = allFresh.slice(-20)
@@ -68,12 +103,18 @@ export function createGroupContext({ IMAGE_SOURCE_PREFIX, MAX_MESSAGE_IMAGES, an
       const infos = await Promise.all(need.map((x) => quotedInfo(x.replyId, chat)))
       need.forEach((x, i) => { x.quote = infos[i] })
     }
+    /** @param {CtxGroupRow} x */
     const line = (x) => {
-      const body = x.text || (x.images?.length || x.stickers?.length ? '（图片/表情）' : '（没有另外写正文）')
-      return `${inlineLabel(x.nick)}(${x.uid})${x.at ? '@了你' : ''}：${indentBody(body)}${x.quote ? ' ' + quoteInline(x.quote) : ''}`
+      const atText = x.backgroundOnly ? '' : (x.at ? '@了你' : '')
+      const body = x.backgroundOnly
+        ? '【背景消息，不是本轮请求】' + (x.text || (x.images?.length || x.stickers?.length ? '（图片/表情）' : x.records?.length ? '（语音，尚未转写）' : ''))
+        : (x.text || (x.images?.length || x.stickers?.length ? '（图片/表情）' : '（没有另外写正文）'))
+      return `${inlineLabel(x.nick)}(${x.uid})${atText}：${indentBody(body)}${x.quote ? ' ' + quoteInline(x.quote) : ''}`
     }
     // 新消息带编号，她想专门回某一条时可以引用；编号 → QQ 消息 ID 记下来，发的时候换成引用
+    /** @type {Record<string, { mid: string, uid: string, direct?: boolean }>} */
     const refs = {}
+    /** @type {Map<CtxGroupRow, number>} */
     const imageRefs = new Map()
     const numbered = fresh.map((x, i) => {
       imageRefs.set(x, i + 1 + refOffset)
@@ -81,10 +122,10 @@ export function createGroupContext({ IMAGE_SOURCE_PREFIX, MAX_MESSAGE_IMAGES, an
       return `[${i + 1 + refOffset}] ${line(x)}\n【本条来源】${x.mid && x.mid !== '0' ? '平台收到的' + senderLabel(chat.chatId, x.uid) + '的消息' : '会话事件'}`
     })
     groupRefs.set(groupKey(chat.chatId), refs)
-    const observations = fresh.filter((x) => x.uid && x.observedText).map((x) => ({ speaker: x.uid, text: x.observedText, replyId: x.replyId }))
-    const query = fresh.map((x) => x.observedText ?? x.text).filter(Boolean).join('\n')
-    // 按每个人最后一次发言的先后排列，供记忆挑选最近的说话人。
-    const speakers = [...new Set(fresh.map((x) => String(x.uid || '')).filter(Boolean).reverse())].reverse()
+    const observations = fresh.filter((x) => !x.backgroundOnly && x.uid && x.observedText).map((x) => ({ speaker: x.uid, text: x.observedText, replyId: x.replyId }))
+    const query = fresh.filter((x) => !x.backgroundOnly).map((x) => x.observedText ?? x.text).filter(Boolean).join('\n')
+    // 按每个人最后一次发言的先后排列，供记忆挑选最近的说话人（本号代发消息跳过）。
+    const speakers = [...new Set(fresh.filter((x) => !x.self).map((x) => String(x.uid || '')).filter(Boolean).reverse())].reverse()
     const hint = mode === 'interject' ? '（没人叫你。只有你对这个话题真有话说、能自然接上时才插一句：接着话题说，别突然开新话题；接不上就只回 [沉默]）'
       : mode === 'engaged' ? engagedHint(groupEngagedRun.get(groupKey(chat.chatId)) || 0)
       : '（有人在叫你，看完这一段再回；如果你确实想暂时安静，可以回 [沉默]）'
@@ -111,25 +152,33 @@ export function createGroupContext({ IMAGE_SOURCE_PREFIX, MAX_MESSAGE_IMAGES, an
       focus + '\n' + latestRule + '\n' + speakerRule + '\n' +
       '大多数时候直接说就行。只有想专门接其中某一条、而直接说别人会看不出你在回谁时（比如那条已经被后面的话刷上去了、或者你在回某个人随口一提的事），才在那句话开头写 <reply:编号>，会以「引用回复」发出；一次最多引用一条。\n' +
       '要 @ 某个人（对方会收到提醒），写 <at:QQ号>，QQ 号就是上面名字后面括号里的数字。'
-    // 引用里的图 / 表情包：有空位就带上（最多 2 张）
+    // 引用里的图 / 表情包：有空位就带上（最多 2 张），优先本轮直接呼叫/@ 机器人的引用，避免背景消息抢走名额。
+    /** @type {PendingImageBlock[]} */
     const quotedImages = []
     if (imageRoom > 0) {
-      for (const x of fresh) {
+      const recent = fresh.slice().reverse()
+      const quotes = [...recent.filter((x) => x.direct || x.at), ...recent.filter((x) => !x.direct && !x.at)]
+      const seenQuotes = new Set()
+      for (const x of quotes) {
         if (!x.quote?.ok || (!x.quote.images.length && !x.quote.stickers.length)) continue
+        if (seenQuotes.has(x.replyId)) continue
         const take = Math.min(2, imageRoom - quotedImages.length)
         if (take <= 0) break
-        quotedImages.push(...(await quoteImages(x.quote, take)).map((img) => ({ ...img, imageSource: `群消息 [${imageRefs.get(x)}] 引用的原图，原图发送者 ${quoteWho(x.quote)}` })))
+        seenQuotes.add(x.replyId)
+        quotedImages.push(...(await quoteImages({ ...x.quote, chatId: chat.chatId }, take)).map((img) => ({ ...img, imageSource: `群消息 [${imageRefs.get(x)}] 引用的原图，原图发送者 ${quoteWho(/** @type {NonNullable<CtxGroupRow['quote']>} */ (x.quote))}` })))
       }
     }
     // 这一段里群友发的图也给她看；看不了图就明说有几张，别让她照着占位编（#181）
     const mediaNow = Date.now()
     const mediaEntries = fresh.filter((x) => !x.mediaPending && (x.images?.length || x.stickers?.length) && x.t && mediaNow - x.t < GROUP_IMAGE_WINDOW_MS)
     let mediaNote = ''
+    /** @type {PendingImageBlock[]} */
     let extraImages = []
+    /** @type {PendingImageBlock[]} */
     let correctionImages = []
     const correction = fresh.findLast((x) => x.quote?.isBot && imageCorrection.test(x.observedText || x.text || ''))
     if (correction && imageRoom > quotedImages.length && (await canSeeFor(chat)) !== false) {
-      const quoteTime = correction.quote.time
+      const quoteTime = Number(correction.quote?.time || 0)
       const upper = quoteTime ? (quoteTime < 1e12 ? quoteTime * 1000 + 999 : quoteTime) : correction.t
       const previous = older.filter((x) => x.uid === correction.uid && x.t <= upper &&
         correction.t - x.t < GROUP_IMAGE_WINDOW_MS && hasGroupPhoto(x))
@@ -147,14 +196,22 @@ export function createGroupContext({ IMAGE_SOURCE_PREFIX, MAX_MESSAGE_IMAGES, an
       if ((await canSeeFor(chat)) === false) {
         mediaNote = '\n（这一段里对方一共发了 ' + mediaCount + ' 张图/表情，你现在的模型看不了图，只能知道有这回事；别猜图里是什么，也别当成自己看过）'
       } else {
-        extraImages = await freshGroupImages(fresh, Math.max(0, imageRoom - quotedImages.length - correctionImages.length))
+        extraImages = await freshGroupImages(chat.chatId, fresh, Math.max(0, imageRoom - quotedImages.length - correctionImages.length))
       }
     }
-    const images = [...correctionImages, ...pendingImages, ...quotedImages, ...extraImages]
+    const images = [...correctionImages, .../** @type {PendingImageBlock[]} */ (pendingImages), ...quotedImages, ...extraImages]
     const verify = correction || images.some((part) => part.type === 'image')
       ? '\n图片按紧贴附件的来源标签对应到具体消息。截图的数字要核对同一张图的同一行，不能用别人的图或自己上一轮说过的数字来补。如果对方指出看错了，重新核对；缺原图或看不清就先承认不确定，别猜是谁的。'
       : ''
-    return { text: text + mediaNote + verify, query, observations, speakers, autoReply: pickAutoReply(fresh), images: groupImageBlocks(images, imageRefs) }
+    return {
+      text: text + mediaNote + verify,
+      query,
+      observations,
+      speakers,
+      contextEntryIds: fresh.map((x) => x.contextEntryId).filter(/** @return {id is string} */ (id) => Boolean(id)),
+      autoReply: pickAutoReply(fresh),
+      images: groupImageBlocks(images, imageRefs),
+    }
   }
 
   // ---------- 连发合并：人常常一口气发好几句，等对方说完再一起交给她，别一句一回 ----------

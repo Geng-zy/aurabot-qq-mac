@@ -1,5 +1,13 @@
 // 知识库面板路由：列表、读取、搜索和写操作。读写规则仍由 features/knowledge.js 决定。
 
+/**
+ * @param {{
+ *   route: (path: string, fn: (req: { method?: string }) => Promise<unknown>) => void,
+ *   readBody: (req: unknown) => Promise<Record<string, unknown> | null | undefined>,
+ *   query: (req: unknown) => Record<string, string | undefined>,
+ *   knowledge: ReturnType<typeof import('./knowledge.js').createKnowledge>,
+ * }} deps
+ */
 export function registerKnowledgeRoutes({ route, readBody, query, knowledge }) {
   route('/knowledge/list', async () => ({ ok: true, list: knowledge.list() }))
   route('/knowledge/read', async (req) => {
@@ -18,26 +26,30 @@ export function registerKnowledgeRoutes({ route, readBody, query, knowledge }) {
   })
   route('/knowledge/rename', async (req) => {
     if (req?.method !== 'POST') return { ok: false, message: '要用 POST' }
+    /** @type {Record<string, unknown>} */
     let b = {}
-    try { b = await readBody(req) || {} } catch (error) { return { ok: false, message: error.message || '请求内容不对' } }
+    try { b = await readBody(req) || {} } catch (error) { return { ok: false, message: (error instanceof Error && error.message) || '请求内容不对' } }
     return knowledge.rename(String(b.path || ''), String(b.title || ''))
   })
   route('/knowledge/delete', async (req) => {
     if (req?.method !== 'POST') return { ok: false, message: '要用 POST' }
+    /** @type {Record<string, unknown>} */
     let b = {}
-    try { b = await readBody(req) || {} } catch (error) { return { ok: false, message: error.message || '请求内容不对' } }
+    try { b = await readBody(req) || {} } catch (error) { return { ok: false, message: (error instanceof Error && error.message) || '请求内容不对' } }
     return knowledge.remove(String(b.path || ''))
   })
   route('/knowledge/note', async (req) => {
     if (req?.method !== 'POST') return { ok: false, message: '要用 POST' }
+    /** @type {Record<string, unknown>} */
     let b = {}
-    try { b = await readBody(req) || {} } catch (error) { return { ok: false, message: error.message || '请求内容不对' } }
+    try { b = await readBody(req) || {} } catch (error) { return { ok: false, message: (error instanceof Error && error.message) || '请求内容不对' } }
     return knowledge.createNote(String(b.title || ''), String(b.content || ''), { scope: b.scope == null ? undefined : String(b.scope), folder: String(b.folder || '') })
   })
   route('/knowledge/scope', async (req) => {
     if (req?.method !== 'POST') return { ok: false, message: '要用 POST' }
+    /** @type {Record<string, unknown>} */
     let b = {}
-    try { b = await readBody(req) || {} } catch (error) { return { ok: false, message: error.message || '请求内容不对' } }
+    try { b = await readBody(req) || {} } catch (error) { return { ok: false, message: (error instanceof Error && error.message) || '请求内容不对' } }
     if (b.scope == null) return { ok: false, message: '改范围必须明确指定 scope（公开请写 all）' }
     return knowledge.setScope(String(b.path || ''), String(b.scope))
   })

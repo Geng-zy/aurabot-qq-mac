@@ -6,14 +6,26 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
-import { join, dirname } from 'node:path'
+import { join, dirname, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
-const PARTS = join(ROOT, 'client/parts')
+const SRC = join(ROOT, 'client/src')
+
+function walkClientSrc(dir, out = []) {
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const full = join(dir, entry.name)
+    if (entry.isDirectory()) walkClientSrc(full, out)
+    else if (/\.(?:ts|tsx)$/.test(entry.name)) out.push(full)
+  }
+  return out
+}
 
 function partSources() {
-  return readdirSync(PARTS).filter((n) => n.endsWith('.js')).map((n) => ({ name: n, src: readFileSync(join(PARTS, n), 'utf8') }))
+  return walkClientSrc(SRC).map((full) => ({
+    name: relative(SRC, full).replace(/\\/g, '/'),
+    src: readFileSync(full, 'utf8'),
+  }))
 }
 
 test('密钥框统一走 f.secret / secretPlaceholder，不再手写「已保存 ? … : …」', () => {
@@ -37,10 +49,10 @@ test('结果提示统一走 notify(...)，不再手写 toast(x.message, x.ok ? .
 })
 
 test('共享实现只有一份：secretPlaceholder 与 notify 都有定义', () => {
-  const kit = readFileSync(join(PARTS, 'useField.js'), 'utf8')
-  assert.match(kit, /function secretPlaceholder\(/, 'useField.js 里应有 secretPlaceholder')
-  assert.match(kit, /function notify\(toast, result/, 'useField.js 里应有 notify(toast, result)')
-  assert.match(kit, /secret: \(path, props = \{\}\) =>/, 'useField.js 里应有 f.secret')
+  const kit = readFileSync(join(SRC, 'components/FormKit.tsx'), 'utf8')
+  assert.match(kit, /export function secretPlaceholder\(/, 'components/FormKit.tsx 里应有 secretPlaceholder')
+  assert.match(kit, /export function notify\(toast:\s*ToastFn,\s*result/, 'components/FormKit.tsx 里应有 notify(toast, result)')
+  assert.match(kit, /secret:\s*\(path:\s*string,\s*props:/, 'components/FormKit.tsx 里应有 f.secret')
 })
 
 // B0 的五个控件用真组件渲染断言（面板测试的同一套 fake React 骨架）。
@@ -129,7 +141,7 @@ test('ListArea 数字名单：非法项标出并留在框里，草稿只收有�
   assert.match(json, /ab-listarea/, '要有容错外壳')
   assert.match(json, /aria-invalid/, '要有 aria-invalid')
   // 号码规则（4～15 位纯数字）在组件源码里，渲染树看不到，直接查源码
-  const src = readFileSync(join(PARTS, 'listArea.js'), 'utf8')
+  const src = readFileSync(join(SRC, 'components/Primitives.tsx'), 'utf8')
   assert.ok(src.includes('4,15'), '号码规则要写进组件')
   assert.ok(src.includes('ab-row-err'), '非法项要有可见错误')
 })

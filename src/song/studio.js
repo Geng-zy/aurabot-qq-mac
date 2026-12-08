@@ -1,20 +1,10 @@
 // 翻唱：点歌 → 下载（网易云）→ 分离人声和伴奏 → RVC 换成她的声音 → 混音 → 截成语音条发回去。
 // 推理引擎用 Applio（MIT，固定版本），人声分离用 audio-separator，分别装在安装目录里的两套 Python 环境里（见 MAC_STACK），不碰系统环境。
 
-import { fetchImage } from '../core/net.js'
-import { spawn } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, statSync, statfsSync, writeFileSync, readFileSync, rmSync, copyFileSync, renameSync, openSync, readSync, closeSync, chmodSync } from 'node:fs'
-import { join, basename, dirname, isAbsolute, delimiter } from 'node:path'
-import { fileURLToPath } from 'node:url'
-import { homedir } from 'node:os'
-import { createHash } from 'node:crypto'
-import { dataDir, readJson, writeJson } from '../core/store.js'
-import { searchSongs, songUrl, account } from './netease.js'
-import { readZip } from '../core/zip.js'
-import { CN_PYPI, shouldUseCnMirror, ensurePinnedUv, extractZip, findFile, sharedUvDir, sharedPythonDir, uvBaseEnv, PY_VERSION } from '../core/python.js'
-import { findLocalSong, MUSIC_DIR } from './local_music.js'
+import { existsSync } from 'node:fs'
+import { join } from 'node:path'
+import { searchSongs, account } from './netease.js'
 import { findFfmpeg } from '../core/img.js'
-import { runPipeline, ENHANCE_DEFAULTS, PIPELINE_MODELS } from './pipeline.js'
 
 // Applio 3.7.1 正式版（tag 3.7.1 的提交），按 Applio 官方 Mac 安装方式给它建自己的环境（见 MAC_STACK）
 /**
@@ -25,25 +15,10 @@ import { runPipeline, ENHANCE_DEFAULTS, PIPELINE_MODELS } from './pipeline.js'
  *   硬装进一套会退到 audio-separator 0.45，实测 Leap Xe 等 Roformer 模型分离直接失败。
  */
 export { MAC_STACK } from './stack.js'
-import { MAC_STACK } from './stack.js'
-// RVC 推理要的预训练文件（Applio 放在 HuggingFace 上）：[远端相对路径, 本地相对 Applio 的路径]
-const PREREQS = [
-  ['predictors/rmvpe.pt', 'rvc/models/predictors/rmvpe.pt'],
-  ['embedders/contentvec/config.json', 'rvc/models/embedders/contentvec/config.json'],
-  ['embedders/contentvec/pytorch_model.bin', 'rvc/models/embedders/contentvec/pytorch_model.bin'],
-]
-// 国内直连 HuggingFace 常常很慢：先试镜像，太慢或卡住再换官方
-const HF_HOSTS = ['https://hf-mirror.com', 'https://huggingface.co']
 
-const FETCH_SCRIPT = fileURLToPath(new URL('./fetch_file.py', import.meta.url))
-
-/**
- * 下载一个预训练文件：已经有了就跳过。用翻唱环境里的 Python 下（会走系统代理），
- * 断了从断点接着下，卡住 30 秒就换下一个源，几轮都不行才算失败。
- */
 // 音色库的文件操作（列出/导入/删除/清缓存、python 与 rubberband 位置）在 voice-library.js
 export { applioPython, findRubberband, looksLikePth, listVoices, importModels, deleteVoice, pruneCache } from './voice-library.js'
-import { applioPython, findRubberband, looksLikePth, listVoices, importModels, deleteVoice, pruneCache } from './voice-library.js'
+import { listVoices, importModels, deleteVoice } from './voice-library.js'
 
 // 分离器模型清单、下载、路径与命令行在 separator-env.js；跑进程的封装在 run.js
 export {
@@ -52,52 +27,48 @@ export {
   INSTALL_STEPS, installExtras, downloadWithMirror, ensureReadable, fetchFile, BUNDLED_SEP, SEPARATOR_RUN, SEPARATOR_LIST,
 } from './separator-env.js'
 import {
-  separatorReady, dirSize, defaultRoot, explainInstallError, withSystemFfmpeg, separatorCommand, separatorLinks,
-  registerExtraSeparator, importSeparator, checkRoot, pathsOf, SEPARATOR_FILES, EXTRA_SEPARATORS, LEAP_XE, RUBBERBAND_MAC,
-  INSTALL_STEPS, installExtras, downloadWithMirror, ensureReadable, fetchFile, BUNDLED_SEP, SEPARATOR_RUN, SEPARATOR_LIST,
+  separatorReady, defaultRoot, withSystemFfmpeg, separatorLinks,
+  importSeparator, checkRoot, pathsOf,
 } from './separator-env.js'
-import { run } from './run.js'
 import { createInstaller } from './installer.js'
 import { createSession } from './session.js'
 
 export { APPLIO_REPO, APPLIO_COMMIT } from './repo.js'
-import { APPLIO_COMMIT } from './repo.js'
 
 // 做歌用的纯函数（混音参数 / 纯音乐判断 / 候选排序 / 截取窗口 / 错误翻译）在 song-utils.js
 export { VOCAL_MIN_DB, mixArgs, rankCandidates, clipWindow, explainSongError } from './song-utils.js'
-import { VOCAL_MIN_DB, mixArgs, rankCandidates, clipWindow, explainSongError } from './song-utils.js'
 
+/**
+ * @param {{
+ *   getConfig: () => { dryRun?: boolean, debug?: boolean, song: { root?: string, separatorModel?: string, enabled?: boolean, pypiMirror?: string, voice?: string, neteaseCookie?: string }, local?: { ffmpegPath?: string } },
+ *   log: import('../../types/aurabot-core.d.ts').Logger,
+ *   sendVoiceFile: (chatId: string, file: string, note: string, opts?: { isCurrent?: () => boolean, allowQueue?: boolean }) => Promise<{ queued?: boolean, simulated?: boolean } | null | undefined>,
+ *   sendText?: (chatId: string, text: string) => Promise<unknown>,
+ *   say?: (o: { chatId: string, title: string, query: string, why: string, generated: boolean, error: string }) => Promise<unknown>,
+ *   onSung?: (...a: unknown[]) => unknown,
+ *   local?: { active: (k: string) => boolean, call: (k: string, payload: Record<string, unknown>, opts?: { signal?: AbortSignal }) => Promise<unknown> },
+ * }} deps
+ */
 export function createSongStudio({ getConfig, log, sendVoiceFile, sendText, say, onSung, local }) {
   const cfg = () => getConfig().song
   const P = () => withSystemFfmpeg(pathsOf(cfg().root || defaultRoot()), { find: () => findFfmpeg(getConfig().local?.ffmpegPath || '') })
-  const work = () => dataDir('songs')
-  // 确认过没有人声的歌（网易云 id），下次直接跳过，不用再花几分钟分离一遍
-  const noVocalFile = () => join(work(), 'no-vocals.json')
-  const noVocals = () => readJson(noVocalFile(), () => [])
-  const markNoVocals = (id) => { if (id && !noVocals().includes(String(id))) writeJson(noVocalFile(), [...noVocals(), String(id)].slice(-500)) }
-  const queue = []
-  let current = null // 正在做的翻唱
-  let history = [] // 最近做过的 [{at, title, voice, ok, message, file}]
+  /** @type {{ running: boolean, step: string, log: string[], ok: boolean | null, message: string }} */
   let install = { running: false, step: '', log: [], ok: null, message: '' }
-  // 失败提示的节流：同一个聊天 60 秒内只提示一次——连着点几首、同一原因反复失败时不刷屏
-  const failNoticed = new Map() // chatId → { at, why }
-  const FAIL_NOTICE_GAP = 60_000
-
-  let profileJob = null // 正在生成的音色档案 {id, folder, running, ok, message, at}
 
   function status() {
     const p = P()
     const voices = listVoices(p.models)
+    /** @type {Record<string, boolean>} */
     const parts = {
       python: existsSync(p.python),
       applio: existsSync(join(p.applio, 'core.py')),
       separator: existsSync(p.separatorExe),
       ffmpeg: existsSync(p.ffmpeg),
       weights: existsSync(p.rmvpe) && existsSync(p.contentvec),
-      separatorModel: separatorReady(p.separatorModels, cfg().separatorModel),
+      separatorModel: separatorReady(p.separatorModels, String(cfg().separatorModel || '')),
     }
     // 换声交给本地脚本时，不需要内置的 Applio / 预训练文件 / 音色模型（下载、分离、混音还是插件做）
-    const localSong = Boolean(local?.active('song'))
+    const localSong = Boolean(local?.active?.('song'))
     const ready = localSong ? ['python', 'separator', 'ffmpeg', 'separatorModel'].every((k) => parts[k]) : Object.values(parts).every(Boolean) && voices.length > 0
     return {
       enabled: cfg().enabled,
@@ -109,7 +80,7 @@ export function createSongStudio({ getConfig, log, sendVoiceFile, sendText, say,
       parts,
       voices: voices.map((v) => ({ id: v.id, hasIndex: Boolean(v.index), hasProfile: Boolean(v.profile) })),
       profileJob: session.profileJob(),
-      separatorLinks: parts.separatorModel ? [] : separatorLinks(cfg().separatorModel, p.separatorModels),
+      separatorLinks: parts.separatorModel ? [] : separatorLinks(String(cfg().separatorModel || ''), p.separatorModels),
       voice: cfg().voice,
       install: { ...install, log: install.log.slice(-30) },
       ...session.snapshot(),
@@ -135,13 +106,13 @@ export function createSongStudio({ getConfig, log, sendVoiceFile, sendText, say,
     install: () => { runInstall(); return { ok: true, message: '开始安装，要下载好几个 GB，可能要十几分钟' } },
     request,
     requestAutonomous,
-    search: (q) => searchSongs(q, { cookie: cfg().neteaseCookie, limit: 8 }),
+    search: (/** @type {string} */ q) => searchSongs(q, { cookie: cfg().neteaseCookie, limit: 8 }),
     account: () => account(cfg().neteaseCookie),
     voices: () => listVoices(P().models).map((v) => v.id),
     // .ckpt / .yaml 是手动下好的人声分离模型和它的配置文件，其余是音色
-    importModels: (filename, buf) => (/\.(ckpt|yaml)$/i.test(filename) ? importSeparator(P().separatorModels, filename, buf) : importModels(P().models, filename, buf)),
-    separatorLinks: () => separatorLinks(cfg().separatorModel, P().separatorModels),
-    deleteVoice: (id) => deleteVoice(P().models, id),
+    importModels: (/** @type {string} */ filename, /** @type {Buffer} */ buf) => (/\.(ckpt|yaml)$/i.test(filename) ? importSeparator(P().separatorModels, filename, buf) : importModels(P().models, filename, buf)),
+    separatorLinks: () => separatorLinks(String(cfg().separatorModel || ''), P().separatorModels),
+    deleteVoice: (/** @type {string} */ id) => deleteVoice(P().models, id),
     buildProfile,
   }
 }

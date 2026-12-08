@@ -28,24 +28,24 @@ export interface Message {
   mentioned: boolean
   /** 引用的那条消息 id */
   replyId: string
-  images: any[]
-  stickers: any[]
-  records: any[]
-  forwards: any[]
+  images: unknown[]
+  stickers: unknown[]
+  records: unknown[]
+  forwards: unknown[]
   /** 原始 OneBot 事件 */
-  raw: any
+  raw: Record<string, unknown>
 }
 
 /** 拆好的一条回复。 */
 export interface ReplyItem {
   kind: 'text' | 'voice' | 'sticker' | 'poke' | 'image'
-  value: any
+  value: unknown
   /** 群里引用回复的编号 */
   replyTo?: string
 }
 
 /** OneBot v11 消息段，比如 { type: 'text', data: { text: '你好' } } */
-export interface Segment { type: string; data: Record<string, any> }
+export interface Segment { type: string; data: Record<string, unknown> }
 
 export interface GroupDecision {
   reply: boolean
@@ -67,19 +67,19 @@ export interface Where {
 export interface Tool {
   name: string
   description: string
-  parameters: any
-  output: any
-  execute(args: any, exec?: any): Promise<any>
+  parameters: Record<string, unknown>
+  output: Record<string, unknown>
+  execute(args: Record<string, unknown>, exec?: unknown): Promise<unknown>
 }
 
 export interface ToolSpec {
   name: string
   description: string
   /** 参数（JSON Schema 的 properties） */
-  properties?: Record<string, any>
+  properties?: Record<string, unknown>
   required?: string[]
   /** 返回 { ok, message }：message 是给她看的结果 */
-  execute(args: any, exec?: any): any | Promise<any>
+  execute(args: Record<string, unknown>, exec?: unknown): unknown | Promise<unknown>
 }
 
 export interface Command {
@@ -93,10 +93,11 @@ export interface Command {
 }
 
 export interface Logger {
-  debug(...a: any[]): void
-  info(...a: any[]): void
-  warn(...a: any[]): void
-  error(...a: any[]): void
+  debug(...a: unknown[]): void
+  info(...a: unknown[]): void
+  warn(...a: unknown[]): void
+  error(...a: unknown[]): void
+  child(area: string): Logger
 }
 
 export type Off = () => void
@@ -111,7 +112,7 @@ export interface ChatLogRow {
   via?: string
   /** 仅实时通知携带，不写入流水，用于来源端去重。 */
   originId?: string
-  [key: string]: any
+  [key: string]: unknown
 }
 
 export interface OwnerMessageOptions {
@@ -127,13 +128,87 @@ export interface OwnerMessageOptions {
   assertAuthorized?: () => unknown
 }
 
+export interface AurabotConfig {
+  enabled?: boolean
+  debug?: boolean
+  dryRun?: boolean
+  ownerQQ?: string
+  ownerName?: string
+  ownerLevel?: string
+  freedom?: boolean
+  longTasks?: boolean
+  allow?: { private?: unknown[]; groups?: unknown[] }
+  drawAllow?: { private?: unknown[]; groups?: unknown[] }
+  group?: { ownerTools?: string; ownerToolsGroups?: unknown[] }
+  profilePerms?: Record<string, string>
+  botQQ?: string
+  bili?: {
+    enabled?: boolean
+    ownerOnly?: boolean
+    allowGroups?: boolean
+    shareThrottleSec?: number
+    groupQueueLimit?: number
+    includeDanmaku?: boolean
+    includeComments?: boolean
+    includeSubtitles?: boolean
+    visualUnderstand?: boolean
+    galleryMaxEntries?: number
+    pollPausedNotice?: boolean
+    [key: string]: unknown
+  }
+  song: { enabled?: boolean; ownerOnly?: boolean; pypiMirror?: string; [key: string]: unknown }
+  imageGen: {
+    provider?: string
+    allowGif?: boolean
+    img2img?: boolean
+    seeOwn?: boolean
+    galleryShown?: number
+    custom?: { url?: string; [key: string]: unknown }
+    [key: string]: unknown
+  }
+  stickers: {
+    enabled?: boolean
+    collect?: boolean
+    collectMode?: string
+    maxLibrary?: number
+    caption?: boolean
+    webp?: boolean
+    maxPerHour?: number
+    captionModel?: { provider?: string; model?: string }
+    [key: string]: unknown
+  }
+  local?: { ffmpegPath?: string; [key: string]: unknown }
+  platforms?: Record<string, {
+    ownerQQ?: string
+    botQQ?: string
+    allow?: { private?: unknown[]; groups?: unknown[] }
+    drawAllow?: { private?: unknown[]; groups?: unknown[] }
+    [key: string]: unknown
+  }>
+  [key: string]: unknown
+}
+
 export interface ChatHub {
-  [key: string]: any
-  sessions(): Record<string, { sessionId: string; title?: string; [key: string]: any }>
+  [key: string]: unknown
+  sessions(): Record<string, { sessionId: string; title?: string; [key: string]: unknown }>
   chatLogDays(): string[]
   chatLogOf(day: string): ChatLogRow[]
   /** 仅供已经验证管理员身份的模块使用；仅接收已有且开放的 private/group 会话。 */
   receiveOwnerMessage(chatId: string, options?: OwnerMessageOptions): Promise<{ ok: true }>
+  chatOfSession?(id: string): string
+  discardRejectedInputs?(sessionId: string, inputs: unknown[]): void
+  turnSendersAllOwner(sessionId: string): boolean
+  sendSticker(chatId: string, name: string, a?: unknown, b?: unknown, opts?: { detailed?: boolean }): Promise<string>
+  sendText(chatId: string, text: string): Promise<unknown>
+  sendVoiceFile(chatId: string, file: string, note: string, opts?: { isCurrent?: () => boolean; allowQueue?: boolean }): Promise<{ queued?: boolean; simulated?: boolean } | null | undefined>
+  sendFile(chatId: string, file: string, name?: string): Promise<unknown>
+  sendSegments(chatId: string, segments: Segment[], note?: string, opts?: Record<string, unknown>): Promise<{ queued?: boolean; simulated?: boolean; [key: string]: unknown } | null | undefined>
+  containsProtectedText(chatId: string, text: string): boolean
+  quoteIdOf?(sessionId: string): string | undefined
+  canSeeImages?(chat: Chat): Promise<boolean | null>
+  referenceImage(chat: unknown, mode: string, opt?: { replyId?: unknown }): Promise<unknown>
+  stickerOf(chatId: string, idx: number): unknown
+  recentMedia(chatId: string): Array<{ userId: string; seg: unknown }>
 }
 
 export interface MediaAccess {
@@ -159,9 +234,9 @@ export interface Events {
   /** 最终发给 QQ 的消息段（所有发送都经过这里，包括命令回复、模块发的）：返回新数组改写，null 不发 */
   send: (message: Segment[], info: { chatId: ChatId; note: string; force: boolean }) => Segment[] | null | void | Promise<Segment[] | null | void>
   /** 群里这条消息她回不回：返回对象覆盖决定，比如 { reply: true, mode: 'must' }（返回 null 无效，等于不改） */
-  'group/decide': (decision: GroupDecision, info: { msg: Message; policy: any; recentTexts: string[]; memScore: number }) => Partial<GroupDecision> | void | Promise<Partial<GroupDecision> | void>
+  'group/decide': (decision: GroupDecision, info: { msg: Message; policy: Record<string, unknown>; recentTexts: string[]; memScore: number }) => Partial<GroupDecision> | void | Promise<Partial<GroupDecision> | void>
   /** 交给她的内容（[{ type: 'text', text }, { type: 'image', ... }]）：返回新数组改写，null 这次不交给她 */
-  prompt: (content: any[], info: { chat: Chat; senderId: string; queryText?: string; recentMessages: { speakerId: string; at: number; text: string }[] }) => any[] | null | void | Promise<any[] | null | void>
+  prompt: (content: Array<Record<string, unknown>>, info: { chat: Chat; senderId: string; queryText?: string; recentMessages: { speakerId: string; at: number; text: string }[] }) => Array<Record<string, unknown>> | null | void | Promise<Array<Record<string, unknown>> | null | void>
   /** 这个聊天用哪个模型（同步）：返回 { provider, model, reasoningEffort } */
   model: (selection: ModelSelection | null, chat: Chat) => ModelSelection | void
   /** 她的人格全文（同步）：返回新文字改写 */
@@ -169,21 +244,21 @@ export interface Events {
   /** 她的规则全文（同步）：返回新文字改写 */
   rules: (text: string, kind: 'private' | 'social') => string | void
   /** 有人戳她：返回 true = 接管 */
-  poke: (event: any) => boolean | void | Promise<boolean | void>
+  poke: (event: Record<string, unknown>) => boolean | void | Promise<boolean | void>
   /** 收到的消息 / 她发出去的话（只看） */
   activity: (a: { kind: 'in' | 'out'; chatId: ChatId; userId?: string; nickname?: string; text?: string; reply?: string; direct?: boolean; owner?: boolean }) => void
   /** 每条成功落盘后的流水快照；只看不改，调试模式不产生此事件。 */
   'chat/log': (row: ChatLogRow) => void
   /** 所有原始 OneBot 事件（只看，不管白名单） */
-  onebot: (event: any) => void
+  onebot: (event: Record<string, unknown>) => void
   'onebot/state': (state: string) => void
-  'platform/raw': (payload: { platform: string, event: any }) => void
+  'platform/raw': (payload: { platform: string, event: Record<string, unknown> }) => void
   'platform/state': (payload: { platform: string, state: string }) => void
-  config: (cfg: any, before: any) => void
+  config: (cfg: Record<string, unknown>, before: Record<string, unknown>) => void
   'module/start': (id: string) => void
   'module/stop': (id: string) => void
   'song/sung': (info: { title: string; chatId: ChatId }) => void
-  [custom: string]: (...args: any[]) => any
+  [custom: string]: (...args: never[]) => unknown
 }
 
 /**
@@ -223,6 +298,50 @@ export interface MindApi {
   }): () => void
   /** 管理员有没有批准她这项权限。 */
   granted(key: string): boolean
+  /** 自主创作是否被当前配置/预算拦住（空串代表可以）。 */
+  creativeBlocked?(kind: 'art' | 'song', continuing?: boolean): string
+  /** 自主创作目标会话。 */
+  creativeTarget?(kind: 'art' | 'song', opts?: { continuing?: boolean }): string
+  /** 让她想一个此刻想画的画面或想唱的歌。 */
+  creativeIdea?(kind: 'art' | 'song', wants?: string[]): Promise<string>
+}
+
+export interface DshSessionHandle {
+  id: string
+  seq?: number
+  surface?: {
+    nodes: number[]
+    deriveEventMessage: (event: Record<string, unknown>) => { content?: Array<Record<string, unknown>> } | null
+  }
+  append: (a: unknown, b?: unknown, c?: unknown) => unknown
+}
+
+export interface DshHost {
+  on: (event: string, fn: (...args: never[]) => unknown, opts?: { global?: boolean }) => () => void
+  get: (name: string) => Record<string, unknown> | undefined
+  llm?: {
+    resolveModelInfo?: (provider: string, model: string) => Promise<Record<string, unknown> | null>
+    stream?: (p: Record<string, unknown>) => AsyncIterable<Record<string, unknown>>
+  }
+  attachments?: {
+    admitPromptContent?: (c: unknown[]) => Promise<unknown[]>
+  }
+  sessionQuery?: {
+    observeSession: (id: string, opts?: Record<string, unknown>) => Promise<{ events: Array<Record<string, unknown>>; [Symbol.dispose]?: () => void }>
+  }
+  sessions: {
+    get: (id: string) => DshSessionHandle | null | undefined
+    flush: (session: DshSessionHandle) => Promise<void>
+    [key: string]: unknown
+  }
+  [key: string]: unknown
+}
+
+export interface HttpReq {
+  method?: string
+  url?: string
+  headers?: Record<string, string | string[] | undefined>
+  [key: string]: unknown
 }
 
 export interface Api {
@@ -236,74 +355,98 @@ export interface Api {
   log: Logger
 
   // ---- 配置 ----
-  config(): any
-  setConfig(patch: any | ((cfg: any) => any)): any
-  settings(): Record<string, any>
-  saveSettings(patch: Record<string, any>): Record<string, any>
+  config(): AurabotConfig
+  setConfig(patch: Record<string, unknown> | ((cfg: AurabotConfig) => Record<string, unknown>)): AurabotConfig
+  settings(): Record<string, unknown>
+  saveSettings(patch: Record<string, unknown>): Record<string, unknown>
   dataDir(...parts: string[]): string
 
   // ---- 发消息 ----
-  send(chatId: ChatId | string, text: string): Promise<any>
-  sendText(chatId: ChatId | string, text: string): Promise<any>
+  send(chatId: ChatId | string, text: string): Promise<unknown>
+  sendText(chatId: ChatId | string, text: string): Promise<unknown>
   /** 回某一条消息：群里以「引用回复」发出（对方能看到在回他），私聊直接发 */
-  reply(msg: Message, text: string): Promise<any>
+  reply(msg: Message, text: string): Promise<unknown>
   /** 这个 QQ 号是不是管理员 */
   isOwner(userId: string | number): boolean
-  sendImage(chatId: ChatId | string, src: string): Promise<any>
+  sendImage(chatId: ChatId | string, src: string): Promise<unknown>
   /** 发文件：本机绝对路径，或网关能取到的网址 / base64://（网关看不到本机路径时，小文件会自动改用 base64） */
-  sendFile(chatId: ChatId | string, file: string, name?: string): Promise<any>
+  sendFile(chatId: ChatId | string, file: string, name?: string): Promise<unknown>
   /** 把本机音频文件当语音条发出去 */
-  sendVoiceFile(chatId: ChatId | string, file: string, note?: string): Promise<any>
-  sendSegments(chatId: ChatId | string, segments: Segment[], note?: string): Promise<any>
-  onebot(action: string, params?: any, opts?: { timeoutMs?: number }): Promise<any>
+  sendVoiceFile(chatId: ChatId | string, file: string, note?: string): Promise<unknown>
+  sendSegments(chatId: ChatId | string, segments: Segment[], note?: string): Promise<{ queued?: boolean; simulated?: boolean; [key: string]: unknown } | null | undefined>
+  onebot(action: string, params?: Record<string, unknown>, opts?: { timeoutMs?: number }): Promise<unknown>
 
   // ---- 模型 ----
-  ask(opts: string | { system?: string; text: string; maxTokens?: number }): Promise<string>
+  ask(opts: string | { system?: string; text: string; maxTokens?: number; reasoningEffort?: string; images?: Array<{ data: string; mediaType: string }>; model?: { provider: string; model: string } }): Promise<string>
   think(prompt: string, opts?: { title?: string; timeoutMs?: number }): Promise<string>
 
   // ---- 往插件里加东西（都返回撤掉函数）----
   on<K extends keyof Events>(event: K, fn: Events[K]): Off
-  emit(event: string, ...args: any[]): void
+  emit(event: string, ...args: unknown[]): void
   tool(builder: Tool | Tool[] | ((where: Where) => Tool | Tool[] | null | undefined)): Off
   defineTool(spec: ToolSpec): Tool
   context(fn: (args: { chat: Chat; sessionId: string }) => string | void): Off
-  rule(fn: string | ((kind: 'private' | 'social', cfg: any) => string | string[] | void)): Off
+  rule(fn: string | ((kind: 'private' | 'social', cfg: AurabotConfig) => string | string[] | void)): Off
   command(c: Command): Off
-  every(ms: number, fn: () => any, label?: string): Off
-  later(ms: number, fn: () => any): Off
+  every(ms: number, fn: () => unknown, label?: string): Off
+  later(ms: number, fn: () => unknown): Off
   /** access: panel 使模块管理路由复用宿主回环/可信代理、Host 与 CSRF 闸。 */
-  route(path: string, handler: (req: any, res: any) => any, options?: { access?: 'panel' }): Off
+  route(path: string, handler: (req: HttpReq, res: Record<string, unknown>) => unknown, options?: { access?: 'panel' }): Off
   onDispose(fn: () => void): Off
 
   // ---- 别的模块和插件内部 ----
-  use<T = any>(id: string): T | null
-  lazy<T = any>(id: string): Partial<T>
+  use<T = Record<string, unknown>>(id: string): T | null
+  lazy<T = Record<string, unknown>>(id: string): Partial<T>
   has(id: string): boolean
+  /** 查询指定聊天/平台对应的 L2 能力矩阵；未知平台返回 null。 */
+  features?(ref: string): { platform: string; label: string; caps: Record<string, boolean>; meta?: Record<string, unknown> | null; [key: string]: unknown } | null
+  /** 检查指定聊天/平台是否支持某项 L2 能力。 */
+  can?(ref: string, cap: string): boolean
+  /** 断言指定聊天/平台支持某项 L2 能力，否则抛出 FeatureUnavailableError。 */
+  require?(ref: string, cap: string, reason?: string): unknown
   /** 心智核心（没起来时是 null） */
   mind: MindApi | null
   core: {
     hub: ChatHub
     media: MediaAccess
-    onebot: { call(action: string, params?: any, opts?: any): Promise<any>; state: string }
-    channels: { get(platform: string): any; list(): any[]; of(ref: string): any; can(ref: string, cap: string): boolean }
-    local: any
-    groupRoles: any
+    onebot: { call(action: string, params?: Record<string, unknown>, opts?: Record<string, unknown>): Promise<unknown>; state: string; [key: string]: unknown }
+    channels: {
+      get(platform: string): Record<string, unknown> | null
+      list(): Array<Record<string, unknown>>
+      of(ref: string): { caps?: Record<string, boolean | undefined>; [key: string]: unknown } | null
+      features?(ref: string): { platform: string; label: string; caps: Record<string, boolean>; meta?: Record<string, unknown> | null; [key: string]: unknown } | null
+      can(ref: string, cap: string): boolean
+      require?(ref: string, cap: string, reason?: string): unknown
+    }
+    qr?: {
+      create(input: { id?: string; provider?: string; url: string; qrDataUrl?: string; meta?: Record<string, unknown>; ttlMs?: number; autoPoll?: boolean; pollFn?: (ctx: { id: string; session: Record<string, unknown> }) => Promise<{ status: string; message?: string; credential?: unknown; meta?: Record<string, unknown> }>; onConfirmed?: (res: { status: string; credential?: unknown; session: Record<string, unknown>; [k: string]: unknown }) => unknown }): Record<string, unknown>
+      poll(id: string): Promise<Record<string, unknown>>
+      get(id: string): Record<string, unknown> | null
+      cancel(id: string): Record<string, unknown> | null
+      list(): Array<Record<string, unknown>>
+      dispose(): void
+    }
+    local: { call(name: string, args: unknown, opts?: { signal?: AbortSignal }): Promise<unknown>; active(name: string): boolean; [key: string]: unknown }
+    groupRoles: Record<string, unknown>
     mutes: { muted(chatId: string): boolean; set(chatId: string, minutes: number): void; clear(chatId: string): void }
-    logger: any
-    ask(opts: any): Promise<string>
+    logger: Logger
+    ask(opts: string | Record<string, unknown>): Promise<string>
     listModels(): Promise<{ provider: string; model: string; name: string }[]>
     defaultModel(): ModelSelection | null
-    http: { body(req: any): Promise<any>; raw(req: any, max: number): Promise<Buffer>; query(req: any): Record<string, string>; send(res: any, code: number, body: any, type?: string): void }
-    personas: any
-    modules: any
+    http: { body(req: HttpReq): Promise<Record<string, unknown>>; raw(req: HttpReq, max: number): Promise<Buffer>; query(req: HttpReq): Record<string, string>; send(res: unknown, code: number, body: unknown, type?: string): void }
+    personas: Record<string, unknown>
+    modules: Record<string, unknown>
     root: string
-    getConfig(): any
-    setConfig(cfg: any): any
+    getConfig(): AurabotConfig
+    setConfig(cfg: Record<string, unknown>): AurabotConfig
+    tasks?: { start(spec: Record<string, unknown>): { ok?: boolean; message?: string; [key: string]: unknown } }
+    taskRequesters?: (args: { chat: Chat; sessionId: string }) => string[]
+    herVoice?: { tell(args: { chatId?: string; facts?: string; must?: string[]; fallback?: string; via?: 'auto' | 'direct'; clean?: ((text: string) => string) | null }): Promise<'session' | 'direct' | 'fallback' | false> }
   }
   /** DSH 给插件的 ctx：dsh.get('服务名') 拿 DSH 的任何服务 */
-  dsh: any
+  dsh: DshHost
   /** 插件内部任何一个源码文件导出的东西：lib('features/memory.js') */
-  lib(path: string): any
+  lib<T = Record<string, unknown>>(path: string): T
 }
 
 export interface Setting {
@@ -315,7 +458,7 @@ export interface Setting {
   min?: number
   max?: number
   step?: number
-  options?: (string | { value: any; label: string })[]
+  options?: (string | { value: string | number | boolean; label: string })[]
 }
 
 export interface AurabotModule {
@@ -326,7 +469,7 @@ export interface AurabotModule {
   /** 按哪一版扩展接口写的 */
   api?: number
   description?: string
-  defaults?: Record<string, any>
+  defaults?: Record<string, unknown>
   settings?: Setting[]
   /** 自己画面板：模块文件夹里的文件名（默认 panel.js） */
   panel?: string | boolean
@@ -334,5 +477,5 @@ export interface AurabotModule {
   tab?: string
   /** 标签页状态点看哪个设置（相对这个模块的设置，比如 'loggedIn'）。不写时有 enabled 设置就看它，否则不显示点 */
   flag?: string
-  setup(api: Api): any
+  setup(api: Api): unknown
 }

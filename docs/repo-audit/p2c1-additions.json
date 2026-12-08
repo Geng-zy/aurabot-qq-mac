@@ -1,0 +1,51 @@
+[
+  {
+    "path": "scripts/run-tests.mjs",
+    "area": "script",
+    "owner": "test-runner",
+    "verdict": "keep",
+    "evidence": "P2-C1 Task 0 新增测试分组运行器，按 4 并发运行独立单测并保持 test/e2e.test.js 串行隔离，经 package.json 的 test/test:fast 脚本覆盖。"
+  },
+  {
+    "path": "src/host/disconnect-alert.js",
+    "area": "host",
+    "owner": "channel-wiring",
+    "verdict": "keep",
+    "evidence": "P2-C1 Task 1E.1 新增 QQ 网关断线多渠道告警器（Telegram / QQBot / HTTPS Webhook + 防抖与冷却），由 src/host/channel-wiring.js 与 src/host/safety-lifecycle.js 接线并托管生命周期。"
+  },
+  {
+    "path": "src/core/github-mirror.js",
+    "area": "core",
+    "owner": "update-and-community",
+    "verdict": "keep",
+    "evidence": "P2-C1 Task 1E.7 新增 GitHub 镜像加速与直连回退模块（gh-proxy / ghfast / 自定义 https 前缀），服务 src/core/update.js 与 src/core/community.js。"
+  },
+  {
+    "path": "src/core/input-rejection.js",
+    "area": "core",
+    "owner": "chat-and-recovery",
+    "verdict": "keep",
+    "evidence": "P2-C1 Task 1B 新增共享敏感/违规拒绝判定，统一被 src/chat/hub-push.js、src/chat/session-events.js、src/modules/image-recovery/index.js 与 src/modules/input-rejection-notice/index.js 引用。"
+  },
+  {
+    "path": "src/mind-adapter/delivery-receipt.js",
+    "area": "mind-adapter",
+    "owner": "outreach-and-reminders",
+    "verdict": "keep",
+    "evidence": "P2-C1 Task 1D 新增投递四态回执（delivered / silent / not-sent / unknown）与 fsync 原子挂起标记，被 src/mind-adapter/outreach.js 与 src/mind-adapter/reminders.js 引用。"
+  },
+  {
+    "path": "src/core/update.js",
+    "area": "core",
+    "owner": "panel-routes",
+    "verdict": "keep",
+    "evidence": "P2-C1 Task 1E.7 新增 Clean-Room 插件更新检查与一键更新器，含 tar.gz 严格解包与 symlink link 安装形态保护，经 /update/check 与 /update/apply 路由调用。"
+  },
+  {
+    "path": "src/modules/voice/index.js",
+    "area": "module",
+    "owner": "voice",
+    "verdict": "keep",
+    "evidence": "P2-C1 Task 2 从 channels/qq/features/voice 提升为 BUILTINS 跨平台语音模块（src/modules/index.js 装配），覆盖 TTS / ASR / Breeze / 豆包 / Fish Audio，由 test/voice-asr.test.js 与 test/p2c1-task2.test.js 覆盖。"
+  }
+]

@@ -1,9 +1,27 @@
 // 她实际发出回复后的流水：群话题计时、私聊/群聊最后发言、代发记录和活动通知。
 
+/**
+ * @param {{
+ *   chatInfo: (chatId: string) => { kind: string, id: string, platform: string },
+ *   groupKey: (chatId: string) => string,
+ *   groupSaid: Map<string, number[]>,
+ *   groupEngaged: Map<string, number>,
+ *   engageMs: number,
+ *   logChat: (chatId: string, who: string, text: string) => void,
+ *   saidElsewhere: Map<string, Array<{ at: number, text: string }>>,
+ *   getConfig: () => { ownerQQ?: unknown },
+ *   itemsToLine: (items: Array<{ kind: string, value?: unknown }>) => string,
+ *   onActivity?: (ev: { kind: string, chatId: string, reply: string, userText: string }) => void,
+ *   touchLastChat: () => void,
+ *   touchPrivate: (id: string) => void,
+ *   setLastBotToOwner: (o: { at: number, text: string }) => void,
+ * }} deps
+ */
 export function createReplyJournal({
   chatInfo, groupKey, groupSaid, groupEngaged, engageMs, logChat, saidElsewhere,
   getConfig, itemsToLine, onActivity, touchLastChat, touchPrivate, setLastBotToOwner,
 }) {
+  /** @param {string} chatId @param {Array<{ kind: string, value?: unknown }>} confirmed @param {{ own?: boolean, userText?: string }} [opts] */
   return function recordReply(chatId, confirmed, { own = false, userText = '' } = {}) {
     const said = itemsToLine(confirmed)
     if (!said) return

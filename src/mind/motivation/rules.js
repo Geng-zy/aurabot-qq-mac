@@ -2,8 +2,6 @@
 // 从 motivation/index.js 抽出来：那边是状态（加载/存盘/推进/满足/登记动作与结果学习），
 // 这边只给输入算结果——不碰 store、不碰 now，可以直接单测。
 
-const clamp = (x, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, Number(x) || 0))
-
 /**
  * 16 项基本需要：综合自我决定理论（Deci & Ryan）、Reiss 的 16 种基本欲望、信息缺口理论（Loewenstein 1994）和生理需要。
  * rise：没被满足时每小时涨多少（经验值；陪伴约一整天没人理就涨满）。
@@ -27,27 +25,40 @@ export const NEEDS = [
   { id: 'meaning', name: '意义', rise: 0.003 },
 ]
 export const NEED = new Map(NEEDS.map((n) => [n.id, n]))
+/**
+ * @typedef {{ id: string, by?: string, label: string, needs: Record<string, number>, effort: number, delayHours: number, cooldownMinutes: number, retryMinutes?: (result: { ok: boolean, summary?: string }) => number, payoff: number, keywords: string[], matchWant?: (text: string) => boolean, available?: () => (true | string | false), record?: boolean, run: (ctx: Record<string, unknown>) => Promise<{ ok: boolean, summary?: string, outcome?: number, deferred?: boolean, budgetEstimate?: number, record?: boolean }> }} MotivationAction
+ * @typedef {{ id: string, text: string, need: string, action: string, strength: number, at: number, status: string, internal?: boolean }} MotivationWant
+ * @param {MotivationAction} action
+ * @param {MotivationWant} want
+ */
 export function matchesWant(action, want) {
   const target = explicitAction(want)
   return target ? target === action.id : action.matchWant ? action.matchWant(want.text) : (action.keywords || []).some((keyword) => want.text.includes(keyword))
 }
+/** @param {MotivationAction} action */
 export const availability = (action) => {
   try { return action.available ? action.available() : true } catch { return false }
 }
+/** @param {MotivationAction} action @param {unknown} result */
 export const retryDelay = (action, result) => {
-  try { return result?.ok === false ? Math.max(0, Number(action.retryMinutes?.(result)) || 0) * 60000 : 0 } catch { return 0 }
+  const r = result && typeof result === 'object' ? /** @type {{ ok: boolean, summary?: string }} */ (result) : null
+  try { return r?.ok === false ? Math.max(0, Number(action.retryMinutes?.(r)) || 0) * 60000 : 0 } catch { return 0 }
 }
 
+/** @param {unknown} text @param {RegExp} pattern */
 export function hasActionPhrase(text, pattern) {
   return String(text || '').split(/[，、；。！？\n]/u).some((clause) => {
     const match = clause.match(pattern)
-    return match && !/(?:不|别|没|算了|放弃|要不要).{0,6}$/u.test(clause.slice(0, match.index))
+    return Boolean(match && !/(?:不|别|没|算了|放弃|要不要).{0,6}$/u.test(clause.slice(0, match.index)))
   })
 }
 
+/** @param {unknown} text */
 export const wantsMeal = (text) => hasActionPhrase(text, /点.{0,8}外卖|吃(?:饭|点东西|点吃的|些东西|一顿)|找点吃的|填饱肚子|去吃|给自己弄点吃的/u)
+/** @param {unknown} text */
 export const wantsOwnerChat = (text) => hasActionPhrase(text, /(?:去|想|主动)?找(?:管理员|他|你)(?![画唱买做])|(?:跟|和|对)(?:管理员|他|你)(?:说|聊)|(?:私聊|联系|问候)(?:管理员|他|你)|给管理员发(?:消息|一句话)/u)
 
+/** @param {{ text: string, action?: string }} want */
 export function explicitAction(want) {
   // 旧版见到「管理员」就填 reach_owner。只有能核对出联系意图的旧条目保留指定动作。
   if (want.action === 'reach_owner' && !wantsOwnerChat(want.text)) return ''
@@ -57,6 +68,7 @@ export function explicitAction(want) {
 /**
  * 每项需要有多强，由性格定（0.5 = 一般人）：爱社交、依恋焦虑高的更需要陪伴，好奇的更想知道新东西……
  * 对应关系参考大五细分项和依恋维度的含义；权重是经验值。性格慢慢变，需要的强弱也跟着变。
+ * @type {Record<string, Record<string, number>>}
  */
 export const NEED_FROM_TRAITS = {
   companion: { sociability: 0.5, attachAnxiety: 0.3, attachAvoidance: -0.2 },
@@ -74,8 +86,9 @@ export const NEED_FROM_TRAITS = {
   rest: { energy: -1 },
   meaning: { imagination: 0.5, responsibility: 0.5 },
 }
-/** 按性格算需要的强弱（负权重表示「越低越需要」）。 */
+/** 按性格算需要的强弱（负权重表示「越低越需要」）。 @param {(traitId: string) => unknown} trait @returns {Record<string, number>} */
 export function needStrengths(trait) {
+  /** @type {Record<string, number>} */
   const out = {}
   for (const n of NEEDS) {
     const w = NEED_FROM_TRAITS[n.id]
@@ -93,5 +106,5 @@ export function needStrengths(trait) {
 }
 
 /**
- * @param {{ store: any, now: () => number, setting: (k: string) => any, log?: any, budget?: any }} deps
+ * @param {{ store: import('../../../types/aurabot-mind.d.ts').MindStoreHandle, now: () => number, setting: (k: string) => unknown, log?: import('../../../types/aurabot-mind.d.ts').MindLog, budget?: unknown }} deps
  */

@@ -8,13 +8,19 @@ const MAX_BYTES = 2 * 1024 * 1024
 const MAX_CHARS = 20000
 const TEXT_EXT = new Set(['.txt', '.md', '.markdown', '.log', '.csv', '.tsv', '.json', '.jsonl', '.yaml', '.yml', '.toml', '.ini', '.xml', '.html', '.htm', '.css', '.js', '.mjs', '.ts', '.py', '.java', '.c', '.h', '.cpp', '.go', '.rs', '.sh', '.bat', '.ps1', '.sql', '.srt', '.lrc'])
 
-/** Windows 记事本存的中文常是 GBK：UTF-8 解不开就按 GB18030 再解。 */
+/** Windows 记事本存的中文常是 GBK：UTF-8 解不开就按 GB18030 再解。 @param {Buffer} buf */
 function decodeText(buf) {
   if (buf.includes(0)) return null
   try { return new TextDecoder('utf-8', { fatal: true }).decode(buf) } catch {}
   try { return new TextDecoder('gb18030', { fatal: true }).decode(buf) } catch { return null }
 }
 
+/**
+ * @typedef {{ name: string, size: number, url?: string, id?: string, busid?: unknown, hash?: string }} QqFileRef
+ * @param {{ call: (action: string, params: Record<string, unknown>, opts?: Record<string, unknown>) => Promise<Record<string, unknown> | null> }} onebot
+ * @param {{ kind?: string, groupId?: unknown, userId?: unknown }} chat
+ * @param {QqFileRef} file
+ */
 async function fileUrl(onebot, chat, file) {
   if (file.url) return file.url
   if (!file.id) return ''
@@ -24,7 +30,10 @@ async function fileUrl(onebot, chat, file) {
   return String(r?.url || '')
 }
 
-/** @returns {Promise<{ok:boolean, message:string}>} */
+/**
+ * @param {{ onebot: Parameters<typeof fileUrl>[0], chat: Parameters<typeof fileUrl>[1], file: QqFileRef, download?: typeof fetchImage }} opts
+ * @returns {Promise<{ok:boolean, message:string}>}
+ */
 export async function readQqFile({ onebot, chat, file, download = fetchImage }) {
   if (!TEXT_EXT.has(extname(file.name).toLowerCase())) return { ok: false, message: `《${file.name}》不是文本文件，读不了` }
   if (file.size > MAX_BYTES) return { ok: false, message: `《${file.name}》太大了，只能读 2MB 以内的文件` }
@@ -34,7 +43,7 @@ export async function readQqFile({ onebot, chat, file, download = fetchImage }) 
     if (!url) return { ok: false, message: `拿不到《${file.name}》的下载地址，可能已经过期` }
     buf = await download(url, { maxBytes: MAX_BYTES, allowLocal: false })
   } catch (error) {
-    return { ok: false, message: `《${file.name}》下载失败：${error.message}` }
+    return { ok: false, message: `《${file.name}》下载失败：${error instanceof Error ? error.message : String(error)}` }
   }
   const raw = decodeText(buf)
   if (raw === null) return { ok: false, message: `《${file.name}》看起来不是文本，读不了` }

@@ -11,11 +11,14 @@ export const LEGACY_PLATFORM = 'qq'
 export const PLATFORM_RE = /^[a-z][a-z0-9_-]{0,31}$/
 const KINDS = ['private', 'group']
 
+/** @param {unknown} v */
 const clean = (v) => String(v ?? '').trim()
 
 /**
  * 认一个聊天 id。认得出返回 { platform, kind, id }，认不出（system:xx、空、乱写）返回 null。
  * 冒号后带空格也认（面板里手写的「private: 123」）。
+ * @param {unknown} chatId
+ * @returns {{ platform: string, kind: 'private' | 'group', id: string } | null}
  */
 export function parseChat(chatId) {
   const s = clean(chatId)
@@ -23,36 +26,40 @@ export function parseChat(chatId) {
   const parts = s.split(':').map((p) => p.trim())
   if (parts.length >= 3 && PLATFORM_RE.test(parts[0]) && KINDS.includes(parts[1])) {
     const id = parts.slice(2).join(':')
-    return id ? { platform: parts[0], kind: parts[1], id } : null
+    return id ? { platform: parts[0], kind: /** @type {'private'|'group'} */ (parts[1]), id } : null
   }
   if (parts.length >= 2 && KINDS.includes(parts[0])) {
     const id = parts.slice(1).join(':')
-    return id ? { platform: LEGACY_PLATFORM, kind: parts[0], id } : null
+    return id ? { platform: LEGACY_PLATFORM, kind: /** @type {'private'|'group'} */ (parts[0]), id } : null
   }
   return null
 }
 
-/** 拼一个聊天 id。 */
+/** 拼一个聊天 id。 @param {string} platform @param {'private' | 'group' | string} kind @param {string | number} id */
 export const chatIdOf = (platform, kind, id) => `${platform}:${kind}:${id}`
 
-/** 统一成新写法；认不出的（system:xx）原样返回。 */
+/** 统一成新写法；认不出的（system:xx）原样返回。 @param {unknown} chatId */
 export function normChat(chatId) {
   const p = parseChat(chatId)
   return p ? chatIdOf(p.platform, p.kind, p.id) : clean(chatId)
 }
 
-/** 这个聊天在哪个平台；认不出返回 ''。 */
+/** 这个聊天在哪个平台；认不出返回 ''。 @param {unknown} chatId */
 export const platformOf = (chatId) => parseChat(chatId)?.platform || ''
+/** @param {unknown} chatId */
 export const isGroupChat = (chatId) => parseChat(chatId)?.kind === 'group'
+/** @param {unknown} chatId */
 export const isPrivateChat = (chatId) => parseChat(chatId)?.kind === 'private'
-/** 聊天对面的号（私聊是人，群是群号），不带平台。 */
+/** 聊天对面的号（私聊是人，群是群号），不带平台。 @param {unknown} chatId */
 export const chatTarget = (chatId) => parseChat(chatId)?.id || ''
-/** 两个写法是不是同一个聊天。 */
+/** 两个写法是不是同一个聊天。 @param {unknown} a @param {unknown} b */
 export const sameChat = (a, b) => { const x = normChat(a); return Boolean(x) && x === normChat(b) }
 
 /**
  * 认一个人（或群）的 id：「平台:账号」。光一个账号算旧写法（QQ）。
  * 第二个参数给了平台时，没带平台的账号算那个平台。
+ * @param {unknown} ref
+ * @param {string} [platform]
  */
 export function parsePerson(ref, platform = LEGACY_PLATFORM) {
   const s = clean(ref)
@@ -65,21 +72,22 @@ export function parsePerson(ref, platform = LEGACY_PLATFORM) {
   return { platform: platform || LEGACY_PLATFORM, id: s }
 }
 
+/** @param {string} platform @param {string | number} id */
 export const personIdOf = (platform, id) => `${platform}:${id}`
 
-/** 统一成「平台:账号」；空的返回 ''。 */
+/** 统一成「平台:账号」；空的返回 ''。 @param {unknown} ref @param {string} [platform] */
 export function normPerson(ref, platform) {
   const p = parsePerson(ref, platform)
   return p ? personIdOf(p.platform, p.id) : ''
 }
 
-/** 人 → 和他的私聊。 */
+/** 人 → 和他的私聊。 @param {unknown} person @param {string} [platform] */
 export function privateChatOf(person, platform) {
   const p = parsePerson(person, platform)
   return p ? chatIdOf(p.platform, 'private', p.id) : ''
 }
 
-/** 群（「平台:群号」或聊天 id）→ 群聊。 */
+/** 群（「平台:群号」或聊天 id）→ 群聊。 @param {unknown} group @param {string} [platform] */
 export function groupChatOf(group, platform) {
   const c = parseChat(group)
   if (c) return c.kind === 'group' ? chatIdOf(c.platform, 'group', c.id) : ''
@@ -87,13 +95,13 @@ export function groupChatOf(group, platform) {
   return p ? chatIdOf(p.platform, 'group', p.id) : ''
 }
 
-/** 聊天 → 这个聊天的「对象」：私聊是人（qq:123），群是群（qq:456）。白名单、按聊天的设置都用这个当键。 */
+/** 聊天 → 这个聊天的「对象」：私聊是人（qq:123），群是群（qq:456）。白名单、按聊天的设置都用这个当键。 @param {unknown} chatId */
 export function refOfChat(chatId) {
   const p = parseChat(chatId)
   return p ? personIdOf(p.platform, p.id) : ''
 }
 
-/** 一串 id（数组或用空白 / 逗号隔开的字）统一成「平台:账号」，去重。旧的纯数字算 QQ。 */
+/** 一串 id（数组或用空白 / 逗号隔开的字）统一成「平台:账号」，去重。旧的纯数字算 QQ。 @param {unknown} v @param {string} [platform] */
 export function normRefList(v, platform) {
   const list = Array.isArray(v) ? v : String(v || '').split(/[\s,，;；]+/)
   const out = []
@@ -107,11 +115,12 @@ export function normRefList(v, platform) {
   return [...new Set(out)]
 }
 
-/** 键是「平台:账号」的对象：旧的纯数字键补上 QQ。键撞了以新写法的为准。 */
+/** 键是「平台:账号」的对象：旧的纯数字键补上 QQ。键撞了以新写法的为准。 @template T @param {Record<string, T> | unknown} obj @param {string} [platform] */
 export function normRefKeys(obj, platform) {
   if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return {}
+  /** @type {Record<string, T>} */
   const out = {}
-  const entries = Object.entries(obj)
+  const entries = /** @type {Array<[string, T]>} */ (Object.entries(obj))
   // 先放旧写法，再放新写法：同一个人两种写法都有时，新写法的盖掉旧的
   for (const pass of [false, true]) {
     for (const [k, v] of entries) {
@@ -123,7 +132,7 @@ export function normRefKeys(obj, platform) {
   return out
 }
 
-/** 人的 id 去掉平台，只在没有名字时拿来显示。 */
+/** 人的 id 去掉平台，只在没有名字时拿来显示。 @param {unknown} ref */
 export function shortRef(ref) {
   const s = clean(ref)
   const c = parseChat(s)

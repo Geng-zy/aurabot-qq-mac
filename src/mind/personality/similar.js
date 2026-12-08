@@ -1,6 +1,8 @@
 // 两段文字有多像（性格模块与习惯归并都用它）。纯函数，单独放着避免循环依赖。
 
+/** @param {unknown} a @param {unknown} b @returns {number} */
 export function similar(a, b) {
+  /** @param {unknown} s */
   const grams = (s) => {
     const t = [...String(s || '').replace(/\s+/g, '')]
     const out = new Set()

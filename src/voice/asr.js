@@ -4,6 +4,7 @@
 // 内置硅基流动（SenseVoiceSmall）和 OpenAI（whisper-1）；也可以选「自定义」填任意
 // 兼容 /audio/transcriptions 的服务。没有密钥的本地服务把 apiKey 留空即可。
 
+/** @type {Record<string, { name: string, baseUrl: string, model: string, hint: string }>} */
 export const ASR_PRESETS = {
   siliconflow: {
     name: '硅基流动',
@@ -19,9 +20,10 @@ export const ASR_PRESETS = {
   },
 }
 
+/** @param {unknown} v */
 const str = (v) => String(v ?? '').trim()
 
-/** 面板 / 聊天用的有效配置；没选服务或地址模型不全时返回 null。 */
+/** 面板 / 聊天用的有效配置；没选服务或地址模型不全时返回 null。 @param {{ asrApi?: Record<string, unknown> } | null | undefined} voice */
 export function asrSettings(voice) {
   const c = voice?.asrApi
   if (!c || typeof c !== 'object') return null
@@ -49,11 +51,12 @@ export function asrSettings(voice) {
   }
 }
 
-/** 现在有没有配置云端识别。 */
+/** 现在有没有配置云端识别。 @param {{ asrApi?: Record<string, unknown> } | null | undefined} voice */
 export function asrConfigured(voice) {
   return Boolean(asrSettings(voice))
 }
 
+/** @param {number} ms */
 function timeoutSignal(ms) {
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), Math.max(1000, Number(ms) || 60000))
@@ -62,7 +65,9 @@ function timeoutSignal(ms) {
 
 /**
  * @param {Buffer} buffer 16kHz 单声道 PCM16 WAV
- * @param {object} voice 整份 voice 配置
+ * @param {{ asrApi?: Record<string, unknown> }} voice 整份 voice 配置
+ * @param {import('../../types/aurabot-core.d.ts').Logger} [log]
+ * @param {{ fetchImpl?: typeof fetch, timeoutMs?: number }} [opts]
  * @returns {Promise<string>} 文字（可能为空）
  */
 export async function transcribeAudio(buffer, voice, log, { fetchImpl = globalThis.fetch, timeoutMs = 60000 } = {}) {
@@ -70,9 +75,10 @@ export async function transcribeAudio(buffer, voice, log, { fetchImpl = globalTh
   if (!c) throw new Error('没配置云端识别')
   if (!buffer || !buffer.length) throw new Error('没有音频')
   const form = new FormData()
-  form.append('file', new Blob([buffer], { type: 'audio/wav' }), 'voice.wav')
+  form.append('file', new Blob([new Uint8Array(buffer)], { type: 'audio/wav' }), 'voice.wav')
   form.append('model', c.model)
   if (c.language) form.append('language', c.language)
+  /** @type {Record<string, string>} */
   const headers = {}
   if (c.apiKey) headers.Authorization = `Bearer ${c.apiKey}`
   const t = timeoutSignal(timeoutMs)

@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { existsSync } from 'node:fs'
 import { hasLocalModel } from './local-runner.js'
 
-/** 非管理员想让她记成长久规矩的话：她不会因为群友一句话就记成规矩。 */
+/** 非管理员想让她记成长久规矩的话：她不会因为群友一句话就记成规矩。 @param {unknown} text */
 export function looksLikeRule(text) {
   const t = String(text || '')
   if (!t) return false
@@ -21,6 +21,7 @@ export const LOCAL_DEFAULT = {
   modelDir: () => join(homedir(), 'Aurabot', 'mind', 'models', 'Qwen3.5-9B-mlx4'),
 }
 
+/** @param {(key: string) => unknown} setting */
 export function localModelPaths(setting) {
   const python = String(setting('models.localPython') || '').trim()
   const model = String(setting('models.localModelDir') || '').trim()
@@ -30,11 +31,13 @@ export function localModelPaths(setting) {
   }
 }
 
+/** @type {Record<string, 'low' | 'medium' | 'high' | 'max'>} */
 export const EFFORT = { record: 'high', appraisal: 'high', reconsolidate: 'low', think: 'low', privacy: 'high', casualOwner: 'high', casualOther: 'low', consolidate: 'high', review: 'high', dream: 'high', deep: 'max', outreach: 'high', reminder: 'low', creative: 'high', permission: 'high', traits: 'high', selfstory: 'max' }
 
-/** 发出去的 OneBot 消息段 → 她「说了什么」的文字。 */
+/** 发出去的 OneBot 消息段 → 她「说了什么」的文字。 @param {unknown} message @param {string} [note] */
 export function segmentsText(message, note = '') {
   if (typeof message === 'string') return message
+  /** @type {string[]} */
   const out = []
   for (const seg of Array.isArray(message) ? message : []) {
     const d = seg?.data || {}

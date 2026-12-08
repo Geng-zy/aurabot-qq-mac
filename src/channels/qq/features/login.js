@@ -1,16 +1,34 @@
 // QQ 登录核对：连上后确认是机器人号；核对期间暂存事件，通过后补处理。
+/**
+ * @typedef {Record<string, unknown>} LoginRec
+ * @typedef {{ loginOk: boolean, verifiedLogin: unknown, wrongAccount: string, verifying: boolean, pendingEvents: LoginRec[] }} LoginState
+ * @param {{
+ *   call: (action: string, params?: LoginRec, opts?: LoginRec) => Promise<unknown>,
+ *   getBotAccount: () => string,
+ *   inbox: Pick<ReturnType<typeof import('../inbox.js').createQqInbox>, 'prepare' | 'recover' | 'disconnect'>,
+ *   dispatch: (ev: LoginRec) => void,
+ *   emit: (e: LoginRec) => void,
+ *   getChannel: () => { parse: (ev: LoginRec) => LoginRec },
+ *   isDisposed: () => boolean,
+ *   getRevision: () => number,
+ *   isReady: () => boolean,
+ *   state: LoginState,
+ *   log: import('../../../../types/aurabot-core.d.ts').Logger,
+ * }} deps
+ */
 export function createLoginGate({ call, getBotAccount, inbox, dispatch, emit, getChannel, isDisposed, getRevision, isReady, state, log }) {
+  /** @param {number} revision @param {number} connectedAt */
   async function checkLogin(revision, connectedAt) {
     state.verifying = true
     state.pendingEvents = []
     try {
       let login = null
       try {
-        const info = await call('get_login_info', {}, { timeoutMs: 10000, wsOnly: true })
+        const info = /** @type {LoginRec | null} */ (await call('get_login_info', {}, { timeoutMs: 10000, wsOnly: true }))
         login = { uin: String(info?.user_id ?? ''), nickname: info?.nickname || '' }
       } catch (error) {
         if (revision !== getRevision()) return
-        log.warn('核对登录的 QQ 号失败：', error.message)
+        log.warn('核对登录的 QQ 号失败：', error instanceof Error ? error.message : String(error))
       }
       if (revision !== getRevision()) return
       if (!login?.uin) {
@@ -34,7 +52,7 @@ export function createLoginGate({ call, getBotAccount, inbox, dispatch, emit, ge
         void inbox.recover(recovery, {
           call,
           isCurrent: () => !isDisposed() && revision === getRevision() && isReady(),
-          onMessage: (ev) => emit({ type: 'message', msg: { ...getChannel().parse(ev), recovered: true } }),
+          onMessage: (/** @type {LoginRec} */ ev) => emit({ type: 'message', msg: { ...getChannel().parse(ev), recovered: true } }),
         })
       } else {
         state.loginOk = false
@@ -57,6 +75,7 @@ export function createLoginGate({ call, getBotAccount, inbox, dispatch, emit, ge
     state.pendingEvents = []
   }
 
+  /** @param {LoginRec} ev */
   function onEvent(ev) {
     if (!state.loginOk) {
       if (state.verifying) {

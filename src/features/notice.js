@@ -10,26 +10,37 @@
 const KEY = { approval: 'approval', question: 'question' }
 
 /** 工作区路径规范化：大小写、末尾斜杠、正反斜杠都抹平，同一目录只算一个。 */
+/** @param {unknown} path */
 export function normalizeWorkspace(path) {
   return String(path || '').trim().replace(/[\\/]+$/, '').replace(/\\/g, '/').toLowerCase()
 }
 
 /**
- * @param {object} o
- * @param {() => object} o.getConfig
- * @param {(sessionId: string) => string} [o.workspaceOf] 会话 → 工作区路径
- * @param {(items: Array) => Promise<boolean>} [o.compose] 把攒下的事推进会话里说，返回是否推成功
+ * @typedef {{ kind: 'approval' | 'question', at: number, id: string, sessionId?: string, title?: string, tool?: string, reason?: string, questions?: unknown[] }} NoticeItem
+ * @typedef {{ enabled?: boolean, dryRun?: boolean, ownerQQ?: string, notice?: { enabled?: boolean, approval?: boolean, question?: boolean, workspaces?: Record<string, Record<string, boolean>> } }} NoticeConfig
+ * @param {object} [o]
+ * @param {() => NoticeConfig | null | undefined} [o.getConfig]
+ * @param {(sessionId?: string) => string} [o.workspaceOf] 会话 → 工作区路径
+ * @param {(items: NoticeItem[]) => Promise<boolean>} [o.compose] 把攒下的事推进会话里说，返回是否推成功
  * @param {number} [o.windowMs] 合并窗口（默认 8 秒，够几条一起到）
  * @param {number} [o.maxItems] 一次最多合几条（超了立刻处理）
- * @param {object} [o.log]
+ * @param {number} [o.retryMax]
+ * @param {number} [o.retryDelayMs]
+ * @param {{ info?: (...a: unknown[]) => void, warn?: (...a: unknown[]) => void }} [o.log]
  */
 export function createNoticeRelay({ getConfig, workspaceOf, compose, log, windowMs = 8000, maxItems = 8, retryMax = 2, retryDelayMs = 10000 } = {}) {
   const seen = new Map()
+  /** @type {Map<string, NoticeItem>} */
   const buf = new Map()
+  /** @type {ReturnType<typeof setTimeout> | null} */
   let timer = null
   let retry = 0
+  let disposed = false
 
-  /** 这个会话的这一类事要不要上报：先看总开关，再看工作区覆盖。没配管理员号就不报（发不出去）。 */
+  /** 这个会话的这一类事要不要上报：先看总开关，再看工作区覆盖。没配管理员号就不报（发不出去）。
+   * @param {'approval' | 'question'} kind
+   * @param {string} [sessionId]
+   */
   function enabled(kind, sessionId) {
     const cfg = getConfig?.() || {}
     if (!cfg.enabled || cfg.dryRun || !cfg.ownerQQ) return false
@@ -54,6 +65,7 @@ export function createNoticeRelay({ getConfig, workspaceOf, compose, log, window
     return items
   }
 
+  /** @param {number} ms */
   function schedule(ms) {
     if (timer) clearTimeout(timer)
     timer = setTimeout(() => { Promise.resolve().then(flush).catch(() => {}) }, ms)
@@ -66,13 +78,14 @@ export function createNoticeRelay({ getConfig, workspaceOf, compose, log, window
    * 重试到上限还不成就 warn 一条放弃——至少日志里能看见「这几条没报出去」。
    */
   async function flush() {
+    if (disposed) return false
     const items = take()
     if (!items.length) return false
     let ok = false
     try {
       ok = (await compose?.(items)) === true
     } catch (error) {
-      log?.warn?.('上报推送失败：', error.message)
+      log?.warn?.('上报推送失败：', error instanceof Error ? error.message : String(error))
     }
     if (ok) { retry = 0; log?.info?.(`上报推送成功：${items.length} 条`); return true }
     if (retry >= retryMax) {
@@ -91,9 +104,10 @@ export function createNoticeRelay({ getConfig, workspaceOf, compose, log, window
    * 收一条待上报的事，返回是否收下（同一 id 只收一次）。
    * 窗口内攒着，到点一起说；攒满 maxItems 立刻发。
    * @param {'approval'|'question'} kind
-   * @param {{id: string, sessionId?: string, title?: string, tool?: string, reason?: string, questions?: Array}} info
+   * @param {{id: string, sessionId?: string, title?: string, tool?: string, reason?: string, questions?: unknown[]}} info
    */
   function announce(kind, info) {
+    if (disposed) return false
     if (!KEY[kind]) return false
     if (!enabled(kind, info?.sessionId)) return false
     const key = String(info?.id || '')
@@ -109,6 +123,7 @@ export function createNoticeRelay({ getConfig, workspaceOf, compose, log, window
   /**
    * 这件事已经处理完了（管理员点了批准 / 选了方案）：从缓冲里拿掉。
    * 不然人就在电脑前、手比通知快，八秒后还会收到一条「去点一下」。
+   * @param {unknown} id
    */
   function cancel(id) {
     const key = String(id || '')
@@ -118,5 +133,13 @@ export function createNoticeRelay({ getConfig, workspaceOf, compose, log, window
     return had
   }
 
-  return { announce, enabled, cancel, flush, pending: () => buf.size, seen }
+  function dispose() {
+    disposed = true
+    if (timer) { clearTimeout(timer); timer = null }
+    buf.clear()
+    seen.clear()
+    retry = 0
+  }
+
+  return { announce, enabled, cancel, flush, dispose, pending: () => buf.size, seen }
 }

@@ -4,11 +4,12 @@
 //
 // 依赖全部注入，因此可以喂假 run/fetch 测「装到哪一步失败、错误怎么翻译成人话」。
 
-import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync } from 'node:fs'
+import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { join, dirname } from 'node:path'
-import { CN_PYPI, shouldUseCnMirror, ensurePinnedUv, extractZip, findFile, sharedUvDir, sharedPythonDir, uvBaseEnv, PY_VERSION } from '../core/python.js'
+import { CN_PYPI, shouldUseCnMirror, ensurePinnedUv, extractZip, findFile, sharedUvDir, sharedPythonDir, sharedUvCacheDir, uvBaseEnv, PY_VERSION } from '../core/python.js'
+import { installManagedFfmpeg } from '../core/tools-managed.js'
 import { PIPELINE_MODELS } from './pipeline.js'
-import { MAC_STACK } from './stack.js'
+import { MAC_STACK, filterApplioRequirements } from './stack.js'
 import { run } from './run.js'
 import { APPLIO_COMMIT } from './repo.js'
 import {
@@ -24,18 +25,29 @@ const PREREQS = [
   ['embedders/contentvec/pytorch_model.bin', 'rvc/models/embedders/contentvec/pytorch_model.bin'],
 ]
 
-export function createInstaller({ getConfig, log, installRef, findFfmpeg }) {
+/**
+ * @typedef {{ running: boolean, step?: string, stepIndex?: number, steps?: readonly string[], stepHint?: string, stepAt?: number, startedAt?: number, progress?: { kind: string, name?: unknown, done: number, total?: number, speed?: number } | null, log: string[], ok: boolean | null, message: string, error?: string }} InstallState
+ * @param {{
+ *   getConfig: () => { song?: { root?: string, pypiMirror?: string, separatorModel?: string }, local?: { ffmpegPath?: string } },
+ *   log: import('../../types/aurabot-core.d.ts').Logger,
+ *   installRef: { value: InstallState },
+ *   findFfmpeg: (p?: string) => string,
+ *   runImpl?: typeof run,
+ *   installManagedFfmpegImpl?: typeof installManagedFfmpeg,
+ * }} deps
+ */
+export function createInstaller({ getConfig, log, installRef, findFfmpeg, runImpl = run, installManagedFfmpegImpl = installManagedFfmpeg }) {
   const cfg = () => getConfig().song || {}
   const getInstall = () => installRef.value
-  const setInstall = (v) => { installRef.value = v }
+  const setInstall = (/** @type {InstallState} */ v) => { installRef.value = v }
   const P = () => withSystemFfmpeg(pathsOf(cfg().root || defaultRoot()), { find: () => findFfmpeg(getConfig().local?.ffmpegPath || '') })
   const pyEnv = () => pyEnvOf(P())
 
-  /** 这个 Python 能不能导入这些包（检查环境是不是完整，不装任何东西）。 */
+  /** 这个 Python 能不能导入这些包（检查环境是不是完整，不装任何东西）。 @param {string} python @param {string[]} mods */
   async function canImport(python, mods) {
     if (!existsSync(python)) return false
     try {
-      await run(python, ['-c', 'import ' + mods.join(', ')], { log, timeoutMs: 120_000 })
+      await runImpl(python, ['-c', 'import ' + mods.join(', ')], { log, timeoutMs: 120_000 })
       return true
     } catch { 
       return false
@@ -46,16 +58,16 @@ export function createInstaller({ getConfig, log, installRef, findFfmpeg }) {
     if (getInstall().running) return { ok: false, message: '已经在装了' }
     const p = P()
     setInstall({ running: true, step: '', stepIndex: -1, steps: INSTALL_STEPS, stepHint: '', stepAt: 0, startedAt: Date.now(), progress: null, log: [], ok: null, message: '' })
-    const note = (s) => { getInstall().log.push(s); if (getInstall().log.length > 200) getInstall().log.shift() }
-    const step = async (name, hint, fn) => {
+    const note = (/** @type {string} */ s) => { getInstall().log.push(s); if (getInstall().log.length > 200) getInstall().log.shift() }
+    const step = async (/** @type {string} */ name, /** @type {string} */ hint, /** @type {() => Promise<unknown>} */ fn) => {
       Object.assign(getInstall(), { step: name, stepIndex: INSTALL_STEPS.indexOf(name), stepHint: hint, stepAt: Date.now(), progress: null })
       note('▶ ' + name)
       log.info('翻唱安装：' + name)
       await fn()
     }
-    // 这次安装的下载缓存放在安装目录里：一来能统计下载了多少（给面板看进度），二来装完删掉不占地方
-    const cacheDir = join(p.root, 'uv-cache')
-    const cn = await shouldUseCnMirror(cfg().pypiMirror)
+    // 统一下载缓存目录到 ~/Aurabot/cache/uv，与心智核心 / 语音 / 生图共享 wheel，避免多套重复缓存
+    const cacheDir = sharedUvCacheDir()
+    const cn = await shouldUseCnMirror(String(cfg().pypiMirror || 'auto'))
     if (cn) note(cfg().pypiMirror === 'cn' ? '用国内镜像下载' : '官方源连得慢，自动改用国内镜像下载')
     // Python 用共用的那份（心智核心目录里），环境建在翻唱安装目录里
     const uvEnv = uvBaseEnv({ cache: cacheDir, cn })
@@ -69,7 +81,7 @@ export function createInstaller({ getConfig, log, installRef, findFfmpeg }) {
         if (existsSync(p.python)) return note('  已经有了，跳过')
         const stop = watchDownload(sharedPythonDir())
         try {
-          await run(uv, ['venv', '-q', join(p.root, 'env'), '--python', PY_VERSION], { log, onLine: note, env: uvEnv, timeoutMs: 30 * 60_000 })
+          await runImpl(uv, ['venv', '-q', join(p.root, 'env'), '--python', PY_VERSION], { log, onLine: note, env: uvEnv, timeoutMs: 30 * 60_000 })
         } finally {
           stop()
         }
@@ -78,12 +90,12 @@ export function createInstaller({ getConfig, log, installRef, findFfmpeg }) {
         if (existsSync(join(p.applio, 'core.py'))) return note('  已经有了，跳过')
         // 直接下代码压缩包（固定版本），不需要电脑上装 git
         const zip = join(p.root, 'downloads', 'applio.zip')
-        // 用环境里的 Python 下（断了能接着下、走系统代理）；万一不行再用 curl 下
+        // 用原生 Node fetch 多源断点下载（断了能接着下、支持代理环境变量）；万一不行再用 curl 下
         try {
-          await fetchFile(p.python, zip, [`https://github.com/IAHispano/Applio/archive/${APPLIO_COMMIT}.zip`, `https://codeload.github.com/IAHispano/Applio/zip/${APPLIO_COMMIT}`], note, log, (done, total) => {
+          await fetchFile(zip, [`https://github.com/IAHispano/Applio/archive/${APPLIO_COMMIT}.zip`, `https://codeload.github.com/IAHispano/Applio/zip/${APPLIO_COMMIT}`], note, log, (/** @type {number} */ done, /** @type {number} */ total) => {
             getInstall().progress = { kind: 'file', name: 'Applio', done, total }
           })
-        } catch (error) {
+        } catch {
           note('  换个方式再下一次')
           await fetchWithProgress(`https://github.com/IAHispano/Applio/archive/${APPLIO_COMMIT}.zip`, zip)
         }
@@ -104,14 +116,28 @@ export function createInstaller({ getConfig, log, installRef, findFfmpeg }) {
           const venv = join(p.applio, '.venv')
           const vpy = join(venv, 'bin', 'python')
           if (!(existsSync(vpy) && await canImport(vpy, ['torch', 'faiss', 'librosa', 'soundfile']))) {
-            note('  建 Applio 自己的环境（Applio/.venv，和 Applio 官方 Mac 安装方式一样）')
-            if (!existsSync(vpy)) await run(uv, ['venv', '-q', venv, '--python', PY_VERSION], { log, onLine: note, env: uvEnv, timeoutMs: 30 * 60_000 })
-            await run(uv, ['pip', 'install', '--python', vpy, ...MAC_STACK.applioExtras, '-r', join(p.applio, 'requirements.txt'), ...mirror],
-              { log, onLine: note, env: uvEnv, timeoutMs: 120 * 60_000 })
+            note('  建 Applio 自己的环境（Applio/.venv，仅保留 RVC 推理必需依赖）')
+            if (!existsSync(vpy)) await runImpl(uv, ['venv', '-q', venv, '--python', PY_VERSION], { log, onLine: note, env: uvEnv, timeoutMs: 30 * 60_000 })
+            const rawReq = join(p.applio, 'requirements.txt')
+            let reqFile = rawReq
+            let tmpReq = ''
+            try {
+              if (existsSync(rawReq)) {
+                const filtered = filterApplioRequirements(readFileSync(rawReq, 'utf8'))
+                mkdirSync(join(p.root, 'downloads'), { recursive: true })
+                tmpReq = join(p.root, 'downloads', 'applio-requirements.trimmed.txt')
+                writeFileSync(tmpReq, filtered, 'utf8')
+                reqFile = tmpReq
+              }
+              await runImpl(uv, ['pip', 'install', '--python', vpy, ...MAC_STACK.applioExtras, '-r', reqFile, ...mirror],
+                { log, onLine: note, env: uvEnv, timeoutMs: 120 * 60_000 })
+            } finally {
+              if (tmpReq) try { rmSync(tmpReq, { force: true }) } catch {}
+            }
           } else note('  Applio 的环境已经能用，跳过')
           if (!(await canImport(p.python, ['audio_separator', 'imageio_ffmpeg']))) {
             note('  人声分离环境（env/）只装人声分离')
-            await run(uv, ['pip', 'install', '--python', p.python, ...installExtras(), ...mirror], { log, onLine: note, env: uvEnv, timeoutMs: 120 * 60_000 })
+            await runImpl(uv, ['pip', 'install', '--python', p.python, ...installExtras(), ...mirror], { log, onLine: note, env: uvEnv, timeoutMs: 120 * 60_000 })
           } else note('  人声分离的包都在，跳过')
         } finally {
           stop()
@@ -123,7 +149,7 @@ export function createInstaller({ getConfig, log, installRef, findFfmpeg }) {
       })
       await step('下载 RVC 需要的预训练文件（音高、音色特征）', '约 560 MB，看网速几分钟', async () => {
         for (const [rel, dest] of PREREQS) {
-          await downloadWithMirror(p.python, rel, join(p.applio, dest), note, log, (done, total) => {
+          await downloadWithMirror(rel, join(p.applio, dest), note, log, (/** @type {number} */ done, /** @type {number} */ total) => {
             getInstall().progress = { kind: 'file', name: rel.split('/').pop(), done, total }
           })
         }
@@ -131,17 +157,18 @@ export function createInstaller({ getConfig, log, installRef, findFfmpeg }) {
       await step('下载人声分离模型', '主分离加翻唱增强要的 3 个模型，共约 1.9 GB，看网速十几分钟；下好以后第一次点歌就不用再等', async () => {
         // 配置文件插件自带，先放进去
         mkdirSync(p.separatorModels, { recursive: true })
-        const files = [...(SEPARATOR_FILES[cfg().separatorModel] || []), SEPARATOR_LIST]
+        const sepFiles = /** @type {Record<string, Array<[string, string[], string?]>>} */ (SEPARATOR_FILES)
+        const files = [...(sepFiles[String(cfg().separatorModel || '')] || []), SEPARATOR_LIST]
         // 只放选中的模型要的配置文件（用别的模型时不往文件夹里塞默认模型的配置）
         const wanted = new Set(files.map(([n]) => n))
         for (const n of readdirSync(BUNDLED_SEP)) if (wanted.has(n) && !existsSync(join(p.separatorModels, n))) copyFileSync(join(BUNDLED_SEP, n), join(p.separatorModels, n))
         for (const [name, urls, sha] of files) {
-          await fetchFile(p.python, join(p.separatorModels, name), urls, note, log, (done, total) => {
+          await fetchFile(join(p.separatorModels, name), urls, note, log, (/** @type {number} */ done, /** @type {number} */ total) => {
             getInstall().progress = { kind: 'file', name, done, total }
           }, name, sha || '')
         }
         // 清单外的模型（Leap Xe）：登记进 extra-models.json，separator_run.py 才认得
-        registerExtraSeparator(p.separatorModels, cfg().separatorModel)
+        registerExtraSeparator(p.separatorModels, String(cfg().separatorModel || ''))
         // 翻唱增强流程（去混响、拆主唱伴唱、分男女声）的模型也先下好，都在 audio-separator 自带清单里，用它自己的下载
         for (const m of Object.values(PIPELINE_MODELS)) {
           if (existsSync(join(p.separatorModels, m))) continue
@@ -149,53 +176,56 @@ export function createInstaller({ getConfig, log, installRef, findFfmpeg }) {
           const stop = watchDownload(p.separatorModels)
           try {
             const [cmd, args] = separatorCommand(p, ['--model_filename', m, '--model_file_dir', p.separatorModels, '--download_model_only'])
-            await run(cmd, args, { log, onLine: note, env: pyEnv(), timeoutMs: 2 * 3600_000 })
+            await runImpl(cmd, args, { log, onLine: note, env: pyEnv(), timeoutMs: 2 * 3600_000 })
           } catch (error) {
             // 增强模型是可选的：主模型和 RVC 已经能用时，不让一个增强模型下载失败把整套安装判死。
-            note(`  跳过翻唱增强模型 ${m}：${String(error.message || error).slice(0, 160)}`)
-            log.warn(`翻唱增强模型下载失败，跳过 ${m}：`, error.message)
+            const msg = error instanceof Error ? error.message : String(error)
+            note(`  跳过翻唱增强模型 ${m}：${msg.slice(0, 160)}`)
+            log.warn(`翻唱增强模型下载失败，跳过 ${m}：`, msg)
           } finally {
             stop()
           }
         }
       })
-      // 下载缓存用完删掉（几个 GB）；环境里的文件是硬链接 / 复制过去的，删缓存不影响
-      try { rmSync(cacheDir, { recursive: true, force: true }) } catch {}
-      setInstall({ ...getInstall(), running: false, ok: true, step: '', progress: null, message: `装好了，用时 ${Math.round((Date.now() - getInstall().startedAt) / 60000)} 分钟` })
+      // 清理历史孤立缓存目录并按需修剪共享 uv 缓存中的未引用包
+      try { rmSync(join(p.root, 'uv-cache'), { recursive: true, force: true }) } catch {}
+      try { await runImpl(uv, ['cache', 'prune'], { log, env: uvEnv, timeoutMs: 60_000 }) } catch {}
+      setInstall({ ...getInstall(), running: false, ok: true, step: '', progress: null, message: `装好了，用时 ${Math.round((Date.now() - (getInstall().startedAt || Date.now())) / 60000)} 分钟` })
       log.info('翻唱环境装好了')
     } catch (error) {
-      setInstall({ ...getInstall(), running: false, ok: false, progress: null, message: `「${getInstall().step}」这步失败了：${explainInstallError(error.message)}`, error: String(error.message).slice(0, 2000) })
+      const msg = error instanceof Error ? error.message : String(error)
+      setInstall({ ...getInstall(), running: false, ok: false, progress: null, message: `「${getInstall().step}」这步失败了：${explainInstallError(msg)}`, error: msg.slice(0, 2000) })
       log.warn('翻唱安装失败：', getInstall().message)
     }
     return { ok: getInstall().ok, message: getInstall().message }
   }
 
-  /** 用系统自带的 curl 下载一个文件（走系统代理环境变量），下载中显示已下载多少、网速。 */
+  /** 用系统自带的 curl 下载一个文件（走系统代理环境变量），下载中显示已下载多少、网速。 @param {string} url @param {string} dest */
   async function fetchWithProgress(url, dest, timeoutSec = 600) {
     mkdirSync(dirname(dest), { recursive: true })
     rmSync(dest, { force: true })
     const stop = watchDownload(dirname(dest))
     try {
-      await run('curl', ['-fL', '--retry', '3', '--max-time', String(timeoutSec), '-o', dest, url], { log, timeoutMs: (timeoutSec + 60) * 1000 })
+      await runImpl('curl', ['-fL', '--retry', '3', '--max-time', String(timeoutSec), '-o', dest, url], { log, timeoutMs: (timeoutSec + 60) * 1000 })
     } finally {
       stop()
     }
     if (!existsSync(dest) || !statSync(dest).size) throw new Error('下载失败：' + url)
   }
 
-  /** 解压 zip：用插件自带的解压（不依赖外部工具）。 */
+  /** 解压 zip：用插件自带的解压（不依赖外部工具）。 @param {string} zip @param {string} dir */
   async function expandZip(zip, dir) {
     mkdirSync(dir, { recursive: true })
     return extractZip(readFileSync(zip), dir)
   }
 
-  /** 准备 uv：见 ensurePinnedUv（下载时在面板上显示进度）。 */
+  /** 准备 uv：见 ensurePinnedUv（下载时在面板上显示进度）。 @param {(s: string) => void} note */
   async function ensureUv(note) {
     // uv 和 Python 都用心智核心目录里共用的那份（见 core/python.js）；翻唱只建自己的环境
-    return ensurePinnedUv(sharedUvDir(), { note, log, download: (url, dest) => fetchWithProgress(url, dest, 5 * 60) })
+    return ensurePinnedUv(sharedUvDir(), { note, log, download: (/** @type {string} */ url, /** @type {string} */ dest) => fetchWithProgress(url, dest, 5 * 60) })
   }
 
-  /** 每 4 秒统计一次下载缓存有多大，算出已下载多少、网速多少，给面板看。返回停止函数。 */
+  /** 每 4 秒统计一次下载缓存有多大，算出已下载多少、网速多少，给面板看。返回停止函数。 @param {string} dir */
   function watchDownload(dir) {
     let last = { at: Date.now(), bytes: dirSize(dir) }
     const base = last.bytes
@@ -213,6 +243,7 @@ export function createInstaller({ getConfig, log, installRef, findFfmpeg }) {
   /**
    * macOS：把 Rubber Band 官方的命令行程序放进安装目录的 bin/（看 bin/ 本身，和 ffmpeg 一样；系统里有也照放，翻唱只用这一份）。
    * 下载有固定校验值；解压用系统自带的 tar。
+   * @param {(s: string) => void} note
    */
   async function setupRubberband(note) {
     const p = pathsOf(cfg().root || defaultRoot())
@@ -221,10 +252,10 @@ export function createInstaller({ getConfig, log, installRef, findFfmpeg }) {
     const tmp = join(p.root, 'downloads', 'rubberband')
     const tarball = join(tmp, 'rubberband.tar.bz2')
     mkdirSync(tmp, { recursive: true })
-    await fetchFile(p.python, tarball, [RUBBERBAND_MAC.url], note, log, (done, total) => {
+    await fetchFile(tarball, [RUBBERBAND_MAC.url], note, log, (/** @type {number} */ done, /** @type {number} */ total) => {
       getInstall().progress = { kind: 'file', name: 'rubberband', done, total }
     }, 'rubberband', RUBBERBAND_MAC.sha256)
-    await run('tar', ['-xjf', tarball, '-C', tmp], { log, timeoutMs: 60_000 })
+    await runImpl('tar', ['-xjf', tarball, '-C', tmp], { log, timeoutMs: 60_000 })
     const exe = findFile(tmp, 'rubberband')
     if (!exe) throw new Error('rubberband 压缩包里没找到程序')
     mkdirSync(p.bin, { recursive: true })
@@ -233,24 +264,37 @@ export function createInstaller({ getConfig, log, installRef, findFfmpeg }) {
     rmSync(join(p.root, 'downloads'), { recursive: true, force: true })
   }
 
-  /** 把 imageio-ffmpeg 带的 ffmpeg 复制成 bin/ffmpeg（人声分离要在 PATH 里找到 ffmpeg）。 */
+  /** 优先复用现有 ffmpeg（config.local.ffmpegPath → ~/Aurabot/bin/ffmpeg → PATH → Homebrew），全缺失时再托管安装或提取 imageio-ffmpeg。 */
   async function setupFfmpeg() {
-    // 和原版一样总是放一份进安装目录的 bin/（看的是 bin/ 本身，不看系统里有没有）；
-    // 系统 ffmpeg 只在复制不成时兜底（withSystemFfmpeg）
     const p = pathsOf(cfg().root || defaultRoot())
     if (existsSync(p.ffmpeg)) return
+    const existing = findFfmpeg(getConfig().local?.ffmpegPath || '')
+    if (existing) {
+      log.info?.('已复用现有 ffmpeg：' + existing)
+      return
+    }
     try {
-      const out = await run(p.python, ['-c', 'import imageio_ffmpeg;print(imageio_ffmpeg.get_ffmpeg_exe())'], { log })
-      const src = out.trim().split(/\r?\n/).pop()
+      const managed = await installManagedFfmpegImpl()
+      if (managed.ok && managed.path) {
+        log.info?.('已托管安装共用 ffmpeg：' + managed.path)
+        return
+      }
+      if (managed.message) log.debug?.('跳过托管安装 ffmpeg：' + managed.message)
+    } catch (error) {
+      log.debug?.('托管安装 ffmpeg 异常，改用 imageio-ffmpeg：', error instanceof Error ? error.message : String(error))
+    }
+    try {
+      const out = await runImpl(p.python, ['-c', 'import imageio_ffmpeg;print(imageio_ffmpeg.get_ffmpeg_exe())'], { log })
+      const src = out.trim().split(/\r?\n/).pop() || ''
       mkdirSync(p.bin, { recursive: true })
       copyFileSync(src, p.ffmpeg)
       chmodSync(p.ffmpeg, 0o755)
     } catch (error) {
       if (P().ffmpeg === p.ffmpeg) throw error
-      log.warn('没能把 imageio-ffmpeg 的 ffmpeg 放进安装目录，先用系统里的：', error.message)
+      log.warn('没能把 imageio-ffmpeg 的 ffmpeg 放进安装目录，先用系统里的：', error instanceof Error ? error.message : String(error))
     }
   }
 
 
-  return { canImport, runInstall }
+  return { canImport, runInstall, setupFfmpeg }
 }

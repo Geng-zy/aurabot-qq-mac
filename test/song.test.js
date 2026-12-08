@@ -303,3 +303,30 @@ test('翻唱失败那句话：清洗只留一句口语，[沉默] 和念了内�
   // 太长截到第一个句末
   assert.equal(cleanFailLine('今天嗓子不太行呀，这个调太高了，我唱不上去，等我想想办法再录一次好不好。要是还不行，我回头自己练两天，练好了再给你唱一遍试试'), '今天嗓子不太行呀，这个调太高了，我唱不上去，等我想想办法再录一次好不好。')
 })
+
+test('翻唱失败提示同一会话 10 分钟内节流（不抛 failNoticed Map 类型错）', async () => {
+  const { createSession } = await import('../src/song/session.js')
+  const { mkdtempSync, rmSync } = await import('node:fs')
+  const tmp = mkdtempSync('/tmp/aurabot-song-fail-')
+  const notices = []
+  try {
+    const s = createSession({
+      getConfig: () => ({ dryRun: false, debug: false }),
+      log: { info: () => {}, warn: () => {} },
+      sendText: (_chatId, text) => { notices.push(text) },
+      sendVoiceFile: async () => null,
+      P: () => ({
+        root: tmp, bin: tmp, ffmpeg: join(tmp, 'ffmpeg'), python: join(tmp, 'py'),
+        applio: tmp, models: join(tmp, 'models'), separatorModels: tmp, rmvpe: tmp, contentvec: tmp,
+      }),
+      cfg: () => ({ enabled: true, keepWork: false }),
+      status: () => ({ ready: true, message: 'ok' }),
+    })
+    s.request({ song: '不存在的歌1', chatId: 'qq:1001' })
+    s.request({ song: '不存在的歌2', chatId: 'qq:1001' })
+    await new Promise((r) => setTimeout(r, 80))
+    assert.equal(notices.length, 1, '同一会话连续失败应节流为 1 条失败提示')
+  } finally {
+    rmSync(tmp, { recursive: true, force: true })
+  }
+})

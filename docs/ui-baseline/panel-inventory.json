@@ -2,385 +2,411 @@
   {
     "id": "overview",
     "label": "概览",
-    "group": "home",
-    "modules": null,
-    "cards": [],
+    "cards": [
+      "最近日志"
+    ],
     "rows": 0,
-    "folds": [],
-    "empty": []
+    "folds": [
+      "overview-logs:最近日志"
+    ],
+    "empty": [
+      "加载中…"
+    ]
   },
   {
     "id": "now",
     "label": "她现在",
-    "group": "mind",
-    "modules": null,
     "cards": [
-      "她现在"
+      "此刻的感受（8 项）",
+      "怎么投喂",
+      "最近的情绪变化"
     ],
     "rows": 0,
-    "folds": [],
+    "folds": [
+      "mind-feelings:此刻的感受（8 项）",
+      "mood-history:最近的情绪变化"
+    ],
     "empty": []
   },
   {
     "id": "mood",
     "label": "记忆",
-    "group": "mind",
-    "modules": null,
     "cards": [
+      "她记得的事",
+      "最近的梦",
       "向量检索与精排",
       "聊天流水保留"
     ],
-    "rows": 5,
+    "rows": 7,
     "folds": [
+      "memory-privacy",
+      "memory-entries:她记得的事",
+      "memory-dreams:最近的梦",
       "memory-vectors:向量检索与精排",
       "memory-chat-log:聊天流水保留"
     ],
-    "empty": []
+    "empty": [
+      "还没有记下的经历"
+    ]
   },
   {
     "id": "knowledge",
     "label": "知识库",
-    "group": "mind",
-    "modules": null,
-    "cards": [
-      "知识库文件",
-      "全文搜索",
-      "写一篇笔记"
-    ],
+    "cards": [],
     "rows": 3,
     "folds": [],
-    "empty": []
+    "empty": [
+      "知识库还是空的"
+    ]
   },
   {
     "id": "persona",
     "label": "关系",
-    "group": "mind",
-    "modules": null,
-    "cards": [],
-    "rows": 0,
-    "folds": [],
-    "empty": [],
-    "error": "q.trim is not a function"
+    "cards": [
+      "跨平台身份关联与交接",
+      "她对群的了解"
+    ],
+    "rows": 5,
+    "folds": [
+      "people-groups:她对群的了解"
+    ],
+    "empty": []
   },
   {
     "id": "inner",
     "label": "念头与行动",
-    "group": "mind",
-    "modules": null,
     "cards": [
-      "内心"
+      "内心日记（最近 40 条）",
+      "她想要的（79 项）",
+      "能做的事",
+      "主动找你",
+      "权限申请",
+      "本地小模型"
     ],
-    "rows": 0,
-    "folds": [],
+    "rows": 10,
+    "folds": [
+      "mind-journal:内心日记（最近 40 条）",
+      "mind-wants:她想要的（79 项）",
+      "mind-actions:能做的事",
+      "mind-outreach:主动找你",
+      "mind-grants:权限申请",
+      "mind-local-model:本地小模型"
+    ],
     "empty": []
   },
   {
     "id": "selfmind",
     "label": "人格与自我",
-    "group": "identity",
-    "modules": null,
     "cards": [
-      "人格与自我"
+      "性格（19 项）",
+      "小习惯",
+      "她的故事",
+      "人格卡的版本",
+      "她改过自己的记录",
+      "性格的版本",
+      "版本对比与清理",
+      "她看到的「她是谁」"
     ],
-    "rows": 0,
-    "folds": [],
+    "rows": 29,
+    "folds": [
+      "self-traits:性格（19 项）",
+      "self-habits:小习惯",
+      "self-story:她的故事",
+      "self-versions:人格卡的版本",
+      "self-changes:她改过自己的记录",
+      "self-trait-versions:性格的版本",
+      "self-versions-manage:版本对比与清理",
+      "self-prompt:她看到的「她是谁」"
+    ],
     "empty": []
   },
   {
     "id": "mindsettings",
     "label": "设置",
-    "group": "identity",
-    "modules": null,
     "cards": [
-      "设置"
-    ],
-    "rows": 0,
-    "folds": [],
-    "empty": []
-  },
-  {
-    "id": "platforms",
-    "label": "平台连接",
-    "group": "platforms",
-    "modules": null,
-    "cards": [
-      "平台连接",
-      "Telegram"
-    ],
-    "rows": 6,
-    "folds": [],
-    "empty": []
-  },
-  {
-    "id": "connect",
-    "label": "连接",
-    "group": "qq",
-    "modules": null,
-    "cards": [],
-    "rows": 0,
-    "folds": [],
-    "empty": [],
-    "error": "Cannot read properties of null (reading 'trim')"
-  },
-  {
-    "id": "access",
-    "label": "白名单与权限",
-    "group": "qq",
-    "modules": null,
-    "cards": [
-      "私聊与群白名单",
-      "管理员与私聊权限",
-      "DSH 授权与通知"
-    ],
-    "rows": 10,
-    "folds": [
-      "qq-owner:管理员与私聊权限",
-      "qq-notices:DSH 授权与通知"
-    ],
-    "empty": []
-  },
-  {
-    "id": "group",
-    "label": "回复规则",
-    "group": "qq",
-    "modules": null,
-    "cards": [],
-    "rows": 0,
-    "folds": [],
-    "empty": [],
-    "error": "secLog.slice is not a function"
-  },
-  {
-    "id": "model",
-    "label": "聊天模型",
-    "group": "qq",
-    "modules": null,
-    "cards": [
-      "聊天用的模型",
-      "模型列表与测速"
-    ],
-    "rows": 3,
-    "folds": [
-      "qq-model-speed:模型列表与测速"
-    ],
-    "empty": [
-      "加载中…"
-    ]
-  },
-  {
-    "id": "asr",
-    "label": "语音识别",
-    "group": "qq",
-    "modules": [
-      "voice"
-    ],
-    "cards": [
-      "听语音（语音转文字）"
-    ],
-    "rows": 7,
-    "folds": [],
-    "empty": []
-  },
-  {
-    "id": "diary",
-    "label": "QQ 空间",
-    "group": "qq",
-    "modules": [
-      "diary",
-      "qzone-social"
-    ],
-    "cards": [
-      "空间日记",
-      "现在写日记",
-      "发布历史"
-    ],
-    "rows": 4,
-    "folds": [
-      "diary-history:发布历史"
-    ],
-    "empty": [
-      "加载中…"
-    ]
-  },
-  {
-    "id": "voice",
-    "label": "语音合成",
-    "group": "media",
-    "modules": [
-      "voice"
-    ],
-    "cards": [
-      "说话（文字转语音）"
+      "默认值与依据",
+      "默认值与依据",
+      "默认值与依据",
+      "默认值与依据",
+      "默认值与依据",
+      "默认值与依据",
+      "默认值与依据",
+      "默认值与依据"
     ],
     "rows": 8,
     "folds": [],
     "empty": []
   },
   {
-    "id": "stickers",
-    "label": "表情包",
-    "group": "media",
-    "modules": [
-      "stickers"
+    "id": "platforms",
+    "label": "平台总览",
+    "cards": [
+      "查看 L2 能力矩阵（已启用 15 项）"
     ],
-    "cards": [],
     "rows": 0,
-    "folds": [],
-    "empty": [],
-    "error": "(models || []).map is not a function"
+    "folds": [
+      "platforms-status:查看 L2 能力矩阵（已启用 15 项）"
+    ],
+    "empty": []
   },
   {
-    "id": "imagegen",
-    "label": "生图",
-    "group": "media",
-    "modules": [
-      "imagegen"
-    ],
+    "id": "access",
+    "label": "白名单与权限",
     "cards": [
-      "让ta画图"
+      "生图白名单",
+      "管理员与私聊权限",
+      "DSH 授权与通知",
+      "本机工具与发文件",
+      "改资料与名单",
+      "群管权限",
+      "QQ 命令"
     ],
+    "rows": 25,
+    "folds": [
+      "qq-allowlist",
+      "qq-draw-allow:生图白名单",
+      "qq-owner:管理员与私聊权限",
+      "qq-notices:DSH 授权与通知",
+      "qq-host-tools:本机工具与发文件",
+      "qq-profile:改资料与名单",
+      "qq-group-admin:群管权限",
+      "qq-commands:QQ 命令"
+    ],
+    "empty": []
+  },
+  {
+    "id": "group",
+    "label": "回复规则",
+    "cards": [
+      "群聊秘书闸",
+      "按群秘书覆盖",
+      "最近秘书判断",
+      "连发合并",
+      "跨群阅读与会话上下文",
+      "回复正文与超时",
+      "成员触发限制",
+      "按头衔不理（防机器人互聊）",
+      "安全刹车",
+      "群聊插话与限制",
+      "按群单独设置"
+    ],
+    "rows": 26,
+    "folds": [
+      "qq-wake",
+      "qq-secretary:群聊秘书闸",
+      "qq-secretary-groups:按群秘书覆盖",
+      "qq-secretary-log:最近秘书判断",
+      "qq-merge:连发合并",
+      "qq-history:跨群阅读与会话上下文",
+      "qq-reply-output:回复正文与超时",
+      "qq-member-filter:成员触发限制",
+      "qq-title-filter:按头衔不理（防机器人互聊）",
+      "qq-brakes:安全刹车",
+      "qq-interject:群聊插话与限制",
+      "qq-group-overrides:按群单独设置"
+    ],
+    "empty": []
+  },
+  {
+    "id": "model",
+    "label": "聊天模型",
+    "cards": [
+      "按会话选模型",
+      "长会话压缩与换线阈值",
+      "模型列表与测速"
+    ],
+    "rows": 9,
+    "folds": [
+      "qq-chat-models:按会话选模型",
+      "qq-compaction:长会话压缩与换线阈值",
+      "qq-model-speed:模型列表与测速"
+    ],
+    "empty": []
+  },
+  {
+    "id": "asr",
+    "label": "语音识别",
+    "cards": [],
+    "rows": 7,
+    "folds": [],
+    "empty": []
+  },
+  {
+    "id": "voice",
+    "label": "语音合成",
+    "cards": [
+      "语音条变声（RVC）"
+    ],
+    "rows": 10,
+    "folds": [
+      "voice-rvc:语音条变声（RVC）"
+    ],
+    "empty": [
+      "还没有可用的语音引擎"
+    ]
+  },
+  {
+    "id": "stickers",
+    "label": "表情包",
+    "cards": [],
     "rows": 11,
     "folds": [],
     "empty": []
   },
   {
+    "id": "imagegen",
+    "label": "生图",
+    "cards": [
+      "备用生图服务",
+      "她的形象",
+      "她的画作（显示最近 1 张 / 共 1 张）"
+    ],
+    "rows": 13,
+    "folds": [
+      "image-fallbacks:备用生图服务",
+      "image-appearance:她的形象",
+      "image-library:她的画作（显示最近 1 张 / 共 1 张）"
+    ],
+    "empty": [
+      "还没导入。导入以后，让她发自拍、画她自己时就会照着画。"
+    ]
+  },
+  {
     "id": "song",
     "label": "翻唱",
-    "group": "media",
-    "modules": [
-      "song"
-    ],
-    "cards": [],
-    "rows": 0,
-    "folds": [],
-    "empty": [
-      "加载中…"
-    ]
-  },
-  {
-    "id": "video",
-    "label": "生视频",
-    "group": "media",
-    "modules": [
-      "video"
-    ],
     "cards": [
-      "本地接口"
+      "翻唱效果",
+      "网易云音乐"
     ],
-    "rows": 1,
-    "folds": [],
-    "empty": [
-      "加载中…"
-    ]
-  },
-  {
-    "id": "logs",
-    "label": "日志",
-    "group": "system",
-    "modules": null,
-    "cards": [
-      "日志"
-    ],
-    "rows": 0,
-    "folds": [],
-    "empty": [
-      "加载中…"
-    ]
-  },
-  {
-    "id": "backup",
-    "label": "备份与恢复",
-    "group": "system",
-    "modules": null,
-    "cards": [],
-    "rows": 0,
-    "folds": [],
-    "empty": [],
-    "error": "path.trim is not a function"
-  },
-  {
-    "id": "security",
-    "label": "安全防护",
-    "group": "system",
-    "modules": null,
-    "cards": [
-      "危险命令确认",
-      "SSRF 防护",
-      "远端管理（反代部署）",
-      "其它内置防护"
-    ],
-    "rows": 4,
+    "rows": 21,
     "folds": [
-      "security-download:SSRF 防护",
-      "security-remote:远端管理（反代部署）",
-      "security-basics:其它内置防护"
+      "song-effects:翻唱效果",
+      "song-netease:网易云音乐"
     ],
     "empty": []
   },
   {
-    "id": "browser",
-    "label": "浏览器",
-    "group": "system",
-    "modules": null,
+    "id": "video",
+    "label": "生视频",
+    "cards": [],
+    "rows": 10,
+    "folds": [],
+    "empty": []
+  },
+  {
+    "id": "bili",
+    "label": "Bilibili",
+    "cards": [],
+    "rows": 10,
+    "folds": [
+      "bili-account",
+      "bili-settings",
+      "bili-gallery"
+    ],
+    "empty": []
+  },
+  {
+    "id": "logs",
+    "label": "日志",
+    "cards": [],
+    "rows": 0,
+    "folds": [],
+    "empty": []
+  },
+  {
+    "id": "backup",
+    "label": "备份与恢复",
     "cards": [
+      "云备份（Gitee / WebDAV）",
+      "📖 第一次用？跟着下面 4 步做（点这里收起）",
+      "从备份恢复",
+      "备份范围"
+    ],
+    "rows": 0,
+    "folds": [
+      "backup-cloud:云备份（Gitee / WebDAV）",
+      "backup-restore:从备份恢复",
+      "backup-exclusions:备份范围"
+    ],
+    "empty": []
+  },
+  {
+    "id": "security",
+    "label": "安全防护",
+    "cards": [
+      "SSRF 防护",
+      "远端管理（反代部署）",
+      "其它内置防护",
       "使用 DSH 侧边浏览器"
     ],
-    "rows": 1,
-    "folds": [],
+    "rows": 5,
+    "folds": [
+      "security-download:SSRF 防护",
+      "security-remote:远端管理（反代部署）",
+      "security-basics:其它内置防护",
+      "security-browser:使用 DSH 侧边浏览器"
+    ],
     "empty": []
   },
   {
     "id": "local",
     "label": "本地接口",
-    "group": "system",
-    "modules": null,
-    "cards": [
-      "本地接口"
-    ],
-    "rows": 1,
+    "cards": [],
+    "rows": 3,
     "folds": [],
-    "empty": [
-      "加载中…"
-    ]
+    "empty": []
   },
   {
     "id": "about",
     "label": "关于",
-    "group": "system",
-    "modules": null,
     "cards": [
-      "AuraBot for macOS",
-      "模块来源",
-      "来源与许可"
+      "检查更新与 GitHub 镜像"
+    ],
+    "rows": 1,
+    "folds": [
+      "about-update:检查更新与 GitHub 镜像"
+    ],
+    "empty": []
+  },
+  {
+    "id": "modules",
+    "label": "模块管理",
+    "cards": [
+      "写模块的工具",
+      "新建一个模块",
+      "模拟测试"
+    ],
+    "rows": 5,
+    "folds": [
+      "modules-create:新建一个模块",
+      "modules-simulate:模拟测试"
+    ],
+    "empty": []
+  },
+  {
+    "id": "market",
+    "label": "模块库",
+    "cards": [
+      "想自己写一个模块？"
     ],
     "rows": 0,
     "folds": [],
     "empty": []
   },
   {
-    "id": "modules",
-    "label": "模块管理",
-    "group": "extensions",
-    "modules": null,
-    "cards": [],
-    "rows": 0,
-    "folds": [],
-    "empty": [
-      "加载中…"
-    ]
-  },
-  {
-    "id": "market",
-    "label": "模块库",
-    "group": "extensions",
-    "modules": null,
+    "id": "qq",
+    "label": "QQ",
     "cards": [
-      "AuraBot 模块库"
+      "QQ 网关配置",
+      "断线多渠道告警",
+      "工作区与会话维护"
     ],
-    "rows": 0,
-    "folds": [],
-    "empty": [
-      "加载中…"
-    ]
+    "rows": 14,
+    "folds": [
+      "qq-endpoint:QQ 网关配置",
+      "qq-disconnect-alert:断线多渠道告警",
+      "qq-workspace:工作区与会话维护"
+    ],
+    "empty": []
   }
 ]

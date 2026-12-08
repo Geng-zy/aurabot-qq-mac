@@ -5,11 +5,13 @@ import { copyFileSync, mkdirSync, mkdtempSync, existsSync, readFileSync, readdir
 import { tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 
+/** @type {typeof import('node:sqlite').DatabaseSync | undefined} */
 let DatabaseSync
+/** @type {unknown} */
 let loadError
 try { ({ DatabaseSync } = await import('node:sqlite')) } catch (error) { loadError = error }
 
-export const SCHEMA_VERSION = 3
+export const SCHEMA_VERSION = 4
 
 export const SCHEMA = `
   CREATE TABLE IF NOT EXISTS kv (key TEXT PRIMARY KEY, json TEXT NOT NULL);
@@ -62,6 +64,7 @@ export const SCHEMA = `
 `
 
 // 往后每加一版结构，在这里加一段；老库打开时按顺序补上，数据不动。
+/** @type {Record<number, string>} */
 export const MIGRATIONS = {
   2: `
     -- 经历的全文检索（trigram 分词，中文也能按字找）。和 episodes 用触发器保持同步。
@@ -93,6 +96,22 @@ export const MIGRATIONS = {
     CREATE INDEX IF NOT EXISTS episodes_kind ON episodes(kind, status, at);
     CREATE INDEX IF NOT EXISTS episodes_about ON episodes(about, status, at);
   `,
+  4: `
+    -- 补全感知表按人/按时间检索与版本历史 (kind, id) 复合索引
+    CREATE INDEX IF NOT EXISTS perception_who_at ON perception(who, at);
+    CREATE INDEX IF NOT EXISTS perception_at ON perception(at);
+    CREATE INDEX IF NOT EXISTS versions_kind_id ON versions(kind, id);
+    -- 提醒到期与待追问部分表达式索引：消除热路径全表 json_extract 扫描与排序，同时不影响通用 episodes_kind 计划
+    CREATE INDEX IF NOT EXISTS episodes_intention_due
+      ON episodes(kind, status, json_extract(json, '$.due'), id)
+      WHERE json_extract(json, '$.done') IS NULL;
+    CREATE INDEX IF NOT EXISTS episodes_intention_open
+      ON episodes(kind, status, at DESC)
+      WHERE json_extract(json, '$.done') IS NULL;
+    CREATE INDEX IF NOT EXISTS episodes_pending_followup
+      ON episodes(kind, status, at DESC)
+      WHERE json_extract(json, '$.followup.done') IS NULL;
+  `,
 }
 
 /** episodes 里由 json 算出来的列：原样放回一行时要跳过（不能直接写）。 */
@@ -103,7 +122,7 @@ export const GENERATED_COLUMNS = { episodes: new Set(['kind', 'about']) }
  * @param {string} file 数据库路径；':memory:' 用于测试
  */
 export function openStore(file) {
-  if (!DatabaseSync) throw new Error('这个 Node 没有 node:sqlite：' + (loadError?.message || '未知原因'))
+  if (!DatabaseSync) throw new Error('这个 Node 没有 node:sqlite：' + (loadError instanceof Error ? loadError.message : '未知原因'))
   if (file !== ':memory:') mkdirSync(dirname(file), { recursive: true })
   const db = new DatabaseSync(file)
   try {
@@ -114,22 +133,25 @@ export function openStore(file) {
   }
 }
 
+/** @param {import('node:sqlite').DatabaseSync} db */
 function assertFts5(db) {
   let row
   try {
     row = db.prepare("SELECT sqlite_compileoption_used('ENABLE_FTS5') AS ok").get()
   } catch (error) {
+    const msg = error instanceof Error ? error.message : String(error)
     // 损坏库交给 openRecoverableStore 处理，不能误报成 FTS5 缺失。
-    if (/not a database|malformed|corrupt/i.test(String(error.message || ''))) throw error
-    throw new Error('当前 Node 的 SQLite 没有 FTS5，心智记忆无法启动；请使用自带 FTS5 的 Node 24+。' + (error.message ? '（' + error.message + '）' : ''))
+    if (/not a database|malformed|corrupt/i.test(msg)) throw error
+    throw new Error('当前 Node 的 SQLite 没有 FTS5，心智记忆无法启动；请使用自带 FTS5 的 Node 24+。' + (msg ? '（' + msg + '）' : ''))
   }
   if (!row || !Number(row.ok)) throw new Error('当前 Node 的 SQLite 没有启用 FTS5，心智记忆无法启动；请使用自带 FTS5 的 Node 24+。')
 }
 
+/** @param {import('node:sqlite').DatabaseSync} db @param {string} file */
 function initialize(db, file) {
   assertFts5(db)
-  db.exec('PRAGMA busy_timeout = 2000')
-  const version = db.prepare('PRAGMA user_version').get().user_version
+  db.exec('PRAGMA busy_timeout = 2000; PRAGMA foreign_keys = ON; PRAGMA cache_size = -16000; PRAGMA temp_store = MEMORY;')
+  const version = Number(db.prepare('PRAGMA user_version').get()?.user_version || 0)
   if (version > SCHEMA_VERSION) {
     throw new Error(`心智数据库版本 ${version} 比插件新，保留原库不动`)
   }
@@ -150,6 +172,7 @@ function initialize(db, file) {
   return wrap(db, file)
 }
 
+/** @param {import('node:sqlite').DatabaseSync} db */
 function verify(db) {
   const rows = db.prepare('PRAGMA quick_check').all()
   if (rows.length !== 1 || Object.values(rows[0])[0] !== 'ok') {
@@ -157,20 +180,22 @@ function verify(db) {
   }
 }
 
-/** 只在 SQLite 明确报告损坏时恢复，保留原库和 WAL 以便检查。 */
+/** 只在 SQLite 明确报告损坏时恢复，保留原库和 WAL 以便检查。 @param {string} file */
 export function openRecoverableStore(file) {
   try { return { store: openStore(file), recovered: null } }
   catch (error) {
-    if (file === ':memory:' || ![11, 26].includes(Number(error.errcode) & 255)) throw error
+    const errCode = error && typeof error === 'object' && 'errcode' in error ? Number(error.errcode) : 0
+    if (file === ':memory:' || !DatabaseSync || ![11, 26].includes(errCode & 255)) throw error
     const dir = dirname(file)
     const snapshots = join(dir, 'snapshots')
     const candidates = existsSync(snapshots) ? readdirSync(snapshots).filter((name) => /^mind-.*\.sqlite$/.test(name)).sort().reverse() : []
     for (const name of candidates) {
       const candidate = join(snapshots, name)
+      /** @type {import('node:sqlite').DatabaseSync | undefined} */
       let db
       try {
         db = new DatabaseSync(candidate, { readOnly: true })
-        const version = db.prepare('PRAGMA user_version').get().user_version
+        const version = Number(db.prepare('PRAGMA user_version').get()?.user_version || 0)
         if (version < 1 || version > SCHEMA_VERSION) continue
         verify(db)
         db.prepare('SELECT key FROM kv LIMIT 1').get()
@@ -190,49 +215,106 @@ export function openRecoverableStore(file) {
   }
 }
 
+/** @param {import('node:sqlite').DatabaseSync} db @param {string} file */
 function wrap(db, file) {
+  /** @type {Map<string, import('node:sqlite').StatementSync>} */
   const stmt = new Map()
+  /** @param {string} sql @returns {import('../../types/aurabot-mind.d.ts').MindStmt} */
   const prep = (sql) => {
     let s = stmt.get(sql)
     if (!s) { s = db.prepare(sql); stmt.set(sql, s) }
-    return s
+    return /** @type {import('../../types/aurabot-mind.d.ts').MindStmt} */ (/** @type {unknown} */ (s))
   }
+  /** @template T @param {string} text @param {T} fallback @returns {T} */
   const parse = (text, fallback) => {
-    try { return JSON.parse(text) } catch { return fallback }
+    try { return /** @type {T} */ (JSON.parse(text)) } catch { return fallback }
   }
 
+  const CHECKPOINT_MODES = new Set(['PASSIVE', 'FULL', 'RESTART', 'TRUNCATE'])
+  /** @param {'PASSIVE' | 'FULL' | 'RESTART' | 'TRUNCATE'} [mode] */
+  function checkpoint(mode = 'PASSIVE') {
+    if (file === ':memory:' || !CHECKPOINT_MODES.has(mode)) return
+    try { db.exec(`PRAGMA wal_checkpoint(${mode})`) } catch {}
+  }
+
+  /** @param {string} target */
   function snapshot(target) {
     if (existsSync(target)) throw new Error('快照文件已存在：' + target)
     mkdirSync(dirname(target), { recursive: true })
+    checkpoint('TRUNCATE')
     db.prepare('VACUUM INTO ?').run(target)
     return target
   }
+
+  let txDepth = 0
+  let savepointSeq = 0
+  /** @type {Array<() => void>} */
+  const txHooks = []
 
   return {
     file,
     db,
     prep,
 
-    /** 在一个事务里执行；出错整体回滚。 */
+    /** 注册当前事务回滚时需要撤销的副作用（按 LIFO 顺序执行，兼容 SAVEPOINT 嵌套回滚）。 @param {() => void} fn */
+    onRollback(fn) {
+      if (txDepth > 0 && typeof fn === 'function') txHooks.push(fn)
+    },
+
+    /** 在一个事务里执行；支持通过 SAVEPOINT 安全嵌套，出错回滚当前层及关联内存回调。 @template T @param {() => T} fn @returns {T} */
     tx(fn) {
-      db.exec('BEGIN IMMEDIATE')
+      if (txDepth === 0) {
+        db.exec('BEGIN IMMEDIATE')
+        txDepth = 1
+        try {
+          const out = fn()
+          db.exec('COMMIT')
+          txHooks.length = 0
+          txDepth = 0
+          return out
+        } catch (error) {
+          txDepth = 0
+          try { db.exec('ROLLBACK') } catch {}
+          while (txHooks.length) {
+            const undo = txHooks.pop()
+            try { undo?.() } catch {}
+          }
+          throw error
+        }
+      }
+      const sp = `ab_sp_${++savepointSeq}`
+      const mark = txHooks.length
+      db.exec(`SAVEPOINT ${sp}`)
+      txDepth++
       try {
         const out = fn()
-        db.exec('COMMIT')
+        db.exec(`RELEASE SAVEPOINT ${sp}`)
+        txDepth--
         return out
       } catch (error) {
-        db.exec('ROLLBACK')
+        txDepth--
+        try {
+          db.exec(`ROLLBACK TO SAVEPOINT ${sp}`)
+          db.exec(`RELEASE SAVEPOINT ${sp}`)
+        } catch {}
+        while (txHooks.length > mark) {
+          const undo = txHooks.pop()
+          try { undo?.() } catch {}
+        }
         throw error
       }
     },
 
-    get(key, fallback = null) {
-      const row = prep('SELECT json FROM kv WHERE key = ?').get(key)
-      return row ? parse(row.json, fallback) : fallback
+    /** @template [T=unknown] @param {string} key @param {T} [fallback] @returns {T} */
+    get(key, fallback = /** @type {T} */ (null)) {
+      const row = /** @type {{ json?: string } | undefined} */ (prep('SELECT json FROM kv WHERE key = ?').get(key))
+      return row && typeof row.json === 'string' ? parse(row.json, fallback) : fallback
     },
+    /** @param {string} key @param {unknown} value */
     set(key, value) {
       prep('INSERT INTO kv (key, json) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET json = excluded.json').run(key, JSON.stringify(value))
     },
+    /** @param {string} key */
     del(key) {
       prep('DELETE FROM kv WHERE key = ?').run(key)
     },
@@ -244,9 +326,12 @@ function wrap(db, file) {
         const v = row && Object.values(row)[0]
         return v === 'ok' ? null : String(v)
       } catch (error) {
-        return error.message
+        return error instanceof Error ? error.message : String(error)
       }
     },
+
+    /** WAL 检查点维护，防止 WAL 无限增长或备份漏帧。 */
+    checkpoint,
 
     /** 在线快照：开着也能安全地备一份。 */
     snapshot,
@@ -263,6 +348,7 @@ function wrap(db, file) {
     },
 
     close() {
+      checkpoint('TRUNCATE')
       try { db.close() } catch {}
     },
   }

@@ -15,6 +15,7 @@ export const BRANCH_RE = /^[A-Za-z0-9._/-]+$/
 /** 云备份 zip：完整备份与仅配置备份（WebDAV 可只传后者）。 */
 export const BACKUP_ZIP_RE = /^aurabot-(?:backup|config)-\d{8}-\d{4,6}(?:-\d{1,3})?(?:-[a-z0-9]{6,})?\.zip$/u
 
+/** @param {string} name */
 export async function validateCandidate(name) {
   // 测试用假 git / 假 HTTP 时不会真的碰归档；真实推送必须验证。
   if (pushHooks.spawn || pushHooks.fetch) return { verified: true }
@@ -24,17 +25,19 @@ export async function validateCandidate(name) {
 }
 
 // 测试钩子：测试注入假 spawn / fetch，不打真网络不真跑 git（对齐测试钩子模式）；splitMax 调小测分卷
+/** @type {{ spawn: ((...args: unknown[]) => unknown) | null, fetch: typeof fetch | null, splitMax: number | null }} */
 export const pushHooks = { spawn: null, fetch: null, splitMax: null }
 
-/** 输出里的令牌换成 ***，别把凭证写进日志和面板。 */
+/** 输出里的令牌换成 ***，别把凭证写进日志和面板。 @param {unknown} text @param {string} [token] */
 export function redact(text, token) {
   const s = String(text ?? '')
   if (!token) return s
   return s.split(token).join('***')
 }
 
-/** 保留 N 份的淘汰计划：输入归档根下的文件夹名（一份备份一个文件夹），倒序留前 N 个。纯函数方便测试。 */
+/** 保留 N 份的淘汰计划：输入归档根下的文件夹名（一份备份一个文件夹），倒序留前 N 个。纯函数方便测试。 @param {string[]} dirs @param {number} keep @param {string} [preferred] */
 export function prunePlan(dirs, keep, preferred = '') {
+  /** @param {string} d */
   const stamp = (d) => { const m = /-(\d{8})-(\d{4,6})(?:-(\d{1,3}))?/.exec(d); return m ? m[1] + m[2].padEnd(6, '0') + String(m[3] || 0).padStart(3, '0') : '' }
   const valid = dirs.filter((d) => /^aurabot-(?:backup|config)-\d{8}-\d{4,6}(?:-\d{1,3})?(?:-[a-z0-9]{6,})?$/.test(d)).sort((a, b) => stamp(b).localeCompare(stamp(a)) || b.localeCompare(a))
   const n = Math.min(365, Math.max(1, Number(keep) || 10))

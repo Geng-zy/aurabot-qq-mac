@@ -1,4 +1,50 @@
+/**
+ * @typedef {import('./hub-runtime.js').TurnStateEntry} TurnMachineState
+ * @param {{
+ *   BUSY_MAX_MS: number,
+ *   CHAT_STYLE_INSTRUCTION: string,
+ *   MARKER_INSTRUCTION: string,
+ *   SOURCE_KIND: string,
+ *   archiveQuietly: (sid: string) => void,
+ *   askModel: typeof import('../core/llm.js').askModel,
+ *   audienceRevision: (chatId: string) => string,
+ *   busy: Map<string, number>,
+ *   checkAllowed: (cfg: Record<string, unknown>, chat: { chatId: string }) => { allowed: boolean },
+ *   createSession: (chat: { chatId: string, kind: string }, level: string, assertCurrent: () => void) => Promise<string>,
+ *   debugWaiters: Map<string, (text: string) => void>,
+ *   deliver: (chatId: string, text: string, opts?: Record<string, unknown>) => Promise<unknown>,
+ *   dsh: import('../core/llm.js').DshLlmCtx,
+ *   encodeForHandoff: (chatId: string) => void,
+ *   getConfig: () => import('../../types/aurabot-chat.d.ts').HubConfig,
+ *   getMind: () => { contextFor?: (opts: { chat: { chatId: string }, userText: string }) => unknown } | null | undefined,
+ *   guardReply: (text: unknown) => string,
+ *   isMuted?: (chatId: string) => boolean,
+ *   isSilence: (text: unknown) => boolean,
+ *   levelFor: (cfg: Record<string, unknown>, chat: { chatId: string }) => string,
+ *   log: { debug: (...a: unknown[]) => void, warn: (...a: unknown[]) => void },
+ *   map: () => { chats: Record<string, { sessionId?: string, mode?: string, privacyRevision?: Record<string, string> }> },
+ *   mounted: Map<string, { agent: { cancel?: (o: { kind: string }) => Promise<unknown>, whenIdle?: () => Promise<unknown>, followup?: (req: Record<string, unknown>) => Promise<unknown> } }>,
+ *   randomUUID: () => string,
+ *   release: (chatId: string, token?: number) => void,
+ *   running: Map<string, number>,
+ *   runningTimers: Map<string, ReturnType<typeof setTimeout>>,
+ *   sessionKey: (id: unknown) => string,
+ *   sessionToChat: Map<string, string>,
+ *   sourcesFor: (chatId: string) => import('../security/leak-guard.js').PromptCaptureStore,
+ *   stopTyping: (key: string) => void,
+ *   turnEpochs: Map<string, { token: number, st?: TurnMachineState }>,
+ *   turnMaxMs: () => number,
+ *   turnSeq: number,
+ *   withPromptCapture: typeof import('../security/leak-guard.js').withPromptCapture,
+ *   isDisposed: () => boolean,
+ * }} deps
+ */
 export function createTurnState({ BUSY_MAX_MS, CHAT_STYLE_INSTRUCTION, MARKER_INSTRUCTION, SOURCE_KIND, archiveQuietly, askModel, audienceRevision, busy, checkAllowed, createSession, debugWaiters, deliver, dsh, encodeForHandoff, getConfig, getMind, guardReply, isMuted, isSilence, levelFor, log, map, mounted, randomUUID, release, running, runningTimers, sessionKey, sessionToChat, sourcesFor, stopTyping, turnEpochs, turnMaxMs, turnSeq, withPromptCapture, isDisposed }) {
+  /** @param {unknown} err */
+  const errCode = (err) => (err && typeof err === 'object' && 'code' in err ? String(err.code || '') : '')
+  /** @param {unknown} err */
+  const errName = (err) => (err instanceof Error ? err.name : String(err))
+  /** @param {string} chatId @param {string} key */
   function turnSessionCurrent(chatId, key) {
     if (isDisposed()) return false
     if (chatId.startsWith('system:')) return true
@@ -7,16 +53,21 @@ export function createTurnState({ BUSY_MAX_MS, CHAT_STYLE_INSTRUCTION, MARKER_IN
     const revision = audienceRevision(chatId)
     return Boolean(entry && sessionKey(entry.sessionId) === key && (entry.mode || 'live') === mode && (!revision || entry.privacyRevision?.[mode] === revision))
   }
+  /** @param {string} chatId @param {string} key @param {number | undefined} token */
   const turnCurrent = (chatId, key, token) => turnEpochs.get(chatId)?.token === token && turnSessionCurrent(chatId, key)
 
+  /** @param {TurnMachineState} st @param {number | null | undefined} turn */
   function rememberFinished(st, turn) {
     if (turn == null) return
     st.finishedTurns ??= new Set()
     st.finishedTurns.add(turn)
-    if (st.finishedTurns.size > 24) st.finishedTurns.delete(st.finishedTurns.values().next().value)
+    const oldest = st.finishedTurns.values().next().value
+    if (st.finishedTurns.size > 24 && oldest !== undefined) st.finishedTurns.delete(oldest)
   }
 
-  /** 失败后只补写正文，旧轮次的工具和投递不会重放。 */
+  /** 失败后只补写正文，旧轮次的工具和投递不会重放。
+   * @param {string} chatId @param {string} key @param {TurnMachineState} st @param {number | undefined} token @param {{ timedOut?: boolean }} [opts]
+   */
   function recoverReply(chatId, key, st, token, { timedOut = false } = {}) {
     const request = st.retry
     if (!request || st.recovering || !turnCurrent(chatId, key, token)) return false
@@ -40,17 +91,18 @@ export function createTurnState({ BUSY_MAX_MS, CHAT_STYLE_INSTRUCTION, MARKER_IN
       activeKey = sessionKey(fresh)
       sessionToChat.delete(key)
       stopTyping(key)
-      archiveQuietly(old)
+      if (old) archiveQuietly(old)
     }
+    /** @param {string} context */
     const generate = async (context) => {
       const signal = AbortSignal.timeout(9000)
-      const abort = new Promise((_, reject) => signal.addEventListener('abort', () => reject(signal.reason), { once: true }))
+      const abort = /** @type {Promise<string>} */ (new Promise((_, reject) => signal.addEventListener('abort', () => reject(signal.reason), { once: true })))
       const out = await Promise.race([askModel(dsh, {
-        cfg: getConfig(), model: request.model, system: request.persona + '\n' + context +
+        cfg: getConfig(), model: /** @type {import('../core/llm.js').ModelTarget | undefined} */ (request.model), system: request.persona + '\n' + context +
           '\n' + CHAT_STYLE_INSTRUCTION + '\n按人设回答对方刚说的话。只输出要交给对方的正文。不要声称执行了任何操作。',
         text: request.text, maxTokens: 400, reasoningEffort: 'low', module: 'chat-recovery', signal, retryEmpty: false,
       }), abort]).catch((error) => {
-        log.debug('补写回复失败：', error?.code || error.name)
+        log.debug('补写回复失败：', errCode(error) || errName(error))
         return ''
       })
       const text = guardReply(out)
@@ -62,12 +114,12 @@ export function createTurnState({ BUSY_MAX_MS, CHAT_STYLE_INSTRUCTION, MARKER_IN
         if (typeof agent?.cancel !== 'function' || typeof agent?.whenIdle !== 'function') return
         const signal = AbortSignal.timeout(5000)
         await Promise.race([
-          (async () => { await agent.cancel({ kind: 'user' }); await agent.whenIdle() })(),
+          (async () => { await agent.cancel?.({ kind: 'user' }); await agent.whenIdle?.() })(),
           new Promise((_, reject) => signal.addEventListener('abort', () => reject(signal.reason), { once: true })),
         ])
       }
       if (!active()) return
-      let text = await generate(String(getMind().contextFor?.({ chat: request.chat, userText: request.text }) || '').slice(0, 1400))
+      let text = await generate(String(getMind()?.contextFor?.({ chat: request.chat, userText: request.text }) || '').slice(0, 1400))
       if (text === '' && active()) {
         if (activeKey === key) await rotate()
         if (active()) text = await generate('')
@@ -76,11 +128,44 @@ export function createTurnState({ BUSY_MAX_MS, CHAT_STYLE_INSTRUCTION, MARKER_IN
       const waiter = debugWaiters.get(chatId)
       if (waiter) { debugWaiters.delete(chatId); waiter(text) }
       await deliver(chatId, text, { own: true, userText: request.text, isCurrent: active, sources: request.sources })
-    })().catch((error) => log.debug('恢复聊天轮次失败：', error?.code || error.name))
+    })().catch((error) => log.debug('恢复聊天轮次失败：', errCode(error) || errName(error)))
       .finally(() => release(chatId, token))
     return true
   }
 
+  /** 当整轮正文完全为空时，在原会话内最多补问 1 次，避免直接丢失上下文或走无工具兜底。
+   * @param {string} chatId @param {string} key @param {TurnMachineState} st
+   */
+  function requestEmptyFollowup(chatId, key, st) {
+    if (st.emptyFollowupTried || st.rewriting) return false
+    const agent = mounted.get(key)?.agent
+    if (!agent?.followup) return false
+    st.emptyFollowupTried = true
+    busy.set(chatId, Date.now())
+    st.text = ''
+    st.lastTurn = -1
+    st.interimTurn = null
+    st.interimText = ''
+    const token = markRunning(chatId, st)
+    const followup = agent.followup.bind(agent)
+    const request = {
+      id: randomUUID(),
+      role: 'user',
+      content: [{ type: 'text', text: '刚才那一轮没有写出正文回复。请直接写出你要回复给对方的简短正文；确实不需要说话只回 [沉默]。不要再调用工具。' }],
+      source: { kind: SOURCE_KIND, speaker: { role: 'none' } },
+    }
+    Promise.resolve().then(() => {
+      if (turnCurrent(chatId, key, token)) return withPromptCapture(sourcesFor(chatId), () => followup(request))
+    }).catch((error) => {
+      if (!turnCurrent(chatId, key, token)) return
+      const msg = error && typeof error === 'object' && 'message' in error ? String(error.message || '') : '会话不可用'
+      log.debug('空回合补问未完成：', msg || '会话不可用')
+      release(chatId, token)
+    })
+    return true
+  }
+
+  /** @param {string} chatId @param {string} key @param {TurnMachineState} st */
   function requestReplyRewrite(chatId, key, st) {
     st.rewriting = true
     busy.set(chatId, Date.now())
@@ -90,22 +175,26 @@ export function createTurnState({ BUSY_MAX_MS, CHAT_STYLE_INSTRUCTION, MARKER_IN
     st.interimText = ''
     const token = markRunning(chatId, st, { rewrite: true })
     const agent = mounted.get(key)?.agent
+    /** @param {unknown} [error] */
     const fail = (error) => {
       if (!turnCurrent(chatId, key, token)) return
-      log.debug('重写正文未完成：', error?.message || '会话不可用')
+      const msg = error && typeof error === 'object' && 'message' in error ? String(error.message || '') : '会话不可用'
+      log.debug('重写正文未完成：', msg || '会话不可用')
       release(chatId, token)
     }
     if (!agent?.followup) return fail()
+    const followup = agent.followup.bind(agent)
     const request = { id: randomUUID(), role: 'user', content: [{ type: 'text', text: '请把上一轮的最终正文重写一次。保留原意，只输出给对方看的话，不要调用工具。' + MARKER_INSTRUCTION }], source: { kind: SOURCE_KIND, speaker: { role: 'none' } } }
     Promise.resolve().then(() => {
-      if (turnCurrent(chatId, key, token)) return withPromptCapture(sourcesFor(chatId), () => agent.followup(request))
+      if (turnCurrent(chatId, key, token)) return withPromptCapture(sourcesFor(chatId), () => followup(request))
     }).catch(fail)
   }
 
+  /** @param {string} chatId @param {TurnMachineState | null | undefined} st @param {{ rewrite?: boolean }} [opts] */
   function markRunning(chatId, st, { rewrite = false } = {}) {
     const token = ++turnSeq
     running.set(chatId, token)
-    turnEpochs.set(chatId, { token, st })
+    turnEpochs.set(chatId, { token, st: st || undefined })
     if (st) {
       st.runToken = token
       st.activeTurn = null
@@ -128,12 +217,17 @@ export function createTurnState({ BUSY_MAX_MS, CHAT_STYLE_INSTRUCTION, MARKER_IN
     runningTimers.set(chatId, timer)
     return token
   }
+  /** @param {string} chatId */
   function clearRunning(chatId) {
     running.delete(chatId)
     const timer = runningTimers.get(chatId)
     if (timer) { clearTimeout(timer); runningTimers.delete(chatId) }
   }
-  const isBusy = (chatId) => busy.has(chatId) && Date.now() - busy.get(chatId) < BUSY_MAX_MS
+  /** @param {string} chatId */
+  const isBusy = (chatId) => {
+    const t = busy.get(chatId)
+    return t !== undefined && Date.now() - t < BUSY_MAX_MS
+  }
 
-  return { turnSessionCurrent, rememberFinished, recoverReply, requestReplyRewrite, markRunning, clearRunning, isBusy, turnCurrent }
+  return { turnSessionCurrent, rememberFinished, recoverReply, requestEmptyFollowup, requestReplyRewrite, markRunning, clearRunning, isBusy, turnCurrent }
 }

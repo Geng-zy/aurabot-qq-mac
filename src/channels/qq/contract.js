@@ -8,10 +8,11 @@ export const QQ_CAPS = Object.freeze({
   history: true, forward: true, card: true, friendRequests: true, groupRequests: true, profile: true, groupAdmin: true,
 })
 
-/** 'qq:group:456' → { kind:'group', id:'456' }；别的平台、认不出返回 null。 */
+/** 'qq:group:456' → { kind:'group', id:'456' }；别的平台、认不出返回 null。 @param {string} chatId */
 export function qqTarget(chatId) {
   const p = parseChat(chatId)
   return p && p.platform === PLATFORM ? { kind: p.kind, id: p.id } : null
 }
 
+/** @param {'private' | 'group'} kind @param {string | number} id */
 export const qqChat = (kind, id) => chatIdOf(PLATFORM, kind, String(id))

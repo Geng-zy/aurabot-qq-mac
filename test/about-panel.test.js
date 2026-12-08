@@ -5,24 +5,44 @@ import { runInNewContext } from 'node:vm'
 
 const src = readFileSync(new URL('../client/client.js', import.meta.url), 'utf8')
 
+function loadPanel() {
+  let loader
+  runInNewContext(src, {
+    window: { innerWidth: 1200, __ModuleLoader__: { load: (v) => { loader = v } } },
+  })
+  const React = {
+    Component: class {},
+    Fragment: 'fragment',
+    createElement: (type, props, ...children) => ({ type, props: props || {}, children }),
+    useState: (init) => [typeof init === 'function' ? init() : init, () => {}],
+    useRef: (init) => ({ current: init }),
+    useEffect() {},
+    useCallback: (fn) => fn,
+    useMemo: (fn) => fn(),
+  }
+  const primitives = { Button: 'dsh-button', Switch: 'dsh-switch', Toast: 'dsh-toast', writeClipboard: async () => {}, isDarwinDesktop: () => false }
+  return loader.factory((name) => (name === 'react' ? React : primitives)).__panelTest
+}
+
 test('关于页通过系统导航打开', () => {
-  assert.match(src, /id: 'system'[^\n]*pages: \[([^\]]|\n)*id: 'about', label: '关于'/)
-  assert.match(src, /id: 'about'[^\n]*search: '[^']*版本/)
-  assert.match(src, /about: About/)
+  assert.match(src, /id:\s*["']system["'][\s\S]*?id:\s*["']about["'],\s*label:\s*["']关于["']/)
+  assert.match(src, /id:\s*["']about["'][^\n]*search:\s*["'][^"']*版本/)
+  assert.match(src, /about:\s*About/)
 })
 
 test('关于页的手册与版本指向本分支，上游链接用于署名', () => {
-  const aboutStart = src.indexOf('    function About({ st })')
-  const aboutEnd = src.indexOf('\n    function ', aboutStart + 1)
-  const body = src.slice(aboutStart, aboutEnd < 0 ? src.length : aboutEnd)
-  const repos = src.match(/^    const (?:PROJECT_REPO|UPSTREAM_REPO|MODULE_REPOS) = .+$/gm)
-  const h = (type, props, ...children) => ({ type, props, children })
-  const tree = runInNewContext(`${repos.join('\n')}\n${body}\nAbout({ st: { version: '1.5.1', apiVersion: 1 } })`, { h, Card: 'card' })
+  const panel = loadPanel()
+  const tree = panel.About({ st: { version: '1.5.1', apiVersion: 1 } })
   const links = new Map()
   function visit(node) {
+    if (Array.isArray(node)) { for (const child of node) visit(child); return }
     if (typeof node !== 'object' || !node) return
+    if (typeof node.type === 'function') {
+      visit(node.type({ ...(node.props || {}), children: node.children }))
+      return
+    }
     if (node.type === 'a') links.set(node.children[0], node.props.href)
-    for (const child of node.children) visit(child)
+    for (const child of node.children || []) visit(child)
   }
   visit(tree)
   const repo = 'https://github.com/Geng-zy/aurabot-qq-mac'

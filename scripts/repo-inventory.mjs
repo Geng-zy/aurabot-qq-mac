@@ -38,7 +38,7 @@ const PKG = (() => {
 })()
 const SHIPPED = (rel) => (PKG.files || []).some((entry) => rel === entry || rel.startsWith(entry.replace(/\/+$/, '') + '/'))
 
-const TEXT_EXT = new Set(['.js', '.mjs', '.cjs', '.ts', '.json', '.md', '.yml', '.yaml', '.txt', '.css', '.html', '.svg', '.sh', '.patch'])
+const TEXT_EXT = new Set(['.js', '.mjs', '.cjs', '.ts', '.tsx', '.json', '.md', '.yml', '.yaml', '.txt', '.css', '.html', '.svg', '.sh', '.patch'])
 const ASSET_EXT = new Set(['.jpg', '.jpeg', '.png', '.gif', '.webp', '.ico', '.wav', '.mp3', '.onnx', '.wasm', '.bin', '.tar', '.tgz'])
 
 // 生成物：每次跑 scripts/ui-shot.mjs 会整目录重写，逐个文件写结论没有意义。
@@ -58,12 +58,12 @@ export function isGenerated(path) {
 }
 
 function gitFiles() {
-  const out = execFileSync('/usr/bin/git', ['ls-files', '-z'], { cwd: ROOT, maxBuffer: 1 << 28 })
+  const out = execFileSync('git', ['ls-files', '-z'], { cwd: ROOT, maxBuffer: 1 << 28 })
   const tracked = out.toString('utf8').split('\0').filter(Boolean)
   // 还没提交的新文件也算「自有代码」：只读 git ls-files 会漏掉它们（踩过一次）。
   let untracked = []
   try {
-    untracked = execFileSync('/usr/bin/git', ['ls-files', '-z', '--others', '--exclude-standard'], { cwd: ROOT, maxBuffer: 1 << 28 })
+    untracked = execFileSync('git', ['ls-files', '-z', '--others', '--exclude-standard'], { cwd: ROOT, maxBuffer: 1 << 28 })
       .toString('utf8').split('\0').filter(Boolean)
   } catch {}
   return [...tracked, ...untracked.filter((p) => !tracked.includes(p))].sort()
@@ -90,7 +90,17 @@ function parseImports(text) {
 function resolveSpec(spec, fromAbs) {
   if (!spec.startsWith('.')) return null
   const base = resolve(dirname(fromAbs), spec)
-  const cands = [base, `${base}.js`, `${base}.mjs`, join(base, 'index.js')]
+  const cands = [
+    base,
+    `${base}.js`,
+    `${base}.mjs`,
+    `${base}.ts`,
+    `${base}.tsx`,
+    `${base}.css`,
+    join(base, 'index.js'),
+    join(base, 'index.ts'),
+    join(base, 'index.tsx'),
+  ]
   for (const c of cands) {
     try { if (statSync(c).isFile()) return c } catch {}
   }
@@ -101,9 +111,9 @@ function kindOf(rel) {
   if (rel.startsWith('test/') || /\.test\.mjs?$/.test(rel)) return 'test'
   if (rel.startsWith('tests/')) return 'test'
   if (rel.startsWith('docs/')) return 'doc'
-  if (rel.startsWith('client/parts/')) return 'client-part'
+  if (rel.startsWith('client/src/')) return 'client-src'
   if (rel === 'client/client.js') return 'client-build'
-  if (rel === 'client/client.template.js') return 'client-template'
+  if (rel.startsWith('types/')) return 'type-def'
   if (rel.startsWith('models/')) return 'vendor-model'
   if (rel.startsWith('assets/') || ASSET_EXT.has(extOf(rel))) return 'asset'
   if (rel.startsWith('scripts/')) return 'script'
@@ -183,15 +193,18 @@ export function buildInventory() {
   const files = gitFiles()
   const records = []
   const byAbs = new Map()
+  const testContents = new Map()
   for (const rel of files) {
     const abs = join(ROOT, rel)
     let text = ''
     if (TEXT_EXT.has(extOf(rel)) && !rel.startsWith('models/')) {
       try { text = readFileSync(abs, 'utf8') } catch {}
     }
+    const kind = kindOf(rel)
+    if (kind === 'test' && text) testContents.set(rel, text)
     const rec = {
       path: rel,
-      kind: kindOf(rel),
+      kind,
       area: areaOf(rel),
       // 清单自己的行数也不记：它是自我指涉的（记了行数 → 行数变化 → 清单再变一次），
       // 每轮生成都可能翻一位数字，于是发布资产与仓库永远差一行（2026-11-29 实测 1045 vs 1046）。
@@ -208,24 +221,22 @@ export function buildInventory() {
     records.push(rec)
     byAbs.set(rel, rec)
   }
-  // 反查：谁 import 了谁（client parts 是拼接的，不算依赖边）
+  // 反查：谁 import 了谁
   for (const rec of records) {
     for (const dep of rec.imports) {
-      for (const cand of [dep, `${dep}.js`, join(dep, 'index.js')]) {
+      for (const cand of [dep, `${dep}.js`, `${dep}.ts`, `${dep}.tsx`, `${dep}.css`, join(dep, 'index.js'), join(dep, 'index.ts'), join(dep, 'index.tsx')]) {
         const target = byAbs.get(cand.split(sep).join('/'))
         if (target) { target.importers.push(rec.path); break }
       }
     }
   }
-  // 测试覆盖：测试文件里出现该模块的名字（含路径片段）就算引用，供审计时核对，不当作覆盖率
+  // 测试覆盖：一次性复用缓存的测试文本，避免内循环重复 readFileSync
   const tests = records.filter((r) => r.kind === 'test')
   for (const rec of records) {
-    if (rec.kind === 'test' || !['source', 'client-part', 'client-template', 'script'].includes(rec.kind)) { rec.tests = []; continue }
+    if (rec.kind === 'test' || !['source', 'client-src', 'script'].includes(rec.kind)) { rec.tests = []; continue }
     const stem = rec.path.replace(/\.[^.]+$/, '')
     const tail = stem.split('/').slice(-2).join('/')
-    rec.tests = tests.filter((t) => {
-      try { return readFileSync(join(ROOT, t.path), 'utf8').includes(tail) } catch { return false }
-    }).map((t) => t.path)
+    rec.tests = tests.filter((t) => (testContents.get(t.path) || '').includes(tail)).map((t) => t.path)
   }
   return { records, byAbs }
 }
@@ -256,7 +267,7 @@ function header({ records }, audits) {
     const k = a ? VERDICTS[a.verdict] : '待审'
     counts.set(k, (counts.get(k) || 0) + 1)
   }
-  const own = records.filter((r) => ['source', 'client-part', 'client-template', 'script'].includes(r.kind))
+  const own = records.filter((r) => ['source', 'client-src', 'script'].includes(r.kind))
   const lines = []
   lines.push('# 全仓清单与审计结论')
   lines.push('')
@@ -264,7 +275,7 @@ function header({ records }, audits) {
   lines.push('事实（行数、依赖、被依赖、测试引用）来自 `git ls-files` + 源码解析；结论来自 `docs/repo-audit/*.json`。')
   lines.push('口径见 [REFACTOR-PLAN.md](REFACTOR-PLAN.md)；宿主兼容判定见 [HOST-COMPAT.md](HOST-COMPAT.md)。')
   lines.push('')
-  lines.push(`纳入清单的文件：**${records.length}**（受版本控制 + 未提交的新文件）；其中自有代码（src / client 片段 / 脚本）**${own.length}**。`)
+  lines.push(`纳入清单的文件：**${records.length}**（受版本控制 + 未提交的新文件）；其中自有代码（src / client/src / 脚本）**${own.length}**。`)
   lines.push('')
   lines.push('| 结论 | 文件数 |')
   lines.push('|---|---|')
@@ -300,7 +311,7 @@ if (isMain) {
   } else {
     console.log(`受版本控制的文件：${inv.records.length}`)
     for (const [k, n] of summary(inv)) console.log(`  ${k.padEnd(14)} ${n}`)
-    const own = inv.records.filter((r) => ['source', 'client-part', 'client-template', 'script'].includes(r.kind))
+    const own = inv.records.filter((r) => ['source', 'client-src', 'script'].includes(r.kind))
     const missing = own.filter((r) => !audits.has(r.path) && !r.auto)
     console.log(`\n自有代码文件：${own.length}，已有结论：${own.length - missing.length}，待审：${missing.length}`)
     for (const r of missing.slice(0, 40)) console.log(`  - ${r.path}`)

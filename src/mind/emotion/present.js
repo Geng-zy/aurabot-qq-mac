@@ -9,18 +9,22 @@
 //   4. 忍着没表现的会标注「不太想表现出来」；
 //   5. 气很大又很累时，按「迁怒倾向 ×（1 − 亲近度）」偶尔压不住。
 
+/** @param {number} i */
 const degree = (i) => (i >= 0.75 ? '很' : i >= 0.45 ? '有些' : '一点')
 
 /**
+ * @typedef {{ energy?: number, sleepiness?: number }} PresentBody
+ * @typedef {{ v: number, a: number, label: string }} PresentMood
+ * @typedef {{ name: string, intensity: number, target?: string, why?: string, hidden?: boolean, window?: string, source?: string, def?: { anger?: boolean } | null }} PresentActiveEmotion
  * @param {object} o
- * @param {(body: any) => {mood: object, active: object[]}} o.getState 取当前心情与活跃情绪（由 emotion/index.js 注入）
+ * @param {(body?: PresentBody) => { mood: PresentMood, active: PresentActiveEmotion[] }} o.getState 取当前心情与活跃情绪（由 emotion/index.js 注入）
  * @param {(id: string) => boolean} o.isOwner 是不是管理员（亲近度按 0.8 记）
  * @param {(id: string) => number} o.closeness 关系亲近度
  * @param {() => number} o.displacement 「迁怒倾向」设置值
- * @param {() => number} o.random
+ * @param {() => number} [o.random]
  */
 export function createEmotionPresent({ getState, isOwner, closeness, displacement, random = Math.random }) {
-  /** 给模型的自然提示：不列情绪名、强度和原因，只说这些感觉会让说话变成什么样。 */
+  /** 给模型的自然提示：不列情绪名、强度和原因，只说这些感觉会让说话变成什么样。 @param {PresentMood} mood */
   function moodCue(mood) {
     if (mood.v >= 0.5) return '心情很好'
     if (mood.v >= 0.25) return mood.a <= -0.4 ? '很放松' : '心情不错'
@@ -29,6 +33,7 @@ export function createEmotionPresent({ getState, isOwner, closeness, displacemen
     return mood.a >= 0.3 ? '很烦躁' : '不太开心'
   }
 
+  /** @param {{ anger?: boolean } | null | undefined} def @param {string} name */
   function emotionCue(def, name) {
     if (def?.anger) return '话会比平时短、直一点，别用可爱的语气'
     if (/难过|失落|失望|委屈|孤独|绝望|受伤/.test(name)) return '不太想开玩笑，也不想给建议，句子会短一点'
@@ -42,9 +47,9 @@ export function createEmotionPresent({ getState, isOwner, closeness, displacemen
   /**
    * 给模型看的自然版情绪提示。
    * 只描述行为倾向和对象，不输出情绪名、强度、原因，避免她把状态汇报出来。
-   * @param {{ people?: string[], body?: any, window?: string, publicOnly?: boolean, name?: (id: string) => string }} o
+   * @param {{ people?: string[], body?: PresentBody, window?: string, publicOnly?: boolean, name?: (id: string) => string }} [o]
    */
-  function prompt({ people = [], body, window, publicOnly = false, name = (x) => x } = {}) {
+  function prompt({ people = [], body, window: _window, publicOnly = false, name: _name = (x) => x } = {}) {
     const { mood, active } = getState(body)
     const here = new Set(people)
     const cues = [moodCue(mood)]
@@ -77,7 +82,7 @@ export function createEmotionPresent({ getState, isOwner, closeness, displacemen
   /**
    * 给她看的情绪：心情 + 最强的几种情绪（带对象）。
    * 对象不是眼前的人的气，提醒她别带到眼前的人身上；气很大又很累时，按「迁怒倾向」偶尔压不住（越亲近越忍得住）。
-   * @param {{ people?: string[], body?: any, name?: (id: string) => string }} o
+   * @param {{ people?: string[], body?: PresentBody, window?: string, name?: (id: string) => string }} [o]
    */
   function describe({ people = [], body, window, name = (x) => x } = {}) {
     const { mood, active } = getState(body)
@@ -93,7 +98,7 @@ export function createEmotionPresent({ getState, isOwner, closeness, displacemen
     const here = new Set(people)
     const angryElsewhere = shown.filter((e) => e.def?.anger && e.target && !here.has(e.target))
     if (angryElsewhere.length) {
-      lines.push(`（这些气是冲着${[...new Set(angryElsewhere.map((e) => name(e.target)))].join('、')}的，不是眼前的人；可以跟信得过的人吐槽，但别把气撒到眼前的人身上。）`)
+      lines.push(`（这些气是冲着${[...new Set(angryElsewhere.map((e) => name(String(e.target || ''))))].join('、')}的，不是眼前的人；可以跟信得过的人吐槽，但别把气撒到眼前的人身上。）`)
       const top = angryElsewhere[0].intensity
       const worn = (body?.energy ?? 1) < 0.3 || (body?.sleepiness ?? 0) > 0.7
       // 越亲近越忍得住（亲近度来自关系）

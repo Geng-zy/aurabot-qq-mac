@@ -1,6 +1,6 @@
-# 宿主兼容判定（DSH 0.2.2-rc.3 · purge 1.7.20）
+# 宿主兼容判定（DSH 0.2.2-rc.3）
 
-唯一兼容目标：**DSH Desktop `0.2.2-rc.3`**（`/Applications/DeepSeek Harness.app`，宿主包 `@deepseek-ai/dsh-desktop-host@0.2.2-rc.3`）+ **dsh-purge `1.7.20`**。
+唯一兼容目标：**DSH Desktop `0.2.2-rc.3`**（`/Applications/DeepSeek Harness.app`，宿主包 `@deepseek-ai/dsh-desktop-host@0.2.2-rc.3`，兼容 `desktop` / `web` / `headless` 三类 profile）。`dsh-purge` 专属兼容分支已于 `ag-optimize` 阶段彻底移除。
 
 > 2026-11-29 勘误：这里原先写的是 `dsh-desktop-runtime`（省掉 `@deepseek-ai/` 前缀，免得被引用扫描当成真包名），rc.3 里没有这个包（实际是 `dsh-desktop-host`）。
 > 现在由 `test/host-compat-refs.test.js` 机械核对：文档与 `cordis.patch.yml` 里出现的每个 `@deepseek-ai/dsh-*` 都必须在装好的宿主里存在。
@@ -19,9 +19,9 @@
 | 插件用法 | 出现位置 | rc.3 证据 | 结论 |
 |---|---|---|---|
 | `ctx.on('approval/request')` | `src/security/approval.js` | `dsh-acp/lib/index.js` 有同名事件 | rc.3 原生 |
-| `ctx.on('llm/adapters-updated')` | `src/integration/persona-hoist.js` | `dsh-client-ui-model-selection` 有同名事件 | rc.3 原生 |
+| `ctx.on('llm/adapters-updated')` | DSH 模型适配器刷新事件（插件按需订阅，不再依赖宿主维护补丁重排） | `dsh-client-ui-model-selection` 有同名事件 | rc.3 原生 |
 | `ctx.on('session/event')` | `src/chat/session-events.js` | `dsh-tool-jobs` / 会话层有同名事件 | rc.3 原生 |
-| `ctx.on('system-prompt/assemble')` | `src/integration/purge-scope.js` | `dsh-working-directory/lib/index.js` 有同名事件 | rc.3 原生 |
+| `ctx.on('system-prompt/assemble')` | 宿主系统提示词组装事件 | `dsh-working-directory/lib/index.js` 有同名事件 | rc.3 原生 |
 | `ctx.on('tools/pre-execute')` | `src/security/danger.js` | `dsh-tool-jobs/lib/index.js` 有同名事件 | rc.3 原生 |
 | `ctx.systemPrompt.variable()` | `src/host/prompt-vars.js:22` | `dsh-system-prompt/lib/index.js:312` | rc.3 原生 |
 | `agent.ctx.systemPrompt.context()` | `src/chat/mount.js:132` | `dsh-system-prompt/lib/index.js:281` | rc.3 原生 |
@@ -59,12 +59,10 @@ grep -oE "@deepseek-ai/[a-z0-9-]+" cordis.patch.yml | sort -u | while read -r p;
   n="${p#@deepseek-ai/}"; [ -d "$D/$n" ] && echo "OK $p" || echo "MISS $p"; done
 ```
 
-## 4. purge 1.7.20
+## 4. 宿主工具发现边界（`src/integration/host-tools.js`）
 
-- Air 与 Mini 上的 `dsh-purge-community@1.7.20` 是同一份：`lib/identity.js` 的 sha256 都是
-  `d0f89b96904b4251f1274d3695c3e302161f09159b34ad4a6878299c3529e44c`。
-- Air 上 `test/purge-scope-integration.test.js` 会真的加载它（不是跳过）：`tests 1 / pass 1 / skipped 0`。
-- 插件不 import purge 内部模块，只依赖 `dsh-purge*` 段名与 `rewritePromptAssembly` 的公开行为（见 `docs/PURGE-COMPAT.md`）。
+- 历史上存在的 `dsh-purge` 专属适配（`purge-scope.js`、`persona-hoist.js` 与 `PURGE-COMPAT.md`）已全部下线移除。
+- `src/integration/host-tools.js` 仅保留只读的宿主工具名称发现接口（经由公开定义、会话可限制名单及探测返回三路判定）。
 
 ## 5. 结论与后续判据
 

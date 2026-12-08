@@ -2,30 +2,17 @@
 
 这些项目需要真实账号、密钥、硬件或人工 GUI 操作，离线测试只能验证接线、权限和状态转换，不能替代实机验收。
 
-## 0. 本次重构期间（v1.6.31 → v1.6.50）已经做过的实机验证
+## 0. 离线验证边界与历史实机记录
 
-下面这些不是「待验」，是有记录的事实（细节见 `docs/ACCEPTANCE-LOG.md`）：
+仓库中保留了过往版本（v1.6.31 → v1.6.50 等）在 Mac mini 跑通的实机记录（见 `docs/ACCEPTANCE-LOG.md`）：
+- DSH 宿主加载、面板 HTTP 路由（`/aurabot/api/*`）、本地流式备份与损坏 CRC 校验、本地脚本信任链、`verify-release.mjs` 资产哈希比对与无头 Chrome UI 四视口实拍验收均已建立自动化验证。
 
-- [x] **DSH 0.2.2-rc.3 + dsh-purge 1.7.20** 真实装载：20 个版本，每次都确认
-      `Aurabot v<版本> 已加载`、`已连上 QQ 网关（WS）`、面板 `/aurabot/api/state` 版本一致。
-- [x] **真实 purge 模块集成**：每批在 Mini 上跑 `purge-scope-integration`，用装的 `dsh-purge-community@1.7.20`
-      的 identity 做断言（最近一次 112 passed / 0 failed / 2 skipped）。
-- [x] **本地备份**：真建了一份 127 文件 / 21.4MB 的备份并 `verify`（`verified:true`）；
-      另把同一份 zip 改坏 1 个字节再 verify → 明确报「备份文件校验失败：data/stickers/…gif」（流式 CRC 生效）。
-- [x] **面板接口**：`/aurabot/api/state`、`/mind/self`、`/mind/people`、`/local/status`、
-      `/backup/state`、`/backup/create`、`/backup/verify`、`/local/trust` 都在真实进程里调过。
-- [x] **本地脚本信任链**：在 Mini 上放一个临时脚本走完「未确认 → 面板确认 → 改脚本后重新未确认」，
-      验完把脚本、`.trusted.json`、config 条目都清理干净。
-- [x] **测试工具链**：`/tmp` 副本上跑 `scripts/repo-inventory.mjs` 得到 430/0；
-      `scripts/verify-release.mjs` 把 19 个 Release 资产的 sha256 与记录逐条比对，全部一致。
-
-**没有做过**（仍需真实账号/人工 GUI）：下面第 1–5 节的打勾项，尤其是真实 QQ/Telegram 出站消息、
-群管动作、云备份往返、付费模型与语音、面板的人工点击流程。这些需要操作者本人决定何时执行。
+**仍需真实账号 / 外部密钥手工验收**：下文第 1–8 节覆盖真实平台消息收发、Bilibili/微信 ClawBot 扫码、付费模型/音视频接口及实机长时间运行表现。
 
 
 ## 1. QQ / OneBot
 
-- [ ] 测试机器人号连接 OneBot v11 网关，`/platforms` 显示已连接且机器人号核对通过。
+- [ ] 测试机器人号连接 OneBot v11 网关，「平台总览 / 平台 → QQ」显示已连接且机器人号核对通过。
 - [ ] 私聊：白名单内普通消息、命令、引用回复、@、语音、图片、文件、撤回通知。
 - [ ] 群聊：白名单、唤醒词、群接话、群管、戳一戳、群文件、群头衔过滤。
 - [ ] 断线重连：停网关后消息进入补发队列，恢复后只补一次。
@@ -73,6 +60,13 @@
 - [ ] 会话映射重启恢复、工作区搬家。
 - [ ] 定时任务、主动联系、勿扰时段和每日上限。
 
+## 8. 其余 6 大平台与 Bilibili / 视频实机验收
+
+- [ ] **飞书 / QQ 官方 Bot / 钉钉 / 企业微信 / 微信 ClawBot / 通用 Bridge**：在测试环境验证长连接与加密 Webhook 验签、扫码凭据 `0o600` 落盘与移除平台凭据清零。
+- [ ] **Bilibili**：面板真实扫码登录、`bili_inspect_video` / `bili_search` / `bili_share` 工具、风控 `-352` 自动暂停及截图相册分页删除。
+- [ ] **豆包 v3 / Fish Audio TTS 与视频生成/理解**：真实语音合成（多 Key 冷却）、MiniMax Hailuo 视频生成确认门控及三阶视频理解实机效果。
+- [ ] **跨平台身份绑定**：主/副平台 10 分钟绑定码生成与核销、事务级解绑与私聊隐私隔离验证。
+
 ## 本地已验证的边界
 
-`npm test` 使用假 DSH、假 OneBot、临时目录和 mock 服务，覆盖 1562 个用例；它不能证明真实平台送达、真实模型质量或真实付费服务可用。上面每一项都应在专用测试账号和隔离 profile 上完成后再对外宣称通过。
+`npm test` 使用假 DSH、假网关、临时目录与内存/临时 SQLite，覆盖 1949 个离线用例（1839 单测 + 110 E2E）；它不能替代真实平台送达、真实模型质量或真实付费服务实测。

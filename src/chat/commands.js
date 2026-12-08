@@ -3,8 +3,11 @@
 import { dataDir, readJson, writeJson } from '../core/store.js'
 
 /**
- * 解析命令：「/silent 30」→ { name: 'silent', arg: '30' }。不是命令返回 null。支持全角斜杠和中文别名。
- * extra：扩展模块加的命令 [{ name, aliases, desc, run }]，命中时返回 { name, arg, ext }；和内置同名时扩展的优先。
+ * @typedef {{ name: string, aliases?: string[], desc?: string, module?: string, run?: (...a: unknown[]) => unknown }} ExtraCommand
+ * @typedef {{ name: string, arg: string, ext?: ExtraCommand }} ParsedCommand
+ * @param {unknown} text
+ * @param {ExtraCommand[]} [extra]
+ * @returns {ParsedCommand | null}
  */
 export function parseCommand(text, extra = []) {
   const m = String(text || '').trim().match(/^[/／]\s*([A-Za-z0-9一-龥_-]+)\s*([\s\S]*)$/)
@@ -24,6 +27,7 @@ export function parseCommand(text, extra = []) {
   return pre ? { name: ALIASES[pre], arg: (m[1].slice(pre.length) + ' ' + m[2]).trim() } : null
 }
 
+/** @type {Record<string, string>} */
 const ALIASES = {
   闭嘴: 'silent', 安静: 'silent', 静音: 'silent', shutup: 'silent', mute: 'silent',
   说话: 'active', 醒醒: 'active', 解除静音: 'active', unmute: 'active',
@@ -37,6 +41,7 @@ const ALIASES = {
   重开: 'reset', 开机: 'on', 关机: 'off', 帮助: 'help', 命令: 'help', h: 'help',
 }
 
+/** @type {Record<string, string>} */
 const COMMANDS = {
   help: '看这份命令列表',
   silent: '在这里闭嘴（可带分钟数，如 /silent 30；不带就一直到 /active）',
@@ -56,11 +61,13 @@ const COMMANDS = {
   off: '关掉总开关（之后除了命令什么都不回）',
 }
 
+/** @param {ExtraCommand[]} [extra] */
 export const commandList = (extra = []) => [
   ...Object.entries(COMMANDS).map(([name, desc]) => ({ name, desc, aliases: Object.keys(ALIASES).filter((k) => ALIASES[k] === name && /[一-龥]/.test(k)) })),
   ...extra.map((c) => ({ name: c.name, desc: c.desc || '', aliases: c.aliases || [], module: c.module || '' })),
 ]
 
+/** @param {ExtraCommand[]} [extra] */
 export function helpText(extra = []) {
   return '管理员命令（也可以用中文，如 /闭嘴 /说话）：\n' + Object.entries(COMMANDS).map(([k, v]) => `/${k}  ${v}`).join('\n')
     + (extra.length ? '\n扩展模块加的：\n' + extra.map((c) => `/${c.name}  ${c.desc || ''}`).join('\n') : '')
@@ -69,8 +76,10 @@ export function helpText(extra = []) {
 /** 每个聊天的闭嘴状态：chatId → 到什么时候（毫秒，Infinity 写成 0 表示一直）。 */
 export function createMutes() {
   const file = () => dataDir('mutes.json')
+  /** @returns {Record<string, number>} */
   const load = () => readJson(file(), {})
   return {
+    /** @param {string} chatId @param {number} [now] */
     muted(chatId, now = Date.now()) {
       const m = load()
       if (!(chatId in m)) return false
@@ -79,33 +88,53 @@ export function createMutes() {
       writeJson(file(), m)
       return false
     },
-    set(chatId, minutes) {
+    /** @param {string} chatId @param {number} [minutes] */
+    set(chatId, minutes = 0) {
       const m = load()
       m[chatId] = minutes > 0 ? Date.now() + minutes * 60_000 : 0
       writeJson(file(), m)
     },
+    /** @param {string} chatId */
     clear(chatId) {
       const m = load()
       delete m[chatId]
       writeJson(file(), m)
     },
+    /** @param {string} chatId */
     until: (chatId) => load()[chatId],
   }
 }
 
 /**
  * 执行命令，返回要回给管理员的话。
- * @param {object} deps { getConfig, setConfig, mutes, hub, mind, qzone, onebot }
+ * @param {{ name: string, arg: string }} cmd
+ * @param {{ kind: string, chatId: string, groupId?: string | number, userId: string }} msg
+ * @param {{
+ *   getConfig: () => { enabled?: boolean, dryRun?: boolean, ownerQQ?: unknown, group: { overrides?: Record<string, { interjectChance?: number } | undefined> }, model: { provider?: string, model?: string } } & Record<string, unknown>,
+ *   setConfig: (next: Record<string, unknown>) => unknown,
+ *   mutes: ReturnType<typeof createMutes>,
+ *   hub: { leaveTopic?: (gid: string) => void, joinTopic?: (gid: string) => void, stats: () => { received: number, sent: number }, resetChat: (chatId: string) => void },
+ *   mind?: { feed: (arg: string, uid: string, chatId: string) => void, mind: { emotion: { feel: (items: Array<{ name: string, intensity: number, target?: string, why?: string, importance?: number }>) => void }, feeling: () => { mood: { label: string }, emotions: Array<{ name: string, intensity: number }>, body: import('../mind/body/index.js').BodyView }, body: { describe: (v?: import('../mind/body/index.js').BodyView) => string }, memory: { remember: (o: { text: string, window: string, about: string, importance: number }) => Promise<{ merged?: boolean }> } } } | null,
+ *   qzone?: { writeDiary: () => Promise<{ ok: boolean, dryRun?: boolean, message?: string }> } | null,
+ *   onebot?: unknown,
+ *   extraCommands?: ExtraCommand[],
+ *   listModels?: () => Promise<Array<{ provider: string, model: string, name?: string }>>,
+ *   defaultModel?: () => { model: string } | null | undefined,
+ *   song?: { requestTask?: (opts: { song: string, pitch?: number, chatId: string }, reqs: string[]) => { message: string }, request: (opts: { song: string, pitch?: number, chatId: string }) => { message: string } } | null,
+ * }} deps
  */
 export async function runCommand(cmd, msg, deps) {
   const { getConfig, setConfig, mutes, hub, mind, qzone } = deps
   const cfg = getConfig()
   const inGroup = msg.kind === 'group'
   const here = inGroup ? '这个群' : '这里'
+  const gid = String(msg.groupId || '')
+  /** @param {Record<string, unknown> | null} patch */
   const setGroup = (patch) => {
-    const overrides = { ...(cfg.group.overrides || {}) }
-    if (patch === null) delete overrides[msg.groupId]
-    else overrides[msg.groupId] = { ...(overrides[msg.groupId] || {}), ...patch }
+    /** @type {Record<string, Record<string, unknown> | undefined>} */
+    const overrides = { ...(typeof cfg.group.overrides === 'object' && cfg.group.overrides ? cfg.group.overrides : null) }
+    if (patch === null) delete overrides[gid]
+    else overrides[gid] = { ...(typeof overrides[gid] === 'object' && overrides[gid] ? overrides[gid] : null), ...patch }
     setConfig({ ...cfg, group: { ...cfg.group, overrides } })
   }
   switch (cmd.name) {
@@ -115,13 +144,13 @@ export async function runCommand(cmd, msg, deps) {
       const min = Math.max(0, Math.min(7 * 24 * 60, Number.parseInt(cmd.arg, 10) || 0))
       mutes.set(msg.chatId, min)
       mind?.mind.emotion.feel([{ name: '委屈', intensity: 0.3, target: 'qq:' + msg.userId, why: '被叫闭嘴', importance: 0.3 }]) // 有点委屈
-      if (inGroup) hub.leaveTopic?.(msg.groupId)
+      if (inGroup) hub.leaveTopic?.(gid)
       return min ? `好，我在${here}安静 ${min} 分钟` : `好，我在${here}先不说话了，想我了发 /active`
     }
     case 'active':
       mutes.clear(msg.chatId)
       mind?.mind.emotion.feel([{ name: '快乐', intensity: 0.2, why: '又能说话了', importance: 0.2 }])
-      if (inGroup) hub.joinTopic?.(msg.groupId)
+      if (inGroup) hub.joinTopic?.(gid)
       return inGroup ? '我回来啦' : '在呢'
     case 'quiet':
       if (!inGroup) return '这个命令要在群里用'
@@ -146,14 +175,15 @@ export async function runCommand(cmd, msg, deps) {
         `${here}：${mu === undefined ? '正常说话' : mu === 0 ? '闭嘴中' : '闭嘴到 ' + new Date(mu).toLocaleTimeString().slice(0, 5)}`,
       ]
       if (inGroup) {
-        const o = (cfg.group.overrides || {})[msg.groupId] || {}
-        lines.push(`插话：${o.interjectChance === 0 ? '不插话' : o.interjectChance >= 0.4 ? '话多' : '默认'}`)
+        const o = (cfg.group.overrides || {})[gid] || {}
+        lines.push(`插话：${o.interjectChance === 0 ? '不插话' : (o.interjectChance ?? 0) >= 0.4 ? '话多' : '默认'}`)
       }
       return lines.join('\n')
     }
     case 'model': {
       const list = deps.listModels ? await deps.listModels() : []
       const cur = cfg.model.provider && cfg.model.model ? cfg.model : null
+      /** @param {{ provider: string, model: string, name?: string }} m */
       const label = (m) => (m.name && m.name !== m.model ? `${m.name}（${m.model}）` : m.model)
       if (!cmd.arg) {
         const def = deps.defaultModel?.()
@@ -206,7 +236,7 @@ export async function runCommand(cmd, msg, deps) {
         const r = await mind.mind.memory.remember({ text: cmd.arg, window: 'qq:' + msg.chatId, about: cfg.ownerQQ ? 'qq:' + cfg.ownerQQ : '', importance: 0.8 })
         return r.merged ? '这个我本来就记得，现在记得更牢了' : '记住了'
       } catch (error) {
-        return '没记上：' + error.message
+        return '没记上：' + (error instanceof Error ? error.message : String(error))
       }
     }
     case 'reset':

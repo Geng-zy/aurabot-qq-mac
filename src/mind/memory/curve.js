@@ -13,7 +13,11 @@ const W10 = 1.0461
 const D = 5
 const DAY = 86400000
 
-/** 过了 elapsedMs 后还记得多少（0～1）。forgetting > 1 记得更久。 */
+/** 过了 elapsedMs 后还记得多少（0～1）。forgetting > 1 记得更久。
+ * @param {unknown} stabilityDays
+ * @param {unknown} elapsedMs
+ * @param {unknown} [forgetting]
+ */
 export function retention(stabilityDays, elapsedMs, forgetting = 1) {
   const s = Math.max(0.01, Number(stabilityDays) || 0.01)
   const t = Math.max(0, Number(elapsedMs) || 0) / DAY / Math.max(0.01, Number(forgetting) || 1)
@@ -23,9 +27,10 @@ export function retention(stabilityDays, elapsedMs, forgetting = 1) {
 /**
  * 刚记下时的稳定性（天）。
  * intensity 情绪强度 0～1、importance 重要程度 0～1、attention 专心程度 0～1、energy 精力 0～1。
+ * @param {{ base?: number, intensity?: number, importance?: number, attention?: number, energy?: number, emotionBoost?: number }} [opts]
  */
 export function initialStability({ base = 0.6, intensity = 0, importance = 0.5, attention = 1, energy = 1, emotionBoost = 1 } = {}) {
-  const clamp = (x) => Math.min(1, Math.max(0, Number(x) || 0))
+  const clamp = (/** @type {unknown} */ x) => Math.min(1, Math.max(0, Number(x) || 0))
   const s = base
     * (1 + 2 * emotionBoost * clamp(intensity))
     * (0.5 + clamp(importance))
@@ -34,15 +39,23 @@ export function initialStability({ base = 0.6, intensity = 0, importance = 0.5, 
   return Math.max(0.05, s)
 }
 
-/** 回忆成功后的新稳定性。r 是回忆那一刻的记得程度；spacingBonus 是面板里的倍数。 */
+/** 回忆成功后的新稳定性。r 是回忆那一刻的记得程度；spacingBonus 是面板里的倍数。
+ * @param {unknown} stabilityDays
+ * @param {unknown} r
+ * @param {number} [spacingBonus]
+ */
 export function afterRecall(stabilityDays, r, spacingBonus = 1) {
   const s = Math.max(0.01, Number(stabilityDays) || 0.01)
-  const gain = Math.exp(W8) * (11 - D) * Math.pow(s, -W9) * (Math.exp(W10 * (1 - Math.min(1, Math.max(0, r)))) - 1)
+  const gain = Math.exp(W8) * (11 - D) * Math.pow(s, -W9) * (Math.exp(W10 * (1 - Math.min(1, Math.max(0, Number(r) || 0)))) - 1)
   return s * (1 + Math.max(0, spacingBonus) * gain)
 }
 
 /**
  * 记得的程度 → 想起来是什么样：clear 清楚、vague 只记得大概、tip 话到嘴边（要很强的线索）、null 想不起来。
+ * @param {number} r
+ * @param {number} cueSim
+ * @param {{ clear?: number, vague?: number, tip?: number, strongCue?: number }} [opts]
+ * @returns {'clear' | 'vague' | 'tip' | null}
  */
 export function levelOf(r, cueSim, { clear = 0.5, vague = 0.2, tip = 0.05, strongCue = 0.75 } = {}) {
   if (r >= clear) return 'clear'

@@ -3,21 +3,26 @@
 
 const AT_TAG = /<at:\s*([^>]{1,30}?)\s*>/g
 
-/** 群成员（get_group_member_list 的结果）→ 名字对照：群名片、昵称，以及去掉括号备注的群名片（「张小明（摸鱼仔）」→「张小明」）。 */
+/** 群成员（get_group_member_list 的结果）→ 名字对照：群名片、昵称，以及去掉括号备注的群名片（「张小明（摸鱼仔）」→「张小明」）。
+ * @param {Array<{ user_id?: unknown, card?: unknown, nickname?: unknown }> | null | undefined} members
+ */
 export function memberNames(members) {
+  /** @type {Map<string, Set<string>>} */
   const byName = new Map() // 名字 → Set(QQ号)
+  /** @param {unknown} name @param {string} qq */
   const add = (name, qq) => {
     const n = String(name || '').trim()
     if (!n) return
-    if (!byName.has(n)) byName.set(n, new Set())
-    byName.get(n).add(qq)
+    let set = byName.get(n)
+    if (!set) { set = new Set(); byName.set(n, set) }
+    set.add(qq)
   }
   for (const m of members || []) {
     const qq = String(m.user_id ?? '')
     if (!qq) continue
     for (const raw of [m.card, m.nickname]) {
       add(raw, qq)
-      add(String(raw || '').replace(/\s*[（(【\[][^）)】\]]*[）)】\]]\s*$/, ''), qq)
+      add(String(raw || '').replace(/\s*[（(【[][^）)】\]]*[）)】\]]\s*$/, ''), qq)
     }
   }
   return byName
@@ -27,15 +32,21 @@ export function memberNames(members) {
  * 名字或 QQ 号 → 唯一的 QQ 号；名字认不出或有重名返回空。
  * 数字 QQ 直接信任：群成员列表可能拉取失败/不全（SnowLuma 限流时），
  * 不能因为列表里没有就把她明确写的 <at:QQ号> 降级成文字（#77）。
+ * @param {unknown} who
+ * @param {Map<string, Set<string>>} byName
+ * @param {Set<string>} [_qqs]
  */
-export function resolveMember(who, byName, qqs) {
+export function resolveMember(who, byName, _qqs) {
   const w = String(who || '').replace(/^@/, '').trim()
   if (/^\d{5,12}$/.test(w)) return w
   const hit = byName.get(w)
   return hit && hit.size === 1 ? [...hit][0] : ''
 }
 
-/** 「@」后面跟的一串字里，找最长的、正好是某个群成员名字的那段（她常写「@张小明 刚爬完楼」，也可能不带空格）。 */
+/** 「@」后面跟的一串字里，找最长的、正好是某个群成员名字的那段（她常写「@张小明 刚爬完楼」，也可能不带空格）。
+ * @param {string} rest
+ * @param {Map<string, Set<string>>} byName
+ */
 function longestName(rest, byName) {
   // 名字里可能带标点（「。Luna」），所以只按空白和 @ 截；最长匹配会把后面跟着的标点让出来
   const head = rest.match(/^[^\s@＠]{1,20}/)?.[0] || ''
@@ -49,15 +60,20 @@ function longestName(rest, byName) {
 /**
  * 把消息段里的文字中的 @ 换成真 @ 段。members 是群成员列表。
  * 换过的 @ 后面补一个空格（QQ 里 @ 完一般跟个空格），原来已经有空格就不补。
+ * @param {Array<{ type: string, data: Record<string, unknown> }>} segs
+ * @param {Array<{ user_id?: unknown, card?: unknown, nickname?: unknown }> | null | undefined} members
+ * @param {string[]} [missed]
  */
 export function expandMentions(segs, members, missed = []) {
   const byName = memberNames(members)
   const qqs = new Set((members || []).map((m) => String(m.user_id ?? '')))
+  /** @type {Array<{ type: string, data: Record<string, unknown> }>} */
   const out = []
+  /** @param {string} t */
   const pushText = (t) => { if (t) out.push({ type: 'text', data: { text: t } }) }
   for (const seg of segs) {
     if (seg.type !== 'text') { out.push(seg); continue }
-    const s = seg.data.text
+    const s = String(seg.data.text || '')
     let buf = ''
     let i = 0
     while (i < s.length) {
@@ -90,5 +106,5 @@ export function expandMentions(segs, members, missed = []) {
   return out
 }
 
-/** 这段话里有没有要 @ 人的地方（没有就不用去拉群成员）。 */
+/** 这段话里有没有要 @ 人的地方（没有就不用去拉群成员）。 @param {unknown} text */
 export const hasMention = (text) => /[@＠]|<at:/.test(String(text || ''))

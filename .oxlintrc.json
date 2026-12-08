@@ -4,12 +4,14 @@
     "node": true,
     "es2024": true
   },
+  "globals": {
+    "__AB_STYLE_CSS__": "readonly"
+  },
   "rules": {
     "no-undef": "error",
     "no-unused-vars": "warn"
   },
   "ignorePatterns": [
-    "client/client.template.js",
-    "client/parts/**"
+    "client/client.js"
   ]
 }

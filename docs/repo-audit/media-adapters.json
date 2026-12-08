@@ -280,11 +280,11 @@
     "evidence": "37 行；仅被 src/mind-adapter/index.js:41 import；shouldRotate 被 src/chat/agent-resolve.js:96 消费并由 test/mind-adapter.test.js:66-69、test/mind-rotate-encode.test.js 覆盖，recentUserMessages 被 src/chat/hub.js:772 消费，canSeedHistory 被 src/chat/hub.js:722 消费，attention 被 src/chat/hub.js:584 消费（读 attention.single / attention.ownerCutsQueue，见 src/mind/params.js:55-58），effects 被 src/host.js:378 的 moodEffects 消费；内部依赖 0 个、注入依赖 10 个；无会话状态、纯读取 mind.setting，与 turn-context（持有 Map）职责不重叠。"
   },
   {
-    "path": "src/song/fetch_file.py",
+    "path": "src/song/fetch-file.js",
     "area": "song",
     "owner": "song-source",
     "verdict": "keep",
-    "evidence": "221 行；0 import（Python），被 src/song/studio.js:45 FETCH_SCRIPT 拼绝对路径后 spawn 调用，test/modules.test.js:195 断言源码里保留 new URL('song/fetch_file.py', globalThis.aurabot.src) 的等价形式；0 测试直接执行；职责：带 sha256 校验的多源下载（备源切换 + 断点）。"
+    "evidence": "541 行；Phase 1-C2 由原 src/song/fetch_file.py 迁移为 Node 24 原生 ESM 下载器（// @ts-check），内部依赖 8 个（node:*），复用原生 fetch / AbortSignal.timeout / FileHandle / crypto sha256 与环境变量代理支持；被 src/song/separator-env.js 引用，由 test/song-fetch-file.test.js 覆盖（HEAD/Range/ETag/慢源切换/停滞超时/代理）。"
   },
   {
     "path": "src/song/local_music.js",
@@ -466,7 +466,14 @@
     "area": "song",
     "owner": "song",
     "verdict": "keep",
-    "evidence": "406 行；5 个内部依赖（song-utils、separator-env、voice-library、run、pipeline、netease/local_music、core/store）；1 处 import（song/studio.js）；被 test/song.test.js（点歌前置检查、取消、失败提示）覆盖。职责：做一首歌的全流程——找歌（网易云/本地）、下载与缓存、分离、RVC 换声、变调、混音、截成语音条、失败提示节流；队列 queue/current 与 failNoticed/profileJob 也归它（只服务于做歌）。status/P/cfg/say 由 studio 注入。B60 从 studio.js 抽出。"
+    "evidence": "210 行（Phase 1-C2 拆出 session-ops.js 并修复 failNoticed Map 初始化缺陷，启用 // @ts-check）；职责：排队 queue/current/history、cache 决策、buildProfile 与失败提示节流；1 处 import（song/studio.js），被 test/song.test.js 覆盖。"
+  },
+  {
+    "path": "src/song/session-ops.js",
+    "area": "song",
+    "owner": "song",
+    "verdict": "keep",
+    "evidence": "224 行（Phase 1-C2 从 session.js 拆出，// @ts-check 零 any）；职责：找歌下载、人声分离、RVC 换声、混音、裁剪淡入淡出、缓存 key 与语音条变声原语，已纳入 modules/song files 清单；内部依赖 song/pipeline、run、voice-library、separator-env、song-utils、core/net。"
   },
   {
     "path": "src/song/song-utils.js",

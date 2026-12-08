@@ -8,7 +8,7 @@
 // 清单本身按设计文档：以 Cowen & Keltner 2017 的 27 类为底，补上自我意识情绪、社交情绪和中文里常见的情绪。
 // 不在那 27 种里的情绪，持续时间借用意思最接近的一种（anchor），这一步是判断，不是研究结果。
 
-/** 原文 27 种情绪「完全恢复」的中位数（小时）。 */
+/** 原文 27 种情绪「完全恢复」的中位数（小时）。 @type {Record<string, number>} */
 export const ANCHOR_HOURS = {
   disgust: 0.5, shame: 0.5, fear: 0.7, humiliation: 0.8, compassion: 1.3, irritation: 1.3, surprise: 2, boredom: 2,
   anger: 2, touched: 2.5, pride: 2.6, stress: 3, guilt: 3.5, relaxation: 4.3, gratitude: 5, admiration: 5,
@@ -20,6 +20,8 @@ export const ANCHOR_HOURS = {
  * 情绪清单。v 愉快度 -1～1，a 唤醒度 -1～1（按 Russell 1980 环形模型大致摆放，经验值）；
  * anchor 借用哪种的持续时间；romantic 恋爱式情绪（受「专一」约束）；adult 只在满 18 岁时有；
  * anger 生气类（迁怒、对象都看它）。
+ * @typedef {{ name: string, group: string, v: number, a: number, anchor: string, anger?: boolean, toward?: boolean, romantic?: boolean, adult?: boolean }} EmotionDef
+ * @type {EmotionDef[]}
  */
 export const EMOTIONS = [
   // 基本情绪
@@ -98,6 +100,7 @@ export const EMOTIONS = [
 
 const BY_NAME = new Map(EMOTIONS.map((e) => [e.name, e]))
 // 模型常用的近义说法 → 清单里的名字
+/** @type {Record<string, string>} */
 const ALIAS = {
   开心: '快乐', 高兴: '快乐', 愉快: '快乐', 伤心: '难过', 悲伤: '难过', 难受: '难过', 愤怒: '生气', 恼火: '生气', 火大: '生气',
   恐惧: '害怕', 担心: '焦虑', 不安: '焦虑', 恶心: '厌恶', 有趣: '好笑', 乐: '好笑', 激动: '兴奋', 放松: '平静',
@@ -105,14 +108,14 @@ const ALIAS = {
   烦: '烦躁', 撒娇: '想撒娇', 赌气: '闹别扭', 喜欢: '喜爱', 爱: '爱慕', 想念: '思念', 嫌弃: '厌恶', 饥饿: '饿', 困倦: '困',
 }
 
-/** 名字（或近义说法）→ 清单里的情绪；认不出返回 null。 */
+/** 名字（或近义说法）→ 清单里的情绪；认不出返回 null。 @param {unknown} name @param {unknown} [valence] @returns {EmotionDef | null} */
 export function emotionOf(name, valence) {
   const n = String(name || '').trim()
-  if (n === '紧张' && Number(valence) < 0) return BY_NAME.get('焦虑')
+  if (n === '紧张' && Number(valence) < 0) return BY_NAME.get('焦虑') || null
   return BY_NAME.get(n) || BY_NAME.get(ALIAS[n]) || null
 }
 
-/** 这种情绪「完全过去」大约要几个小时（按原文中位数，未乘倍数）。 */
+/** 这种情绪「完全过去」大约要几个小时（按原文中位数，未乘倍数）。 @param {unknown} name @returns {number} */
 export function baseHours(name) {
   const e = emotionOf(name)
   return e ? ANCHOR_HOURS[e.anchor] : 2

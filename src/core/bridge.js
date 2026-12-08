@@ -8,32 +8,58 @@
 // 能发给谁：白名单里的人和群（或者只能发给管理员，看设置）。总开关、试运行照常管着。
 
 import { randomBytes, timingSafeEqual } from 'node:crypto'
-import { defineTool } from '../tools/tools.js'
+import { defineTool } from './tools.js'
 import { describeDelivery } from './delivery-text.js'
 import { checkAllowed } from './access.js'
 import { parseChat } from './ids.js'
 
 const RING = 300
 
+/**
+ * @typedef {Record<string, unknown>} BridgeRec
+ * @typedef {{ seq: number, at: number, type: string } & BridgeRec} BridgeEvent
+ * @typedef {{
+ *   ctx: { get?: (k: string) => { register?: (t: unknown) => () => void } | undefined, provide?: (k: string, s: unknown) => void },
+ *   getConfig: () => { ownerQQ?: string, debug?: boolean, dryRun?: boolean, enabled?: boolean, platforms?: Record<string, BridgeRec>, bridge: { dshTools?: boolean, http?: boolean, token?: string, allowTargets?: string } } & BridgeRec,
+ *   setConfig: (c: unknown) => void,
+ *   hub: { deliver: (target: string, text: string) => Promise<unknown>, runSystemTurn: (id: string, title: string, prompt: string) => Promise<unknown> },
+ *   mods: {
+ *     status: () => Array<{ id: string, name: unknown, running: unknown }>,
+ *     use: (id: string) => BridgeRec | null,
+ *     listen: (event: string, fn: (...args: unknown[]) => unknown) => () => void,
+ *     dshTools: () => Array<BridgeRec & { parameters?: unknown, output?: unknown }>,
+ *   },
+ *   log: import('../../types/aurabot-core.d.ts').Logger,
+ *   version: string,
+ *   apiVersion: number,
+ *   overview: () => Promise<{ onebot: { state: string, login: unknown }, config: { enabled: boolean, dryRun: boolean }, mood?: { label?: string } }>,
+ * }} BridgeDeps
+ * @param {BridgeDeps} deps
+ */
 export function createBridge({ ctx, getConfig, setConfig, hub, mods, log, version, apiVersion, overview }) {
+  /** @type {BridgeEvent[]} */
   const events = [] // 最近发生的事（收到的消息、她发出去的话、模块发的事件），别的程序轮询用
   let seq = 0
   let disposed = false
+  /** @type {Array<() => void>} */
   let toolOffs = []
+  /** @type {string[]} */
   let toolNames = []
 
+  /** @param {string} type @param {BridgeRec} data */
   function record(type, data) {
     events.push({ seq: ++seq, at: Date.now(), type, ...data })
     if (events.length > RING) events.shift()
   }
 
   // ---------- 能发给谁 ----------
+  /** @param {string} target */
   function canSend(target) {
     const cfg = getConfig()
     const chat = parseChat(target)
     if (!chat) return '目标要写成 private:QQ号 或 group:群号'
     const platformCfg = cfg.platforms?.[chat.platform] || {}
-    const owner = String(platformCfg.ownerQQ || (chat.platform === 'qq' ? cfg.ownerQQ : ''))
+    const owner = String(platformCfg.ownerId || platformCfg.ownerQQ || (chat.platform === 'qq' ? cfg.ownerQQ : ''))
     if (cfg.bridge.allowTargets === 'owner') {
       return chat.kind === 'private' && chat.id === owner ? '' : '设置成了只能发给管理员'
     }
@@ -55,7 +81,7 @@ export function createBridge({ ctx, getConfig, setConfig, hub, mods, log, versio
         modules: mods.status().map((m) => ({ id: m.id, name: m.name, running: m.running })),
       }
     },
-    /** 让她把一段话发出去（会拆条、可以带 <voice> <sticker:名字>）。target 不填 = 发给管理员。 */
+    /** 让她把一段话发出去（会拆条、可以带 <voice> <sticker:名字>）。target 不填 = 发给管理员。 @param {{ target?: string, text?: string }} [o] */
     send: async ({ target, text } = {}) => {
       const t = String(target || ownerTarget())
       const why = canSend(t)
@@ -64,9 +90,9 @@ export function createBridge({ ctx, getConfig, setConfig, hub, mods, log, versio
       const result = await hub.deliver(t, String(text))
       const cfg = getConfig()
       if (cfg.debug || cfg.dryRun || !cfg.enabled) return { ok: true, delivered: false, simulated: true, message: cfg.debug ? '调试模式，未发到 QQ' : !cfg.enabled ? '总开关关着，没真发' : '试运行，只进了日志' }
-      return describeDelivery(result)
+      return describeDelivery(/** @type {Parameters<typeof describeDelivery>[0]} */ (result))
     },
-    /** 让她自己想一想再说（走她的人格和记忆）。to 填了就把她的回答发过去。 */
+    /** 让她自己想一想再说（走她的人格和记忆）。to 填了就把她的回答发过去。 @param {{ prompt?: string, to?: string }} [o] */
     think: async ({ prompt, to } = {}) => {
       if (!String(prompt || '').trim()) return { ok: false, message: 'prompt 不能空' }
       if (to) { const why = canSend(to); if (why) return { ok: false, message: why } }
@@ -75,7 +101,7 @@ export function createBridge({ ctx, getConfig, setConfig, hub, mods, log, versio
       if (to && text && text !== '[沉默]') return { ...await ops.send({ target: to, text }), reply: text }
       return { ok: true, reply: text }
     },
-    /** 调某个模块导出的函数：call('memory', 'recall', '香菜')。模块导出了什么看面板「扩展」和 API.md。 */
+    /** 调某个模块导出的函数：call('memory', 'recall', '香菜')。模块导出了什么看面板「扩展」和 API.md。 @param {{ module?: string, method?: string, args?: unknown }} [o] */
     call: async ({ module, method, args } = {}) => {
       const m = mods.use(String(module || ''))
       if (!m) return { ok: false, message: `模块「${module}」没在跑` }
@@ -84,6 +110,7 @@ export function createBridge({ ctx, getConfig, setConfig, hub, mods, log, versio
       const r = await fn.apply(m, Array.isArray(args) ? args : args === undefined ? [] : [args])
       return { ok: true, result: safeJson(r) }
     },
+    /** @param {{ after?: number, limit?: number }} [o] */
     events: ({ after = 0, limit = 100 } = {}) => ({ ok: true, seq, list: events.filter((e) => e.seq > Number(after || 0)).slice(0, Math.min(600, Number(limit) || 100)) }),
   }
 
@@ -91,21 +118,21 @@ export function createBridge({ ctx, getConfig, setConfig, hub, mods, log, versio
   const service = {
     version, apiVersion,
     ...ops,
-    /** 拿某个模块导出的东西（同进程，直接是对象本身）。 */
+    /** 拿某个模块导出的东西（同进程，直接是对象本身）。 @param {string} id */
     use: (id) => mods.use(id),
     modules: () => mods.status(),
-    /** 听她这边的事件：'message'（收到）、'reply'（她发出去）、模块 emit 的事件……返回取消函数 */
+    /** 听她这边的事件：'message'（收到）、'reply'（她发出去）、模块 emit 的事件……返回取消函数 @param {string} event @param {(...args: unknown[]) => unknown} fn */
     on: (event, fn) => mods.listen(event, fn),
     hub,
   }
   try {
     if (typeof ctx.provide === 'function') ctx.provide('aurabot', service)
   } catch (error) {
-    log.debug('没能登记 aurabot 服务：', error.message)
+    log.debug('没能登记 aurabot 服务：', error instanceof Error ? error.message : String(error))
   }
 
   // ---------- 2. 给 DSH 别的会话的全局工具 ----------
-  const str = (description) => ({ type: 'string', description })
+  const str = (/** @type {string} */ description) => ({ type: 'string', description })
   function builtinTools() {
     return [
       defineTool({
@@ -113,7 +140,7 @@ export function createBridge({ ctx, getConfig, setConfig, hub, mods, log, versio
         description: '让 QQ 上的「大肥鱼」（Aurabot 插件里的 AI 伙伴）替你发一条 QQ 消息。target 写 private:QQ号 或 group:群号，不填就发给管理员。text 是要发的话，可以用 ||| 分多条、<voice>…</voice> 发语音。',
         properties: { target: str('private:QQ号 / group:群号，可不填（发给管理员）'), text: str('要发的话') },
         required: ['text'],
-        execute: async (args) => ops.send(args),
+        execute: async (/** @type {BridgeRec} */ args) => ops.send(/** @type {{ target?: string, text?: string }} */ (args)),
       }),
       defineTool({
         name: 'aurabot_status',
@@ -125,7 +152,7 @@ export function createBridge({ ctx, getConfig, setConfig, hub, mods, log, versio
         description: '调用大肥鱼某个模块导出的函数（高级）。比如 module=memory, method=recall, args=["香菜"] 查她的记忆；module=memory, method=add, args=[{"text":"…"}] 让她记住一件事。模块和函数列表用 aurabot_status 看，说明在她的数据目录 modules/API.md。',
         properties: { module: str('模块 id'), method: str('函数名'), args: { type: 'array', items: {}, description: '参数列表' } },
         required: ['module', 'method'],
-        execute: async (args) => ops.call(args),
+        execute: async (/** @type {BridgeRec} */ args) => ops.call(/** @type {{ module?: string, method?: string, args?: unknown }} */ (args)),
       }),
     ]
   }
@@ -153,16 +180,16 @@ export function createBridge({ ctx, getConfig, setConfig, hub, mods, log, versio
     for (const t of [...builtinTools(), ...mods.dshTools().map(wrapModuleTool)]) {
       try {
         toolOffs.push(tools.register(t))
-        toolNames.push(t.name)
+        toolNames.push(String(t.name || ''))
       } catch (error) {
-        log.warn(`联动工具 ${t.name} 挂不上：`, error.message)
+        log.warn(`联动工具 ${String(t.name || '')} 挂不上：`, error instanceof Error ? error.message : String(error))
       }
     }
     if (toolNames.length) log.info(`DSH 会话里能用的联动工具：${toolNames.join('、')}`)
   }
-  /** 模块用 api.dshTool() 加的工具：允许直接给 defineTool 的参数，也允许给做好的工具。 */
+  /** 模块用 api.dshTool() 加的工具：允许直接给 defineTool 的参数，也允许给做好的工具。 @param {BridgeRec & { parameters?: unknown, output?: unknown }} t */
   function wrapModuleTool(t) {
-    return t.parameters && t.output ? t : defineTool(t)
+    return t.parameters && t.output ? /** @type {{ name?: string } & BridgeRec} */ (t) : defineTool(/** @type {Parameters<typeof defineTool>[0]} */ (t))
   }
 
   // ---------- 3. 给别的程序的 HTTP 接口 ----------
@@ -178,13 +205,14 @@ export function createBridge({ ctx, getConfig, setConfig, hub, mods, log, versio
     setConfig({ ...cfg, bridge: { ...cfg.bridge, token: '' } })
     return ensureToken()
   }
+  /** @param {{ headers?: Record<string, unknown>, url?: string }} req */
   function authorized(req) {
     const cfg = getConfig()
     if (!cfg.bridge.http || !cfg.bridge.token) return false
     const h = req.headers || {}
     const auth = String(h.authorization || h.Authorization || '')
     let given = auth.startsWith('Bearer ') ? auth.slice(7).trim() : String(h['x-aurabot-token'] || '')
-    if (!given) try { given = new URL(req.url, 'http://x').searchParams.get('token') || '' } catch {}
+    if (!given) given = URL.parse(req.url || '/', 'http://x')?.searchParams.get('token') || ''
     const a = Buffer.from(given)
     const b = Buffer.from(cfg.bridge.token)
     return a.length === b.length && timingSafeEqual(a, b)
@@ -192,23 +220,26 @@ export function createBridge({ ctx, getConfig, setConfig, hub, mods, log, versio
 
   // 记事件：收到的消息、她发出去的话
   const offActivity = mods.listen('activity', (a) => {
-    if (a.kind === 'in') record('message', { chatId: a.chatId, userId: a.userId, nickname: a.nickname, text: a.text })
-    else if (a.kind === 'out') record('reply', { chatId: a.chatId, text: a.reply })
+    const ev = a && typeof a === 'object' ? /** @type {BridgeRec} */ (a) : {}
+    if (ev.kind === 'in') record('message', { chatId: ev.chatId, userId: ev.userId, nickname: ev.nickname, text: ev.text })
+    else if (ev.kind === 'out') record('reply', { chatId: ev.chatId, text: ev.reply })
   })
   const offOpen = mods.listen('open/event', (type, data) => record(String(type), data && typeof data === 'object' ? { data } : { data: String(data) }))
 
   return {
     ops, service, refresh, dispose, ensureToken, resetToken, authorized,
     deniedTools: () => toolNames.slice(),
-    examples: (base) => examples(base, getConfig().bridge.token),
+    /** @param {string} base */
+    examples: (base) => examples(base, getConfig().bridge.token || ''),
   }
 }
 
+/** @param {unknown} v */
 function safeJson(v) {
   try { return JSON.parse(JSON.stringify(v ?? null)) } catch { return String(v) }
 }
 
-/** 面板上给的示例（复制就能用）。 */
+/** 面板上给的示例（复制就能用）。 @param {string} base @param {string} token */
 function examples(base, token) {
   const t = token || '<密钥>'
   return {

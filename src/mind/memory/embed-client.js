@@ -2,8 +2,10 @@
 // 从 memory/vectors.js 拆出来：那边是本地库里的向量与索引进度（SQLite + 内存索引），
 // 这边是纯 HTTP 客户端（可注入 fetch 单测），两件事混在一个文件里时测试要一起扛。
 
+/** @param {{ url: () => string, model: () => string, key?: () => string, fetch?: typeof fetch, timeoutMs?: number }} o */
 export function createEmbedClient(o) {
   const doFetch = o.fetch || globalThis.fetch
+  /** @param {string | string[]} texts @returns {Promise<number[][]>} */
   return async function embed(texts) {
     const list = (Array.isArray(texts) ? texts : [texts]).map((t) => String(t || '').slice(0, 2000))
     if (!list.length) return []
@@ -12,11 +14,13 @@ export function createEmbedClient(o) {
     if (!base || !model) throw new Error('没设向量模型')
     const u = new URL(base)
     if (!['http:', 'https:'].includes(u.protocol) || u.username || u.password) throw new Error('向量接口地址不对')
+    /** @type {Record<string, string>} */
     const headers = { 'Content-Type': 'application/json' }
     const key = String(o.key?.() || '')
     // 没密钥时只有本机的服务能用（在线服务没密钥必然被拒，不白等）
     if (!key && !['localhost', '127.0.0.1', '[::1]'].includes(u.hostname)) throw new Error('没填向量接口的密钥')
     if (key) headers.Authorization = `Bearer ${key}`
+    /** @type {number[][]} */
     const out = []
     for (let i = 0; i < list.length; i += 32) {
       const part = list.slice(i, i + 32)
@@ -25,13 +29,13 @@ export function createEmbedClient(o) {
       try {
         const r = await doFetch(`${base}/embeddings`, { method: 'POST', headers, body: JSON.stringify({ model, input: part }), signal: ctl.signal, redirect: 'error' })
         if (!r.ok) throw new Error('向量接口返回 ' + r.status)
-        const j = await r.json()
+        const j = /** @type {{ data?: Array<{ index?: number, embedding?: unknown[] }> } | null} */ (await r.json())
         const rows = Array.isArray(j?.data) ? [...j.data] : []
         if (rows.length !== part.length) throw new Error('向量数量不对')
-        if (rows.every((x) => Number.isInteger(x?.index))) rows.sort((a, b) => a.index - b.index)
+        if (rows.every((x) => Number.isInteger(x?.index))) rows.sort((a, b) => Number(a.index) - Number(b.index))
         for (const row of rows) {
-          if (!Array.isArray(row?.embedding) || !row.embedding.length || !row.embedding.every(Number.isFinite)) throw new Error('向量无效')
-          out.push(row.embedding)
+          if (!Array.isArray(row?.embedding) || !row.embedding.length || !row.embedding.every((v) => typeof v === 'number' && Number.isFinite(v))) throw new Error('向量无效')
+          out.push(/** @type {number[]} */ (row.embedding))
         }
       } finally {
         clearTimeout(timer)
@@ -48,6 +52,7 @@ export function createEmbedClient(o) {
  */
 export function createRerankClient(o) {
   const doFetch = o.fetch || globalThis.fetch
+  /** @param {string} query @param {string[]} docs @param {{ timeoutMs?: number }} [opts] @returns {Promise<number[]>} */
   return async function rerank(query, docs, { timeoutMs = 1500 } = {}) {
     const list = (Array.isArray(docs) ? docs : []).map((t) => String(t || '').slice(0, 1000))
     if (!list.length || !String(query || '').trim()) return []
@@ -64,7 +69,7 @@ export function createRerankClient(o) {
     try {
       const r = await doFetch(`${base}/rerank`, { method: 'POST', headers, body: JSON.stringify({ model, query: String(query).slice(0, 1000), documents: list, top_n: list.length, return_documents: false }), signal: ctl.signal, redirect: 'error' })
       if (!r.ok) throw new Error('精排接口返回 ' + r.status)
-      const j = await r.json()
+      const j = /** @type {{ results?: Array<{ index?: unknown, relevance_score?: unknown, score?: unknown }> } | null} */ (await r.json())
       const out = Array.from({ length: list.length }, () => 0)
       for (const x of Array.isArray(j?.results) ? j.results : []) {
         const i = Number(x?.index)

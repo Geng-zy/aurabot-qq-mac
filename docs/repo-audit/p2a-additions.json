@@ -1,0 +1,142 @@
+[
+  {
+    "path": "src/modules/video-understand/frames.js",
+    "area": "module",
+    "owner": "module-video-understand",
+    "verdict": "keep",
+    "evidence": "Phase 2-A 任务 1 新增：视频字幕解析（SRT/VTT/ASS）、音轨 16kHz WAV 提取与 FFmpeg 关键帧抽样模块（上限 12 帧、带超时），受 test/video-understand.test.js 覆盖。"
+  },
+  {
+    "path": "src/modules/video-understand/pipeline.js",
+    "area": "module",
+    "owner": "module-video-understand",
+    "verdict": "keep",
+    "evidence": "Phase 2-A 任务 1 新增：三级渐进视频理解深模块（字幕直读 → 音轨 ASR → FFmpeg 抽帧 VLM），含内容哈希磁盘缓存与成本/体积/时长护栏，受 test/video-understand.test.js 覆盖。"
+  },
+  {
+    "path": "src/modules/video-understand/index.js",
+    "area": "module",
+    "owner": "module-video-understand",
+    "verdict": "keep",
+    "evidence": "Phase 2-A 任务 1 新增：builtin video-understand 模块入口，通过 api.use('video-understand') 暴露 understand / extractFrames / clearCache / stats 及面板状态/清缓存路由。"
+  },
+  {
+    "path": "src/modules/video/confirm.js",
+    "area": "module",
+    "owner": "module-video",
+    "verdict": "keep",
+    "evidence": "Phase 2-A 任务 1 新增：生视频生成前用户显式确认门控（绑定会话与发起者、一次性消费、5 分钟 TTL 自动失效），防误触发计费，受 test/video-multi.test.js 覆盖。"
+  },
+  {
+    "path": "src/modules/video/providers.js",
+    "area": "module",
+    "owner": "module-video",
+    "verdict": "keep",
+    "evidence": "Phase 2-A 任务 1 新增：MiniMax Hailuo（v1/video_generation 异步流程）与通用自定义异步 HTTP（create → poll → download）视频后端及提示词扩写，强制公网 URL SSRF 校验与指数退避轮询，受 test/video-multi.test.js 覆盖。"
+  },
+  {
+    "path": "client/src/pages/Video.tsx",
+    "area": "client",
+    "owner": "client-pages",
+    "verdict": "keep",
+    "evidence": "Phase 2-A 任务 1 新增：生视频多后端配置（local / MiniMax / 自定义 HTTP）、生成前确认队列、提示词扩写、4 帧自检与视频理解缓存管理桌面页面。"
+  },
+  {
+    "path": "test/video-understand.test.js",
+    "area": "test",
+    "owner": "test-video",
+    "verdict": "keep",
+    "evidence": "Phase 2-A 任务 1 新增：video-understand 三级渐进管线、内容哈希缓存、护栏上限与 VLM 降级行为单元测试。"
+  },
+  {
+    "path": "test/video-multi.test.js",
+    "area": "test",
+    "owner": "test-video",
+    "verdict": "keep",
+    "evidence": "Phase 2-A 任务 1 新增：MiniMax/自定义 HTTP 异步轮询、SSRF 拦截、确认门控、提示词扩写、4 帧自检及密钥脱敏行为测试。"
+  },
+  {
+    "path": "src/voice/key-pool.js",
+    "area": "voice",
+    "owner": "voice-tts",
+    "verdict": "keep",
+    "evidence": "Phase 2-A 任务 2 新增：通用多 Key 轮询与连续失败指数冷却退避池（纯 Node 24 JS），含脱敏健康状态查询与自动故障切换，受 test/voice-engines.test.js 覆盖。"
+  },
+  {
+    "path": "src/voice/doubao.js",
+    "area": "voice",
+    "owner": "voice-tts",
+    "verdict": "keep",
+    "evidence": "Phase 2-A 任务 2 新增：火山引擎/豆包 TTS v3 单向流式 HTTP 引擎，含预置核验音色清单、1.0/2.0 ResourceId 自动匹配与 NDJSON 拼装，受 test/voice-engines.test.js 覆盖。"
+  },
+  {
+    "path": "src/voice/fish.js",
+    "area": "voice",
+    "owner": "voice-tts",
+    "verdict": "keep",
+    "evidence": "Phase 2-A 任务 2 新增：Fish Audio HTTP TTS 合成与钱包余额查询（接入多 Key 池与 model/reference_id 参数），受 test/voice-engines.test.js 覆盖。"
+  },
+  {
+    "path": "src/mind-adapter/reminder-tools.js",
+    "area": "mind-adapter",
+    "owner": "mind-adapter",
+    "verdict": "keep",
+    "evidence": "Phase 2-A 任务 2 新增：显式定时提醒工具 set_reminder / close_reminder，复用 mind.memory 与 reminders.js 投递体系，严格校时间边界、数量上限与私聊投递隔离，受 test/reminders-tools.test.js 覆盖。"
+  },
+  {
+    "path": "test/voice-engines.test.js",
+    "area": "test",
+    "owner": "test-voice",
+    "verdict": "keep",
+    "evidence": "Phase 2-A 任务 2 新增测试（test/voice-engines.test.js）：验证 src/voice/key-pool.js、src/voice/doubao.js 与 src/voice/fish.js 的冷却切换、合成、余额与密钥脱敏。"
+  },
+  {
+    "path": "test/reminders-tools.test.js",
+    "area": "test",
+    "owner": "test-mind",
+    "verdict": "keep",
+    "evidence": "Phase 2-A 任务 2 新增测试（test/reminders-tools.test.js）：验证 src/mind-adapter/reminder-tools.js 的时间校验、到点投递、查询取消与跨人/跨群越权隔离。"
+  },
+  {
+    "path": "src/core/qr.js",
+    "area": "core",
+    "owner": "core-auth",
+    "verdict": "keep",
+    "evidence": "Phase 2-A 任务 3 新增：统一二维码扫码会话状态机（创建、并发去重轮询、TTL 过期、取消与清理），供 P2-B 多平台扫码复用，受 test/qr.test.js 覆盖。"
+  },
+  {
+    "path": "src/core/tools-managed.js",
+    "area": "core",
+    "owner": "core-media",
+    "verdict": "keep",
+    "evidence": "Phase 2-A 任务 3 新增：Apple Silicon macOS 专用 FFmpeg 探测链（config → ~/Aurabot/bin/ffmpeg → PATH → Homebrew → /usr/local）与 SHA256 校验原子安装，受 test/tools-managed.test.js 覆盖。"
+  },
+  {
+    "path": "src/mind-adapter/cross-identity.js",
+    "area": "mind-adapter",
+    "owner": "mind-adapter",
+    "verdict": "keep",
+    "evidence": "Phase 2-A 任务 3 新增：高熵防暴力破解绑定码签发/核销、防管理员越权守卫、首次跨平台私聊交接摘要与人格记忆继承服务，受 test/cross-identity.test.js 覆盖。"
+  },
+  {
+    "path": "test/cross-identity.test.js",
+    "area": "test",
+    "owner": "test-mind",
+    "verdict": "keep",
+    "evidence": "Phase 2-A 任务 3 新增测试（test/cross-identity.test.js）：验证 src/mind/people.js（unlinkPerson）与 src/mind-adapter/cross-identity.js 的高熵绑定码、防爆破、handover 与 memoryInherit。"
+  },
+  {
+    "path": "test/qr.test.js",
+    "area": "test",
+    "owner": "test-core",
+    "verdict": "keep",
+    "evidence": "Phase 2-A 任务 3 新增：src/core/qr.js 会话状态机、并发去重、超时过期与清理测试。"
+  },
+  {
+    "path": "test/tools-managed.test.js",
+    "area": "test",
+    "owner": "test-core",
+    "verdict": "keep",
+    "evidence": "Phase 2-A 任务 3 新增测试（test/tools-managed.test.js）：验证 src/core/tools-managed.js 的 probeFfmpegStatus 优先级链与 Apple Silicon SHA256 原子安装。"
+  }
+]

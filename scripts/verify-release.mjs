@@ -56,7 +56,7 @@ else {
     try {
       const text = run('gh', [
         'api', '--paginate', 'repos/Geng-zy/aurabot-qq-mac/releases?per_page=100',
-        '--jq', '.[] | "\\(.tag_name) \\(.assets[0].digest // \"\")"',
+        '--jq', '.[] | "\\(.tag_name) \\(([.assets[] | select(.name | test("^dsh-aurabot-qq-.*\\\\.tgz$"))][0].digest // ""))"',
       ])
       remote = parseReleaseMap(text)
       fetchError = null
@@ -99,11 +99,16 @@ try {
       bad(`${tag} 附件`, `读不到 Release：${error.message.split('\n')[0]}`)
     }
     if (assets.length) {
-      const asset = assets[0]
-      const expected = pairs.find(([, version]) => `v${version}` === tag)?.[2]
-      if (expected && asset.digest && asset.digest !== `sha256:${expected}`) {
-        bad(`${tag} 附件`, `附件 ${asset.name} 摘要 ${asset.digest.slice(0, 20)}… ≠ 记录 ${expected.slice(0, 12)}…`)
-      } else ok(`${tag} 附件`, `${asset.name}（${asset.size} 字节）`)
+      const targetName = `dsh-aurabot-qq-${pkg}.tgz`
+      const asset = assets.find((a) => a.name === targetName) || assets.find((a) => String(a.name || '').endsWith('.tgz'))
+      if (!asset) {
+        bad(`${tag} 附件`, `Release 存在但缺少 ${targetName}（现有：${assets.map((a) => a.name).join(', ')}）`)
+      } else {
+        const expected = pairs.find(([, version]) => `v${version}` === tag)?.[2]
+        if (expected && asset.digest && asset.digest !== `sha256:${expected}`) {
+          bad(`${tag} 附件`, `附件 ${asset.name} 摘要 ${asset.digest.slice(0, 20)}… ≠ 记录 ${expected.slice(0, 12)}…`)
+        } else ok(`${tag} 附件`, `${asset.name}（${asset.size} 字节）`)
+      }
     } else if (!bad(`${tag} 附件`, 'Release 存在但没有任何附件（gh release create/upload 失败了？）')) {
       // 占位，bad() 已经记过
     }

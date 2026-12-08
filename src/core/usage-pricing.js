@@ -54,12 +54,19 @@ export const DEFAULT_PRICING = {
 // 旧行没记模型名时按这个估（他们当时只用过 DeepSeek flash）
 const ASSUMED_MODEL = 'deepseek-flash'
 
+/** @typedef {{ match: string, in: number, out: number, cached: number, peak?: { in: number, out: number, cached: number } }} PricingModelEntry */
+/** @typedef {{ currency: string, fx: number, models: Record<string, PricingModelEntry> }} PricingTable */
+
+/** @type {PricingTable} */
 let pricing = DEFAULT_PRICING
+/** @type {string[]} */
 let holidays = []
 
 /**
  * 由 core/usage.js 在 initUsage 时注入面板里配置的价目与法定节假日。
  * 价目决定「算多少钱」，节假日决定「此刻算不算高峰价」；两者都只是查表输入，状态留在使用方。
+ * @param {PricingTable | null | undefined} p
+ * @param {string[]} [holidayList]
  */
 export function setPricing (p, holidayList = []) {
   pricing = p && typeof p === 'object' ? p : DEFAULT_PRICING
@@ -67,8 +74,9 @@ export function setPricing (p, holidayList = []) {
 }
 
 
+/** @type {Map<string, RegExp | null>} */
 const reCache = new Map()
-/** 条目里的 match 是字符串形式的正则（这样 config.json 里也能加），编译一次缓存起来。 */
+/** 条目里的 match 是字符串形式的正则（这样 config.json 里也能加），编译一次缓存起来。 @param {PricingModelEntry} entry @param {string} name */
 function matches(entry, name) {
   if (!entry || !entry.match) return false
   let re = reCache.get(entry.match)
@@ -79,7 +87,7 @@ function matches(entry, name) {
   return Boolean(re && re.test(name))
 }
 
-/** 找模型对应的价目：先同名，再按定义顺序试 match；都认不出返回 null（= 未定价）。 */
+/** 找模型对应的价目：先同名，再按定义顺序试 match；都认不出返回 null（= 未定价）。 @param {PricingTable} p @param {string} model */
 function priceEntry(p, model) {
   const name = String(model || '').trim().toLowerCase()
   if (!name) return null
@@ -88,32 +96,34 @@ function priceEntry(p, model) {
   return null
 }
 
-/** 一次调用的单价（按时刻区分峰谷，只有写了 peak 的（DeepSeek）才有峰谷价）；未定价返回 null。 */
+/** 一次调用的单价（按时刻区分峰谷，只有写了 peak 的（DeepSeek）才有峰谷价）；未定价返回 null。 @param {string} model @param {number | Date} [at] @param {PricingTable} [p] */
 export function priceOf(model, at = Date.now(), p = pricing) {
   const entry = priceEntry(p, model)
   if (!entry) return null
-  const usePeak = Boolean(isPeak(at, { holidays })) && entry.peak
-  const src = usePeak ? entry.peak : entry
-  return { in: Number(src.in) || 0, out: Number(src.out) || 0, cached: Number(src.cached) || 0, peak: Boolean(usePeak) }
+  const src = isPeak(at, { holidays }) && entry.peak ? entry.peak : entry
+  return { in: Number(src.in) || 0, out: Number(src.out) || 0, cached: Number(src.cached) || 0, peak: Boolean(src === entry.peak) }
 }
 
 // 记账用的模块名：模块 id → 中文；system:xxx 的后台轮次标成「xxx（后台）」
+/** @type {Record<string, string>} */
 const MODULE_LABELS = {
   memory: '记忆', mood: '心情', diary: '空间日记', purpose: '目的引擎', 'purpose-nudge': '目的引擎（追问）',
-  stickers: '表情包', imagegen: '生图', video: '生视频',
+  stickers: '表情包', imagegen: '生图', video: '生视频', bili: 'Bilibili',
   voice: '语音', song: '翻唱', profile: '改资料', contacts: '好友申请',
   'qq-tools': 'QQ 工具', 'qq-api': 'QQ 接口', 'group-admin': '群管', 'qzone-social': '空间互动',
   // 心智核心的后台用途（记经历、睡觉整理、做梦、深想……），见 src/mind-adapter 的 EFFORT
   'mind:record': '心智核心（记经历）', 'mind:consolidate': '心智核心（睡觉整理）', 'mind:reconsolidate': '心智核心（记忆改写）',
   'mind:dream': '心智核心（做梦）', 'mind:deep': '心智核心（深想）', 'mind:think': '心智核心（念头）',
   'mind:traits': '心智核心（推性格）', 'mind:selfstory': '心智核心（写自己的故事）', 'mind:outreach': '心智核心（主动找你）', 'mind:permission': '心智核心（申请权限）',
-  speakup: '主动搭话', bridge: '联动接口', persona: '人格生成', 'model-ping': '模型测试', notice: 'QQ 里提醒你（授权 / 提问）', background: '其他后台任务',
+  speakup: '主动搭话', bridge: '联动接口', persona: '人格生成', 'model-ping': '模型测试', notice: 'QQ 里提醒你（授权 / 提问）',
+  'chat-secretary': '群聊秘书', 'image-recovery': '图片纠偏', 'input-rejection-notice': '内容审核提示', background: '其他后台任务',
 }
 
 /**
  * 聊天轮次里「是某个工具干的活」时，把这一步的用量记到工具所属模块名下，别全算成「聊天」。
  * 例：聊天里让她生图 → 她调 `qq_draw_image` → 下一步处理工具结果的调用算「生图」。
  * 返回 '' 表示这个工具不属于任何记账模块（就还按「聊天」算）。
+ * @param {string} name
  */
 export function moduleOfTool(name) {
   const n = String(name || '').trim().toLowerCase()
@@ -124,8 +134,15 @@ export function moduleOfTool(name) {
 }
 
 // 工具名 → 模块 id：只收「前缀猜不出来」和「前缀会猜错」的，其余走前缀
+/** @type {Record<string, string>} */
 const TOOL_MODULES = {
+  draw_image: 'imagegen',
   qq_draw_image: 'imagegen',
+  song_cover: 'song',
+  qq_song_cover: 'song',
+  group_admin: 'group-admin',
+  qq_group_admin: 'group-admin',
+  generate_video: 'video',
   qq_generate_video: 'video',
   qq_send_sticker: 'stickers',
   qq_collect_sticker: 'stickers',
@@ -140,6 +157,7 @@ const TOOL_MODULES = {
  *   group:123 / private:456 → 聊天
  *   system:diary → 空间日记（后台）
  *   memory / mood / … → 记忆 / 心情 …
+ * @param {unknown} key
  */
 export function moduleLabel(key) {
   const s = String(key || '').trim()
@@ -152,10 +170,8 @@ export function moduleLabel(key) {
   return MODULE_LABELS[s] || s
 }
 
-// 分不出来的就一律记「其他后台任务」，别在主表里摊成一堆看不懂的名字：
-//   「后台任务」/「后台会话」/「其它后台」/ 空 → 其他后台任务
-//   （打标签之前那批带模型名的 askModel 调用回查下来是记忆模块，单独给个「记忆（回查）」）
 export const OTHER_BACKGROUND = '其他后台任务'
+/** @type {Record<string, string>} */
 const LEGACY_MODULES = {
   后台任务: OTHER_BACKGROUND,
   后台会话: OTHER_BACKGROUND,
@@ -164,7 +180,7 @@ const LEGACY_MODULES = {
   '旧数据（未分模块）': OTHER_BACKGROUND, // 之前那版归置时写进文件的，统一收回来
 }
 
-/** 一行记录该归到哪个模块名下（兼容旧标签；认不出的一律「其他后台任务」）。 */
+/** 一行记录该归到哪个模块名下（兼容旧标签；认不出的一律「其他后台任务」）。 @param {{ module?: unknown, model?: unknown } | null | undefined} row */
 export function moduleOf(row) {
   const m = String(row?.module || '').trim()
   if (!m) return OTHER_BACKGROUND
@@ -174,12 +190,8 @@ export function moduleOf(row) {
 
 /**
  * 一次调用的花费（元）：新输入 / 缓存命中 / 输出三段分开算，峰谷按时刻取价。
- *
- * ⚠️ 字段口径（2026-11-06 对着 DSH 的会话投影核对）：DSH 上报的 usage.inputTokens 是
- * **未命中缓存的**输入，命中前缀缓存那部分单独在 cacheReadTokens 里（投影里两个字段就是
- * uncachedInputTokens / cacheReadTokens，实测后者能是前者的几十倍）。
- * 所以总输入 = inputTokens + cacheReadTokens，命中率按这两者算；早先按「input 含缓存」
- * 算会把命中率算成 100%、未命中算成 0，花费也少算一大截。
+ * @param {{ in?: unknown, out?: unknown, cached?: unknown, model?: unknown, at?: number } | null | undefined} row
+ * @param {number} [at]
  * @returns {{cost:number, fresh:number, cached:number, output:number, unpriced:boolean, peak:boolean}}
  */
 export function costOf(row, at = row?.at) {

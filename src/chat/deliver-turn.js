@@ -1,7 +1,49 @@
+/**
+ * @typedef {import('./reply.js').ReplyItem} DeliverItem
+ * @typedef {{ chatId: string, delivered: Array<{ kind: string, value?: unknown }>, queued: number, simulated: number, blocked?: boolean, allowPromptEcho?: boolean, checkedText?: Set<string>, feed?: unknown }} DeliverScope
+ * @param {{
+ *   audienceRevision: (chatId: string) => string,
+ *   blockSessionPrivacy: (chatId: string, key?: string) => void,
+ *   bubbleDelay: (next?: string | (() => number), rand?: () => number) => number,
+ *   capOutboundText: (items: DeliverItem[], get: (item: DeliverItem) => string | undefined, set: (item: DeliverItem, v: string) => DeliverItem) => DeliverItem[],
+ *   chatInfo: (chatId: string) => { kind: string, id: string, platform: string },
+ *   cleanOutboundSegments: typeof import('../security/outbound-clean.js').cleanOutboundSegments,
+ *   cleanOutboundText: typeof import('../security/outbound-clean.js').cleanOutboundText,
+ *   cleaningFor: (chatId: string) => import('../security/outbound-clean.js').CleanOutboundOptions,
+ *   dataDir: () => string,
+ *   failStore: import('node:async_hooks').AsyncLocalStorage<string[]>,
+ *   getConfig: () => import('./file-policy.js').FilePolicyConfig & { chat?: { thinkingGuard?: boolean, clicheFilters?: string | string[] }, voice: { enabled?: boolean, autoMaxChars: number, autoChance: number }, stickers: { enabled?: boolean, autoChance: number } },
+ *   groupKey: (chatId: string) => string,
+ *   groupRefs: Map<string, Record<string, { mid?: string, direct?: boolean, uid?: string }>>,
+ *   guardReply: (text: unknown) => string,
+ *   hooks?: { reply?: (text: string, info: { chatId: string, userText: string }) => Promise<string | null | undefined>, items?: (items: DeliverItem[], info: { chatId: string, text: string, userText: string }) => Promise<DeliverItem[] | null | undefined> } | null,
+ *   isDisposed: () => boolean,
+ *   localImageBlocked: typeof import('./file-policy.js').localImageBlocked,
+ *   log: { info: (...a: unknown[]) => void, warn: (...a: unknown[]) => void, debug: (...a: unknown[]) => void },
+ *   mood: () => { voice: number, sticker: number, delay: number },
+ *   outputScope: import('node:async_hooks').AsyncLocalStorage<DeliverScope>,
+ *   parseReply: (text: unknown, opts?: Parameters<typeof import('./reply.js').parseReply>[1]) => { silent: boolean, items: DeliverItem[] },
+ *   pause: (ms: number) => Promise<void>,
+ *   polishChatProse: (text: string, userText?: string, custom?: string | string[]) => string,
+ *   sendImage: (chatId: string, src: unknown, replyId?: unknown, userId?: unknown, opts?: Record<string, unknown>) => Promise<unknown>,
+ *   sendSticker: (chatId: string, query: unknown, replyId?: unknown, userId?: unknown, opts?: Record<string, unknown>) => Promise<unknown>,
+ *   sendText: (chatId: string, text: string, replyId?: unknown, missed?: string[], userId?: unknown, opts?: Record<string, unknown>) => Promise<unknown>,
+ *   sendVoice: (chatId: string, text: string, replyId?: unknown, userId?: unknown, opts?: Record<string, unknown>) => Promise<unknown>,
+ *   silenceTurn: (chatId: string) => void,
+ *   stickers: { pickForReply: (text: string) => unknown, match: (q: unknown) => unknown },
+ *   turnSendLocks: Map<string, Promise<unknown>>,
+ *   workspaceDirOf: (cfg: import('./file-policy.js').FilePolicyConfig) => string,
+ *   getMind: () => { checkOutgoingPrivacy?: (chatId: string, text: string, userText?: string) => Promise<boolean> } | null | undefined,
+ *   recordReply: (chatId: string, delivered: Array<{ kind: string, value?: unknown }>, opts?: { own?: boolean, userText?: string }) => void,
+ *   pokeBack: (chatId: string) => Promise<unknown>,
+ * }} deps
+ */
 export function createDeliverTurn({ audienceRevision, blockSessionPrivacy, bubbleDelay, capOutboundText, chatInfo, cleanOutboundSegments, cleanOutboundText, cleaningFor, dataDir, failStore, getConfig, groupKey, groupRefs, guardReply, hooks, isDisposed, localImageBlocked, log, mood, outputScope, parseReply, pause, polishChatProse, sendImage, sendSticker, sendText, sendVoice, silenceTurn, stickers, turnSendLocks, workspaceDirOf, getMind, recordReply, pokeBack }) {
+  /** @param {string} chatId @param {string} text @param {{ isCurrent?: () => boolean, userText?: string, own?: boolean, interim?: boolean, wantVoice?: boolean, autoReply?: { mid?: string, direct?: boolean, uid?: string } | null, feed?: unknown, confirmDelivery?: boolean, simulate?: boolean }} [opts] */
   return async function deliverTurn(chatId, text, opts = {}) {
     const mind = getMind()
     const scope = outputScope.getStore()
+    if (!scope) return
     const revision = audienceRevision(chatId)
     const current = () => !isDisposed() && audienceRevision(chatId) === revision && (opts.isCurrent?.() ?? true)
     if (!current()) return
@@ -13,13 +55,13 @@ export function createDeliverTurn({ audienceRevision, blockSessionPrivacy, bubbl
         if (next === null) return log.info(`${chatId}：扩展模块拦下了这次回复`)
         if (typeof next === 'string') text = next
       } catch (error) {
-        log.warn('扩展模块改写回复出错：', error.message)
+        log.warn('扩展模块改写回复出错：', error instanceof Error ? error.message : String(error))
       }
     }
     if (!current()) return
     const guard = opts.own && cfg.chat?.thinkingGuard !== false
     if (guard) text = guardReply(text)
-    text = cleanOutboundText(text, { ...cleaningFor(chatId), onPromptDecision: (allow) => { outputScope.getStore().allowPromptEcho = allow } })
+    text = cleanOutboundText(text, { ...cleaningFor(chatId), onPromptDecision: (/** @type {boolean} */ allow) => { const s = outputScope.getStore(); if (s) s.allowPromptEcho = allow } })
     const r = parseReply(text, cleaningFor(chatId))
     if (r.silent) return silenceTurn(chatId)
     let items = r.items
@@ -47,7 +89,7 @@ export function createDeliverTurn({ audienceRevision, blockSessionPrivacy, bubbl
     // 按概率补一张表情（群里已经有两条以上就不补了）
     if (!interim && cfg.stickers.enabled && !items.some((i) => i.kind === 'sticker') && !(inGroup && items.length >= 2) && Math.random() < cfg.stickers.autoChance * mood().sticker) {
       const pick = stickers.pickForReply(texts.map((t) => t.value).join(' '))
-      if (pick) items.push({ kind: 'sticker', value: pick })
+      if (pick) items.push({ kind: 'sticker', value: String(pick) })
     }
     if (hooks?.items) {
       try {
@@ -55,7 +97,7 @@ export function createDeliverTurn({ audienceRevision, blockSessionPrivacy, bubbl
         if (next === null) return log.info(`${chatId}：扩展模块拦下了这次回复`)
         if (Array.isArray(next)) items = next
       } catch (error) {
-        log.warn('扩展模块改写回复出错：', error.message)
+        log.warn('扩展模块改写回复出错：', error instanceof Error ? error.message : String(error))
       }
     }
     if (guard) items = items.flatMap((item) => {
@@ -67,8 +109,8 @@ export function createDeliverTurn({ audienceRevision, blockSessionPrivacy, bubbl
     items = cleanOutboundSegments(items.map((item) => ({
       type: ['text', 'voice'].includes(item.kind) ? 'text' : item.kind,
       data: { text: item.value }, item,
-    })), { ...cleaningFor(chatId), allowPromptEcho: false, onPromptDecision: (allow) => { outputScope.getStore().allowPromptEcho = allow } })
-      .map((seg) => seg.type === 'text' ? { ...seg.item, value: seg.data.text } : seg.item)
+    })), { ...cleaningFor(chatId), allowPromptEcho: false, onPromptDecision: (/** @type {boolean} */ allow) => { const s = outputScope.getStore(); if (s) s.allowPromptEcho = allow } })
+      .map((seg) => seg.type === 'text' ? { .../** @type {DeliverItem} */ (seg.item), value: String(seg.data.text || '') } : /** @type {DeliverItem} */ (seg.item))
     if (!items.length) return silenceTurn(chatId)
     const visible = items.filter((item) => ['text', 'voice'].includes(item.kind)).map((item) => item.value).join('\n')
     const blocked = visible && await mind?.checkOutgoingPrivacy?.(chatId, visible, opts.userText)
@@ -80,18 +122,21 @@ export function createDeliverTurn({ audienceRevision, blockSessionPrivacy, bubbl
     }
     items = capOutboundText(items, (item) => ['text', 'voice'].includes(item.kind) ? item.value : undefined,
       (item, value) => ({ ...item, value }))
-    outputScope.getStore().checkedText = new Set(items.filter((item) => ['text', 'voice'].includes(item.kind)).map((item) => item.value))
+    const sChecked = outputScope.getStore()
+    if (sChecked) sChecked.checkedText = new Set(items.filter((item) => ['text', 'voice'].includes(item.kind)).map((item) => item.value))
     // 一段只有一个人明确 @ / 引用她时，第一条回复引用并 @ 那个人；多人同时叫她不猜。
     // 模型明确选了引用编号时尊重它，不再自动引用另一条。
     const refs = inGroup ? groupRefs.get(groupKey(chatId)) || {} : {}
     const explicit = items.some((item) => item.replyTo)
     const firstSendable = items.findIndex((item) => item.kind === 'text' || item.kind === 'voice' || item.kind === 'image' || (item.kind === 'sticker' && cfg.stickers.enabled && Boolean(item.value && typeof item.value === 'object' ? item.value : stickers.match(item.value))))
     const feedIndex = opts.feed ? items.findLastIndex(({ kind }) => kind === 'text' || kind === 'voice') : -1
+    /** @type {string[]} */
     const missedAt = [] // 写了 @ 却没对上群里人的名字
+    /** @type {string[]} */
     const failures = []
     let unconfirmed = items.length
-    let releaseTurnSend
-    const turnSendGate = new Promise((resolve) => { releaseTurnSend = resolve })
+    /** @type {{ promise: Promise<void>, resolve: () => void }} */
+    const { promise: turnSendGate, resolve: releaseTurnSend } = Promise.withResolvers()
     turnSendLocks.set(chatId, turnSendGate)
     try {
     await failStore.run(failures, async () => {

@@ -1,9 +1,9 @@
 # AuraBot macOS 新会话交接
 
 ```text
-最后更新   2026-11-26
-适用版本   v1.6.49
-仓库目录   /Users/geng/Desktop/Project/dsh/aurabot-qq-mac
+最后更新   2026-12-07
+适用版本   v2.0.0
+仓库目录   /Users/gengzhiyu/Desktop/antigravity/aurabot-qq-mac
 维护仓库   https://github.com/Geng-zy/aurabot-qq-mac
 默认分支   main（发布只用 main + 版本 tag + GitHub Release）
 ```
@@ -17,15 +17,53 @@
 ### 0.1 当前基线
 
 ```text
-上一个发布             v1.7.50（终验版本；1.6.31–1.6.49 共 19 个批发布都在 docs/ACCEPTANCE-LOG.md）
-package.json           1.7.50
-全量测试               1645 passed / 0 failed / 0 skipped
-语法检查               600 个文件通过
-oxlint                 0 errors / 158 warnings
-全仓清单               688 行，自有代码文件 430 个，0 待审（docs/REPO-INVENTORY.md）
-终验脚本               node scripts/verify-release.mjs（清单 0 待审 + 19 个 Release 资产哈希 + 版本一致）
-Mac mini               装的是 1.7.50；真实 purge 1.7.500；每批实机证据见 ACCEPTANCE-LOG
+上一个发布             v1.7.50（历史验收证据在 docs/ACCEPTANCE-LOG.md）
+package.json           2.0.0
+当前分支               ag-optimize（已完成 Phase 1-A/1-B/1-B2/1-C1/1-C2 + Phase 2-A/2-B1/2-B2 + P2-C1~C4 全量交付）
+类型检查               npm run typecheck → 0 errors（前后端全量 strict + checkJs: true + noImplicitAny: true，零 any/压制）
+架构依赖检查           npm run arch:check → 0 violations（503 modules, 1540 dependencies, 0 circular）
+语法检查               669 个文件通过
+oxlint                 0 errors / 0 warnings（oxlint src client/src scripts，491 files）
+全仓清单               详见 docs/REPO-INVENTORY.md（npm run inventory → 0 待审）
+全量测试               npm test → 1839 单测（230 文件）+ 110 E2E = 1949 passed, 0 failed, 0 skipped
 ```
+
+### 0.1.4 Phase 2-B2 8 平台适配器家族与按需动态多平台工作台
+
+- **零依赖 Node 24 多平台公共底座**：新增 `src/channels/shared/ws-client.js`（原生 `WebSocket` 心跳、指数退避重连与同步异常兜底）、`webhook-crypto.js`（SHA-1 / SHA-256 / HMAC-SHA256 / AES-256-CBC / Ed25519 / 常量时间比较 / `±5 分钟` 防重放时间窗 / 1 MiB 限流）、`audio-transcode.js`（魔数嗅探与托管 FFmpeg SILK 优雅降级）及 `adapter-helpers.js`（有界 LRU 去重、独立白名单门控、`createTokenCache`、`fetchPublicMedia` SSRF 防护与 `assertSafeWsUrl`）。
+- **6 个全新 Clean-Room 平台适配器与宿主隔离路由**：
+  - `feishu`（`src/channels/feishu/{pbbp2,index}.js`，PBBP2 二进制长连接与加密 Webhook、`feishu`/`lark` 切换、精确群聊 `@` 判定）；
+  - `qqbot`（`src/channels/qqbot/index.js`，Gateway WS、`msg_seq` 递增、`sandbox`、Ed25519 Webhook 严格 `op=13` 校验防预言机）；
+  - `dingtalk`（`src/channels/dingtalk/index.js`，Stream Mode、`sessionWebhook` 优先与 OpenAPI 降级、HMAC Webhook）；
+  - `wecom`（`src/channels/wecom/index.js`，`GET echostr` + AES-256-CBC 加密 Webhook、线性防 ReDoS XML 解析、可选 WS 中继）；
+  - `wechat-clawbot`（`src/channels/wechat-clawbot/index.js`，`core.qr` 扫码、`0o600` 凭据隔离、`https` baseurl 校验、SILK 降级、失效暂停）；
+  - `bridge`（`src/channels/bridge/index.js`，出站 WS 与 `HMAC-SHA256` Webhook + 禁重定向出站 POST）。
+  - 宿主在 `src/host/web-routes.js` 与 `src/host/channel-wiring.js` 提供隔离 Fail-Closed `/aurabot/api/webhook/<platform>`、面板 POST-only `/aurabot/api/platforms/<id>/qr/*` 与非 QQ 私聊审批文本分发，并在 `config-reactions.js` 与 `config.js` 完成全 8 平台统一配置归一化、脱敏与启停联动。
+- **按需动态「+ 添加平台」工作台 UI**：`client/src/lib/{platforms,navData,tabContent,pageModel}.ts(x)`、`client/src/components/PlatformForms.tsx` 与 `client/src/pages/{Platforms,AurabotPage,Overview}.tsx` 实现左侧栏「平台总览」+ 按需动态平台子项、原生 `<dialog>` `+ 添加平台` 选择器、统一 `QQ` 页（`OneBot 连接` / `QQ 空间` 分段切换并兼容 `connect`/`diary` 路由）、原 `QQ 会话` 改名「会话」、以及发送 `null` + `qr/logout` 彻底清零秘密凭据的「移除平台」动作。
+
+### 0.1.3 Phase 2-B1 L2 能力矩阵与 Clean-Room Bilibili 模块
+
+- **渠道 L2 能力矩阵与多平台基座**：`src/channels/index.js` 在保留原有 15 项 `CAPS`、`QQ_CAPS`、`TELEGRAM_CAPS` 与 `createPlatformAdapter` 契约的前提下，扩展分组能力目录 `L2_CAPS`/`L2_CATEGORIES`、`FeatureUnavailableError` 及 `features`/`can`/`require`；`src/channels/registry.js` 补充平台元信息与 `qrRoutes` 声明；`src/core/module-api.js` 暴露 `api.features`/`api.can`/`api.require`（保持 `API_VERSION=1`）；同步为 `draw_image`/`song_cover`/`group_admin` 提供跨平台工具别名与 `TOOL_MODULES` 记账映射。
+- **统一 QR 会话基础设施与 UI 重构**：`src/core/qr.js` 接入宿主生命周期（`src/host.js`、`src/host/safety-lifecycle.js`），新增零依赖 ISO 18004 SVG 二维码编码器 `src/core/qr-svg.js`，经 `src/core/module-code.js` 实现按模块 provider 隔离、会话 ID 碰撞防护、`credential` 脱敏与回调后擦除；前端新增 `client/src/components/QrLoginCard.tsx`，并将 `client/src/pages/Platforms.tsx` 改造为元信息+能力矩阵数据驱动工作台。
+- **Clean-Room Bilibili 内置模块**：新增 `src/modules/bili/{auth,client,gallery,share,index}.js`（在 `BUILTINS` 注册），覆盖 Web 扫码登录、`0o700`/`0o600` 原子持久化与 `-101/-111/-352/-412` 自动暂停护栏、严格域名白名单与 `b23.tv` 手动防 SSRF 展开、WBI 签名与字幕/弹幕/热评/搜索/动态解析、`video-understand` 安全路径协同、群聊单队列/冷却/序号分享控制、`SAFE_SHOT_FILE_RE` + 软链/realpath 校验分页截图相册、`client/src/pages/Bili.tsx` 工作台及 `test/bili.test.js`、`test/l2-channels-qr.test.js` 离线单测。
+
+### 0.1.2 Phase 2-A Clean-Room 功能增量
+
+- **可复用视频理解与多后端生视频**：新增 `src/modules/video-understand/`（三级管线：字幕直读 → 音轨 ASR → FFmpeg 抽帧 VLM、内容哈希缓存与体积/时长限制）与 `src/modules/video/{confirm,providers,index}.js`（支持 `local` / `MiniMax Hailuo` / 通用自定义异步 HTTP、防自确认与发起人校验的远程计费确认门控、可选提示词扩写、4 帧 VLM 自检、`generate_video`/`qq_generate_video` 双别名与 `Video.tsx` 面板）。
+- **多引擎语音与显式提醒**：新增 `src/voice/key-pool.js`（轮询调度、连续失败冷却与脱敏）、`src/voice/doubao.js`（Seed-TTS 1.0/2.0 自动匹配与预置音色）、`src/voice/fish.js`（多 Key 池与额度查询）、升级 `Voice.tsx`；新增 `src/mind-adapter/reminder-tools.js`（`set_reminder` / `close_reminder`，复用 `mind.memory` 与严格私聊白名单隔离，SQL 全量查询未到期提醒）。
+- **跨平台身份管理、二维码基座与 Apple Silicon FFmpeg 托管**：`src/mind/people.js` 新增事务级 `unlinkPerson`（同步清理未归一旧别名），`src/mind-adapter/cross-identity.js` 与 `MindPeople.tsx` 新增高熵 10 分钟绑定码（防爆破/防接管）、核销入口及严格遵守 `secret`/`audienceOnly`/`provenance` 隔离的初次跨平台交接上下文；新增 `src/core/qr.js`、与 `src/core/tools-managed.js`（`darwin/arm64` 专有、SHA-256 校验、流式上限下载、零 shell 原子安装与 `LocalApi.tsx` 卡片）。
+
+### 0.1.1 Phase 1-C1 / 1-C2 结构与类型指标（相对于 `5185aa0`）
+
+- **全仓严格 TypeScript 零逃逸**：前端 `client/src/`（`tsconfig.client.json`）与后端 `src/` + `types/aurabot-{core,mind,channels,chat}.d.ts`（`tsconfig.json` 已开启 `checkJs: true`、`strict: true`、`noImplicitAny: true`）全部通过 `0 errors` 检查；全仓零 `@ts-ignore` / `@ts-nocheck` / `@ts-expect-error` / `any`。
+- **全仓依赖拓扑**：`dependency-cruiser`（仅 `devDependencies`）与 `.dependency-cruiser.cjs`，消除跨层违例，`npm run arch:check` 463 模块 / 1307 条边零违例。
+- **Node 24 原生迁移与清理**：`src/song/fetch_file.py` 迁移为 Node 24 原生 `fetch` 下载器 `src/song/fetch-file.js`（断点续传、SHA-256 校验、备源切换、停滞超时、环境变量代理）；同步采用 `import.meta.dirname`、`URL.parse`、`Promise.withResolvers`、`AbortSignal.timeout`，并修复严格 TS 暴露的真实缺陷（`src/song/session.js` `failNoticed` Map 初始化、`src/features/imagegen-providers.js` detached JSDoc、`src/chat/agent-resolve.js` `running` Map、`src/modules/aurabot.d.ts` `herVoice.tell`/`stickers` 契约）；保留其余 7 个音频 DSP Python 脚本（`separator_run.py` + `src/song/pipeline/*.py`）与 `src/mind/` 内部事务边界。
+- **巨石文件深模块重构**（均通过严格 `checkJs` 与对应测试）：
+  - `src/core/backup.js`（688 → 30 行：`backup-{policy,pack,restore}.js`）、`src/core/config-normalize.js`（`config-normalize-{chat,media}.js`）
+  - `src/channels/qq/qzone-web.js`（723 → 106 行：`qzone-{parse,session,ops}.js`）
+  - `src/chat/hub.js`（1049 → 430 行：`hub-{runtime,media,delivery,push}.js`、`owner-intake.js`）、`src/chat/on-message.js`（`on-message-gate.js`）
+  - `src/features/mind-routes.js`（`mind-{memory,people,self}-routes.js`）、`src/song/session.js`（`song/session-ops.js`）、`src/security/outbound-clean.js`（`tool-text-guard.js`）
+  - `src/host.js`（570 → 270 行：`host/{config-reactions,channel-wiring,web-routes,safety-lifecycle}.js`）
 
 清单口径（1.6.49 起）：`test/**` 与 `docs/repo-audit/**` 的结论自动生成，**源码 / 客户端 / 脚本 / 文档
 仍必须人工结论** —— 闸门里有反向断言防止用自动规则绕开源码审计。
@@ -39,7 +77,7 @@ git log --oneline -5
 python3 -c 'import json;print(json.load(open("package.json"))["version"])'
 ```
 
-如果 `git status` 有未提交的 `docs/SESSION-HANDOFF.md` / `docs/HANDOFF.md`，那是交接文档本身，先确认再决定是否提交。
+如果 `git status` 有未提交的 `docs/SESSION-HANDOFF.md`，那是交接文档本身，先确认再决定是否提交。
 
 ### 0.3 新会话第二步：跑基线
 
@@ -51,33 +89,35 @@ caffeinate -dimsu node --test --test-concurrency=1 --test-timeout=120000 "test/*
 期望：
 
 ```text
-tests 1562
-pass 1562
 fail 0
 skipped 0
 ```
 
 必须用 `caffeinate -dimsu`。Mac 睡眠会把测试拖到几十分钟，并制造假的超时/失败。
 
-### 0.4 新会话第三步：语法和 lint
+### 0.4 新会话第三步：构建、类型、语法和 lint
 
 ```bash
-export PATH="/Users/geng/.dsh/dsh-runtimes/dsh-primary-runtime/dependencies/node/bin:$PATH"
-node scripts/check-syntax.mjs
-/Users/geng/.bun/bin/bunx --bun oxlint --config .oxlintrc.json src client
+npm run build:client && git diff --exit-code -- client/client.js
+npm run typecheck
+npm run arch:check
+npm run check
+npm run lint
 ```
 
 期望：
 
 ```text
-555 files
-0 errors
-165 warnings（当前刻意保留）
+typecheck              0 errors
+arch:check             0 violations（503 modules, 1540 dependencies）
+check-syntax           669 个文件语法检查通过
+oxlint                 0 errors / 0 warnings（491 files）
+inventory              0 待审
 ```
 
 ### 0.5 不要做的事
 
-- 不要因为“测试全过”就认为所有本地工作已穷尽；剩余 warning 和小函数拆分属于低收益项。
+- 不要在未确认前把工作区零散变动混进发版提交；始终保持 `0 errors / 0 warnings` 与 `0 typecheck errors`。
 - 不要为了消 lint 去删 `mentions/tags/reply` 的必要正则转义。已经踩过一次 60 秒正则回溯卡死。
 - 不要只替换 `node_modules/dsh-aurabot-qq` 目录就以为 Mac mini 升级完成。profile 依赖的是 `/tmp/dsh-aurabot-qq-final21.tgz`。
 - 不要在没有跑全量的情况下发布。
@@ -353,35 +393,13 @@ tar -tzf /tmp/dsh-aurabot-qq-1.6.49.tgz | wc -l
 
 ### 3.1 Node
 
-不要依赖系统 `node`。使用 DSH 自带运行时：
+常用全量门禁与单测入口：
 
 ```bash
-export PATH="/Users/geng/.dsh/dsh-runtimes/dsh-primary-runtime/dependencies/node/bin:$PATH"
-node -v
+npm run build:client && npm run typecheck && npm run lint && npm run arch:check && npm run check && npm run inventory && npm test
 ```
 
-### 3.2 Bun
-
-打包用：
-
-```text
-/Users/geng/.bun/bin/bun
-```
-
-### 3.3 常用脚本
-
-```bash
-npm test          # node --test
-npm run check     # scripts/check-syntax.mjs
-npm run lint      # oxlint src client
-npm run build:client
-```
-
-实际测试命令建议手写带 `caffeinate` 和并发 1 的版本，见第 0 节。
-
-### 3.4 仓库不安装宿主依赖
-
-插件依赖由 DSH 宿主提供。源仓库离线跑测试使用 fake DSH / fake OneBot，不需要先装 QQ 网关、模型或媒体环境。
+单测跑在各测试文件自己的临时目录，不碰 `~/.dsh/plugins-data/aurabot`。只有真实联调才连外部进程。
 
 ---
 
@@ -394,12 +412,12 @@ src/host.js                 DSH 插件入口、组合根、生命周期、平台
 src/host/                   host 内部工具（overview/panel-save/http 等）
 src/features/               面板 API 路由、功能路由
 src/core/                   配置、备份、模块系统、任务、日志、模型等
-src/channels/               QQ/OneBot、Telegram 适配
+src/channels/               ChannelManager、L2 能力矩阵与 8 平台适配器（qq/telegram/feishu/qqbot/dingtalk/wecom/wechat-clawbot/bridge）
 src/chat/                   QQ 聊天中枢及拆分模块
 src/mind/                   心智核心（身体/情绪/关系/记忆/人格/动机/内心）
 src/mind-adapter/           心智与聊天/DSH 的对接层
 src/modules/                内置模块、模块 API、模块文档
-src/integration/            dsh-purge、host-tools 等宿主接缝
+src/integration/            host-tools 等宿主工具只读探测接缝
 src/song/                   翻唱/RVC/Applio
 src/voice/                  TTS/ASR/Breeze
 src/security/               危险命令、安全策略
@@ -408,7 +426,7 @@ src/persona/                人格卡
 
 ### 4.2 聊天中枢拆分
 
-`src/chat/hub.js` 从 3952 行降到 1471 行；主体拆到：
+已深模块拆分至 `src/chat/hub.js`（430 行）；核心流程拆到：
 
 ```text
 src/chat/on-message.js          320  收消息主流程
@@ -450,25 +468,19 @@ DSH 只加载：
 client/client.js
 ```
 
-但源码是模板 + 页面片段：
+但源码是严格 TypeScript + React TSX 模块化源码，由 `esbuild` 打包为单文件：
 
 ```text
-client/client.template.js   280 行，DSH __ModuleLoader__ 包装/React/primitives/export
-client/parts/*.js           104 个页面/组件/样式/hooks 片段
-scripts/build-client.mjs    拼回单文件
+client/src/index.ts         面板入口（inject / apply / AurabotPage / __panelTest）
+client/src/{lib,components,pages,styles,types}/   严格 TS/TSX 与现代 CSS 令牌
+scripts/build-client.mjs    esbuild 编译内联 CSS 并外部化 react / primitives
 test/client-build.test.js   构建回归
 ```
 
-构建标记：
-
-```text
-/* @include parts */
-```
-
-改完模板或片段必须：
+改完 `client/src/` 必须执行：
 
 ```bash
-node scripts/build-client.mjs
+npm run build:client
 ```
 
 否则 DSH 读到的还是旧 `client/client.js`。
@@ -539,7 +551,7 @@ grep "Aurabot v" ~/.dsh/plugins-data/aurabot/logs/aurabot-$(date +%F).log | tail
 ```text
 config.json
 sessions.json
-mind/*.db
+mind/mind.sqlite（及快照 mind/snapshots/）
 chatlog/
 logs/
 backups/
@@ -719,9 +731,9 @@ test/browser-panel.test.js
 indexOf('function A') < indexOf('function B')
 ```
 
-### 7.6 期望值不是永远 1562
+### 7.6 期望值动态核对
 
-新增测试后数字会变。以当前 `package.json` 版本对应的实际全量输出为准；不要为了凑数字删测试。
+新增测试后数字会变。以当前 `package.json` 版本对应的实际全量输出为准（当前基线 `230` 单测文件 `1839` 用例 + `110` E2E = `1949` 用例）；不要为了凑数字删测试。
 
 ---
 
@@ -730,32 +742,27 @@ indexOf('function A') < indexOf('function B')
 ### 8.1 命令
 
 ```bash
-node scripts/check-syntax.mjs
-/Users/geng/.bun/bin/bunx --bun oxlint --config .oxlintrc.json src client
+npm run check
+npm run typecheck
+npm run lint
+npm run arch:check
 ```
 
-`client/client.template.js` 和 `client/parts/**` 被 `.oxlintrc.json` 忽略，因为它们是片段，不是独立文件；只检查生成后的 `client/client.js`。
+`oxlint` 同时检查 `src/`、`client/src/` 与 `scripts/`；打包产物 `client/client.js` 保持构建一致性校验。
 
-### 8.2 当前 warning
+### 8.2 当前 lint 状态
 
 ```text
-165 warnings
+0 warnings
 0 errors
 ```
 
-主要类型：
+全仓 491 文件全部通过 `oxlint`（97 规则），且 `npm run typecheck` 前后端 0 错误、`npm run arch:check` 503 模块 0 违例。
+
+已清掉：
 
 ```text
-未使用的工厂参数
-有意排除的 destructure 字段
-空 catch / 控制字符正则 / emoji 正则
-风格项
-```
-
-已经清掉：
-
-```text
-436 → 165
+436 → 0（已全部清零）
 未使用 import
 未使用变量
 空 catch 绑定
@@ -764,7 +771,7 @@ node scripts/check-syntax.mjs
 部分三元副作用
 ```
 
-不要为了把 165 清零去改 API 形状或正则。先判断是否真的是问题。
+保持全仓 `oxlint` `0 warnings / 0 errors`。
 
 ---
 
@@ -917,13 +924,13 @@ Aurabot v1.6.x 已加载 没有出现
 client 模板还有没展开的 @include
 ```
 
-说明模板里有未识别的 include 标记，或 parts 文件缺失。运行：
+说明 `client/src/` TypeScript/TSX 构建失败或 CSS 注入异常。运行：
 
 ```bash
-node scripts/build-client.mjs
+npm run build:client && npm run typecheck
 ```
 
-看具体错误；检查 `client/parts/` 文件名。
+按 esbuild 或 `tsc` 报错行排查 `client/src/` 模块导入或类型定义。
 
 ### 10.7 页面测试失败
 
@@ -1147,12 +1154,11 @@ const pending = new Map()
 ### 13.1 本地还能做
 
 ```text
-165 条 warning
-  ～
-hub.js 1471 行
-  主要是组合根和小工具
-client.template.js 280 行
-  入口包装/React/primitives/export
+oxlint: 0 errors / 0 warnings（全仓 491 文件）
+typecheck: 0 errors / 0 any
+arch:check: 0 violations / 0 circular
+src/chat/hub.js: 430 行（深模块拆分完成）
+client/src/**: 全量 TypeScript + TSX + 现代 CSS，由 esbuild 打包为 client/client.js
 ```
 
 建议优先级：
@@ -1248,20 +1254,18 @@ client.template.js 280 行
 - 不要把 `~/.dsh/plugins-data/aurabot` 打包进 Release。
 - 不要在日志/issue 里贴未脱敏 Token。
 - 测试账号与正式账号分开。
-- `dsh-purge` 等宿主维护工具会改变审批行为，实机验收时单独核对。
 
 ---
 
 ## 16. 新会话开场提示词（可直接复制）
 
 ```text
-你在 /Users/geng/Desktop/Project/dsh/aurabot-qq-mac 继续维护 AuraBot macOS 插件。
+你在 /Users/gengzhiyu/Desktop/antigravity/aurabot-qq-mac 继续维护 AuraBot macOS 插件（ag-optimize 分支）。
 先读 docs/SESSION-HANDOFF.md 和 docs/EXTERNAL-ACCEPTANCE.md。
-当前基线：v1.6.49，3658ee3，1562 tests passed，0 lint errors。
-先跑 caffeinate 全量测试确认基线，不要假设上次状态。
-不要为清 warning 改 API/正则；不要只替换 node_modules 目录升级 Mac mini。
+当前基线：v2.0.0，1949 tests passed (1839 unit + 110 e2e)，0 lint errors / 0 warnings，0 typecheck errors，0 arch violations。
+先跑 caffeinate -dimsu npm test 确认基线，不要假设上次状态。
 Mac mini：gengzhiyu@100.89.128.72，SSH key ~/.ssh/aurabot_macmini_ed25519，Tailscale 名称 gengmac-mini。
-发布必须：全量测试 → lint/语法 → 打包 → tag/Release → 部署 mini → 验证 Aurabot v<version> 已加载。
+发布前核对：build:client → typecheck → lint → arch:check → check → inventory (0 待审) → npm test → npm pack --dry-run。
 ```
 
 ---
@@ -1271,24 +1275,14 @@ Mac mini：gengzhiyu@100.89.128.72，SSH key ~/.ssh/aurabot_macmini_ed25519，Ta
 ```text
 docs/SESSION-HANDOFF.md          本文件
 docs/EXTERNAL-ACCEPTANCE.md      外部验收清单
-docs/HANDOFF.md                  维护交接（环境/数据/发布）
-docs/P2-MIGRATION.md             模块/client 迁移审计
 docs/OVERLAP-AUDIT.md            与 DSH 能力重叠审计
-docs/PURGE-COMPAT.md             dsh-purge 兼容
 docs/REFACTOR-PLAN.md            重构总纲（目标架构 / 审计口径 / 批次表）
-docs/REPO-INVENTORY.md           全仓清单与每文件结论（生成物）
-docs/HOST-COMPAT.md              宿主兼容判定（rc.3 / purge 1.7.500）
-docs/ACCEPTANCE-LOG.md           每批验收证据（自动测试 / 模拟网关 / 真实 purge / Mini 实机）
+docs/REPO-INVENTORY.md           全仓清单与每文件结论（生成物，不打进 npm 包）
+docs/HOST-COMPAT.md              宿主兼容判定（rc.3）
+docs/ACCEPTANCE-LOG.md           每批验收证据
 docs/repo-audit/*.json           审计结论数据（清单的唯一来源）
 client/README.md                 client 单文件构建
 CHANGELOG.md                     版本变更
-src/chat/                        聊天中枢拆分模块
-test/client-build.test.js        client 构建回归
-test/e2e.test.js                 完整插件 E2E
-test/modules.test.js             模块/热重载
-test/backup.test.js              备份/恢复
-test/mind-core.test.js           心智核心
-test/group-owner-tools.test.js   群管/权限
 ```
 
 ---
@@ -1299,7 +1293,7 @@ test/group-owner-tools.test.js   群管/权限
 
 - [ ] `git status` 明确，未提交文件知道是什么
 - [ ] `package.json` / CHANGELOG / README 版本一致
-- [ ] 全量 1562（或当前数量）通过
+- [ ] 全量离线测试通过（如当前 `1949` 用例，0 fail / 0 skipped）
 - [ ] 语法检查通过
 - [ ] lint 0 errors
 - [ ] client build 已重新生成

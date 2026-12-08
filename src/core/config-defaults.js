@@ -12,12 +12,10 @@ export const DEFAULTS = {
   dryRun: true, // 试运行：只记日志不真发（记忆照写）
   debug: false, // 调试：不真发 + 什么都不写进记忆/流水，只在日志里看（和试运行互斥）
   setupDone: false, // 首次使用向导走完了没有
-  communityMigrated: {}, // 旧版模块搬家记录（目前没有搬家模块，保留兼容）
   botQQ: '', // 机器人 QQ 号（向导里填）
   ownerQQ: '', // 管理员 QQ 号（向导里填）
   ownerName: '管理员',
   ownerLevel: 'full', // full | social | chat
-  approvalNotify: true, // DSH 要授权时把请求发到管理员私聊
   // 给她自由：她自己的事由她决定，不用管理员开口、也不用申请（见 chat/access.js 的 freeWill）
   freedom: true,
   // 什么情况往管理员 QQ 上报（她用自己的话说）：enabled 是总开关，approval = 工具要授权，question = 要人选选项。
@@ -26,9 +24,6 @@ export const DEFAULTS = {
   qqApi: { enabled: true }, // 她能用 qq_api_call 调 QQ 接口：别人只能查当前群，写操作只听管理员
   approvalViaQQ: true, // 管理员私聊会话要授权时，在 QQ 回复「确认」直接批准这一次
   profilePerms: { qqNickname: 'owner', qqSignature: 'owner', qqAvatar: 'owner', qqFriendRequest: 'owner', whitelist: 'owner' }, // 改资料/好友申请/白名单的权限：off 关 / owner 仅管理员私聊 / all 所有人
-  // 宿主维护插件（dsh-purge 等）追加提示词时，在 QQ 会话里给大肥鱼人设加身份锁定。
-  // 关掉后维护段原样进入提示词，身份与语气由模型自己权衡。
-  purge: { identityLock: true },
   longTasks: true, // 长任务模式：管理员私聊（完整权限）额外挂 dsh-tool-jobs + dsh-tool-schedule，会多一点工具定义、稍慢
   // 后台子智能体委派（默认关）：模块用 hub.runSubagentTurn 派子智能体时，正常要求「管理员开口」的来源；
   // 定时任务这类没人应答的场合，只有打开这个开关才允许派活。关着 = 一律拒绝（一审 #177 的审批策略）。
@@ -69,8 +64,17 @@ export const DEFAULTS = {
     wsToken: '',
   },
   // 多平台配置的起点。QQ 的旧字段仍保留在 snowluma，normalize 时两边会同步。
-  platforms: { qq: { label: 'QQ', enabled: true, httpUrl: '', wsUrl: '', httpToken: '', wsToken: '', drawAllow: { private: [], groups: [] } }, telegram: { label: 'Telegram', enabled: false, token: '', apiBase: 'https://api.telegram.org', ownerQQ: '', allow: { private: [], groups: [] } } },
-  model: { provider: '', model: '', reasoningEffort: 'low', vision: 'auto' }, // 留空 = 跟随 DSH 默认；vision: auto/on/off
+  platforms: {
+    qq: { label: 'QQ', enabled: true, httpUrl: '', wsUrl: '', httpToken: '', wsToken: '', drawAllow: { private: [], groups: [] } },
+    telegram: { label: 'Telegram', enabled: false, token: '', apiBase: 'https://api.telegram.org', ownerId: '', allow: { private: [], groups: [] } },
+    feishu: { label: '飞书 / Lark', enabled: false, mode: 'ws', domain: 'feishu', appId: '', appSecret: '', encryptKey: '', verificationToken: '', ownerId: '', allow: { private: [], groups: [] } },
+    qqbot: { label: 'QQ 官方 Bot', enabled: false, mode: 'ws', sandbox: false, appId: '', clientSecret: '', ownerId: '', allow: { private: [], groups: [] } },
+    dingtalk: { label: '钉钉', enabled: false, mode: 'stream', clientId: '', clientSecret: '', robotCode: '', ownerId: '', allow: { private: [], groups: [] } },
+    wecom: { label: '企业微信', enabled: false, mode: 'webhook', corpId: '', agentId: '', secret: '', token: '', encodingAesKey: '', wsUrl: '', ownerId: '', allow: { private: [], groups: [] } },
+    'wechat-clawbot': { label: '微信 ClawBot', enabled: false, apiBase: 'https://ilinkai.weixin.qq.com', botType: '3', botToken: '', ownerId: '', allow: { private: [], groups: [] } },
+    bridge: { label: '通用 Bridge', enabled: false, mode: 'ws', wsUrl: '', httpPostUrl: '', accessToken: '', webhookSecret: '', ownerId: '', allow: { private: [], groups: [] } },
+  },
+  model: { provider: '', model: '', reasoningEffort: 'low', vision: 'auto', visionModel: { provider: '', model: '' }, visionReasoningEffort: 'low' }, // 留空 = 跟随 DSH 默认；vision: auto/on/off；visionModel 单独指定看图模型
   // 按聊天选模型（管理员在面板「模型」页设）：私聊 QQ 号 > 群号 > 所有私聊 / 所有群默认 > 上面的全局模型；没写的一级退到下一级
   chatModels: { privateDefault: { provider: '', model: '', reasoningEffort: '' }, groupDefault: { provider: '', model: '', reasoningEffort: '' }, privates: {}, groups: {} },
   merge: { enabled: true, waitSec: 2.5, maxSec: 8, groupWaitSec: 5, groupMaxSec: 15 }, // 连发合并：对方停顿 waitSec 秒再一起回，最多等 maxSec 秒；群里等得久一点，把一段话攒齐
@@ -88,6 +92,7 @@ export const DEFAULTS = {
     stylePrompt: '', // 每次生图自动加在前面的风格描述
     seeOwn: true, // 「让她画完自己看一眼」：开着才把画好的图交给她看
     img2img: true, // 允许参考聊天图片 / 自己的画作来改画
+    allowGif: false, // 按需生成 GIF 动图（默认关闭，普通画图保持静态）
     galleryShown: 20, // 面板「她的画作」显示最近几张（1~50；只影响显示，不删文件）
     // 自定义接法：url 里可以用 {prompt} {model} {size} {width} {height} {image}（参考图 base64）；params 是参数名/值（值里也能用这些占位符）
     custom: { method: 'GET', url: '', bodyType: 'json', responsePath: '', params: [] },
@@ -98,9 +103,11 @@ export const DEFAULTS = {
   },
   persona: { current: 'dafeiyu' },
   // 管理员私聊里问起群里的事：把最近 24 小时的群聊流水补进这一轮（默认关，开启前先把群加进白名单）
-  group: { ...DEFAULT_GROUP_POLICY, overrides: {}, ownerTools: 'off', ownerToolsGroups: [] },
+  group: { ...DEFAULT_GROUP_POLICY, memoryExtract: false, overrides: {}, ownerTools: 'off', ownerToolsGroups: [] },
   // 按群头衔不回：勾选的群里，专属头衔正好是 title 的成员（一般是别的机器人）说话、戳她都不理。没勾群就不起作用
   titleFilter: { enabled: true, groups: [], title: '大肥鱼' },
+  // 群成员触发限制：observe = 仅禁止触发（保留上下文与图片背景）；ignore = 完全忽略
+  memberFilter: { enabled: true, rules: [] },
   voice: {
     enabled: true,
     // auto = 先 edge-tts，不行用 macOS 自带语音；edge / system / cosyvoice / gptsovits / http / breeze = 指定引擎（失败都会退回 macOS 自带语音）
@@ -129,10 +136,36 @@ export const DEFAULTS = {
       guidanceScale: 0,
       timeoutMs: 60000,
     },
+    doubao: {
+      url: 'https://openspeech.bytedance.com/api/v3/tts/unidirectional',
+      apiKey: '',
+      appId: '',
+      accessToken: '',
+      voiceType: 'zh_female_vv_uranus_bigtts',
+      modelVersion: 'auto',
+      resourceId: '',
+      encoding: 'mp3',
+      speedRatio: 1.0,
+      volumeRatio: 1.0,
+      pitchRatio: 1.0,
+      sampleRate: 24000,
+      timeoutMs: 30000,
+    },
+    fish: {
+      url: 'https://api.fish.audio',
+      apiKey: '',
+      keys: '',
+      userId: 'self',
+      referenceId: '',
+      model: 's2.1-pro',
+      format: 'mp3',
+      sampleRate: 24000,
+      timeoutMs: 45000,
+    },
     voice: 'zh-CN-XiaoyiNeural',
     rate: '+0%',
     pitch: '+0Hz',
-    autoChance: 0.15, // 短回复自动变语音的概率
+    autoChance: 0, // 短回复自动变语音的概率（默认关）
     autoMaxChars: 80,
     asr: true, // 听语音
     asrApi: { provider: '', baseUrl: '', model: '', apiKey: '', language: '', prefer: 'qq' },
@@ -157,14 +190,16 @@ export const DEFAULTS = {
     fromPrivate: true,
     maxPerHour: 20,
     maxLibrary: 300, // 表情库最多存多少张（QQ 收藏表情有上限），超了就清掉最少用的
-    caption: true, // 用视觉模型起备注
+    caption: false, // 用视觉模型起备注（默认关）
     webp: false, // 表情入库时统一转 WebP（GIF 保留原格式，需要 sharp）
     // 起名单独挑的模型：{ provider, model }；留空 = 跟随聊天用的模型
     captionModel: { provider: '', model: '' },
   },
   diary: {
-    enabled: true,
+    enabled: false,
+    qzoneWebCompat: false, // 日记与空间互动共用；只在明确开启后走 QZone Web CGI
     timesPerDay: 2,
+    dayStart: '04:00', // 日界线：04:00 之前算前一天；设 00:00 按自然日
     windowStart: '10:00',
     windowEnd: '23:30',
     minGapMinutes: 180,
@@ -179,23 +214,52 @@ export const DEFAULTS = {
   },
   // 本地接口：数据目录 local/ 里的脚本接管这几项（文件要在、开关要开）
   local: { tts: false, image: false, song: false, asr: false, video: false, videoTimeoutMin: 20, ffmpegPath: '', hashes: {} },
+  // 多后端生视频（local / minimax / custom）+ 生成前确认门控 + 4 帧自检
+  video: {
+    provider: 'local',
+    confirmBeforeGenerate: true,
+    expandPrompt: false,
+    selfCheck: true,
+    minimax: {
+      baseUrl: 'https://api.minimax.io',
+      apiKey: '',
+      model: 'MiniMax-Hailuo-2.3',
+      duration: 6,
+      resolution: '1080P',
+    },
+    custom: {
+      createUrl: '',
+      createMethod: 'POST',
+      createHeaders: '',
+      createBody: '{"prompt":{prompt},"seconds":{seconds}}',
+      apiKey: '',
+      taskIdPath: 'task_id',
+      pollUrl: '',
+      pollHeaders: '',
+      statusPath: 'status',
+      successValues: 'Success,success,completed,succeeded,done',
+      failValues: 'Fail,fail,failed,error,cancelled',
+      videoUrlPath: 'video_url',
+      pollIntervalMs: 3000,
+      maxPollMs: 600000,
+    },
+  },
   qzoneSocial: {
-    enabled: true,
+    enabled: false,
     replyOwn: true, // 回复自己说说下别人的新评论
     commentFriends: true, // 逛好友动态，偶尔评论
     friendChance: 0.3, // 看到一条好友说说时互动（点赞 + 可能评论）的概率
     ownerChance: 0.7, // 管理员的说说互动概率
     like: true, // 互动时顺手点赞
     maxPerDay: 8, // 每天最多评论几条（点赞不算）
-    intervalMin: 30, // 多久逛一次空间
   },
   // seedHistory：新会话第一次说话时先补最近几条历史（默认关）
   // everyStep：一轮里她分几段说就发几条（默认关 = 只发最后一段）
   // rescueFromThinking：整轮一段正文都没写时，从思考里捞出她自己定稿的那段（默认关，捞不到就不发）
   // turnTimeoutMinutes：一轮跑超过这么多分钟就强制放开（模型 / 工具卡死时私聊会一直不理人）；0 = 不兜底
-  chat: { seedHistory: false, seedHistoryCount: 20, everyStep: false, rescueFromThinking: false, thinkingGuard: true, replyMarker: false, shareRecentWithModules: false, turnTimeoutMinutes: 30, clicheFilters: [], secretary: { enabled: false, provider: '', model: '', maxRecent: 20, groups: {} } },
+  chat: { seedHistory: false, seedHistoryCount: 20, everyStep: false, rescueFromThinking: false, thinkingGuard: true, replyMarker: false, shareRecentWithModules: false, turnTimeoutMinutes: 30, clicheFilters: [], compaction: { triggerRatio: 0.25, keepRatio: 0.05 }, secretary: { enabled: false, provider: '', model: '', maxRecent: 20, groups: {} } },
   // 聊天流水 chatlog/ 留多久（记忆本身在心智核心里）
-  memory: { keepChatlogDays: 7, keepChatlogSet: false },
+  memory: { keepChatlogDays: 7 },
   song: {
     enabled: false,
     root: '', // 翻唱环境目录，留空 = ~/Aurabot/rvc
@@ -256,6 +320,34 @@ export const DEFAULTS = {
   mind: {
     embedBackend: 'remote', // remote | local
     embedKey: '', // 向量接口的密钥（默认 SiliconFlow）；第一次从旧记忆模块的设置里带过来
+  },
+  // 断线告警：QQ 网关从 connected 掉线并超过防抖秒数后，通过 Telegram / QQBot / HTTPS Webhook 通知管理员。
+  alerts: {
+    disconnect: {
+      enabled: false,
+      debounceSec: 30,
+      cooldownMin: 30,
+      telegramChatId: '',
+      qqbotTarget: '',
+      webhookUrl: '',
+      webhookSecret: '',
+    },
+  },
+  // 更新与 GitHub 镜像加速（gh-proxy / ghfast / custom，默认 direct 直连）
+  update: { mirror: { mode: 'direct', customUrl: '' } },
+  // Bilibili 模块配置（扫码登录 Cookie 单独存于 modules-data/bili/bili-auth.json 0o600，绝不写进 config.json）
+  bili: {
+    enabled: false,
+    ownerOnly: false,
+    allowGroups: true,
+    shareThrottleSec: 60,
+    groupQueueLimit: 1,
+    includeDanmaku: true,
+    includeComments: true,
+    includeSubtitles: true,
+    visualUnderstand: true,
+    galleryMaxEntries: 48,
+    pollPausedNotice: true,
   },
 }
 

@@ -29,6 +29,8 @@ export default {
 }
 ```
 
+跨平台与能力矩阵：需要按目标平台判断能力（如引用回复、Markdown、话题线程、原生语音或 QR 扫码）时，可调用 `api.features(chatOrPerson)`、`api.can(chatOrPerson, 'quote')` 或 `api.require(chatOrPerson, 'files', '发送文件')`；判断管理员身份请使用跨平台安全的 `api.isOwner(msg)`。
+
 能用的接口都在数据目录的 `modules/API.md`。不会写代码也没关系：在「扩展 → 模块管理」点「复制给 DSH」，让 DSH 帮你写。
 
 **模块要让她「自己去做」一件事**（逛什么、刷什么、写点什么）时，别用 `api.every` 定时替她做，交给心智核心，由她闲着、想做的时候自己去；做过、看过的事记成她的经历：

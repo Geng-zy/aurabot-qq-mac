@@ -12,18 +12,21 @@ import { knownGlobalToolNames } from '../integration/host-tools.js'
 /** 非管理员那一轮仍可用的全局工具：只留会话内的交互工具。 */
 export const GUEST_SAFE_TOOLS = [/^ask_user_question$/, /^todo_write$/]
 
+/** @param {unknown} name */
 export function isGuestSafeTool(name) {
   return GUEST_SAFE_TOOLS.some((re) => re.test(String(name || '')))
 }
 
 /**
  * 创建一组按会话键管理的工具闸。
- * @param {{ log?: { debug?: Function, warn?: Function, info?: Function } }} [options]
+ * @typedef {{ ctx: { tools: { restrict: (opts: { allow: string[] }) => (() => void) } } } & Parameters<typeof knownGlobalToolNames>[0]} ScopedAgent
+ * @param {{ log?: { debug?: (...a: unknown[]) => void, warn?: (...a: unknown[]) => void, info?: (...a: unknown[]) => void } }} [options]
  */
 export function createToolScope({ log } = {}) {
+  /** @type {Map<string, { agent: ScopedAgent, off: (() => void) | null }>} */
   const gates = new Map() // key → { agent, off }
 
-  /** 收走这个 agent 的全部全局工具，只留 GUEST_SAFE_TOOLS。 */
+  /** 收走这个 agent 的全部全局工具，只留 GUEST_SAFE_TOOLS。 @param {ScopedAgent} agent */
   function restrictGuest(agent) {
     const known = knownGlobalToolNames(agent)
     // 问不出宿主有哪些工具时，宁可一个都不给，也不能漏。
@@ -31,12 +34,12 @@ export function createToolScope({ log } = {}) {
     return agent.ctx.tools.restrict({ allow })
   }
 
-  /** 登记一个可开合的闸（群聊 group-full 用）。 */
+  /** 登记一个可开合的闸（群聊 group-full 用）。 @param {string} key @param {ScopedAgent} agent */
   function openGate(key, agent) {
     gates.set(key, { agent, off: null })
   }
 
-  /** 切换某个闸：allow 为真表示这一轮说话的人全是管理员。 */
+  /** 切换某个闸：allow 为真表示这一轮说话的人全是管理员。 @param {string} key @param {boolean} allow */
   function applyGate(key, allow) {
     const gate = gates.get(key)
     if (!gate) return
@@ -52,11 +55,11 @@ export function createToolScope({ log } = {}) {
         log?.info?.(`${String(key).slice(-8)}：本机工具收起（这一轮不是管理员）`)
       }
     } catch (error) {
-      log?.warn?.('群聊工具闸切换失败：', error.message)
+      log?.warn?.('群聊工具闸切换失败：', error instanceof Error ? error.message : String(error))
     }
   }
 
-  /** 撤掉某个 agent 名下的所有闸（卸载会话时用）。 */
+  /** 撤掉某个 agent 名下的所有闸（卸载会话时用）。 @param {ScopedAgent} agent */
   function releaseAgent(agent) {
     for (const [key, gate] of gates) {
       if (gate.agent !== agent) continue

@@ -1,6 +1,6 @@
 # AuraBot for macOS 功能与实现
 
-本文以 v1.7.50 的源码为准，供使用者查功能，也供维护者定位实现。 [使用手册](USER-MANUAL.md) · [设计要点](DESIGN.md)
+本文以 v2.0.0 的源码为准，供使用者查功能，也供维护者定位实现。 [使用手册](USER-MANUAL.md) · [设计要点](DESIGN.md)
 
 ## 工作台与功能入口
 
@@ -9,8 +9,9 @@
 | 概览 | 查看网关、运行模式、最近活动和模型用量。 |
 | 心智 | 查看身体和情绪状态、记忆、人物关系和星图、内心日记、愿望与行动进度。 |
 | 自我与设置 | 人格与自我（人格卡、名字/小名、自我档案、版本回退）和设置（参数、模型与思考、后台预算、本地模型、会话）。 |
-| QQ 会话 | 网关连接与诊断、白名单与权限、回复规则、聊天模型、语音识别和 QQ 空间。 |
-| 表达与创作 | 语音合成、表情包、绘画、形象与画作、翻唱。 |
+| 平台 | 平台总览、按需接入的 8 大平台（QQ / Telegram / 飞书 / QQ 官方 Bot / 钉钉 / 企业微信 / 微信 ClawBot / 通用 Bridge），统一 QQ（OneBot 连接 + QQ 空间）及扫码/Webhook 配置。 |
+| 会话 | 白名单与权限、回复规则、聊天模型、语音识别（ASR）。 |
+| 表达与创作 | 语音合成、表情包、绘画、形象与画作、翻唱、视频、Bilibili。 |
 | 系统 | 日志与用量、DSH 联动、工作区维护、本地接口、备份和更新。 |
 | 扩展 | 查看已安装模块、切换安全模式、安装社区模块、创建和测试自定义模块。 |
 
@@ -31,16 +32,19 @@
 | 能力 | 主流程与接口 |
 | --- | --- |
 | QQ 语音识别 | 接收语音段后使用 QQ 转文字、DSH `speechToText` 或按配置使用本地脚本、HTTP ASR。需要解码的音频转成模型需要的格式。识别结果带语音标记与发言人进入会话，识别失败仍保留有一条语音的提示。 |
-| 语音合成与变声 | 模型可用 `<voice>` 选中要说的段落。TTS 支持 Edge、macOS 系统语音、可配置的 HTTP 接口和本地引擎。本地脚本可覆盖合成，RVC 音色可用于语音变声。语音按 QQ 客户端要求单独发送。 |
+| 语音合成与变声 | 模型可用 `<voice>` 选中要说的段落。TTS 支持 Edge、火山豆包 v3（Seed-TTS 1.0/2.0 自动匹配、预置音色检索与 NDJSON 拼装）、Fish Audio（多 Key 轮询冷却与额度查询）、Breeze、macOS 系统语音、可配置的 HTTP 接口和本地引擎。本地脚本可覆盖合成，RVC 音色可用于语音变声。语音按 QQ 客户端要求单独发送。 |
 | 图片理解与表情 | 收到的图片先下载、分类和限制大小，再通过 DSH 附件接口传给有视觉能力的模型。确认模型只支持文字时以说明代替附图。表情库支持自动或按需收藏、起名、改名、加标签、上传和导入。QQ 黄脸和收藏表情使用各自的消息段。 |
-| 绘画与参考图 | 在聊天里直接说想画的内容，由模型调用 `qq_draw_image`。管理员私聊默认可用，其他私聊和群聊从聊天白名单里额外勾选开放生图。参考图可以来自当前聊天最近收到的图、当前引用或允许访问的画作。画成后返回当前会话并登记画作，可选择把成品附件回给模型。 |
+| 绘画与参考图 | 在聊天里直接说想画的内容，由模型调用 `draw_image`（模拟测试器向后兼容 `qq_draw_image`）。管理员私聊默认可用，其他私聊和群聊从聊天白名单里额外勾选开放生图。参考图可以来自当前聊天最近收到的图、当前引用或允许访问的画作。画成后返回当前会话并登记画作，可选择把成品附件回给模型。 |
 | 生图服务 | 支持 OpenAI 兼容接口、自定义 HTTP 接口、实验性订阅接法、自定义本地脚本和内置本地 MFLUX。内置本地部署使用 Qwen Image 2.1，需要 Apple 芯片和 macOS 26 或更新版本。形象图可导入，画自己时结合形象描述和后端所支持的参考图。 |
 | 翻唱 | 聊天工具或 `/sing` 提交任务。搜索并取得音源后，按设置裁切、分离伴奏与人声、用导入音色做 RVC 转换并混音，最后作为语音条发回。面板支持装环境、导入音色、调整处理参数和查看进度。 |
 | 后台任务 | 生图和翻唱共享任务记录与状态工具。状态包括排队、进行中、正在发送、已发送、已取消、未完成、发送未确认和重启前未完成。取消要求当前会话的发起者确认，正在发送的任务以真实回执为准。 |
-| 本地视频 | 配置本地 `video` 脚本后，可从聊天工具启动并把结果发回。具体生成能力由脚本提供。 |
+| 视频生成与理解 | 多后端视频生成（local 本地脚本、MiniMax Hailuo、通用自定义异步 HTTP）统一挂接 `generate_video`（模拟测试器向后兼容 `qq_generate_video`），远程后端默认走发起人聊天确认或面板放行防误扣费，可选提示词扩写；可复用视频理解模块 `video-understand` 提供三级管线（字幕直读 → 音轨 ASR → FFmpeg 抽帧 VLM）及生成后 4 帧自检与内容哈希缓存。 |
+| 显式提醒与跨平台身份 | 心智适配层提供 `set_reminder` / `close_reminder` 工具，基于 `mind.memory` 与私聊白名单隔离设定/关闭定时提醒；支持人工合并与 10 分钟高熵绑定码（单次消费、防爆破锁定、防接管）关联跨平台账号，安全事务解绑非主身份及首次私聊上下文交接；核心 `qr.js` 与 `tools-managed.js` 分别提供二维码会话与 Apple Silicon macOS 的 SHA-256 校验 FFmpeg 托管安装。 |
+| 跨平台能力与扫码 | 渠道注册中心支持 15 项既有底层动作与扩展 L2 能力矩阵（`features`/`can`/`require`）及统一标准工具名（`draw_image`/`song_cover`/`generate_video`/`group_admin`，模拟测试器向后兼容 `qq_*` 别名）；支持 QQ、Telegram、飞书 / Lark、QQ 官方 Bot、钉钉、企业微信、微信 ClawBot（统一 `core.qr` 与 `0o600` 凭据隔离）及通用 Bridge 共 8 大通讯平台，配有隔离 Fail-Closed `/aurabot/api/webhook/<platform>`、时间窗防重放验签与按需「+ 添加平台」动态工作台。 |
+| Bilibili 模块 | 内置模块 `bili` 接入统一扫码登录（`0o600` 本地存储与 `-101/-111/-352/-412` 自动暂停），提供 `bili_inspect_video`/`bili_search`/`bili_share`/`bili_dynamic` 工具、仅允许官方域名的 SSRF 防护与短链展开、WBI 签名与字幕/弹幕/热评解析、群聊单队列冷却防刷屏以及分页截图相册。 |
 | QQ 空间 | 日记可手动触发、预览、定时或按自主行动配置发布，使用当前可公开材料和时间情绪上下文。可按面板选择可见范围，归档内容、图片和评论。空间互动模块查新评论并按设置处理与好友动态的互动。 |
 
-实现入口。 [语音模块](../src/channels/qq/features/voice/index.js) · [语音收发](../src/chat/hub.js) · [表情库](../src/modules/stickers/index.js) · [生图模块](../src/modules/imagegen/index.js) · [本地生图](../src/features/local-image.js) · [翻唱管线](../src/song/pipeline.js) · [任务记录](../src/core/tasks.js) · [视频模块](../src/modules/video/index.js) · [空间日记](../src/channels/qq/features/diary/index.js) · [空间互动](../src/channels/qq/features/qzone-social/social.js)
+实现入口。 [语音模块](../src/modules/voice/index.js) · [豆包与 Fish TTS](../src/voice/doubao.js) · [多 Key 池](../src/voice/key-pool.js) · [表情库](../src/modules/stickers/index.js) · [生图模块](../src/modules/imagegen/index.js) · [本地生图](../src/features/local-image.js) · [翻唱管线](../src/song/pipeline.js) · [任务记录](../src/core/tasks.js) · [视频模块](../src/modules/video/index.js) · [视频理解](../src/modules/video-understand/index.js) · [显式提醒](../src/mind-adapter/reminder-tools.js) · [跨平台身份](../src/mind-adapter/cross-identity.js) · [FFmpeg 管理](../src/core/tools-managed.js) · [渠道能力矩阵](../src/channels/index.js) · [二维码基座](../src/core/qr.js) · [Bilibili 模块](../src/modules/bili/index.js) · [空间日记](../src/channels/qq/features/diary/index.js) · [空间互动](../src/channels/qq/features/qzone-social/social.js)
 
 参考图、尺寸和多图的支持由实际生图服务决定。内置本地生图对输出边长有限制，订阅接法目前只接受文字生图并使用自动尺寸。选择网络服务会把所需文字和参考图发给服务提供方。试运行用于防止发送 QQ 消息，实际模型调用、画作保存及可能的服务用量仍会发生。 [生图调度](../src/features/imagegen.js) · [订阅接口](../src/features/codex-image.js) · [试运行与画作登记](../src/modules/imagegen/index.js)
 
@@ -48,7 +52,7 @@
 
 - **独立核心和对接层。** `dsh-aurabot-qq/mind` 导出 `createMind()`，接收调用方提供的模型、稳定消息 ID、会话和人物标识。独立 `respond()` 形成草稿，调用方确认送达后用 `said()` 登记。AuraBot 对接层也可分别使用 `perceive()`、`attend()`、`prepare()`，把表达计划、状态和可见记忆交给 DSH。核心使用 SQLite 持久化，收发和调度由调用方负责。 [核心接口](../src/mind/README.md) · [对接层](../src/mind-adapter/index.js) · [存储](../src/mind/store.js)
 - **身体、情绪和关系。** 睡眠、精力、饥饿和虚拟投喂由规则更新，影响回应、插话和表达；长时间离线会按生物钟补算睡眠周期，聊天提示只把身体状态转成说话方式，不要求她主动播报。事件评价核对来信原话和来源，可给情绪关联人物及事件；聊天提示只把情绪转成说话方式，不要求她逐条汇报心情。群聊旁听默认只判断是否接话，不把旁听水话记成她的情绪。关系按平台账号持续记录印象、亲近、信任、称呼和待跟进的事。记忆提示只把回忆当背景，要求不复述日期、编号和来源；关系提示只给相处分寸，不把亲近度、信任等档案字段逐项念出来；会带当下的别扭、一起记得的事和在场人的优先级，并放宽到 6000 字、按行截断，避免一条备注无限膨胀；不设总上下文预算。明确问身体或关系时可以用相应的 `mind_*` 工具核对当前状态。 [身体](../src/mind/body/index.js) · [情绪](../src/mind/emotion/index.js) · [关系](../src/mind/relations/index.js)
-- **人格与自我。** 私聊预设读取当前人格、自我摘要和私聊规则，普通群聊及受限会话使用公开人格规则。人格卡及自我变化有版本，可查看和回退。渐进特质记录影响来源与证据，有基线和影子模式。宿主每轮通过提示词变量与动态上下文组合适用的状态和规则。其他 DSH 插件追加的系统提示词（例如 dsh-purge 的执行约束）只影响做事方式；人格卡尾部会带一段身份锁定（`{{aurabot_identity_lock}}`），维护段只补执行约束，大肥鱼人设、称呼和语气保持只读；维护插件把注入排到最前时，模型请求出口会把人设块搬回最前。 [人格入口](../src/persona/personas.js) · [预设](../cordis.patch.yml) · [宿主接缝](../src/integration/purge-scope.js) · [性格](../src/mind/personality/index.js) · [自我](../src/mind/self/index.js)
+- **人格与自我。** 私聊预设读取当前人格、自我摘要和私聊规则，普通群聊及受限会话使用公开人格规则。人格卡及自我变化有版本，可查看和回退。渐进特质记录影响来源与证据，有基线和影子模式。宿主每轮通过提示词变量与动态上下文组合适用的状态和规则；人格卡尾部带一段身份锁定（`{{aurabot_identity_lock}}`），外部约束不改变大肥鱼人设、称呼与语气。 [人格入口](../src/persona/personas.js) · [预设](../cordis.patch.yml) · [宿主工具边界](../src/integration/host-tools.js) · [性格](../src/mind/personality/index.js) · [自我](../src/mind/self/index.js)
 - **记忆形成与查询。** 来信和已送达内容按会话记录。窗口内容可整理为经历，结合时间、事件、人物、重要性和相关候选检索，也可按日期找原话。中文关键词可单独工作，可选兼容在线向量和精排，或用随包的离线中文向量模型。离线模式暂停远程精排。展开编号和关联记忆时按当前会话重新核对可见范围。 [记忆核心](../src/mind/memory/index.js) · [向量与精排](../src/mind/memory/vectors.js) · [离线向量](../src/mind-adapter/local-embedding.js)
 - **记忆可见性和删除。** 面板支持按条标记私密、显式分享与撤销，也可设置对指定人物不再记忆或将历史移入恢复区。删除经历会处理可追溯的衍生记忆和性格依据。删除原始聊天记录是独立操作；较早版本缺少来源的状态无法精确回溯。SQLite 确认库损坏时可尝试有效快照，保留坏库副本并重放删除记录。 [对接层](../src/mind-adapter/index.js) · [核心恢复说明](../src/mind/README.md)
 - **念头、预算与行动。** 平时的念头可使用按需部署的本地小模型，其他状态评估、深想、睡眠整理和表达按配置选路由。面板显示愿望及行动状态；成功行动会写进经历，聊天提示只给最近做过和心里想做的一两句，选择会在动力接近的几件事之间自然摇摆。预算不足的后台任务可延后处理，启用只在低峰运行的安排时按配置判断；前台聊天单独调度。自主联系、空间、绘画和翻唱沿用模块能力以及相应权限，成功投递或保存后才登记结果。 [内心活动](../src/mind/inner/index.js) · [动机](../src/mind/motivation/index.js) · [预算](../src/mind/budget.js) · [本地小模型](../src/mind/local/runner.js) · [低峰处理](../src/core/offpeak.js)
@@ -67,11 +71,11 @@
 
 ### 原始设计与已落地的接口
 
-原设计把关系、记忆和身体状态放在独立核心里，多个会话共用一个心智。AuraBot 对接层承担 QQ 收发、模型会话及后台调度，核心保留可重用的感知和表达入口。来源隔离、送达后登记、有限的工作记忆、依据可追溯的性格变化和离线回放已对应到源码。到 v1.7.50 已可按会话配置模型，也可选择离线向量。 [设计要点](DESIGN.md) · [当前核心说明](../src/mind/README.md)
+原设计把关系、记忆和身体状态放在独立核心里，多个会话共用一个心智。AuraBot 对接层承担 QQ 收发、模型会话及后台调度，核心保留可重用的感知和表达入口。来源隔离、送达后登记、有限的工作记忆、依据可追溯的性格变化和离线回放已对应到源码。到 v2.0.0 已可按会话配置模型，也可选择离线向量。 [设计要点](DESIGN.md) · [当前核心说明](../src/mind/README.md)
 
 ### 当前实现边界
 
-- QQ 是当前接入的消息平台。渠道与心智支持带平台的标识，其他平台仍需自己的事件、附件与消息投递实现。使用旧格式的 QQ 会话仍可识别。 [渠道接口](../src/channels/index.js) · [标识格式](../src/channels/ids.js)
+- **8 平台接入与能力矩阵。** 已内置 QQ（OneBot v11）、Telegram、飞书 / Lark、QQ 官方 Bot、钉钉、企业微信、微信 ClawBot（iLink QR 扫码）及通用 Bridge 共 8 大通讯平台；各渠道与心智均采用带平台前缀的统一标识，并通过 L2 能力矩阵自动降级不支持的格式。使用旧格式的 QQ 会话仍可识别。 [渠道注册表](../src/channels/registry.js) · [渠道接口](../src/channels/index.js) · [标识格式](../src/channels/ids.js)
 - 普通 DSH 会话与 AuraBot QQ 会话可能使用不同预设和模型。插件在管理会话时组装动态上下文并挂载工具；仅从桌面恢复会话时，能否使用这些工具取决于对应实例是否已挂载。长期历史、调试与正式模式会影响模型实际看到的内容。 [会话模型与工具挂载](../src/chat/hub.js) · [DSH 预设](../cordis.patch.yml)
 - 真实 QQ 回连、平台扩展动作、图像和音频效果依赖网关版本、模型服务与本机环境。模拟测试和离线回放覆盖路由、状态机、规则、数据隔离和回执等约定。真实提供方的措辞、创作成果及长时间连接表现需要部署环境验证。 [端到端测试](../test/e2e.test.js) · [离线回放](../src/mind/README.md#离线回放)
 

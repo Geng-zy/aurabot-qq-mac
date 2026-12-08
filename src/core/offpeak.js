@@ -8,27 +8,29 @@
 
 const TZ_OFFSET_MS = 8 * 3600_000 // 北京时间 = UTC+8
 
-/** UTC 毫秒 → 北京时间的日期字段（用 getUTC* 读，避免宿主时区影响）。 */
+/** UTC 毫秒 → 北京时间的日期字段（用 getUTC* 读，避免宿主时区影响）。 @param {number} ms */
 function beijingParts (ms) {
   const d = new Date(ms + TZ_OFFSET_MS)
   return { y: d.getUTCFullYear(), m: d.getUTCMonth() + 1, d: d.getUTCDate(), dow: d.getUTCDay() }
 }
 
+/** @param {number} n */
 const pad = (n) => String(n).padStart(2, '0')
 
-/** UTC 毫秒 → 北京时间日期 'YYYY-MM-DD'。 */
+/** UTC 毫秒 → 北京时间日期 'YYYY-MM-DD'。 @param {number | Date} ms */
 export function beijingDayKey (ms) {
   const p = beijingParts(Number(ms))
   return `${p.y}-${pad(p.m)}-${pad(p.d)}`
 }
 
-/** date 参数容错：Date / 毫秒时间戳都接受；非法值返回 NaN。 */
+/** date 参数容错：Date / 毫秒时间戳都接受；非法值返回 NaN。 @param {Date | number | unknown} date */
 function toMs (date) {
   if (date instanceof Date) return date.getTime()
   if (typeof date === 'number') return date
   return Number(date)
 }
 
+/** @param {unknown} holidays */
 function holidaySet (holidays) {
   const out = new Set()
   if (!Array.isArray(holidays)) return out
@@ -95,7 +97,7 @@ export function nextChange (date = new Date(), { holidays = [] } = {}) {
 /**
  * 后台模型调用现在要不要推迟到谷时。
  * 配置没开（默认）/配置缺失 → 永远 false（行为不变）；开着且现在峰时 → true。
- * @param {object} cfg 插件配置
+ * @param {{ cost?: { offPeak?: boolean, offPeakHolidays?: string[] } } | null | undefined} cfg 插件配置
  * @param {Date} [now]
  */
 export function shouldDeferBackground (cfg, now = new Date()) {

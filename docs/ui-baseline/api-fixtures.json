@@ -2407,9 +2407,9 @@
     },
     "local": {
       "configured": false,
-      "python": "/Users/gengzhiyu/Aurabot/mind/env/bin/python",
-      "modelDir": "/Users/gengzhiyu/Aurabot/mind/models/Qwen3.5-9B-mlx4",
-      "reason": "找不到 Python：/Users/gengzhiyu/Aurabot/mind/env/bin/python",
+      "python": "/Users/aurabot/Aurabot/mind/env/bin/python",
+      "modelDir": "/Users/aurabot/Aurabot/mind/models/Qwen3.5-9B-mlx4",
+      "reason": "找不到 Python：/Users/aurabot/Aurabot/mind/env/bin/python",
       "running": false,
       "lastError": "",
       "calls": 0,
@@ -2431,17 +2431,17 @@
         "startedAt": 0,
         "installed": false,
         "supported": true,
-        "root": "/Users/gengzhiyu/Aurabot/mind",
+        "root": "/Users/aurabot/Aurabot/mind",
         "paths": {
-          "bin": "/Users/gengzhiyu/Aurabot/mind/bin",
-          "pyDir": "/Users/gengzhiyu/Aurabot/mind/python",
-          "env": "/Users/gengzhiyu/Aurabot/mind/env",
-          "python": "/Users/gengzhiyu/Aurabot/mind/env/bin/python",
-          "models": "/Users/gengzhiyu/Aurabot/mind/models",
-          "model": "/Users/gengzhiyu/Aurabot/mind/models/Qwen3.5-9B-mlx4",
-          "official": "/Users/gengzhiyu/Aurabot/mind/downloads/Qwen3.5-9B-official",
-          "cache": "/Users/gengzhiyu/Aurabot/mind/uv-cache",
-          "hfHome": "/Users/gengzhiyu/Aurabot/mind/hf-home"
+          "bin": "/Users/aurabot/Aurabot/mind/bin",
+          "pyDir": "/Users/aurabot/Aurabot/mind/python",
+          "env": "/Users/aurabot/Aurabot/mind/env",
+          "python": "/Users/aurabot/Aurabot/mind/env/bin/python",
+          "models": "/Users/aurabot/Aurabot/mind/models",
+          "model": "/Users/aurabot/Aurabot/mind/models/Qwen3.5-9B-mlx4",
+          "official": "/Users/aurabot/Aurabot/mind/downloads/Qwen3.5-9B-official",
+          "cache": "/Users/aurabot/Aurabot/mind/uv-cache",
+          "hfHome": "/Users/aurabot/Aurabot/mind/hf-home"
         }
       }
     },
@@ -7158,11 +7158,11 @@
     "ok": true,
     "enabled": false,
     "ready": true,
-    "root": "/Users/gengzhiyu/Aurabot/rvc",
-    "defaultRoot": "/Users/gengzhiyu/Aurabot/rvc",
+    "root": "/Users/aurabot/Aurabot/rvc",
+    "defaultRoot": "/Users/aurabot/Aurabot/rvc",
     "rootCheck": {
       "ok": true,
-      "path": "/Users/gengzhiyu/Aurabot/rvc",
+      "path": "/Users/aurabot/Aurabot/rvc",
       "message": "",
       "warn": "",
       "freeGB": 153.6
@@ -7346,7 +7346,7 @@
     "pending": null,
     "deferredSessions": null,
     "modules": [],
-    "dir": "/Users/gengzhiyu/.dsh/plugins-data/aurabot/backups"
+    "dir": "/Users/aurabot/.dsh/plugins-data/aurabot/backups"
   },
   "/panel/faces": {
     "ok": true,
@@ -8805,7 +8805,7 @@
   },
   "/modules": {
     "ok": true,
-    "dir": "/Users/gengzhiyu/.dsh/plugins-data/aurabot/modules",
+    "dir": "/Users/aurabot/.dsh/plugins-data/aurabot/modules",
     "safeMode": false,
     "apiVersion": 1,
     "list": [
@@ -9303,17 +9303,17 @@
         "startedAt": 1795853484764
       }
     ],
-    "prompt": "帮我写/改 AuraBot（大肥鱼 QQ 插件）的外部模块。模块目录：/Users/gengzhiyu/.dsh/plugins-data/aurabot/modules\n当前插件版本：1.7.1；扩展接口：v1\n\n开始前请完整读：\n- /Users/gengzhiyu/.dsh/plugins-data/aurabot/modules/API.md\n- /Users/gengzhiyu/.dsh/plugins-data/aurabot/modules/aurabot.d.ts\n\n要求：\n1. 只改 /Users/gengzhiyu/.dsh/plugins-data/aurabot/modules（也就是 modules/）里的文件；不要改插件本身的源码、API.md 或 aurabot.d.ts。\n2. 入口用 index.mjs，id 必须和目录名一致；模块只用 api.* 公开接口，不要 import 插件 src/ 内部路径，也不要依赖 globalThis.aurabot。\n3. 先判断这个功能该用哪种入口：\n   - 用户发消息触发 → api.on('message') 或 api.command\n   - 模型需要主动调用 → api.tool，description 必须写清「什么时候用、用来做什么」\n   - 需要影响模型判断 → api.rule / api.context\n   - 她自己在合适的时候去做 → api.mind.offer，不要用 api.every 替她决定\n4. 工具结果要如实返回。没有真的执行成功，不要写「已经完成」；失败时说明卡在哪。\n5. 需要联网、读写文件、启动程序、动态执行代码或使用插件内部接口时，在 module.json 的 capabilities 里声明，并在代码里限制范围和错误处理。模块和插件在同一进程运行，能力声明不是沙箱。\n6. 不要把账号、Cookie、API key、聊天原文或记忆原文写进代码、日志或返回值。不要替她改人格。\n7. 写完后保存；到面板「扩展 → 模块管理」看有没有加载错误，用模拟测试跑一遍；真实 QQ 私聊/群聊再试。不要只写代码不验证。\n\n我的需求：\n【这里写你想让她多会什么、改成什么样】\n\n请直接修改代码并告诉我改了哪些文件、怎么测试；不要只给示例片段。\n"
+    "prompt": "帮我写/改 AuraBot（大肥鱼 QQ 插件）的外部模块。模块目录：/Users/aurabot/.dsh/plugins-data/aurabot/modules\n当前插件版本：1.7.1；扩展接口：v1\n\n开始前请完整读：\n- /Users/aurabot/.dsh/plugins-data/aurabot/modules/API.md\n- /Users/aurabot/.dsh/plugins-data/aurabot/modules/aurabot.d.ts\n\n要求：\n1. 只改 /Users/aurabot/.dsh/plugins-data/aurabot/modules（也就是 modules/）里的文件；不要改插件本身的源码、API.md 或 aurabot.d.ts。\n2. 入口用 index.mjs，id 必须和目录名一致；模块只用 api.* 公开接口，不要 import 插件 src/ 内部路径，也不要依赖 globalThis.aurabot。\n3. 先判断这个功能该用哪种入口：\n   - 用户发消息触发 → api.on('message') 或 api.command\n   - 模型需要主动调用 → api.tool，description 必须写清「什么时候用、用来做什么」\n   - 需要影响模型判断 → api.rule / api.context\n   - 她自己在合适的时候去做 → api.mind.offer，不要用 api.every 替她决定\n4. 工具结果要如实返回。没有真的执行成功，不要写「已经完成」；失败时说明卡在哪。\n5. 需要联网、读写文件、启动程序、动态执行代码或使用插件内部接口时，在 module.json 的 capabilities 里声明，并在代码里限制范围和错误处理。模块和插件在同一进程运行，能力声明不是沙箱。\n6. 不要把账号、Cookie、API key、聊天原文或记忆原文写进代码、日志或返回值。不要替她改人格。\n7. 写完后保存；到面板「扩展 → 模块管理」看有没有加载错误，用模拟测试跑一遍；真实 QQ 私聊/群聊再试。不要只写代码不验证。\n\n我的需求：\n【这里写你想让她多会什么、改成什么样】\n\n请直接修改代码并告诉我改了哪些文件、怎么测试；不要只给示例片段。\n"
   },
   "/local/status": {
     "ok": true,
-    "dir": "/Users/gengzhiyu/.dsh/plugins-data/aurabot/local",
+    "dir": "/Users/aurabot/.dsh/plugins-data/aurabot/local",
     "list": [
       {
         "slot": "tts",
         "title": "语音合成",
         "file": "tts.mjs",
-        "path": "/Users/gengzhiyu/.dsh/plugins-data/aurabot/local/tts.mjs",
+        "path": "/Users/aurabot/.dsh/plugins-data/aurabot/local/tts.mjs",
         "exists": false,
         "enabled": false,
         "active": false,
@@ -9321,13 +9321,13 @@
         "approved": false,
         "firstUse": false,
         "last": null,
-        "prompt": "帮我修改 Aurabot（大肥鱼 QQ 插件）的本地接口脚本：/Users/gengzhiyu/.dsh/plugins-data/aurabot/local/tts.mjs\n先读同一个文件夹里的「README-本地接口.md」了解参数和返回值的约定，再把这个脚本改成调用我电脑上的语音合成：\n【这里写你用的是什么、地址、模型和关键参数，例如：GPT-SoVITS（http://127.0.0.1:9880，参考音频在 D:/voices/ref.wav）】\n只改这一个脚本，不要动插件本身的代码；改完告诉我怎么测试。"
+        "prompt": "帮我修改 Aurabot（大肥鱼 QQ 插件）的本地接口脚本：/Users/aurabot/.dsh/plugins-data/aurabot/local/tts.mjs\n先读同一个文件夹里的「README-本地接口.md」了解参数和返回值的约定，再把这个脚本改成调用我电脑上的语音合成：\n【这里写你用的是什么、地址、模型和关键参数，例如：GPT-SoVITS（http://127.0.0.1:9880，参考音频在 D:/voices/ref.wav）】\n只改这一个脚本，不要动插件本身的代码；改完告诉我怎么测试。"
       },
       {
         "slot": "image",
         "title": "生图",
         "file": "image.mjs",
-        "path": "/Users/gengzhiyu/.dsh/plugins-data/aurabot/local/image.mjs",
+        "path": "/Users/aurabot/.dsh/plugins-data/aurabot/local/image.mjs",
         "exists": false,
         "enabled": false,
         "active": false,
@@ -9335,13 +9335,13 @@
         "approved": false,
         "firstUse": false,
         "last": null,
-        "prompt": "帮我修改 Aurabot（大肥鱼 QQ 插件）的本地接口脚本：/Users/gengzhiyu/.dsh/plugins-data/aurabot/local/image.mjs\n先读同一个文件夹里的「README-本地接口.md」了解参数和返回值的约定，再把这个脚本改成调用我电脑上的生图：\n【这里写你用的是什么、地址、模型和关键参数，例如：SD WebUI（http://127.0.0.1:7860）或 ComfyUI（http://127.0.0.1:8188）】\n只改这一个脚本，不要动插件本身的代码；改完告诉我怎么测试。"
+        "prompt": "帮我修改 Aurabot（大肥鱼 QQ 插件）的本地接口脚本：/Users/aurabot/.dsh/plugins-data/aurabot/local/image.mjs\n先读同一个文件夹里的「README-本地接口.md」了解参数和返回值的约定，再把这个脚本改成调用我电脑上的生图：\n【这里写你用的是什么、地址、模型和关键参数，例如：SD WebUI（http://127.0.0.1:7860）或 ComfyUI（http://127.0.0.1:8188）】\n只改这一个脚本，不要动插件本身的代码；改完告诉我怎么测试。"
       },
       {
         "slot": "song",
         "title": "翻唱换声",
         "file": "song-convert.mjs",
-        "path": "/Users/gengzhiyu/.dsh/plugins-data/aurabot/local/song-convert.mjs",
+        "path": "/Users/aurabot/.dsh/plugins-data/aurabot/local/song-convert.mjs",
         "exists": false,
         "enabled": false,
         "active": false,
@@ -9349,13 +9349,13 @@
         "approved": false,
         "firstUse": false,
         "last": null,
-        "prompt": "帮我修改 Aurabot（大肥鱼 QQ 插件）的本地接口脚本：/Users/gengzhiyu/.dsh/plugins-data/aurabot/local/song-convert.mjs\n先读同一个文件夹里的「README-本地接口.md」了解参数和返回值的约定，再把这个脚本改成调用我电脑上的翻唱换声：\n【这里写你用的是什么、地址、模型和关键参数，例如：我自己训练的 so-vits-svc 模型（项目在 D:/so-vits-svc，模型 logs/44k/G_10000.pth）】\n只改这一个脚本，不要动插件本身的代码；改完告诉我怎么测试。"
+        "prompt": "帮我修改 Aurabot（大肥鱼 QQ 插件）的本地接口脚本：/Users/aurabot/.dsh/plugins-data/aurabot/local/song-convert.mjs\n先读同一个文件夹里的「README-本地接口.md」了解参数和返回值的约定，再把这个脚本改成调用我电脑上的翻唱换声：\n【这里写你用的是什么、地址、模型和关键参数，例如：我自己训练的 so-vits-svc 模型（项目在 D:/so-vits-svc，模型 logs/44k/G_10000.pth）】\n只改这一个脚本，不要动插件本身的代码；改完告诉我怎么测试。"
       },
       {
         "slot": "asr",
         "title": "语音识别",
         "file": "asr.mjs",
-        "path": "/Users/gengzhiyu/.dsh/plugins-data/aurabot/local/asr.mjs",
+        "path": "/Users/aurabot/.dsh/plugins-data/aurabot/local/asr.mjs",
         "exists": false,
         "enabled": false,
         "active": false,
@@ -9363,13 +9363,13 @@
         "approved": false,
         "firstUse": false,
         "last": null,
-        "prompt": "帮我修改 Aurabot（大肥鱼 QQ 插件）的本地接口脚本：/Users/gengzhiyu/.dsh/plugins-data/aurabot/local/asr.mjs\n先读同一个文件夹里的「README-本地接口.md」了解参数和返回值的约定，再把这个脚本改成调用我电脑上的语音识别：\n【这里写你用的是什么、地址、模型和关键参数，例如：FunASR / faster-whisper 的本地服务（http://127.0.0.1:8000）】\n只改这一个脚本，不要动插件本身的代码；改完告诉我怎么测试。"
+        "prompt": "帮我修改 Aurabot（大肥鱼 QQ 插件）的本地接口脚本：/Users/aurabot/.dsh/plugins-data/aurabot/local/asr.mjs\n先读同一个文件夹里的「README-本地接口.md」了解参数和返回值的约定，再把这个脚本改成调用我电脑上的语音识别：\n【这里写你用的是什么、地址、模型和关键参数，例如：FunASR / faster-whisper 的本地服务（http://127.0.0.1:8000）】\n只改这一个脚本，不要动插件本身的代码；改完告诉我怎么测试。"
       },
       {
         "slot": "video",
         "title": "生视频",
         "file": "video.mjs",
-        "path": "/Users/gengzhiyu/.dsh/plugins-data/aurabot/local/video.mjs",
+        "path": "/Users/aurabot/.dsh/plugins-data/aurabot/local/video.mjs",
         "exists": false,
         "enabled": false,
         "active": false,
@@ -9377,7 +9377,7 @@
         "approved": false,
         "firstUse": false,
         "last": null,
-        "prompt": "帮我修改 Aurabot（大肥鱼 QQ 插件）的本地接口脚本：/Users/gengzhiyu/.dsh/plugins-data/aurabot/local/video.mjs\n先读同一个文件夹里的「README-本地接口.md」了解参数和返回值的约定，再把这个脚本改成调用我电脑上的生视频：\n【这里写你用的是什么、地址、模型和关键参数，例如：ComfyUI（http://127.0.0.1:8188）跑的视频工作流】\n只改这一个脚本，不要动插件本身的代码；改完告诉我怎么测试。"
+        "prompt": "帮我修改 Aurabot（大肥鱼 QQ 插件）的本地接口脚本：/Users/aurabot/.dsh/plugins-data/aurabot/local/video.mjs\n先读同一个文件夹里的「README-本地接口.md」了解参数和返回值的约定，再把这个脚本改成调用我电脑上的生视频：\n【这里写你用的是什么、地址、模型和关键参数，例如：ComfyUI（http://127.0.0.1:8188）跑的视频工作流】\n只改这一个脚本，不要动插件本身的代码；改完告诉我怎么测试。"
       }
     ]
   },
@@ -11228,7 +11228,7 @@
         "time": "16:11:24",
         "level": "info",
         "area": "core",
-        "text": "Aurabot v1.7.1 已加载｜总开关 开｜试运行 关｜工作区 /Users/gengzhiyu/Aurabot/qq-chats"
+        "text": "Aurabot v1.7.1 已加载｜总开关 开｜试运行 关｜工作区 /Users/aurabot/Aurabot/qq-chats"
       },
       {
         "t": 1795853487768,
@@ -11714,7 +11714,7 @@
     ],
     "total": 1,
     "limit": 20,
-    "dir": "/Users/gengzhiyu/.dsh/plugins-data/aurabot/imagegen"
+    "dir": "/Users/aurabot/.dsh/plugins-data/aurabot/imagegen"
   },
   "/stickers": {
     "ok": true,
@@ -12299,5 +12299,130 @@
         "dhash": "3317332b0f69690f"
       }
     ]
+  },
+  "/video/status": {
+    "ok": true,
+    "provider": "minimax",
+    "active": true,
+    "running": false,
+    "understandReady": true,
+    "pending": [
+      {
+        "id": "a1b2c3d4",
+        "chatId": "qq:private:1040937291",
+        "prompt": "阳光穿透海面照在游过珊瑚礁的蓝色小鱼身上",
+        "seconds": 6,
+        "provider": "minimax",
+        "createdAt": 1795850000000,
+        "expiresAt": 1795850300000
+      }
+    ],
+    "lastJob": {
+      "provider": "minimax",
+      "prompt": "夜晚城市雨景",
+      "ok": true,
+      "at": 1795848000000,
+      "selfCheck": {
+        "ok": true,
+        "source": "vlm",
+        "summary": "4帧连贯清晰，雨夜霓虹与倒影主体明确，无黑屏或畸变。"
+      }
+    }
+  },
+  "/video/understand/status": {
+    "ok": true,
+    "ffmpegReady": true,
+    "entries": 4,
+    "maxEntries": 64,
+    "cacheBytes": 12840
+  },
+  "/voice/doubao-voices": {
+    "ok": true,
+    "voices": [
+      { "id": "zh_female_vv_uranus_bigtts", "name": "Vivi 2.0", "version": "2.0", "resourceId": "seed-tts-2.0", "gender": "female", "desc": "温和自然女声（通用推荐）" },
+      { "id": "zh_female_xiaohe_uranus_bigtts", "name": "小何 2.0", "version": "2.0", "resourceId": "seed-tts-2.0", "gender": "female", "desc": "清脆利落助手女声" },
+      { "id": "zh_male_m191_uranus_bigtts", "name": "云舟 2.0", "version": "2.0", "resourceId": "seed-tts-2.0", "gender": "male", "desc": "成熟稳重男声" },
+      { "id": "zh_female_tianmeiyuexuan_moon_bigtts", "name": "甜美悦萱 1.0", "version": "1.0", "resourceId": "seed-tts-1.0", "gender": "female", "desc": "甜美明亮 1.0 音色" }
+    ]
+  },
+  "/voice/fish-balance": {
+    "ok": true,
+    "hasKey": true,
+    "credit": "28.40",
+    "note": "",
+    "poolStatus": {
+      "total": 2,
+      "available": 2,
+      "cooling": 0,
+      "items": [
+        { "mask": "fa_1***89ab", "failures": 0, "cooling": false, "cooldownRemainingMs": 0, "lastError": "" },
+        { "mask": "fa_2***cdef", "failures": 0, "cooling": false, "cooldownRemainingMs": 0, "lastError": "" }
+      ]
+    }
+  },
+  "/local/ffmpeg/status": {
+    "ok": true,
+    "found": true,
+    "path": "/opt/homebrew/bin/ffmpeg",
+    "source": "homebrew",
+    "managedPath": "/Users/demo/Aurabot/bin/ffmpeg",
+    "supported": true,
+    "platform": "darwin",
+    "arch": "arm64"
+  },
+  "/bili/status": {
+    "ok": true,
+    "active": true,
+    "videoUnderstandReady": true,
+    "account": {
+      "loggedIn": true,
+      "paused": false,
+      "pauseReason": "",
+      "pausedAt": 0,
+      "mid": "35465902",
+      "uname": "极光小鱼Official",
+      "hasBuvid": true,
+      "updatedAt": 1795853800000
+    },
+    "shotsCount": 3,
+    "maxEntries": 48,
+    "throttleSec": 60,
+    "queueLimit": 1
+  },
+  "/bili/shots": {
+    "ok": true,
+    "items": [
+      {
+        "file": "bili-BV1xx411c7mD-demo1.jpg",
+        "bvid": "BV1xx411c7mD",
+        "title": "Node 24 原生工具链深度剖析",
+        "page": 1,
+        "source": "cover",
+        "bytes": 84210,
+        "createdAt": 1795853000000
+      },
+      {
+        "file": "bili-BV1yy411c7mD-demo2.jpg",
+        "bvid": "BV1yy411c7mD",
+        "title": "Deep Sea Teal 桌面设计实践",
+        "page": 1,
+        "source": "cover",
+        "bytes": 65100,
+        "createdAt": 1795848000000
+      },
+      {
+        "file": "bili-BV1zz411c7mD-demo3.png",
+        "bvid": "BV1zz411c7mD",
+        "title": "macOS 桌面端插件体验优化实录",
+        "page": 2,
+        "source": "cover",
+        "bytes": 91200,
+        "createdAt": 1795830000000
+      }
+    ],
+    "total": 3,
+    "page": 1,
+    "pageSize": 12,
+    "totalPages": 1
   }
 }

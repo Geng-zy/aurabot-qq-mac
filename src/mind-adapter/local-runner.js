@@ -5,9 +5,15 @@
 import { spawn as nodeSpawn } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { terminateChild } from '../core/python.js'
 
+/** @param {unknown} error */
+const errMsg = (error) => (error instanceof Error ? error.message : String(error))
+
+/** @param {number} ms */
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
+/** @param {string} dir */
 export function hasLocalModel(dir) {
   if (!dir || !existsSync(join(dir, 'config.json'))) return false
   if (existsSync(join(dir, 'model.safetensors'))) return true
@@ -23,8 +29,8 @@ export function hasLocalModel(dir) {
  *   python: () => string,          // 装了 mlx-lm 的 Python
  *   modelDir: () => string,        // 模型文件夹（MLX 格式）
  *   port?: number,
- *   idleMinutes?: number | (() => number), // 闲置多久自动停
- *   log?: any,
+ *   idleMinutes?: number | (() => unknown), // 闲置多久自动停
+ *   log?: import('../../types/aurabot-mind.d.ts').MindLog,
  *   spawn?: typeof nodeSpawn,
  *   fetch?: typeof fetch,
  *   now?: () => number,
@@ -32,12 +38,14 @@ export function hasLocalModel(dir) {
  */
 export function createLocalModel(o) {
   const log = o.log || { debug() {}, info() {}, warn() {}, error() {} }
-  const spawn = o.spawn || nodeSpawn
+  const spawn = /** @type {(cmd: string, args: string[], opts: import('node:child_process').SpawnOptions) => import('node:child_process').ChildProcess} */ (o.spawn || nodeSpawn)
   const doFetch = o.fetch || globalThis.fetch
   const now = o.now || (() => Date.now())
   const port = o.port || 18765
   const base = `http://127.0.0.1:${port}`
+  /** @type {{ child: import('node:child_process').ChildProcess, modelDir: string, python: string } | null} */
   let proc = null
+  /** @type {Promise<boolean> | null} */
   let starting = null
   let generation = 0
   let lastUse = 0
@@ -73,16 +81,18 @@ export function createLocalModel(o) {
   async function ensure() {
     if (starting) return starting
     const c = check()
-    if (!c.ok) { lastError = c.reason; return false }
+    if (!c.ok) { lastError = c.reason || ''; return false }
+    const py = /** @type {string} */ (c.py)
+    const dir = /** @type {string} */ (c.dir)
     const revision = generation
     starting = (async () => {
       try {
         const running = proc
         const available = await healthy()
         if (revision !== generation) return false
-        if (running && running === proc && available && running.modelDir === c.dir && running.python === c.py) return true
+        if (running && running === proc && available && running.modelDir === dir && running.python === py) return true
         if (running && running === proc) {
-          await new Promise((resolve) => {
+          await new Promise(/** @param {(value?: void) => void} resolve */ (resolve) => {
             const timer = setTimeout(resolve, 1500)
             running.child.once('close', () => { clearTimeout(timer); resolve() })
             stopProcess()
@@ -95,13 +105,13 @@ export function createLocalModel(o) {
         }
         if (revision !== generation) return false
         log.info('启动本地小模型…')
-        const child = spawn(c.py, ['-m', 'mlx_lm', 'server', '--model', c.dir, '--host', '127.0.0.1', '--port', String(port), '--chat-template-args', '{"enable_thinking":false}', '--log-level', 'WARNING'], { stdio: ['ignore', 'ignore', 'pipe'], env: { ...process.env, HF_HUB_OFFLINE: '1' } })
-        const current = { child, modelDir: c.dir, python: c.py }
+        const child = spawn(py, ['-m', 'mlx_lm', 'server', '--model', dir, '--host', '127.0.0.1', '--port', String(port), '--chat-template-args', '{"enable_thinking":false}', '--log-level', 'WARNING'], { stdio: ['ignore', 'ignore', 'pipe'], detached: !o.spawn, env: { ...process.env, HF_HUB_OFFLINE: '1' } })
+        const current = { child, modelDir: dir, python: py }
         proc = current
         let err = ''
-        child.stderr?.on('data', (d) => { err = (err + d).slice(-2000) })
-        child.on('error', (error) => { err = error.message; if (proc === current) proc = null })
-        child.on('exit', (code) => { if (proc === current) { log.info(`本地小模型停了（${code}）`); proc = null } })
+        child.stderr?.on('data', (/** @type {unknown} */ d) => { err = (err + String(d)).slice(-2000) })
+        child.on('error', (/** @type {unknown} */ error) => { err = errMsg(error); if (proc === current) proc = null })
+        child.on('exit', (/** @type {number | null} */ code) => { if (proc === current) { log.info(`本地小模型停了（${code}）`); proc = null } })
         for (let i = 0; i < 180; i++) {
           if (revision !== generation) return false
           if (proc !== current) { lastError = '本地小模型没起来：' + err.trim().split('\n').pop(); return false }
@@ -112,7 +122,7 @@ export function createLocalModel(o) {
         stopProcess()
         return false
       } catch (error) {
-        lastError = '本地小模型启动失败：' + error.message
+        lastError = '本地小模型启动失败：' + errMsg(error)
         stopProcess()
         return false
       } finally {
@@ -124,7 +134,7 @@ export function createLocalModel(o) {
 
   /**
    * 问它一句。返回文字；没装、起不来返回 null（外面会改用别的办法或者干脆不想）。
-   * @param {Array<{ role: 'system'|'user'|'assistant', content: string }>} messages
+   * @param {Array<{ role: string, content: string }>} messages
    */
   async function chat(messages, { maxTokens = 160, temperature = 0.8, timeoutMs = 60000 } = {}) {
     requests++
@@ -143,8 +153,8 @@ export function createLocalModel(o) {
       lastError = ''
       return String(j?.choices?.[0]?.message?.content || '').replace(/<think>[\s\S]*?<\/think>/g, '').trim()
     } catch (error) {
-      lastError = error.message
-      log.debug('本地小模型出错：', error.message)
+      lastError = errMsg(error)
+      log.debug('本地小模型出错：', lastError)
       return null
     } finally {
       clearTimeout(timer)
@@ -156,14 +166,15 @@ export function createLocalModel(o) {
   function stopProcess() {
     const p = proc
     proc = null
-    if (p) { try { p.child.kill('SIGTERM') } catch {} }
+    if (p) terminateChild(p.child, { graceMs: 3000, group: true })
   }
 
   function stop() { generation++; stopProcess() }
 
   /** 闲置太久就停，省内存。外面定时调用。 */
   function idleCheck() {
-    const minutes = typeof o.idleMinutes === 'function' ? o.idleMinutes() : o.idleMinutes
+    const raw = typeof o.idleMinutes === 'function' ? o.idleMinutes() : o.idleMinutes
+    const minutes = typeof raw === 'number' ? raw : undefined
     const idle = (minutes ?? 30) * 60000
     if (proc && !starting && !requests && lastUse && now() - lastUse > idle) { log.info('本地小模型闲置太久，先停了'); stop() }
   }

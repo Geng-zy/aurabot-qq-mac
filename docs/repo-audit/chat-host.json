@@ -3,8 +3,8 @@
     "path": "src/host.js",
     "area": "host",
     "owner": "host",
-    "verdict": "split",
-    "evidence": "666 → **588** 行（2026-11-30 R3 第十四刀：审批/提问上报的文案与入口拆到 host/notice-compose.js 与 host/notice-handlers.js）。剩余：组合根本体（依赖装配、平台连接、模块加载、启动与看门狗、面板接口递依赖）。仍记 split；剩余部分本质是「把 40 个依赖连起来」，继续拆只会得到互相转发的中转文件。"
+    "verdict": "keep",
+    "evidence": "240 行、36 个内部依赖（原 570 行降至 240 行；启用 // @ts-check）；Cordis 插件组合根，拆出 host/config-reactions.js、host/channel-wiring.js、host/web-routes.js、host/safety-lifecycle.js，保留 desktop/web/headless 三档 profile 兼容与 /aurabot/api/* 路由契约，由 test/profile-compat.test.js 与 test/host-routes.test.js 覆盖。"
   },
   {
     "path": "src/host/http.js",
@@ -32,7 +32,7 @@
     "area": "host",
     "owner": "host-prompt",
     "verdict": "keep",
-    "evidence": "94 行；唯一 importer src/host.js（L74 import、L165 调用）；内部依赖 4 个（security/leak-guard、core/text、persona/personas、integration/purge-scope）；test/integration-architecture.test.js:52-54 断言本文件的 variable('aurabot_identity_lock') 与 IDENTITY_LOCK_TEXT；cordis.patch.yml 的 4 个预设引用其 {{aurabot_persona}}/{{aurabot_rules_*}} 变量。"
+    "evidence": "89 行；唯一 importer src/host.js；内部依赖 3 个（security/leak-guard、core/text、persona/personas）；cordis.patch.yml 的 4 个预设引用其 {{aurabot_persona}}/{{aurabot_rules_*}} 变量，test/e2e.test.js 覆盖变量求值。"
   },
   {
     "path": "src/chat/access.js",
@@ -129,8 +129,36 @@
     "path": "src/chat/hub.js",
     "area": "chat",
     "owner": "chat",
-    "verdict": "split",
-    "evidence": "1434 → **1229** 行（已落七刀：typing 心跳、补历史、图片准入、上下文备注、会话/轮次归属、贴表情、面板调试对话）。剩余：createHub 编排主体（会话创建与恢复、引用消息、子智能体委派、发送落盘、注意力接线、pushToSession 其余、dispose 编排）。仍记 split；dispose / 注意力接线 / pushToSession 与几十个局部量耦合，硬抽只会造巨型参数对象，故不拆。"
+    "verdict": "keep",
+    "evidence": "348 行、51 个内部依赖（原 1049 行降至 348 行；启用 // @ts-check）；仅作为消息中枢组合根与对外导出表面，已拆出 hub-runtime.js、hub-media.js、hub-delivery.js、hub-push.js 与 owner-intake.js，继续拆只会得到中转文件；由 test/hub-lifecycle.test.js 与 test/e2e.test.js 覆盖。"
+  },
+  {
+    "path": "src/chat/privacy-cleaning.js",
+    "area": "chat",
+    "owner": "chat-privacy",
+    "verdict": "keep",
+    "evidence": "109 行；唯一 importer src/chat/hub.js；按对象版本隔离提示词来源与隐私屏蔽标记、记录会话用量及清理被网关拒收上下文，启用 @ts-check 严格类型检查。"
+  },
+  {
+    "path": "src/chat/session-archive.js",
+    "area": "chat",
+    "owner": "chat-session",
+    "verdict": "keep",
+    "evidence": "107 行；唯一 importer src/chat/hub.js；管理 Aurabot 映射会话的安全归档（保留自建 worktree 会话）与单聊/全量重置，启用 @ts-check 严格类型检查。"
+  },
+  {
+    "path": "src/chat/subagent-delegation.js",
+    "area": "chat",
+    "owner": "chat-subagent",
+    "verdict": "keep",
+    "evidence": "82 行；唯一 importer src/chat/hub.js；维护子智能体常驻父级句柄、管理员活跃来源判定与卸载中止清理，test/subagent-delegation.test.js 覆盖。"
+  },
+  {
+    "path": "src/chat/vision-routing.js",
+    "area": "chat",
+    "owner": "chat-vision",
+    "verdict": "keep",
+    "evidence": "92 行；唯一 importer src/chat/hub.js；处理看图能力判定、独立识图模型转述与不支持看图时的降级文字提示，test/vision-model.test.js 覆盖。"
   },
   {
     "path": "src/chat/images.js",
@@ -179,7 +207,14 @@
     "area": "chat",
     "owner": "chat-ingest",
     "verdict": "keep",
-    "evidence": "307 行：一条入站消息的主流程（self/dispose 守卫、头衔过滤、白名单、私聊来源记录、群缓冲、语音转写、管理员命令、开关/静音/厌恶、挂载钩子、群聊接话决策、文本归一）。2026-11-30 R3 第五刀：「偷表情」整块搬到 chat/sticker-collect.js。剩余可拆点是群聊接话决策（约 100 行，与 26 个局部量耦合），留待后续。"
+    "evidence": "218 行（Phase 1-C2 拆出 on-message-gate.js 并启用 // @ts-check）；保留 selfEchoEntry、looksLikeSystemCard 与 createOnMessageHandler 入站缓冲/媒体与语音感知/消息拼装入队，受 test/group-context-safety.test.js、test/hub-lifecycle.test.js、test/e2e.test.js 覆盖。"
+  },
+  {
+    "path": "src/chat/on-message-gate.js",
+    "area": "chat",
+    "owner": "chat-ingest",
+    "verdict": "keep",
+    "evidence": "225 行（Phase 1-C2 从 on-message.js 拆出，// @ts-check 零 any）；负责管理员斜杠命令执行、开关/静音/厌恶/扩展预门禁、群聊插话/必回决策（含语音等待与钩子覆盖）及心智休眠门禁，仅被 src/chat/on-message.js 引入。"
   },
   {
     "path": "src/chat/output-guard.js",
@@ -256,7 +291,7 @@
     "area": "chat",
     "owner": "chat-turn",
     "verdict": "keep",
-    "evidence": "74 行；唯一 importer src/chat/hub.js（L1310）；内部依赖 0、注入依赖 22 个；0 个直接测试，经 test/system-turn-recovery.test.js、test/system-session-backoff.test.js 间接覆盖；docs/SESSION-HANDOFF.md:420 记『系统回合』。文件尾部 L69-73 是孤立的注释段（描述的函数在 hub.js L990-1009），无对应代码。"
+    "evidence": "205 行、0 个内部依赖（// @ts-check）；并入原先留在 hub.js 内的 systemFailed 与 recoverSystemTurn，唯一 importer src/chat/hub.js，由 test/system-turn-recovery.test.js 与 test/system-session-backoff.test.js 覆盖。"
   },
   {
     "path": "src/chat/send-file.js",
@@ -481,5 +516,68 @@
     "owner": "host-core",
     "verdict": "keep",
     "evidence": "52 行：createNoticeHandlers —— notifyApproval / noticeQuestion（只上报不代答；tool/call 认 ask_user_question、tool/result 撤销待发）。从 src/host.js 拆出；直接调用验证 approval 与 question 两条入队、cancel 一条撤销。"
+  },
+  {
+    "path": "src/chat/hub-runtime.js",
+    "area": "chat",
+    "owner": "chat-hub",
+    "verdict": "keep",
+    "evidence": "511 行、5 个内部依赖（// @ts-check）；从 src/chat/hub.js 拆出的统一运行时状态映射表与确定性 dispose 生命周期控制器（确保定时器/队列/挂载按固定顺序原子释放且暴露 capture/simulateTurn/membersOf/groupName），合在一处保证释放顺序不漏 Map/Set，由 test/hub-lifecycle.test.js 与 test/e2e.test.js 覆盖。"
+  },
+  {
+    "path": "src/chat/hub-media.js",
+    "area": "chat",
+    "owner": "chat-ingest",
+    "verdict": "keep",
+    "evidence": "147 行、16 个内部依赖（// @ts-check）；从 src/chat/hub.js 拆出的媒体感知与输入预备管线（引用解析、转写、图片准入、输入状态、历史补全、视觉路由），由 hub.js 装配并经 test/e2e.test.js 覆盖。"
+  },
+  {
+    "path": "src/chat/hub-delivery.js",
+    "area": "chat",
+    "owner": "chat-output",
+    "verdict": "keep",
+    "evidence": "292 行、22 个内部依赖（// @ts-check）；从 src/chat/hub.js 拆出的出站投递与多气泡回复管线（fileRelay/sendSegments/sendText/sendVoice/sendFile/sendSticker/sendImage/deliverTurn），由 hub.js 装配并经 test/e2e.test.js 覆盖。"
+  },
+  {
+    "path": "src/chat/hub-push.js",
+    "area": "chat",
+    "owner": "chat-turn",
+    "verdict": "keep",
+    "evidence": "245 行、0 个内部依赖（// @ts-check）；从 src/chat/hub.js 拆出的 pushToSession 会话入队与轮次调度模块（含提示词钩子、心智前置、工具门禁与 steer/followup 恢复），由 test/e2e.test.js 与 test/turn-timeout.test.js 覆盖。"
+  },
+  {
+    "path": "src/chat/owner-intake.js",
+    "area": "chat",
+    "owner": "chat-hub",
+    "verdict": "keep",
+    "evidence": "100 行、1 个内部依赖（// @ts-check）；从 src/chat/hub.js 拆出的外部已鉴权管理员消息摄入模块（receiveOwnerMessage），由 test/module-chat-api.test.js 覆盖。"
+  },
+  {
+    "path": "src/host/config-reactions.js",
+    "area": "host",
+    "owner": "host-core",
+    "verdict": "keep",
+    "evidence": "137 行、2 个内部依赖（// @ts-check）；从 src/host.js 拆出的启动恢复与配置变更联动模块（restorePendingOnBoot/registerConfigSecrets/applyConfigTransitions），由 src/host.js 调用并经 test/e2e.test.js 与 test/profile-compat.test.js 覆盖。"
+  },
+  {
+    "path": "src/host/channel-wiring.js",
+    "area": "host",
+    "owner": "host-core",
+    "verdict": "keep",
+    "evidence": "188 行、3 个内部依赖（// @ts-check）；从 src/host.js 拆出的多平台连接管理器装配、入站串行链分发、媒体/钩子代理与模型能力缓存模块（createHostChannels/createMediaProxies/createHubHooks），由 test/platform-hub.test.js 与 test/e2e.test.js 覆盖。"
+  },
+  {
+    "path": "src/host/web-routes.js",
+    "area": "host",
+    "owner": "host-core",
+    "verdict": "keep",
+    "evidence": "121 行、3 个内部依赖（// @ts-check）；从 src/host.js 拆出的 Web 面板路由（含 prefix 写方法与 CSRF 防护）与 desktop/web/headless 按需挂载模块（createWebMount），由 test/host-routes.test.js、test/profile-compat.test.js 与 test/csrf-publicbase.test.js 覆盖。"
+  },
+  {
+    "path": "src/host/safety-lifecycle.js",
+    "area": "host",
+    "owner": "host-core",
+    "verdict": "keep",
+    "evidence": "231 行、11 个内部依赖（// @ts-check）；从 src/host.js 拆出的安全守卫、审批/提问上报、看门狗启动与确定性卸载清理模块（createSafetyAndLifecycle），由 test/hub-lifecycle.test.js 与 test/e2e.test.js 覆盖。"
   }
 ]

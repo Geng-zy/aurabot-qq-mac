@@ -16,7 +16,9 @@ export function createPkce () {
   return { verifier, challenge }
 }
 
-/** 拼授权地址（参数同 Codex CLI）。 */
+/** 拼授权地址（参数同 Codex CLI）。
+ * @param {{ challenge: string, state: string, originator?: string }} arg
+ */
 export function buildAuthUrl ({ challenge, state, originator = 'pi' }) {
   const url = new URL(AUTHORIZE_URL)
   url.searchParams.set('response_type', 'code')

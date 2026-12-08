@@ -5,7 +5,9 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { homedir, release, tmpdir, totalmem } from 'node:os'
 import { join } from 'node:path'
 import { randomInt } from 'node:crypto'
-import { CN_PYPI, PY_VERSION, sharedUv, shouldUseCnMirror, uvBaseEnv } from '../core/python.js'
+// 注：mflux==0.22.0 强制要求 huggingface-hub<2.0,>=1.1.6，而心智小模型 local-requirements.txt 锁定 huggingface-hub==2.4.0，
+// 两者存在真实 PyPI 版本冲突故保持 venv 隔离，但共用 ~/Aurabot/cache/uv 与 ~/Aurabot/cache/hf 消除重复缓存。
+import { CN_PYPI, PY_VERSION, sharedHfHome, sharedUv, sharedUvCacheDir, shouldUseCnMirror, uvBaseEnv } from '../core/python.js'
 import { mimeOf } from '../core/image-info.js'
 
 const MODEL = 'qwen-image-2.1'
@@ -41,6 +43,7 @@ const supportedMac = process.platform === 'darwin' && process.arch === 'arm64' &
 const supportMessage = '内置本地生图需要 Apple 芯片和 macOS 26 或更新版本。'
 const needsInstall = '请先在「生图 → 本地部署」安装或修复环境。'
 
+/** @param {string} dir */
 function presentBytes(dir) {
   return modelFiles.reduce((sum, [file, size]) => {
     const st = statSync(join(dir, file), { throwIfNoEntry: false })
@@ -48,6 +51,7 @@ function presentBytes(dir) {
   }, 0)
 }
 
+/** @param {string} command @param {string[]} args @param {{ env?: Record<string, string | undefined>, signal?: AbortSignal, timeout?: number }} [opts] */
 function run(command, args, { env, signal, timeout = 20 * 60_000 } = {}) {
   return new Promise((resolve, reject) => {
     execFile(command, args, { env: { ...process.env, ...env }, signal, timeout, maxBuffer: 2 * 1024 * 1024, killSignal: 'SIGKILL' }, (err, stdout, stderr) => {
@@ -58,6 +62,17 @@ function run(command, args, { env, signal, timeout = 20 * 60_000 } = {}) {
   })
 }
 
+/**
+ * @param {{
+ *   root?: string,
+ *   legacy?: string,
+ *   supported?: boolean,
+ *   log?: { debug?: (...a: unknown[]) => void, info?: (...a: unknown[]) => void, warn?: (...a: unknown[]) => void },
+ *   runImpl?: typeof run,
+ *   uv?: typeof sharedUv,
+ *   mirror?: () => string,
+ * }} [opts]
+ */
 export function createLocalImage({
   root = join(homedir(), 'Aurabot', 'imagegen'), legacy = join(homedir(), '.dsh', 'qwen-studio'),
   supported = supportedMac, log, runImpl = run, uv = sharedUv, mirror = () => 'auto',
@@ -69,10 +84,12 @@ export function createLocalImage({
   const legacyPython = join(legacy, 'venv', 'bin', 'python')
   const managedMark = join(envDir, 'bin', 'mflux-generate-qwen-2.1-edit')
   const legacyMark = join(legacy, 'venv', 'bin', 'mflux-generate-qwen-2.1-edit')
-  const hfEnv = { HF_HOME: join(root, 'hf-home'), HF_HUB_DISABLE_TELEMETRY: '1', HF_HUB_DISABLE_IMPLICIT_TOKEN: '1' }
+  const hfEnv = { HF_HOME: sharedHfHome(), HF_HUB_DISABLE_TELEMETRY: '1', HF_HUB_DISABLE_IMPLICIT_TOKEN: '1' }
   const offline = { ...hfEnv, HF_HUB_OFFLINE: '1', TRANSFORMERS_OFFLINE: '1' }
   const lifetime = new AbortController()
+  /** @type {{ running: boolean, step: string, message: string, ok: boolean | null }} */
   let job = { running: false, step: '', message: '', ok: null }
+  /** @type {Promise<unknown>} */
   let queue = Promise.resolve()
   let pending = 0
   const invalidPython = new Set()
@@ -92,6 +109,7 @@ export function createLocalImage({
     if (job.running || pending) return { ok: false, message: '正在部署或生图，请等当前任务完成。' }
     job = { running: true, step: '检查已有环境', message: '', ok: null }
     const signal = lifetime.signal
+    /** @param {string} python */
     const probe = async (python) => {
       if (!existsSync(python)) return false
       try {
@@ -116,8 +134,9 @@ export function createLocalImage({
           const tool = await uv({ log })
           signal.throwIfAborted()
           const cn = await shouldUseCnMirror(mirror())
+          /** @param {boolean} useMirror */
           const prepare = async (useMirror) => {
-            const env = uvBaseEnv({ cache: join(root, 'uv-cache'), cn: useMirror })
+            const env = uvBaseEnv({ cache: sharedUvCacheDir(), cn: useMirror })
             const index = useMirror ? ['--default-index', CN_PYPI] : []
             if (!existsSync(python)) await runImpl(tool, ['venv', '--allow-existing', '--python', PY_VERSION, envDir], { env, signal })
             await runImpl(tool, ['pip', 'install', '--python', python, `mflux==${MFLUX}`, 'Pillow==12.3.0', 'mlx==0.32.4', ...index], { env, signal, timeout: 45 * 60_000 })
@@ -145,7 +164,7 @@ export function createLocalImage({
       job.message = found.ready ? '已有环境和模型检查通过，无需重新下载。' : '本地生图已就绪，可以试画。'
     } catch (error) {
       job.ok = false
-      job.message = `部署失败：${error.message}`
+      job.message = `部署失败：${error instanceof Error ? error.message : String(error)}`
       if (!signal.aborted) log?.warn?.(job.message)
     } finally {
       job.running = false
@@ -154,6 +173,7 @@ export function createLocalImage({
     return { ok: job.ok, message: job.message }
   }
 
+  /** @param {string} prompt @param {{ size?: string, image?: Buffer | null, redraw?: boolean, steps?: number, signal?: AbortSignal }} [opt] */
   function generate(prompt, { size = '1024x1024', image, redraw = false, steps = 20, signal } = {}) {
     const cancel = signal ? AbortSignal.any([signal, lifetime.signal]) : lifetime.signal
     if (job.running) return Promise.reject(new Error('本地生图正在部署，请等部署完成。'))
@@ -165,6 +185,7 @@ export function createLocalImage({
       if (!ready) throw new Error(supported ? needsInstall : supportMessage)
       const [w, h] = size.split('x').map(Number)
       const factor = 1024 / Math.max(1024, w, h)
+      /** @param {number} n */
       const fit = (n) => Math.max(256, Math.round(n * factor / 32) * 32)
       const dir = await mkdtemp(join(tmpdir(), 'aurabot-local-image-'))
       try {

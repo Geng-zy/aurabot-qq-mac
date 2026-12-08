@@ -8,15 +8,39 @@
 //   - 管理员不能忘；恢复区留 30 天，过期才真删；
 //   - keepPerson 时人留着但标成「以后不记」。
 
+/**
+ * @typedef {import('../../types/aurabot-mind.d.ts').MindStoreHandle} MindStoreHandle
+ * @typedef {import('../../types/aurabot-mind.d.ts').MindPerson} MindPerson
+ * @typedef {import('../../types/aurabot-mind.d.ts').MindLog} MindLog
+ * @typedef {{ id: string, at: number, name: string, keepPerson: boolean, person: MindPerson | null, episodes: Array<Record<string, unknown> & { id: string }>, perception: Array<Record<string, unknown> & { id: unknown }>, derived: Array<Record<string, unknown> & { id: string }>, links: Array<Record<string, unknown> & { a: unknown, b: unknown }> }} ForgottenBundle
+ * @param {{
+ *   store: MindStoreHandle,
+ *   canon: (id: unknown) => string,
+ *   isOwner: (id: unknown) => boolean,
+ *   person: (id: unknown) => MindPerson | null,
+ *   savePerson: (p: MindPerson) => void,
+ *   now: () => number,
+ *   log?: MindLog,
+ *   getMemory: () => { deleteEpisodeRaw: (id: string) => unknown, touchAudience: () => void },
+ *   getEmotion: () => { forgetAppraisals: (pid: string, wins: string[]) => void },
+ *   getConversation: () => { invalidatePerson: (pid: string, wins: string[]) => void },
+ *   getInner: () => { clearDeferred: () => void },
+ *   recordDeletion: (id: string, kind: string) => void,
+ *   writeDeletion: (id: unknown, kind: string, deleted: boolean) => void,
+ *   addVersion?: unknown,
+ *   GENERATED_COLUMNS: Record<string, Set<string>>,
+ * }} deps
+ */
 export function createForgetting({
   store, canon, isOwner, person, savePerson, now, log,
   getMemory, getEmotion, getConversation, getInner,
-  recordDeletion, writeDeletion, addVersion, GENERATED_COLUMNS,
+  recordDeletion, writeDeletion, addVersion: _addVersion, GENERATED_COLUMNS,
 }) {
   // 删掉的东西先放进恢复区（kv 里 forgotten:<id>），FORGET_KEEP_DAYS 天内能整份放回去，过期才真的没了。
   const FORGET_KEEP_DAYS = 30
+  /** @param {string} id */
   const forgottenKey = (id) => 'forgotten:' + id
-  /** 一行原样放回去（列名照原来的）。 */
+  /** 一行原样放回去（列名照原来的）。 @param {string} table @param {Record<string, unknown>} r */
   function putRow(table, r) {
     const skip = GENERATED_COLUMNS[table] || new Set()
     const cols = Object.keys(r).filter((c) => !skip.has(c))
@@ -37,29 +61,31 @@ export function createForgetting({
     const q = JSON.stringify(pid)
     const wins = windows.map(String).filter(Boolean)
     const winSql = wins.length ? ` OR window IN (${wins.map(() => '?').join(', ')})` : ''
-    const eps = store.prep(`SELECT * FROM episodes WHERE instr(json, ?) > 0${winSql}`).all(q, ...wins)
+    const eps = /** @type {Array<Record<string, unknown> & { id: string, window?: string, json?: string }>} */ (store.prep(`SELECT * FROM episodes WHERE instr(json, ?) > 0${winSql}`).all(q, ...wins))
       .filter((r) => {
-        if (wins.includes(r.window)) return true
-        const d = JSON.parse(r.json)
+        if (wins.includes(String(r.window || ''))) return true
+        const d = JSON.parse(String(r.json || '{}'))
         return d.about === pid || d.speaker === pid || (Array.isArray(d.who) && d.who.length === 1 && d.who[0] === pid)
       })
-    const per = store.prep(`SELECT * FROM perception WHERE who = ?${winSql}`).all(pid, ...wins)
+    const per = /** @type {Array<Record<string, unknown> & { id: unknown }>} */ (store.prep(`SELECT * FROM perception WHERE who = ?${winSql}`).all(pid, ...wins))
     const gone = new Set(eps.map((r) => r.id))
     const kept = store.prep('SELECT id, json FROM episodes WHERE instr(json, ?) > 0').all(q)
-      .filter((r) => { if (gone.has(r.id)) return false; const d = JSON.parse(r.json); return Array.isArray(d.who) && d.who.includes(pid) }).length
+      .filter((r) => { if (gone.has(String(r.id))) return false; const d = JSON.parse(String(r.json || '{}')); return Array.isArray(d.who) && d.who.includes(pid) }).length
     // 这些事之间、和别的事之间的联想连线也一起收着，放回来时连回去
+    /** @type {Array<Record<string, unknown> & { a: unknown, b: unknown }>} */
     const linkRows = []
     const linkQ = store.prep('SELECT a, b, kind, weight FROM links WHERE a = ? OR b = ?')
-    for (const r of eps) linkRows.push(...linkQ.all(r.id, r.id))
-    const prev = store.get(forgottenKey(pid), null)
+    for (const r of eps) linkRows.push(.../** @type {Array<Record<string, unknown> & { a: unknown, b: unknown }>} */ (linkQ.all(r.id, r.id)))
+    const prev = store.get(forgottenKey(pid), /** @type {ForgottenBundle | null} */ (null))
     // deleteEpisode 会级联删掉由这些经历派生的「知道的事」；恢复时也要把派生条目放回去。
+    /** @type {Array<Record<string, unknown> & { id: string }>} */
     const derived = []
     const seen = new Set(eps.map((e) => e.id))
     const queue = [...seen]
     // 多跳收齐派生记忆：经历 → 日回顾 → 周总结 → 语义结论。
     while (queue.length) {
       const id = queue.shift()
-      for (const row of store.prep("SELECT * FROM episodes WHERE instr(json, ?) > 0").all(JSON.stringify(id))) {
+      for (const row of /** @type {Array<Record<string, unknown> & { id: string }>} */ (store.prep("SELECT * FROM episodes WHERE instr(json, ?) > 0").all(JSON.stringify(id)))) {
         if (seen.has(row.id)) continue
         seen.add(row.id)
         derived.push(row)
@@ -80,7 +106,7 @@ export function createForgetting({
       getEmotion().forgetAppraisals(pid, wins)
       if (!keepPerson) { store.prep('DELETE FROM people WHERE id = ?').run(pid); recordDeletion(pid, 'person') }
       else if (p) {
-        const { rel, tom, ...rest } = p
+        const { rel: _rel, tom: _tom, ...rest } = p
         savePerson({ ...rest, noMemory: true })
       }
       getMemory().touchAudience()
@@ -90,7 +116,7 @@ export function createForgetting({
     log?.info?.(`忘掉 ${p?.name || pid}：${eps.length} 件事、${per.length} 句原话移进恢复区${keepPerson ? '，以后也不记他' : ''}`)
     return { ok: true, episodes: eps.length, perception: per.length, keptShared: Math.max(0, kept) }
   }
-  /** 以后记不记这个人（不动以前的记忆）。 */
+  /** 以后记不记这个人（不动以前的记忆）。 @param {string} id @param {boolean} on */
   function setNoMemory(id, on) {
     const pid = canon(id)
     if (!pid || (on && isOwner(pid))) return false
@@ -102,18 +128,19 @@ export function createForgetting({
   }
   /** 恢复区里的人（过期的顺手清掉）。 */
   function forgottenList() {
+    /** @type {Array<{ id: string, name: string, at: number, keepPerson: boolean, episodes: number, perception: number, until: number }>} */
     const out = []
     for (const r of store.prep("SELECT key, json FROM kv WHERE key LIKE 'forgotten:%'").all()) {
-      const b = JSON.parse(r.json)
-      if (now() - b.at > FORGET_KEEP_DAYS * 86400000) { store.del(r.key); continue }
+      const b = /** @type {ForgottenBundle} */ (JSON.parse(String(r.json || '{}')))
+      if (now() - b.at > FORGET_KEEP_DAYS * 86400000) { store.del(String(r.key)); continue }
       out.push({ id: b.id, name: b.name, at: b.at, keepPerson: b.keepPerson, episodes: b.episodes.length, perception: b.perception.length, until: b.at + FORGET_KEEP_DAYS * 86400000 })
     }
     return out.sort((a, b) => b.at - a.at)
   }
-  /** 从恢复区整份放回去；返回放回的事的 id（向量要重新算）。 */
+  /** 从恢复区整份放回去；返回放回的事的 id（向量要重新算）。 @param {string} id */
   function restorePerson(id) {
     const pid = canon(id)
-    const b = store.get(forgottenKey(pid), null)
+    const b = store.get(forgottenKey(pid), /** @type {ForgottenBundle | null} */ (null))
     if (!b) return null
     if (now() - b.at > FORGET_KEEP_DAYS * 86400000) {
       store.del(forgottenKey(pid))

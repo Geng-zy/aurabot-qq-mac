@@ -7,28 +7,17 @@
 // 保存与「零采样 WAV 判失败」仍在 tts.js，由调用方把 saveAudio 传进来。
 
 import { randomUUID } from 'node:crypto'
+import { parseHeaderText } from '../core/net.js'
 
-/** 请求头文本 → 对象。一行一个「Key: Value」，空行和 # 开头的行忽略。 */
-export function parseHeaderText(raw) {
-  const out = {}
-  for (const line of String(raw || '').split(/\r?\n/)) {
-    const s = line.trim()
-    if (!s || s.startsWith('#')) continue
-    const i = s.indexOf(':')
-    if (i <= 0) continue
-    const k = s.slice(0, i).trim()
-    const v = s.slice(i + 1).trim()
-    if (k && v) out[k] = v
-  }
-  return out
-}
+export { parseHeaderText }
 
-/** 云厂商把音频塞在 JSON 里（base64），这里把常见的几种字段扒出来。 */
+/** 云厂商把音频塞在 JSON 里（base64），这里把常见的几种字段扒出来。 @param {unknown} obj @returns {string} */
 export function pickAudioFromJson(obj) {
   if (!obj || typeof obj !== 'object') return ''
+  const rec = /** @type {Record<string, unknown>} */ (obj)
   const keys = ['data', 'audio', 'audio_base64', 'audioBase64', 'base64', 'voice', 'result']
   for (const k of keys) {
-    const v = obj[k]
+    const v = rec[k]
     if (typeof v === 'string' && v.length > 200) return v
     if (v && typeof v === 'object') {
       const inner = pickAudioFromJson(v)
@@ -45,17 +34,17 @@ export function pickAudioFromJson(obj) {
  * 返回二进制音频，或者 JSON（自动从 data / audio 等字段取 base64 解开）。
  *
  * @param {string} text
- * @param {object} c 语音配置（urlTemplate / method / headers / body / sampleRate）
- * @param {object} deps { saveAudio: (buf, sampleRate) => string, fetchImpl?: Function, now?: () => number }
+ * @param {{ urlTemplate?: string, method?: string, headers?: unknown, body?: unknown, sampleRate?: number }} c 语音配置（urlTemplate / method / headers / body / sampleRate）
+ * @param {{ saveAudio: (buf: Buffer, sampleRate: number) => Promise<string> | string, fetchImpl?: typeof fetch, timeoutMs?: number }} deps
  * @returns {Promise<string>} 音频文件路径
  */
-export async function httpSynth(text, c, { saveAudio, fetchImpl = globalThis.fetch, timeoutMs = 120000 } = {}) {
+export async function httpSynth(text, c, { saveAudio, fetchImpl = globalThis.fetch, timeoutMs = 120000 }) {
   if (typeof saveAudio !== 'function') throw new Error('httpSynth 需要 saveAudio 依赖')
   const url = String(c.urlTemplate || '').trim()
   if (!url) throw new Error('通用 TTS 没填地址')
   const method = String(c.method || 'GET').trim().toUpperCase()
   const headers = parseHeaderText(c.headers)
-  const hasHeader = (name) => Object.keys(headers).some((k) => k.toLowerCase() === name)
+  const hasHeader = (/** @type {string} */ name) => Object.keys(headers).some((k) => k.toLowerCase() === name)
 
   let target = url
   let body

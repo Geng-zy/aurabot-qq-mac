@@ -10,18 +10,23 @@ const MAX_LINE = 500
 
 /**
  * 展开一条合并转发。
- * @returns {Promise<{lines:string[], images:object[], stickers:object[]}>} 拉不到时 lines 为空
+ * @typedef {{ count: number, seen: Set<unknown>, lines: string[], images: unknown[], stickers: unknown[] }} ForwardState
+ * @param {{ call: (action: string, params: Record<string, unknown>, opts?: Record<string, unknown>) => Promise<{ messages?: Array<Record<string, unknown>> } | null> }} onebot
+ * @param {unknown} id
+ * @param {{ selfId?: unknown, faceName?: (id: unknown) => string | undefined, log?: { debug?: (...a: unknown[]) => void }, depth?: number, state?: ForwardState }} [opts]
+ * @returns {Promise<{lines:string[], images:unknown[], stickers:unknown[]}>} 拉不到时 lines 为空
  */
 export async function readForward(onebot, id, { selfId, faceName, log, depth = 1, state } = {}) {
   const st = state || { count: 0, seen: new Set(), lines: [], images: [], stickers: [] }
   if (st.seen.has(id)) return st // 转发套自己时别转圈
   st.seen.add(id)
   const pad = '  '.repeat(depth)
+  /** @type {Array<Record<string, unknown> & { sender?: { card?: string, nickname?: string, user_id?: unknown } }>} */
   let nodes = []
   try {
     nodes = (await onebot.call('get_forward_msg', { id }, { timeoutMs: 15000 }))?.messages || []
   } catch (error) {
-    log?.debug?.('拉合并转发失败：', error.message)
+    log?.debug?.('拉合并转发失败：', error instanceof Error ? error.message : String(error))
     return st
   }
   for (const node of nodes) {
@@ -30,7 +35,7 @@ export async function readForward(onebot, id, { selfId, faceName, log, depth = 1
     const message = node.message ?? node.content ?? node.raw_message ?? []
     if (isLegacyDirectRecord(message)) continue
     const who = node.sender?.card || node.sender?.nickname || String(node.sender?.user_id ?? node.user_id ?? '某人')
-    const m = parseMessageEvent({ message_type: 'private', user_id: node.sender?.user_id ?? node.user_id, message }, selfId, { faceName })
+    const m = parseMessageEvent({ message_type: 'private', user_id: /** @type {string | number | undefined} */ (node.sender?.user_id ?? node.user_id), message }, String(selfId || ''), { faceName })
     st.lines.push(`${pad}${who}：${(m.text || '（图片/表情）').slice(0, MAX_LINE)}`)
     for (const seg of m.images) if (st.images.length + st.stickers.length < MAX_FORWARD_IMAGES) st.images.push(seg)
     for (const seg of m.stickers) if (st.images.length + st.stickers.length < MAX_FORWARD_IMAGES) st.stickers.push(seg)
@@ -41,7 +46,7 @@ export async function readForward(onebot, id, { selfId, faceName, log, depth = 1
   return st
 }
 
-/** 拼成交给她的文字。 */
+/** 拼成交给她的文字。 @param {{ lines: string[], images: unknown[], stickers: unknown[] }} st */
 export function forwardBody({ lines, images, stickers }) {
   if (!lines.length) return '[合并转发（内容没拉到）]'
   const shown = images.length + stickers.length

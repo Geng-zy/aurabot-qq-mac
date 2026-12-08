@@ -4,7 +4,7 @@
 
 export const TOKEN_RE = /(?:[^\s"'`]+|"(?:[^"\\]|\\.)*"|'[^']*'|`(?:[^`\\]|\\.)*`)/g
 
-/** 去掉最外层一层引号（tokenizer 保留引号）。 */
+/** 去掉最外层一层引号（tokenizer 保留引号）。 @param {unknown} s */
 export function unquote (s) {
   const t = String(s == null ? '' : s)
   if (t.length >= 2) {
@@ -18,12 +18,12 @@ export function unquote (s) {
   return t
 }
 
-/** 命令名取 basename、转小写（兼容 /usr/bin/mkfs、C:\Windows\system32\format.exe）。 */
+/** 命令名取 basename、转小写（兼容 /usr/bin/mkfs、C:\Windows\system32\format.exe）。 @param {unknown} s */
 export function baseName (s) {
   return unquote(s).replace(/^.*[\\/]/, '').toLowerCase()
 }
 
-/** 按 shell 分隔符切段，尊重引号；不切重定向 `>`，免得 `cat x > /dev/sda` 被拆散。 */
+/** 按 shell 分隔符切段，尊重引号；不切重定向 `>`，免得 `cat x > /dev/sda` 被拆散。 @param {string} text */
 export function splitSegments (text) {
   const out = []
   let cur = ''

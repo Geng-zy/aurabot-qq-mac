@@ -177,11 +177,11 @@ before(async () => {
     titleFilter: { enabled: true, groups: ['556'], title: '大肥鱼' },
     snowluma: { autoStart: false, autoAttach: false, httpUrl: mock.httpUrl, wsUrl: mock.wsUrl, httpToken: mock.token, wsToken: mock.token, dir: join(dataDir, 'no-snowluma') },
     voice: { engine: 'system', autoChance: 0 },
-    stickers: { autoChance: 0 },
+    stickers: { autoChance: 0, caption: true },
     // 大多数用例要的是「每次都回」，刹车放宽；558/559 专门测一段一回和刹车
     group: { interjectChance: 0, burstMax: 50, overrides: { 557: { interjectChance: 1, minRelevance: 0, minRecentMessages: 0, cooldownSec: 0, quietHours: [0, 0] }, 559: { burstMax: 2 } } },
     diary: { enabled: true },
-    qzoneSocial: { friendChance: 1, ownerChance: 1, intervalMin: 1440 },
+    qzoneSocial: { enabled: true, friendChance: 1, ownerChance: 1 },
     merge: { waitSec: 0.4, maxSec: 3, groupWaitSec: 0.4, groupMaxSec: 3 },
     files: { enabled: true, maxMB: 1, dirs: [], imageByPath: true },
   }))
@@ -231,8 +231,6 @@ test('人格与规则通过提示词变量注入', () => {
   assert.match(fake.variables.get('aurabot_persona')(), /鲸鱼/)
   assert.match(fake.variables.get('aurabot_rules_social')(), /不能跑命令、不能读写电脑上的文件/)
   assert.match(fake.variables.get('aurabot_rules_private')(), /10000001/)
-  assert.match(fake.variables.get('aurabot_identity_lock')(), /身份锁定/)
-  assert.match(fake.variables.get('aurabot_identity_lock')(), /唯一的身份/)
 })
 
 test('管理员私聊「在吗」：建会话（完整权限 preset）、按 ||| 拆两条发回', async () => {
@@ -250,7 +248,7 @@ test('管理员私聊「在吗」：建会话（完整权限 preset）、按 |||
   // 管理员私聊的会话里有完整工具
   const agent = fake.agents.get(ws.sessionIds[0])
   assert.ok(agent.tools.has('qq_send_qzone'))
-  assert.ok(agent.tools.has('qq_group_admin'))
+  assert.ok(agent.tools.has('group_admin'))
 })
 
 test('#7 管理员私聊：她这一轮还在跑时再发消息，直接 steer 进去，不等整轮结束', async () => {

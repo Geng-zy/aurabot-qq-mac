@@ -1,0 +1,122 @@
+// Core & Security & Persona & Integration domain TypeScript contracts (Phase 1-C2)
+
+export type UnknownRecord = Record<string, unknown>
+
+export type LogLevel = 'debug' | 'info' | 'warn' | 'error'
+
+export interface LogEntry {
+  t: number
+  time: string
+  level: LogLevel
+  area: string
+  text: string
+}
+
+export interface Logger {
+  debug: (...args: unknown[]) => void
+  info: (...args: unknown[]) => void
+  warn: (...args: unknown[]) => void
+  error: (...args: unknown[]) => void
+  child?: (area: string) => Logger
+  recent?: (n?: number) => LogEntry[]
+  onLog?: (fn: (entry: LogEntry) => void) => () => void
+  clear?: () => void
+}
+
+export interface LoggerFactory {
+  child: (area: string) => Logger
+  recent?: (limit?: number, filter?: { level?: LogLevel; area?: string }) => LogEntry[]
+  onEntry?: (fn: (entry: LogEntry) => void) => () => void
+}
+
+export type AccessLevel = 'full' | 'social' | 'chat'
+
+export type ProfilePermLevel = 'owner' | 'never' | 'whitelist'
+
+export interface ChatRef {
+  platform: string
+  kind: 'private' | 'group'
+  id: string
+}
+
+export interface PersonRef {
+  platform: string
+  id: string
+}
+
+export interface AllowConfig {
+  private: string[]
+  groups: string[]
+}
+
+export interface ModelSpec {
+  provider: string
+  model: string
+}
+
+export interface ChatModelRule {
+  chatId: string
+  provider: string
+  model: string
+}
+
+export interface ConfigObject extends UnknownRecord {
+  enabled: boolean
+  dryRun: boolean
+  debug: boolean
+  setupDone: boolean
+  botQQ: string
+  ownerQQ: string
+  ownerName: string
+  ownerLevel: AccessLevel
+  allow: AllowConfig
+  drawAllow: AllowConfig
+  gateway: string
+  workspaceDir: string
+  longTasks: boolean
+  subagentBackground: boolean
+  approvalNotify: boolean
+  approvalViaQQ: boolean
+  freedom: boolean
+  safeMode: boolean
+  model: {
+    vision: 'auto' | 'on' | 'off'
+    visionModel: ModelSpec
+    visionReasoningEffort: string
+    [k: string]: unknown
+  }
+  chatModels: ChatModelRule[]
+  profilePerms: Record<string, ProfilePermLevel>
+  platforms: Record<string, UnknownRecord>
+  group: UnknownRecord
+  voice: UnknownRecord
+  stickers: UnknownRecord
+  diary: UnknownRecord
+  qzoneSocial: UnknownRecord
+  local: UnknownRecord
+  imageGen: UnknownRecord
+  song: UnknownRecord
+  mind: UnknownRecord
+  memory: UnknownRecord
+  merge: UnknownRecord
+  titleFilter: UnknownRecord
+  memberFilter: UnknownRecord
+  files: UnknownRecord
+  security: UnknownRecord
+  browser: UnknownRecord
+  cost: UnknownRecord
+  backup: UnknownRecord
+  modules: Record<string, { enabled?: boolean, useBuiltin?: boolean } & UnknownRecord>
+  ext: Record<string, UnknownRecord>
+  usage: { pricing: Record<string, UnknownRecord> } & UnknownRecord
+  bridge: UnknownRecord
+  persona: { current: string } & UnknownRecord
+  qqApi: { enabled: boolean } & UnknownRecord
+  notice: UnknownRecord
+  snowluma: UnknownRecord
+}
+
+export interface DshPluginHost {
+  logger?: Partial<Record<LogLevel, (...args: unknown[]) => void>>
+  [k: string]: unknown
+}

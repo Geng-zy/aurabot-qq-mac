@@ -8,31 +8,55 @@ const HOUR = 3600000
 
 import { NEED, NEEDS, availability, explicitAction, matchesWant, needStrengths, retryDelay } from './rules.js'
 
+/** @param {unknown} x */
 const clamp = (x, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, Number(x) || 0))
 
 // 这些纯规则仍在 rules.js；对外导出面保持不变，模块与测试继续从这里取。
 export { NEEDS, needStrengths, hasActionPhrase, wantsMeal, wantsOwnerChat, NEED_FROM_TRAITS } from './rules.js'
 
+/**
+ * @typedef {import('./rules.js').MotivationAction} MotivationAction
+ * @typedef {import('./rules.js').MotivationWant} MotivationWant
+ * @typedef {{ energy?: number, sleepiness?: number, hunger?: number }} MotivationBody
+ * @typedef {{ expect: number, success: number, runs: number, lastAt: number, retryAt?: number, budgetDay?: string, budgetEstimate?: number }} LearnedAction
+ * @typedef {{ at: number, needs: Record<string, { strength: number, deficit: number }>, wants: MotivationWant[], learned: Record<string, LearnedAction>, log: Array<{ at: number, id: string, label: string, ok: boolean, summary: string, outcome: number }> }} MotivationState
+ * @param {{
+ *   store: import('../../../types/aurabot-mind.d.ts').MindStoreHandle,
+ *   now: () => number,
+ *   setting: (k: string) => unknown,
+ *   random?: () => number,
+ *   trait?: (id: string) => number,
+ *   today?: () => string,
+ *   distractScale?: () => number,
+ *   budget?: { allow: (scene: string, est: number) => boolean },
+ *   log?: import('../../../types/aurabot-mind.d.ts').MindLog,
+ * }} deps
+ */
 export function createMotivation(deps) {
   const { store, now, setting } = deps
   const random = deps.random || Math.random
+  /** @param {string} k */
   const M = (k) => setting('motivation.' + k)
+  /** @type {Map<string, MotivationAction>} */
   const actions = new Map() // id → 动作定义（模块和对接层登记，不进库）
 
+  /** @returns {MotivationState} */
   function load() {
-    const s = store.get('motivation', null)
+    const s = store.get('motivation', /** @type {MotivationState | null} */ (null))
     if (s && s.needs) return s
     const at = now()
     return { at, needs: Object.fromEntries(NEEDS.map((n) => [n.id, { strength: 0.5, deficit: 0.3 }])), wants: [], learned: {}, log: [] }
   }
+  /** @param {MotivationState} s */
   function save(s) { store.set('motivation', s) }
   // 第一次有动机：从现在开始算
   if (!store.get('motivation', null)) save(load())
 
-  /** 时间推进：没被满足的需要慢慢涨；身体和休息的需要直接看身体。 */
+  /** 时间推进：没被满足的需要慢慢涨；身体和休息的需要直接看身体。 @param {MotivationState} s @param {MotivationBody} [body] */
   function advance(s, body) {
     const at = now()
     const h = Math.max(0, at - (s.at || at)) / HOUR
+    /** @type {Record<string, number> | null} */
     let strong = null
     try { strong = deps.trait ? needStrengths(deps.trait) : null } catch {}
     for (const n of NEEDS) {
@@ -51,14 +75,17 @@ export function createMotivation(deps) {
     return s
   }
 
-  /** 某项需要被满足了一些（聊天、做了喜欢的事……）。 */
+  /** 某项需要被满足了一些（聊天、做了喜欢的事……）。 @param {string} id @param {number} amount */
   function satisfy(id, amount) {
     const s = advance(load())
     if (s.needs[id]) s.needs[id].deficit = clamp(s.needs[id].deficit - amount)
     save(s)
   }
 
-  /** 她长出一个具体的想要（从念头、经历里来，或者她自己写下）。很像的旧想要会加强而不是重复。 */
+  /** 她长出一个具体的想要（从念头、经历里来，或者她自己写下）。很像的旧想要会加强而不是重复。
+   * @param {string} text
+   * @param {{ need?: string, strength?: number, action?: string, internal?: boolean }} [opts]
+   */
   function want(text, { need = '', strength = 0.5, action = '', internal = false } = {}) {
     const t = String(text || '').trim().slice(0, 80)
     if (!t) return null
@@ -66,6 +93,7 @@ export function createMotivation(deps) {
     const same = s.wants.find((w) => Boolean(w.internal) === internal && explicitAction(w) === explicitAction({ text: t, action })
       && (w.text === t || (w.text.length > 4 && (t.includes(w.text) || w.text.includes(t)))))
     if (same) { same.strength = clamp(same.strength + strength * 0.5); save(s); return same }
+    /** @type {MotivationWant} */
     const w = { id: 'w' + now().toString(36) + Math.floor(Math.random() * 1e4), text: t, need: NEED.has(need) ? need : '', action: String(action || ''), strength: clamp(strength), at: now(), status: 'open' }
     if (internal) w.internal = true
     s.wants.unshift(w)
@@ -73,6 +101,7 @@ export function createMotivation(deps) {
     save(s)
     return w
   }
+  /** @param {string} id @param {string} [status] */
   function closeWant(id, status = 'done') {
     const s = load()
     const w = s.wants.find((x) => x.id === id)
@@ -82,6 +111,7 @@ export function createMotivation(deps) {
     return Boolean(w)
   }
 
+  /** @param {string} id @param {number} [at] */
   function satisfyWants(id, at = now()) {
     const a = actions.get(id)
     if (!a) return
@@ -92,20 +122,21 @@ export function createMotivation(deps) {
 
   /**
    * 登记一件她能做的事。模块用它把自己的能力交给她，由她决定什么时候做。
-   * @param {{ id: string, label: string, needs: Record<string, number>, effort?: number, delayHours?: number,
+   * @param {{ id: string, by?: string, label: string, needs: Record<string, number>, effort?: number, delayHours?: number,
    *   cooldownMinutes?: number, retryMinutes?: (result: { ok: boolean, summary?: string }) => number,
    *   payoff?: number, keywords?: string[], matchWant?: (text: string) => boolean, available?: () => (true|string|false),
-   *   run: () => Promise<{ ok: boolean, summary?: string, outcome?: number }> }} a
+   *   record?: boolean,
+   *   run: (ctx: Record<string, unknown>) => Promise<{ ok: boolean, summary?: string, outcome?: number, deferred?: boolean, budgetEstimate?: number, record?: boolean }> }} a
    */
   function offer(a) {
     if (!a || !a.id || typeof a.run !== 'function') throw new Error('动作要有 id 和 run')
-    actions.set(a.id, { effort: 0.2, delayHours: 0.05, cooldownMinutes: 60, payoff: 0.6, keywords: [], needs: {}, record: true, ...a })
+    actions.set(a.id, { effort: 0.2, delayHours: 0.05, cooldownMinutes: 60, payoff: 0.6, keywords: [], record: true, ...a, needs: a.needs || {} })
     return () => actions.delete(a.id)
   }
 
   /**
    * 每件事此刻的动力。
-   * @param {{ body?: any, mood?: { v: number }, boredom?: number }} st
+   * @param {{ body?: MotivationBody, mood?: { v: number }, boredom?: number }} [st]
    */
   function motives(st = {}) {
     const s = advance(load(), st.body)
@@ -121,9 +152,9 @@ export function createMotivation(deps) {
       const waitingForBudget = Boolean(L.budgetDay && L.budgetDay === deps.today?.() &&
         (!L.budgetEstimate || !deps.budget?.allow('action', L.budgetEstimate)))
       // 行动日志也能识别升级前未实际开始的尝试。
-      const lastResult = L.retryAt === undefined && a.retryMinutes && s.log.find((entry) => entry.id === a.id && entry.at >= L.lastAt)
+      const lastResult = L.retryAt === undefined && a.retryMinutes ? s.log.find((entry) => entry.id === a.id && entry.at >= L.lastAt) : undefined
       const delay = retryDelay(a, lastResult)
-      const retryAt = L.retryAt ?? (delay ? lastResult.at + delay : 0)
+      const retryAt = L.retryAt ?? (delay && lastResult ? lastResult.at + delay : 0)
       const cooling = waitingForBudget || (retryAt ? at < retryAt : Boolean(L.lastAt && at - L.lastAt < a.cooldownMinutes * 60000))
       let value = 0
       for (const [id, w] of Object.entries(a.needs || {})) {
@@ -149,6 +180,8 @@ export function createMotivation(deps) {
    * 挑一件去做：能做、不在冷却、动力过了门槛。
    * 默认取动力最高的一件；soft=true 时在几件够想做的事之间按动力加权摇摆，
    * 让「临时改主意 / 再躺一会儿」自然出现，而不是永远执行最高分。
+   * @param {{ body?: MotivationBody, mood?: { v: number }, boredom?: number }} [st]
+   * @param {{ soft?: boolean }} [opts]
    */
   function choose(st, { soft = false } = {}) {
     const th = Number(M('actThreshold')) || 0.5
@@ -167,7 +200,7 @@ export function createMotivation(deps) {
     return pool[0]
   }
 
-  /** 去做；做完按结果学。 */
+  /** 去做；做完按结果学。 @param {string} id @param {{ signal?: AbortSignal, budgetBlocked?: number } & Record<string, unknown>} [context] */
   async function act(id, context = {}) {
     const a = actions.get(id)
     if (!a) return { ok: false, summary: '没有这件事' }
@@ -179,11 +212,15 @@ export function createMotivation(deps) {
     L.lastAt = now()
     s0.learned[id] = L
     save(s0)
+    /** @type {{ ok: boolean, summary?: string, outcome?: number, deferred?: boolean, budgetEstimate?: number, record?: boolean }} */
     let r
     // 内心活动看得到私密会话。它的打算可以影响动力，原文只供心智和面板查看。
     const matched = s0.wants.filter((w) => matchesWant(a, w))
     const wants = matched.filter((w) => !w.internal).map((w) => w.text)
-    try { r = (await a.run({ ...context, wants })) || { ok: false } } catch (error) { r = { ok: false, summary: error.message, deferred: error.code === 'BUDGET', budgetEstimate: error.budgetEstimate } }
+    try { r = (await a.run({ ...context, wants })) || { ok: false } } catch (error) {
+      const errObj = error && typeof error === 'object' ? /** @type {{ code?: string, budgetEstimate?: number }} */ (error) : {}
+      r = { ok: false, summary: error instanceof Error ? error.message : String(error), deferred: errObj.code === 'BUDGET', budgetEstimate: errObj.budgetEstimate }
+    }
     if (context.signal?.aborted) return { ok: false, summary: '这件事已停止' }
     const lr = Number(M('rewardLearning')) || 0
     const s = load()
@@ -222,7 +259,7 @@ export function createMotivation(deps) {
     return r
   }
 
-  /** 结果要过一阵才知道（比如主动找你之后你回没回）：按真实结果再学一次。 */
+  /** 结果要过一阵才知道（比如主动找你之后你回没回）：按真实结果再学一次。 @param {string} id @param {number} outcome */
   function feedback(id, outcome) {
     const lr = Number(M('rewardLearning')) || 0
     const s = load()
@@ -232,7 +269,7 @@ export function createMotivation(deps) {
     save(s)
   }
 
-  /** 给聊天用的自然提示：最近做过什么、心里想做什么；只给管理员私聊。 */
+  /** 给聊天用的自然提示：最近做过什么、心里想做什么；只给管理员私聊。 @param {{ owner?: boolean, body?: MotivationBody }} [opts] */
   function prompt({ owner = false, body } = {}) {
     const s = advance(load(), body)
     const recent = s.log.find((x) => x.ok && now() - x.at <= 3 * HOUR)
@@ -243,6 +280,7 @@ export function createMotivation(deps) {
     return bits.length ? `（${bits.join('；')}）` : ''
   }
 
+  /** @param {MotivationBody} [body] */
   function state(body) {
     const s = advance(load(), body)
     save(s)

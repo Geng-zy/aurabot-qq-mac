@@ -1,0 +1,114 @@
+[
+  {
+    "path": "src/channels/shared/ws-client.js",
+    "area": "channels",
+    "owner": "channels-shared",
+    "verdict": "keep",
+    "evidence": "Phase 2-B2 任务 1 新增零依赖 Node 24 原生 WebSocket 长连接引擎，封装动态鉴权/地址、心跳、退避重连与错误脱敏，受 test/channels-shared-webhook.test.js 覆盖。"
+  },
+  {
+    "path": "src/channels/shared/webhook-crypto.js",
+    "area": "channels",
+    "owner": "channels-shared",
+    "verdict": "keep",
+    "evidence": "Phase 2-B2 任务 1 新增零依赖 Webhook 统一验签与 AES-256-CBC / Ed25519 加解密模块，受 test/channels-shared-webhook.test.js 覆盖。"
+  },
+  {
+    "path": "src/channels/shared/audio-transcode.js",
+    "area": "channels",
+    "owner": "channels-shared",
+    "verdict": "keep",
+    "evidence": "Phase 2-B2 任务 1 新增基于托管 FFmpeg 的零依赖音频嗅探与转码降级模块，受 test/channels-shared-webhook.test.js 覆盖。"
+  },
+  {
+    "path": "test/channels-shared-webhook.test.js",
+    "area": "test",
+    "owner": "test-channels",
+    "verdict": "keep",
+    "evidence": "Phase 2-B2 任务 1 离线单元测试，覆盖 ws-client、webhook-crypto、audio-transcode、非 QQ 私聊审批与隔离 Webhook / 平台 QR 路由。"
+  },
+  {
+    "path": "src/channels/shared/adapter-helpers.js",
+    "area": "channels",
+    "owner": "channels-shared",
+    "verdict": "keep",
+    "evidence": "Phase 2-B2 任务 2 提取多平台共享深模块（有界去重、白名单、Token 并发刷新缓存、媒体解析与标准入站消息），受 test/channels-feishu-qqbot-dingtalk.test.js 覆盖。"
+  },
+  {
+    "path": "src/channels/feishu/pbbp2.js",
+    "area": "channels",
+    "owner": "channels-feishu",
+    "verdict": "keep",
+    "evidence": "Phase 2-B2 任务 2 零依赖飞书 PBBP2 二进制长连接协议帧编解码，受 test/channels-feishu-qqbot-dingtalk.test.js 覆盖。"
+  },
+  {
+    "path": "src/channels/feishu/index.js",
+    "area": "channels",
+    "owner": "channels-feishu",
+    "verdict": "keep",
+    "evidence": "Phase 2-B2 任务 2 飞书 / Lark 平台适配器（WS 长连接与加密 Webhook 双向收发），在 src/channels/registry.js 注册并受 test/channels-feishu-qqbot-dingtalk.test.js 覆盖。"
+  },
+  {
+    "path": "src/channels/qqbot/index.js",
+    "area": "channels",
+    "owner": "channels-qqbot",
+    "verdict": "keep",
+    "evidence": "Phase 2-B2 任务 2 QQ 官方 Bot 平台适配器（Gateway WS 与 Ed25519 Webhook），在 src/channels/registry.js 注册并受 test/channels-feishu-qqbot-dingtalk.test.js 覆盖。"
+  },
+  {
+    "path": "src/channels/dingtalk/index.js",
+    "area": "channels",
+    "owner": "channels-dingtalk",
+    "verdict": "keep",
+    "evidence": "Phase 2-B2 任务 2 钉钉平台适配器（Stream Mode 长连接与 HMAC Webhook），在 src/channels/registry.js 注册并受 test/channels-feishu-qqbot-dingtalk.test.js 覆盖。"
+  },
+  {
+    "path": "test/channels-feishu-qqbot-dingtalk.test.js",
+    "area": "test",
+    "owner": "test-channels",
+    "verdict": "keep",
+    "evidence": "Phase 2-B2 任务 2 新增离线单元测试（test/channels-feishu-qqbot-dingtalk.test.js），验证飞书、QQ 官方 Bot 与钉钉的 WS/Webhook 收发、签名校验、去重与密钥脱敏。"
+  },
+  {
+    "path": "src/channels/wecom/index.js",
+    "area": "channels",
+    "owner": "channels-wecom",
+    "verdict": "keep",
+    "evidence": "Phase 2-B2 任务 3 企业微信平台适配器（GET echostr 核验、AES-256-CBC 加解密、安全 XML 解析与媒体收发），在 src/channels/registry.js 注册并受 test/channels-wecom-wechat-bridge.test.js 覆盖。"
+  },
+  {
+    "path": "src/channels/wechat-clawbot/index.js",
+    "area": "channels",
+    "owner": "channels-wechat",
+    "verdict": "keep",
+    "evidence": "Phase 2-B2 任务 3 微信 ClawBot / iLink 适配器（core.qr 扫码、0o600 凭据隔离、长轮询与托管 FFmpeg 音频优雅降级），在 src/channels/registry.js 注册并受 test/channels-wecom-wechat-bridge.test.js 覆盖。"
+  },
+  {
+    "path": "src/channels/bridge/index.js",
+    "area": "channels",
+    "owner": "channels-bridge",
+    "verdict": "keep",
+    "evidence": "Phase 2-B2 任务 3 通用 Bridge 双向适配器（出站 WS 与 HMAC-SHA256 防重放 Webhook），在 src/channels/registry.js 注册并受 test/channels-wecom-wechat-bridge.test.js 覆盖。"
+  },
+  {
+    "path": "test/channels-wecom-wechat-bridge.test.js",
+    "area": "test",
+    "owner": "test-channels",
+    "verdict": "keep",
+    "evidence": "Phase 2-B2 任务 3 新增离线单元测试（test/channels-wecom-wechat-bridge.test.js），覆盖企业微信、微信 ClawBot 与 Bridge 及全 8 平台目录契约。"
+  },
+  {
+    "path": "client/src/lib/platforms.ts",
+    "area": "client-ui",
+    "owner": "panel-platforms",
+    "verdict": "keep",
+    "evidence": "Phase 2-B2 任务 4 提取 8 平台目录元信息、按需接入判定与移除清零纯辅助模块，由 client/src/pages/Platforms.tsx 与 client/src/lib/navData.tsx 引用并受 test/client-page-model.test.js 覆盖。"
+  },
+  {
+    "path": "client/src/components/PlatformForms.tsx",
+    "area": "client-ui",
+    "owner": "panel-platforms",
+    "verdict": "keep",
+    "evidence": "Phase 2-B2 任务 4 新增按需「+ 添加平台」原生 dialog 选择器及全 8 平台独立凭据配置表单与 Webhook 地址复制行，由 client/src/pages/Platforms.tsx 挂载，引用 client/src/components/QrLoginCard.tsx。"
+  }
+]

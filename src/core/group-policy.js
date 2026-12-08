@@ -14,7 +14,7 @@ export const DEFAULT_GROUP_POLICY = {
   engagedMax: 6, // 没人再叫她时最多连着接几次。该不该停由她自己判断，这里只防失控
   burstMax: 8, // 安全刹车：burstWindowSec 秒内她最多说这么多次，超了就歇着（明确被叫到除外），只防失控
   burstWindowSec: 120,
-  mustMaxPerHour: 100, // 每群每小时 @/唤醒词必回次数上限，超过就不回（管理员说话不受限，也不计入）；0 = 不限制
+  mustMaxPerHour: 20, // 每群每小时 @/唤醒词必回次数上限，超过就不回（管理员说话不受限，也不计入）；0 = 不限制
 }
 
 /**
@@ -30,13 +30,14 @@ export function topicRelevance(recentTexts, interests, memoryScore = 0) {
   return Math.min(1, hits * 0.3 + Math.max(0, Math.min(1, memoryScore)) * 0.5)
 }
 
-/** 合并全局策略和单群覆盖。 */
+/** 合并全局策略和单群覆盖。 @param {Record<string, unknown> | null | undefined} global @param {Record<string, Record<string, unknown>> | null | undefined} overrides @param {unknown} groupId */
 export function policyFor(global, overrides, groupId) {
-  const g = { ...DEFAULT_GROUP_POLICY, ...(global || {}) }
+  const g = { ...DEFAULT_GROUP_POLICY, ...(typeof global === 'object' && global ? global : null) }
   const o = overrides && overrides[String(groupId)]
   return o ? { ...g, ...o } : g
 }
 
+/** @param {number} hour @param {unknown} quiet */
 export function inQuietHours(hour, quiet) {
   if (!Array.isArray(quiet) || quiet.length !== 2) return false
   const [a, b] = quiet.map(Number)
@@ -47,16 +48,20 @@ export function inQuietHours(hour, quiet) {
 /**
  * 决定这段群消息要不要回。
  * @param {object} p
- * @param {object} p.policy  policyFor() 的结果
- * @param {boolean} p.mentioned  被 @
- * @param {boolean} p.repliedToBot  引用了机器人的消息
+ * @param {Partial<typeof DEFAULT_GROUP_POLICY> & Record<string, unknown>} [p.policy]  policyFor() 的结果
+ * @param {boolean} [p.mentioned]  被 @
+ * @param {boolean} [p.atOthers]
+ * @param {boolean} [p.repliedToBot]  引用了机器人的消息
  * @param {boolean} [p.fromOwner]  是管理员说的
  * @param {boolean} [p.lastIsBot]  这一条之前最近一条是不是她说的（判断「在追问她」用）
  * @param {boolean} [p.atOthersAny]  这条消息是不是 @ 了别人（不管策略开没开「@ 别人不算叫她」）
- * @param {string} p.text  消息正文
+ * @param {number} [p.relevance]
+ * @param {number} [p.engagedUntil]
+ * @param {number} [p.engagedRun]
+ * @param {string} [p.text]  消息正文
  * @param {number} p.now  毫秒时间戳
- * @param {number[]} p.recentTimes  本群最近消息的时间戳（毫秒）
- * @param {number[]} p.interjectTimes  本群最近插话的时间戳（毫秒）
+ * @param {number[]} [p.recentTimes]  本群最近消息的时间戳（毫秒）
+ * @param {number[]} [p.interjectTimes]  本群最近插话的时间戳（毫秒）
  * @param {number[]} [p.botReplyTimes]  她在本群最近每次说话的时间戳（毫秒）
  * @param {number[]} [p.mustTimes]  本群最近因被 @/叫到而必回的时间戳（毫秒；管理员的不计入）
  * @param {number} p.hour  当前小时
@@ -64,7 +69,7 @@ export function inQuietHours(hour, quiet) {
  * @returns {{reply: boolean, mode: 'must'|'interject'|'engaged'|'none', reason: string}}
  */
 export function decideGroupReply(p) {
-  const pol = p.policy || DEFAULT_GROUP_POLICY
+  const pol = { ...DEFAULT_GROUP_POLICY, ...p.policy }
   const text = String(p.text || '')
   const rand = p.rand || Math.random
   const said = p.botReplyTimes || []
@@ -82,7 +87,7 @@ export function decideGroupReply(p) {
     return { reply: false, mode: 'none', reason: `刚说了太多（${burst} 次），歇一会儿` }
   }
   // 每小时 @/唤醒词必回上限：这小时被叫的次数够多了就闭嘴。管理员说话不受限（管理员的必回也不计入）
-  const mustMax = Number(pol.mustMaxPerHour ?? 100)
+  const mustMax = Number(pol.mustMaxPerHour ?? 20)
   const mustHour = (p.mustTimes || []).filter((t) => p.now - t < 3600_000).length
   if (calling && !p.fromOwner && mustMax > 0 && mustHour >= mustMax) {
     return { reply: false, mode: 'none', reason: `这小时被叫了 ${mustHour} 次，回够了，歇一歇` }
@@ -118,6 +123,7 @@ export function decideGroupReply(p) {
 /**
  * 这一批要自动引用并 @ 谁。只有一个人在说话时才自动：多人时她回的可能是别人的话，
  * 自动 @ 会把话安到错的人头上（#160）；想回某一条她自己会用编号引用。
+ * @param {Array<{ uid?: unknown, direct?: boolean, mid?: unknown }>} fresh
  */
 export function pickAutoReply(fresh) {
   if (new Set(fresh.map((x) => x.uid)).size !== 1) return null
@@ -125,19 +131,21 @@ export function pickAutoReply(fresh) {
   return target ? { mid: target.mid, uid: target.uid } : null
 }
 
-/** 接话时给她的提示：告诉她已经连着说了几次没人理，让她自己判断要不要停。 */
+/** 接话时给她的提示：告诉她已经连着说了几次没人理，让她自己判断要不要停。 @param {number} [run] */
 export function engagedHint(run = 0) {
   const said = run > 1 ? `你已经连着接了 ${run - 1} 次，这期间没人叫你或回你。` : ''
   return `（这段没人提到你。${said}不想接就不接，只回 [沉默]，想停就停，不用找理由。大量重复、没意思的话题不用接，大家在聊自己的、没人接你的话，也该停了；真有话想说再说）`
 }
 
-/** 同一段里有重名的人时提醒她按 QQ 号分：名字一样时她很容易忽略括号（#160）。 */
+/** 同一段里有重名的人时提醒她按 QQ 号分：名字一样时她很容易忽略括号（#160）。 @param {Array<{ nick?: string, uid?: unknown }>} lines */
 export function sameNameNote(lines) {
+  /** @type {Map<string, Set<string>>} */
   const byName = new Map()
   for (const x of lines) {
     if (!x.nick || !x.uid) continue
-    if (!byName.has(x.nick)) byName.set(x.nick, new Set())
-    byName.get(x.nick).add(String(x.uid))
+    let set = byName.get(x.nick)
+    if (!set) { set = new Set(); byName.set(x.nick, set) }
+    set.add(String(x.uid))
   }
   const dup = [...byName].filter(([, ids]) => ids.size > 1).map(([name]) => `「${name}」`)
   return dup.length ? `【注意：${dup.join('、')}这个名字不止一个人在用，他们是不同的人，按括号里的 QQ 号分清楚，别把一个人的事安到另一个人头上。】

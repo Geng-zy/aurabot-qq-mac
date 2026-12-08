@@ -26,23 +26,36 @@ import { createWorking } from './working.js'
 import { createPanel } from './panel.js'
 import { createPrivacyText } from './privacy-text.js'
 
-import { anchorDates, relativeDayWords, pendingLabel, parseJson, KINDS } from './text.js'
-export { parseJson, KINDS } from './text.js'
+import { anchorDates, relativeDayWords, pendingLabel, parseStrictMemoryJson, sanitizeMemoryGist, KINDS } from './text.js'
+export { parseJson, parseStrictMemoryJson, sanitizeMemoryGist, KINDS } from './text.js'
 const DAY = 86400000
+/** @param {unknown} s */
 const hash = (s) => createHash('sha1').update(String(s)).digest('hex').slice(0, 16)
+/** @param {unknown} x */
 const clamp01 = (x) => Math.min(1, Math.max(0, Number(x) || 0))
 
 /**
+ * @typedef {import('../../../types/aurabot-mind.d.ts').MindEpisode} MindEpisode
  * @param {{
- *   store: any,
+ *   store: import('../../../types/aurabot-mind.d.ts').MindStoreHandle,
  *   now: () => number,
- *   setting: (key: string) => any,
+ *   setting: (key: string) => unknown,
  *   identity: () => { name: string },
- *   person: (id: string) => any,
+ *   person: (id: unknown) => { name?: string } | null | undefined,
+ *   nameOf?: (id: unknown) => string,
+ *   place?: (w: string | null | undefined) => import('../../../types/aurabot-mind.d.ts').MindPlace,
+ *   isOwner?: (id: unknown) => boolean,
+ *   isPrivateHistoryWindow: (w: unknown) => boolean,
+ *   care?: (about: unknown) => number,
+ *   firstMet?: () => Array<{ id: string, firstSeen?: number, owner?: boolean }>,
+ *   onDeleted?: (e: MindEpisode) => void,
+ *   onRecalled?: (items: Array<Record<string, unknown>>, opts: { window?: string }) => void,
  *   recordDeletion: (id: string, kind: string) => void,
- *   budget: { allow: Function, charge: Function },
+ *   recordPrivacy?: (id: string, enabled: boolean) => void,
+ *   recordShareRevoked?: (id: string) => void,
+ *   budget: { reserve: (scene: string, est: number) => ((used?: number) => void) | null },
  *   tz: () => string,
- *   log?: any,
+ *   log?: import('../../../types/aurabot-mind.d.ts').MindLog,
  *   random?: () => number,
  * }} deps
  */
@@ -51,18 +64,27 @@ export function createMemory(deps) {
   const log = deps.log || { debug() {}, info() {}, warn() {}, error() {} }
   const random = deps.random || Math.random
   const place = deps.place || placeOf
+  /** @param {unknown} pid */
   const nameOf = (pid) => deps.nameOf?.(pid) || deps.person?.(pid)?.name || shortId(pid)
   const vectors = createVectorIndex(store)
   // 外面接进来的能力：想（模型）、算向量、此刻的心情和精力
+  /** @type {((req: { scene: string, system: string, text: string, maxTokens: number }) => Promise<string | { text?: string, tokens?: number }>) | null} */
   let think = null
+  /** @type {((texts: string[], opts?: { query?: boolean }) => Promise<number[][]>) | null} */
   let embed = null
+  /** @type {(() => string | null) | null} */
   let embeddingIdentity = null
+  /** @type {(() => boolean) | null} */
   let embeddingReady = null
+  /** @type {((query: string, docs: string[], opts?: { timeoutMs?: number }) => Promise<number[]>) | null} */
   let rerank = null
   let state = () => ({ valence: 0, energy: 1 })
   // 记经历时顺带问的（人格的状态记录、对人的看法）和收到结果后交给谁：由心智入口接上，记忆本身不认识它们
+  /** @type {(w: string) => string} */
   let encodeExtra = () => ''
+  /** @type {((o: { window: string, rows: Array<{ id: number, at: number, who: string, dir: string, text: string }>, parsed: Record<string, unknown>, evidence: Array<Record<string, unknown>> }) => void) | null} */
   let onEncoded = null
+  /** @param {{ think?: typeof think, embed?: typeof embed, embeddingIdentity?: typeof embeddingIdentity, embeddingReady?: typeof embeddingReady, rerank?: typeof rerank, state?: typeof state, encodeExtra?: typeof encodeExtra, onEncoded?: typeof onEncoded }} [o] */
   function connect(o = {}) {
     if (o.think !== undefined) think = o.think
     if (o.embed !== undefined) embed = o.embed
@@ -74,13 +96,39 @@ export function createMemory(deps) {
     if (o.onEncoded !== undefined) onEncoded = o.onEncoded
   }
 
+  /** @param {string} k */
   const S = (k) => setting('memory.' + k)
-  const levels = () => ({ clear: S('levelClear'), vague: S('levelVague'), tip: S('levelTip'), strongCue: S('strongCue') })
+  const levels = () => ({ clear: Number(S('levelClear')), vague: Number(S('levelVague')), tip: Number(S('levelTip')), strongCue: Number(S('strongCue')) })
   const embedModel = () => String(embeddingIdentity?.() ?? S('embedModel') ?? '')
 
+  /** @param {Record<string, unknown>} r @returns {MindEpisode} */
+  function hydrateRow(r) {
+    const cleanGist = sanitizeMemoryGist(r.gist)
+    let data = {}
+    try { data = JSON.parse(String(r.json || '{}')) } catch {}
+    return /** @type {MindEpisode} */ ({ ...r, gist: cleanGist || String(r.gist || ''), data })
+  }
+
+  /** @param {unknown} id @returns {MindEpisode | null} */
   function row(id) {
     const r = store.prep('SELECT * FROM episodes WHERE id = ?').get(String(id))
-    return r ? { ...r, data: JSON.parse(r.json) } : null
+    return r ? hydrateRow(r) : null
+  }
+  /** 批量按 id 取回记忆（单条 json_each 预编译语句复用，消除 N+1 查询与语句缓存膨胀）。 @param {unknown[]} ids @returns {Map<string, MindEpisode>} */
+  function rows(ids) {
+    const unique = [...new Set((ids || []).map((x) => String(x || '')).filter(Boolean))]
+    /** @type {Map<string, MindEpisode>} */
+    const out = new Map()
+    if (!unique.length) return out
+    const q = store.prep('SELECT * FROM episodes WHERE id IN (SELECT value FROM json_each(?))')
+    for (let i = 0; i < unique.length; i += 500) {
+      const chunk = unique.slice(i, i + 500)
+      for (const r of q.all(JSON.stringify(chunk))) {
+        const e = hydrateRow(r)
+        out.set(e.id, e)
+      }
+    }
+    return out
   }
   const privacyText = createPrivacyText({
     store, deps, place, getOwnerPrivate: () => ownerPrivate, getTouchAudience: () => touchAudience,
@@ -94,19 +142,20 @@ export function createMemory(deps) {
     getJointExperience: () => privacyText.jointExperience,
     anchorDates, relativeDayWords,
   })
-  const { ownerPrivate, shareSourceAllowed, hasSecretScope, audienceRevision, touchAudience, visibleIn, visibleForRecall, visibleForAudience, sourceVisible, originalLines, visibleOriginalLines, sourceDay, memorySummary, protectedText, sharedText, sharesIn, restrictedShareText } = visibility
+  const { ownerPrivate, shareSourceAllowed, hasSecretScope, audienceRevision, touchAudience, visibleIn, visibleForRecall, visibleForAudience, sourceVisible, originalLines: _originalLines, visibleOriginalLines, sourceDay, memorySummary, protectedText, sharedText, sharesIn, restrictedShareText } = visibility
 
+  /** @param {MindEpisode} e */
   function save(e) {
     let oldGist = ''
-    try { oldGist = store.prep('SELECT gist FROM episodes WHERE id = ?').get(String(e.id))?.gist || '' } catch {}
+    try { oldGist = String(store.prep('SELECT gist FROM episodes WHERE id = ?').get(String(e.id))?.gist || '') } catch {}
     store.prep('UPDATE episodes SET gist = ?, detail = ?, strength = ?, stability = ?, last_recall = ?, status = ?, json = ? WHERE id = ?')
       .run(e.gist, e.detail ?? null, e.strength, e.stability, e.last_recall ?? null, e.status, JSON.stringify(e.data || {}), e.id)
     // 文字改了，旧语义向量必须失效；下一轮按新文字重算。
     if (oldGist !== String(e.gist || '') && oldGist) {
-      try { vectors.remove(e.id); queueJob('embed', e.id) } catch (error) { log.debug('记忆改写后向量失效失败：', error.message) }
+      try { vectors.remove(e.id); queueJob('embed', e.id) } catch (error) { log.debug('记忆改写后向量失效失败：', error instanceof Error ? error.message : String(error)) }
     }
   }
-  /** 此刻记得多少：从最后一次想起（没有就从发生时）算起。 */
+  /** 此刻记得多少：从最后一次想起（没有就从发生时）算起。 @param {MindEpisode} e @param {number} [at] */
   function rOf(e, at = now()) {
     return retention(e.stability, at - (e.last_recall || e.at || at), S('forgetting'))
   }
@@ -115,41 +164,50 @@ export function createMemory(deps) {
   // ---------- 模型与向量调用（实现在 embedding-ops.js） ----------
   // 惰性创建：think/embed 由 connect() 事后接上，canEmbed 稍后才定义，
   // 构造期就建会拿到空值或撞 TDZ。
+  /** @type {ReturnType<typeof createEmbeddingOps> | null} */
   let embeddingOps = null
   const opsOf = () => (embeddingOps ||= createEmbeddingOps({
     getThink: () => think, getEmbed: () => embed, getEmbedModel: embedModel, canEmbed,
     budget: deps.budget, vectors, row, log, estimateTokens, queueJob: (k, r, d) => queueJob(k, r, d), hash,
   }))
-  const ask = (...a) => opsOf().ask(...a)
-  const embedEpisodes = (...a) => opsOf().embedEpisodes(...a)
-  const embedText = (...a) => opsOf().embedText(...a)
+  /** @param {string} scene @param {string} system @param {string} text @param {number} [maxTokens] */
+  const ask = (scene, system, text, maxTokens) => opsOf().ask(scene, system, text, maxTokens)
+  /** @param {string[]} ids */
+  const embedEpisodes = (ids) => opsOf().embedEpisodes(ids)
+  /** @param {string} text @param {number} [timeoutMs] */
+  const embedText = (text, timeoutMs) => opsOf().embedText(text, timeoutMs)
 
   // ---------- 后台任务 ----------
+  /** @param {string} kind @param {unknown} ref @param {Record<string, unknown>} [data] */
   function queueJob(kind, ref, data = {}) {
     store.prep('INSERT OR IGNORE INTO jobs (kind, at, ref, json) VALUES (?, ?, ?, ?)').run(kind, now(), ref ? String(ref) : null, JSON.stringify(data))
   }
+  /** @param {string} kind @param {number} [limit] */
   function takeJobs(kind, limit = 50) {
-    return store.prep('SELECT id, ref, json FROM jobs WHERE kind = ? ORDER BY id LIMIT ?').all(kind, limit).map((j) => ({ id: j.id, ref: j.ref, data: JSON.parse(j.json) }))
+    return store.prep('SELECT id, ref, json FROM jobs WHERE kind = ? ORDER BY id LIMIT ?').all(kind, limit).map((j) => ({ id: Number(j.id), ref: j.ref ? String(j.ref) : undefined, data: /** @type {Record<string, unknown>} */ (JSON.parse(String(j.json || '{}'))) }))
   }
+  /** @param {number} id */
   function doneJob(id) {
     store.prep('DELETE FROM jobs WHERE id = ?').run(id)
   }
 
   // ---------- 新增一段经历 ----------
+  /** @param {import('../../../types/aurabot-mind.d.ts').MindInsertInput} o */
   function insert({ id, at, window, gist, detail, kind, importance = 0.5, emotion = null, about = '', speaker = '', who = [], sources = [], due = null, attention = 1, extra = {} }) {
     const st = state() || {}
     const stability = initialStability({
-      base: S('baseStability'),
+      base: Number(S('baseStability')),
       intensity: emotion?.intensity || 0,
       importance,
       attention,
       energy: st.energy ?? 1,
-      emotionBoost: S('emotionBoost'),
+      emotionBoost: Number(S('emotionBoost')),
     })
     const data = { kind, importance: clamp01(importance), emotion, about, speaker, who, sources, ...(due ? { due } : {}), moodAtEncoding: st.valence ?? 0, hits: 0, ...extra }
     const eid = id || 'm:' + hash([at, window, gist, random()].join('|'))
+    const cleanGist = sanitizeMemoryGist(gist) || String(gist || '').trim()
     store.prep('INSERT OR IGNORE INTO episodes (id, at, window, gist, detail, strength, stability, last_recall, status, json) VALUES (?, ?, ?, ?, ?, ?, ?, NULL, ?, ?)')
-      .run(eid, at, window || null, String(gist), detail ? String(detail) : null, clamp01(importance), stability, 'live', JSON.stringify(data))
+      .run(eid, at, window || null, cleanGist, detail ? String(detail) : null, clamp01(importance), stability, 'live', JSON.stringify(data))
     // 不管从哪来的（聊天、整理出来的、梦、模块交来的）都要有向量，才能按意思想起来；算过的会自动跳过
     queueJob('embed', eid)
     return eid
@@ -159,6 +217,7 @@ export function createMemory(deps) {
   const { cursorOf, pendingThrough, encodeThrough, pendingWindows } = createEncodingState({ store, encodeWindow })
 
   // 只有清楚属于日常公共话题、能逐字对回来源的片段，才可以从管理员私聊另存一份可分享摘要。
+  /** @param {string} name */
   const ENCODE_SYSTEM = (name) => `你是${name || '她'}自己的记忆。下面是${name || '她'}刚经历的一段聊天（“你”就是${name || '她'}）。把值得记住的事记下来，像人一样只记要紧的，闲聊里没意思的不记。
 
 规矩：
@@ -183,8 +242,12 @@ export function createMemory(deps) {
   /**
    * 把一个窗口里还没记的消息记成经历。
    * force=false 时只在窗口停了 encodeIdleMinutes 以后才记（一段聊天结束了才记）。
+   * @param {string} window
+   * @param {Parameters<typeof encodeBatch>[1]} [options]
    */
+  /** @type {Map<string, Promise<Awaited<ReturnType<typeof encodeBatch>>>>} */
   const encoding = new Map()
+  /** @param {string} window @param {Parameters<typeof encodeBatch>[1]} [options] */
   function encodeWindow(window, options) {
     const previous = encoding.get(window)
     const run = previous
@@ -196,7 +259,7 @@ export function createMemory(deps) {
   }
 
   const encodeBatch = createEncodeBatch({
-    store, now, S, deps, log, cursorOf, sourceDay, publicQuote, insert, ask, parseJson,
+    store, now, S, deps, log, cursorOf, sourceDay, publicQuote, insert, ask, parseJson: parseStrictMemoryJson,
     anchorDates, parseBirthday, zonedToEpoch, dayKey, shortTime, clamp01, embedEpisodes,
     encodeSystem: ENCODE_SYSTEM, getEncodeExtra: () => encodeExtra, getOnEncoded: () => onEncoded,
   })
@@ -204,10 +267,10 @@ export function createMemory(deps) {
   const encodePending = createEncodePending({ store, now, deps, log, dayKey, encodeWindow, pendingWindows, cursorOf })
 
   // ---------- 关键词 ----------
-  const keywordHits = createKeywordHits({ store, visibleIn, visibleForRecall, visibleForAudience, row })
+  const keywordHits = createKeywordHits({ store, visibleIn, visibleForRecall, visibleForAudience, row, rows })
 
   const render = createRender({ memorySummary, pendingLabel, KINDS })
-  const recall = createRecall({ store, now, S, getState: () => state(), embedText, vectors, embedModel, keywordHits, row, visibleIn, visibleForRecall, visibleForAudience, rOf, levelOf, levels, getRerank: () => rerank, log, deps, render, hasSecretScope })
+  const recall = createRecall({ store, now, S, getState: () => state(), embedText, vectors, embedModel, keywordHits, row, rows, visibleIn, visibleForRecall, visibleForAudience, rOf, levelOf, levels, getRerank: () => rerank, log, deps, render, hasSecretScope })
 
   /** 想起来的被加强；隔得越久想起，加得越多。按设置的概率排进睡觉时的改写。 */
   const strengthen = createStrengthen({ store, now, S, row, rOf, save, queueJob, state, random })
@@ -218,10 +281,10 @@ export function createMemory(deps) {
    * deps.care(人) 0～1：她有多在乎这个人（心疼人的程度 + 亲近），决定问不问、问几次、隔多久。
    */
   const followupsKit = createFollowups({ store, now, S, DAY, save, row, keywordHits, visibleIn, visibleForRecall, deps })
-  const { pendingRows, dueFollowups, markAsked, closeFollowup, followups, dueIntentions, completeIntention } = followupsKit
+  const { pendingRows: _pendingRows, dueFollowups, markAsked, closeFollowup, followups, dueIntentions, completeIntention } = followupsKit
 
   const special = createSpecial({ store, now, deps, DAY, visibleIn, visibleForRecall, localParts, nameOf, row, save })
-  const { specialDays, dueNow, setReminderDelivery } = special
+  const { specialDays, dueNow, pendingReminders, setReminderDelivery } = special
   const working = createWorking({
     store, now, S, deps, recall, row, visibleIn, visibleForRecall, save, keywords, markAsked, strengthen,
     dueIntentions, dueFollowups, memorySummary, specialDays, visibleOriginalLines,
@@ -241,6 +304,8 @@ export function createMemory(deps) {
   /**
    * 群里的话题和她的记忆有多相关（0～1，同步、只查本地全文索引，插话判断用）。
    * 只算她还记得的（没归档的）；三个字以上的词才能查。
+   * @param {string} text
+   * @param {{ audienceWindow?: string | null }} [opts]
    */
   function topicScore(text, { audienceWindow } = {}) {
     let best = 0
@@ -256,7 +321,7 @@ export function createMemory(deps) {
 
   return {
     connect, encodeWindow, encodeThrough, encodePending, pendingThrough, pendingWindows, recall, recallMore, strengthen, workingMemory, visibleIn, visibleForRecall, visibleForAudience, sourceVisible, protectedText, sharesIn, sharedText, restrictedShareText, privacyCandidates,
-    dueIntentions, completeIntention, noteSaid, specialDays, dueNow, setReminderDelivery, dueFollowups, closeFollowup, followups, remember, topicScore, deleteEpisode, deleteEpisodeRaw, applyDeletions, boost, setPrivateOnly, shareEpisode, revokeShare, audienceRevision, touchAudience, notePrivacyContext, list, sourceCounts, related, counts,
-    embedEpisodes, staleVectorIds, vectorProgress, embedModel, canEmbed, canThink: () => Boolean(think), queueJob, takeJobs, doneJob, ask, row, save, rOf, vectors, insert,
+    dueIntentions, completeIntention, noteSaid, specialDays, dueNow, pendingReminders, setReminderDelivery, dueFollowups, closeFollowup, followups, remember, topicScore, deleteEpisode, deleteEpisodeRaw, applyDeletions, boost, setPrivateOnly, shareEpisode, revokeShare, audienceRevision, touchAudience, notePrivacyContext, list, sourceCounts, related, counts,
+    embedEpisodes, staleVectorIds, vectorProgress, embedModel, canEmbed, canThink: () => Boolean(think), queueJob, takeJobs, doneJob, ask, row, rows, save, rOf, vectors, insert,
   }
 }

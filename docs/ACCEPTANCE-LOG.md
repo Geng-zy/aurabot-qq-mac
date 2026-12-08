@@ -5914,3 +5914,13 @@ Aurabot v1.7.50 已加载（总开关 开｜试运行 关）
 配置与装前逐字段一致 · 近期 error 0
 GUI 会话恢复后 open -a 一次成功（此前失败纯因停在登录界面）
 ```
+
+
+---
+
+## v2.0.0 正式定版验收记录（`ag-optimize` P0 ~ P2-C4 收官）
+
+- **全仓门禁**：`npm run build:client && npm run typecheck && npm run lint && npm run arch:check && npm run check && npm run inventory` 全绿（`0 errors / 0 warnings / 0 arch violations / 0 待审`；`docs/REPO-INVENTORY.md` 与 `client/client.js` 与源码零漂移）。
+- **测试套件**：并行单测 230 文件 1839 用例（含 `cleanSpeechForTts` CQ/at 标签/QQ 号/平台 ID 清洗与 `changelog-sync`）+ 串行 E2E 110 用例全部通过（1949 pass / 0 fail / 0 skipped）。
+- **Schema v4 执行计划实测**：`intention_due`、`pending_followup`、`perception_who_at`、`episodes_fts`、`json_each` 均经 `EXPLAIN QUERY PLAN` 验证命中索引。
+- **UI 基线重拍 & 资产校验**：无头 Chrome 重跑 `node scripts/ui-shot.mjs --write-baseline`，28 张页面基线截图（26 主页 + `qq` 统一页 + `+ 添加平台` 弹窗）+ 78 张三态截图（26 页 × 加载/错误/空态，含 `bili`、`qq`、`model` 会话压缩卡、`security` 浏览器开关、明/暗双主题、620px 窄屏）全部通过；`xmllint --noout assets/*.svg` 与无头 Chrome SVG 渲染校验通过。

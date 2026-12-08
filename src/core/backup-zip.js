@@ -18,8 +18,13 @@ export const MAX_MANIFEST = 8 * 1024 ** 2
 /** 备份清单文件名（写进 zip，恢复时按它认版本）。 */
 export const MANIFEST = 'aurabot-backup.json'
 
+/** @param {Date} d */
 export const dosTime = (d) => ({ time: (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1), date: ((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate() })
 
+/** @typedef {{ name: string, method: number, time: number, date: number, crc: number, packed: number, size: number, offset: number }} ZipWriteEntry */
+/** @typedef {{ flags: number, method: number, crc: number, packed: number, size: number, offset: number, name: string, start?: number }} ZipReadEntry */
+
+/** @param {ZipWriteEntry} entry */
 export function localHeader(entry) {
   const name = Buffer.from(entry.name)
   const h = Buffer.alloc(30)
@@ -36,6 +41,7 @@ export function localHeader(entry) {
   return Buffer.concat([h, name])
 }
 
+/** @param {ZipWriteEntry} entry */
 export function centralHeader(entry) {
   const name = Buffer.from(entry.name)
   const h = Buffer.alloc(46)
@@ -60,6 +66,11 @@ export function centralHeader(entry) {
  * captureMind：返回 Map<相对路径, Buffer>，由宿主接上心智核心（没接就不带心智数据）。
  * 拿不到完整的库就让备份失败，不能把缺一半的心智当成功交给管理员。
  */
+/**
+ * @param {import('node:fs/promises').FileHandle} file
+ * @param {number} length
+ * @param {number} position
+ */
 export async function readExact(file, length, position) {
   const bytes = Buffer.allocUnsafe(length)
   let offset = 0
@@ -75,9 +86,10 @@ export async function readExact(file, length, position) {
  *
  * 名字策略（哪些路径能进备份、哪些要拒绝）属于 backup.js 的业务规则，
  * 这里只要求调用方提供一个 checkName 钩子：不合法就让它抛错。
- * @param {FileHandle} fh
+ * @param {import('node:fs/promises').FileHandle} fh
  * @param {number} size
- * @param {{checkName?: (name: string, ctx: object) => void}} [policy]
+ * @param {{checkName?: (name: string, ctx: Record<string, unknown>) => void}} [policy]
+ * @returns {Promise<ZipReadEntry[]>}
  */
 export async function readEntries(fh, size, policy = {}) {
   const checkName = policy.checkName || (() => {})
@@ -95,6 +107,7 @@ export async function readEntries(fh, size, policy = {}) {
     throw new Error('备份目录范围无效或超过限制')
   }
   const dir = await readExact(fh, dirSize, dirOffset)
+  /** @type {ZipReadEntry[]} */
   const entries = []
   const names = new Set()
   let p = 0
@@ -149,7 +162,7 @@ export async function readEntries(fh, size, policy = {}) {
   return entries
 }
 
-/** 校验大条目时边解压边算 CRC，不把 96MiB 媒体整块留在内存。 */
+/** 校验大条目时边解压边算 CRC，不把 96MiB 媒体整块留在内存。 @param {import('node:fs/promises').FileHandle} fh @param {ZipReadEntry} entry */
 export async function verifyEntryStreaming(fh, entry) {
   const invalid = () => new Error('备份文件校验失败：' + entry.name)
   if (entry.method === 0) {
@@ -159,11 +172,13 @@ export async function verifyEntryStreaming(fh, entry) {
   const inflater = createInflateRaw({ maxOutputLength: Math.max(entry.size, 1) })
   let size = 0
   let checksum = 0
+  /** @type {unknown} */
   let failure = null
-  inflater.on('data', (chunk) => { size += chunk.length; checksum = crc32(chunk, checksum) })
+  inflater.on('data', (/** @type {Buffer} */ chunk) => { size += chunk.length; checksum = crc32(chunk, checksum) })
   inflater.on('error', (error) => { failure = error })
+  const startOffset = entry.start ?? 0
   for (let offset = 0; offset < entry.packed;) {
-    const part = await readExact(fh, Math.min(1024 * 1024, entry.packed - offset), entry.start + offset)
+    const part = await readExact(fh, Math.min(1024 * 1024, entry.packed - offset), startOffset + offset)
     offset += part.length
     if (!inflater.write(part)) await new Promise((resolve) => inflater.once('drain', resolve))
   }
@@ -176,12 +191,14 @@ export async function verifyEntryStreaming(fh, entry) {
   if (size !== entry.size || checksum !== entry.crc) throw invalid()
 }
 
+/** @param {import('node:fs/promises').FileHandle} fh @param {ZipReadEntry} entry @param {{ writeFile: (buf: Buffer) => Promise<void> }} [output] */
 export async function readEntry(fh, entry, output) {
   const invalid = () => new Error('备份文件校验失败：' + entry.name)
+  const startOffset = entry.start ?? 0
   if (output && entry.method === 0) {
     let checksum = 0
     for (let offset = 0; offset < entry.size;) {
-      const part = await readExact(fh, Math.min(1024 * 1024, entry.size - offset), entry.start + offset)
+      const part = await readExact(fh, Math.min(1024 * 1024, entry.size - offset), startOffset + offset)
       checksum = crc32(part, checksum)
       await output.writeFile(part)
       offset += part.length
@@ -189,7 +206,7 @@ export async function readEntry(fh, entry, output) {
     if (checksum !== entry.crc) throw invalid()
     return
   }
-  const packed = await readExact(fh, entry.packed, entry.start)
+  const packed = await readExact(fh, entry.packed, startOffset)
   const data = entry.method === 8 ? inflateRawSync(packed, { maxOutputLength: Math.max(entry.size, 1) }) : packed
   if (data.length !== entry.size || crc32(data) !== entry.crc) throw invalid()
   if (output) await output.writeFile(data)

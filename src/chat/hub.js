@@ -1,1229 +1,430 @@
-// 消息中枢：QQ 会话 ↔ DSH 会话。
-//   收：OneBot 事件 → 白名单 / 群聊策略 → 拼好文案（带发言人、群上下文、图片、语音转写）→ 喂进对应 DSH 会话
-//   发：DSH 会话一轮结束 → 取最终正文 → 拆条 / 语音 / 表情 → 发回原来的 QQ 会话
-// 每个 QQ 会话一个 DSH 会话，统一放在「Aurabot · QQ」工作区，管理员可以在 DSH 侧栏点开看、插手。
+// @ts-check
+// 消息中枢组合根：QQ / Telegram 等平台会话 ↔ DSH 会话。
+// 装配运行时状态、媒体感知、出站投递、消息摄入、注意力和后台/子智能体轮次，保持完整对外契约。
 
 import { randomUUID } from 'node:crypto'
-import { AsyncLocalStorage } from 'node:async_hooks'
 import { mkdirSync } from 'node:fs'
-import { join } from 'node:path'
-import { homedir } from 'node:os'
 import { ownerAuthorizationRevision } from '../core/config.js'
-import { dataDir, readJson, writeJson } from '../core/store.js'
-import { parseReply, bubbleDelay, wantsVoice, itemsToLine, deliveredItems, cleanOutboundText, cleanOutboundSegments, capOutboundText, isSilence } from './reply.js'
-import { CHAT_STYLE_INSTRUCTION, polishChatProse } from './reply-style.js'
+import { writeJson } from '../core/store.js'
+import { capOutboundText, cleanOutboundSegments, cleanOutboundText, isSilence, wantsVoice } from './reply.js'
+import { CHAT_STYLE_INSTRUCTION } from './reply-style.js'
 import { decideGroupReply, engagedHint, pickAutoReply, policyFor, sameNameNote, topicRelevance } from './group-policy.js'
-import { guardReply, extractReply, CODE_INSTRUCTION, DIRECT_REPLY_INSTRUCTION, MARKER_INSTRUCTION } from './output-guard.js'
-import { checkAllowed, levelFor, presetFor, isOwner } from './access.js'
-import { fetchImage, segmentBytes } from '../core/net.js'
-import { toMono16k } from '../voice/wav.js'
-import { asrConfigured, transcribeAudio } from '../voice/asr.js'
-import { mimeOf } from '../core/image-info.js'
-import { normalizeForMatch } from '../security/leak-guard.js'
+import { CODE_INSTRUCTION, DIRECT_REPLY_INSTRUCTION, MARKER_INSTRUCTION, extractReply, guardReply } from './output-guard.js'
+import { checkAllowed, isOwner, levelFor, presetFor } from './access.js'
+import { askModel, defaultModel, modelContextWindow, pickReasoningEffort } from '../core/llm.js'
 import { forwardBody } from '../channels/qq/forward.js'
 import { redact } from '../core/redact.js'
-import { askModel, defaultModel, pickReasoningEffort, modelVision, modelContextWindow } from '../core/llm.js'
 import { resolveChatModel } from './chat-model.js'
-import { stripFaceTags } from './tags.js'
-import { expandMentions, hasMention } from './mentions.js'
 import { cleanContent, cleanText } from '../core/text.js'
-import { createRecentMedia } from './recent-media.js'
 import { createTitleFilter } from './title-filter.js'
-import { createChannels, LEGACY_PLATFORM, normChat, parseChat } from '../channels/index.js'
-import { createQqChannel } from '../channels/qq/index.js'
-import { takeInterim, reasoningOf, rescueFromThinking } from './steps.js'
-import { withPromptCapture, currentPromptSources, memoryPromptRanges } from '../security/leak-guard.js'
-import { createFileRelay } from './file-relay.js'
+import { LEGACY_PLATFORM, normChat, parseChat } from '../channels/index.js'
+import { reasoningOf, rescueFromThinking, takeInterim } from './steps.js'
+import { currentPromptSources, memoryPromptRanges, normalizeForMatch, withPromptCapture } from '../security/leak-guard.js'
 import { checkSendableFile } from './file-policy.js'
-import { createFileSender } from './send-file.js'
-import { localImageBlocked } from './file-policy.js'
-import { audioDurationSec, createVoiceFileSender } from './voice-file.js'
-import { createTextSender } from './send-text.js'
-import { createStickerSender } from './send-sticker.js'
-import { createImageSender } from './send-image.js'
-import { createOnDelivered } from './on-delivered.js'
-import { createReplyJournal } from './reply-journal.js'
-import { createQuoteResolver } from './quote.js'
-import { inlineLabel, indentBody, quoteWho, quoteInline } from './quote-format.js'
-import { createReferenceTools } from './reference.js'
-import { createTranscriber } from './transcribe.js'
-import { createImageTools } from './images.js'
+import { indentBody, inlineLabel, quoteInline, quoteWho } from './quote-format.js'
 import { createSessionEventHandler } from './session-events.js'
 import { createUsageAccounting } from './usage-accounting.js'
 import { createTurnState } from './turn-state.js'
 import { createOnMessageHandler } from './on-message.js'
 import { createNotifyEvents } from './notify-events.js'
-import { createSendSegments } from './send-segments.js'
-import { createDeliverTurn } from './deliver-turn.js'
-import { createTurnHelpers } from './turn-helpers.js'
 import { createGroupContext } from './group-context.js'
 import { createAttentionQueue, createAttentionRanking } from './attention.js'
 import { createSessionRecovery } from './session-recovery.js'
 import { createWorkspaceHelpers } from './workspace.js'
 import { createSessionCreate } from './session-create.js'
-import { IMAGE_SOURCE_PREFIX, flatHistory, keyOf, withoutImageBlocks } from './hub-pure.js'
+import { IMAGE_SOURCE_PREFIX, WORKSPACE_DIR, WORKSPACE_TITLE, assistantReplyText, keyOf, workspaceDirOf, workspaceTitleOf } from './hub-pure.js'
 import { createAgentResolve } from './agent-resolve.js'
 import { createModelTarget } from './model-target.js'
-import { createHistorySeeding } from './history-seed.js'
-import { createImageAdmission } from './image-admission.js'
 import { applyContextNotes } from './context-notes.js'
 import { createSessionOwnership } from './session-ownership.js'
 import { createReactSticker } from './react-sticker.js'
 import { createDebugSay } from './debug-say.js'
-import { createTypingIndicator } from './typing-indicator.js'
 import { createMount } from './mount.js'
 import { createRunSubagentTurn } from './run-subagent-turn.js'
 import { createRunSystemTurn } from './run-system-turn.js'
-import { createVoiceSender } from './send-voice.js'
 import { SESSION_BACKOFF, isSessionBackoff } from './session-backoff.js'
-import { recordUsage, moduleLabel, moduleOfTool } from '../core/usage.js'
+import { moduleLabel, moduleOfTool, recordUsage } from '../core/usage.js'
 import { createToolScope, isGuestSafeTool } from './tool-scope.js'
-import { createStickerStash } from './sticker-stash.js'
 import { createChatLog } from './chat-log.js'
 import { isPrivilegedQqTool } from './privileged-tools.js'
-import { createPurgeScope } from '../integration/purge-scope.js'
+import { createPrivacyCleaning } from './privacy-cleaning.js'
+import { createSessionArchive } from './session-archive.js'
+import { createSubagentDelegation } from './subagent-delegation.js'
+import { chatInfo, createHubRuntime, groupKey, sessionKey, topicKey } from './hub-runtime.js'
+import { createHubMedia } from './hub-media.js'
+import { createHubDelivery } from './hub-delivery.js'
+import { createPushToSession } from './hub-push.js'
+import { createOwnerIntake } from './owner-intake.js'
 
-// QQ 会话的工作区目录，第一次收到消息时自动创建。面板「连接」页能改（config.workspaceDir，#32）；
-// 没填就用环境变量 AURABOT_WORKSPACE，再没有就是 ~/Aurabot/qq-chats
-const MAX_IMAGE_BYTES = 20 * 1024 * 1024 // 单张聊天图片上限，防网关/恶意大图把内存打爆
-const MODEL_IMAGE_BYTES = 8 * 1024 * 1024 // 超过这个大小先缩小再给模型
-const MAX_MESSAGE_IMAGES = 8 // 一条消息最多给她看几张，合并转发里的图算在内
-export const WORKSPACE_DIR = process.env.AURABOT_WORKSPACE || join(homedir(), 'Aurabot', 'qq-chats')
-/** 现在用的工作区目录：平台单独填了就用平台的，否则用全局 QQ 旧配置，再否则默认。 */
-export const workspaceDirOf = (cfg, platform = 'qq') => {
-  const perPlatform = String(cfg?.platforms?.[platform]?.workspaceDir || '').trim()
-  const global = String(cfg?.workspaceDir || '').trim()
-  if (perPlatform) return perPlatform
-  if (global) return global
-  return platform === 'qq' ? WORKSPACE_DIR : join(homedir(), 'Aurabot', `${platform}-chats`)
-}
-export const WORKSPACE_TITLE = 'Aurabot · QQ'
-export const workspaceTitleOf = (platform = 'qq') => platform === 'qq' ? WORKSPACE_TITLE : `Aurabot · ${platform}`
+export { WORKSPACE_DIR, workspaceDirOf, WORKSPACE_TITLE, workspaceTitleOf, assistantReplyText }
+
+const MAX_IMAGE_BYTES = 20 * 1024 * 1024
+const MODEL_IMAGE_BYTES = 8 * 1024 * 1024
+const MAX_MESSAGE_IMAGES = 8
+const BUSY_MAX_MS = 4 * 60_000
+const SESSION_BACKOFF_MS = [1, 5, 15, 30, 60].map((minutes) => minutes * 60_000)
+const SYSTEM_STUCK_GRACE_MS = 5 * 60_000
+const RANK = { engaged: 1, interject: 2, must: 3 }
 const SOURCE_KIND = 'aurabot'
-
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
-
-/** 只给了一个 OneBot 网关（测试、老调用方）时，包成只有 QQ 的连接层。 */
-function channelsFromOnebot({ onebot, outbox, getConfig, log }) {
-  const chans = createChannels()
-  chans.add(createQqChannel({ getConfig, log, client: onebot || { call: async () => { throw new Error('没有 QQ 网关') }, start() {}, stop() {}, restart() {}, state: 'stopped' }, outbox: outbox || false, flushEveryMs: 0 }))
-  return chans
-}
-const sessionKey = (id) => {
-  const s = String(id ?? '')
-  return s.startsWith('session-') ? s.slice(8) : s
-}
-const chatInfo = (chatId) => parseChat(chatId) || { kind: '', id: '', platform: '' }
-const groupKey = (chatId) => { const c = parseChat(chatId); return c?.kind === 'group' ? normChat(chatId) : String(chatId || '') }
-const topicKey = (gid) => { const c = parseChat(gid); return c?.kind === 'group' ? normChat(gid) : `qq:group:${String(gid)}` }
+const sleep = (/** @type {number} */ ms) => new Promise((r) => setTimeout(r, ms))
 
 /**
- * hooks（扩展模块用，都可以不传）：
- *   message(msg) → true 表示这条消息被模块接管了，她不再处理
- *   reply(text, {chatId}) → 改写她要发的话；返回 null 表示这次不发
- *   deniedTools() → 不许出现在她 QQ 会话里的全局工具名（给其他 DSH 会话用的联动工具）
- *   groupDecide(decision, info) → 改群聊「回不回、怎么回」的决定 { reply, mode, reason }
- *   prompt(content, info) → 改交给她的内容（文字 / 图片块）；返回 null 表示这次不交给她
- *   items(items, info) → 改拆好的回复（每条 { kind: text|voice|sticker|poke|image, value, replyTo }）
- *   send(message, info) → 改最终发出去的 OneBot 消息段；返回 null 表示不发
- *   model(selection, chat) → 这个聊天用哪个模型 { provider, model, reasoningEffort }（同步）；selection 已经按管理员「按聊天选模型」的设置算过
- *   poke(event) → true 表示戳一戳被模块接管了
+ * @typedef {Record<string, unknown>} DynamicRecord
+ * @typedef {import('../../types/aurabot-chat.d.ts').HubConfig} HubConfig
+ * @typedef {import('./mount.js').MountedAgent & { id?: string, model?: { current?: () => { provider?: unknown, model?: unknown, reasoningEffort?: unknown } | null | undefined, select?: (sel: import('./model-target.js').TargetSel) => void }, session: { append: (t: string, d: unknown) => void }, steer?: (msg: unknown) => Promise<void>, followup: (msg: unknown) => Promise<void>, cancel?: (opts: { kind: string }) => Promise<void>, whenIdle?: () => Promise<void> }} HubAgent
+ * @typedef {import('../core/llm.js').DshLlmCtx & { agents: { get: (id: string) => HubAgent | null | undefined }, get: (k: string) => Record<string, unknown> | undefined, [k: string]: unknown }} HubDsh
+ * @typedef {Parameters<typeof import('./send-segments.js').createSendSegments>[0]['hooks'] & Parameters<typeof import('./deliver-turn.js').createDeliverTurn>[0]['hooks'] & Parameters<typeof createNotifyEvents>[0]['hooks'] & Parameters<typeof createModelTarget>[0]['hooks'] & Parameters<typeof createMount>[0]['hooks'] & Parameters<typeof createPrivacyCleaning>[0]['hooks'] & Parameters<typeof createChatLog>[0]['hooks'] & Parameters<typeof createOnMessageHandler>[0]['hooks'] & { prompt?: unknown }} HubHooks
+ * @typedef {{ ownerCall?: () => string, reactWish?: (o: { chatId: string, userId: string, text: string }) => { scale: number, pool?: string[], why?: string } | null | undefined, said?: (o: { chatId: string, message: unknown, note?: string, messageId?: unknown, kind?: string }) => void, confirmReplyFeed?: (chatId: string, feed: { food?: string, giver?: string, at?: number }) => void, checkOutgoingPrivacy?: (chatId: string, text: string, userText?: string) => Promise<boolean>, mustReplyOwner?: (chatId: string, uid: string) => boolean, endTurn?: (chatId: string) => void, attention?: () => { single?: boolean, ownerCuts?: boolean } | null | undefined, feel?: (chatId: string, text: string, opts: { senders: string[], deferFeed: (pending: unknown) => void }) => string, noteTurn?: (chatId: string, senders: string[]) => void, contextFor?: (args?: { chat?: { chatId: string, kind?: string, userId?: string }, userText?: unknown, publicOnly?: boolean }) => string, audienceRevision?: () => string, protectedText?: (chatId: string) => Iterable<string>, sharedText?: (chatId: string) => string[], restrictedShareText?: (chatId: string) => string[], encodeChat?: (chatId: string) => Promise<unknown>, shouldRotate?: (o: { lastInput: number, lastAt: number, contextWindow: number }) => string, carryOver?: (chatId: string, opts: { current: string, query: string, allowLine: (r: { text: string }) => boolean }) => string, canSeedHistory?: (chatId: string, id: string) => boolean, reserveActionModel?: (prompt: string) => Promise<((started: boolean, tokens?: number) => void) | null | undefined>, perceive?: (msg: { chatId: string, userId: string, kind?: string, mentioned?: boolean, addressed?: boolean, time?: unknown, nickname?: string, text?: unknown, images?: unknown[], stickers?: unknown[], messageId?: unknown, recovered?: boolean }) => void, shareIdsForChat?: (chatId: string) => string[], isPrivateHistoryWindow?: (chatId: string) => boolean, canReadShares?: (shares: string[], audience: string) => boolean, recentUserMessages?: (chat: DynamicRecord, t: string) => unknown[] }} HubMind
+ * @typedef {{
+ *   dsh: HubDsh,
+ *   getConfig: () => HubConfig,
+ *   log: import('../../types/aurabot-core.d.ts').Logger,
+ *   channels?: DynamicRecord,
+ *   onebot?: unknown,
+ *   outbox?: unknown,
+ *   stickers: Parameters<typeof import('./send-sticker.js').createStickerSender>[0]['stickers'] & Parameters<typeof import('./deliver-turn.js').createDeliverTurn>[0]['stickers'] & Parameters<typeof createOnMessageHandler>[0]['stickers'] & { library: () => { items: Array<Record<string, unknown>> } },
+ *   tts: { speak: (text: string) => Promise<{ engine: string, file: string }> },
+ *   buildTools?: Parameters<typeof createMount>[0]['buildTools'],
+ *   contextProviders?: Parameters<typeof createMount>[0]['contextProviders'],
+ *   onActivity?: (ev: DynamicRecord) => void,
+ *   memoryScore?: (text: string) => number,
+ *   onCommand?: Parameters<typeof createOnMessageHandler>[0]['onCommand'],
+ *   isMuted?: (chatId: string) => boolean,
+ *   dislikes?: (uid: string, chatId: string) => boolean,
+ *   random?: () => number,
+ *   moodEffects?: () => { sticker: number, voice: number, delay: number, chatty: number },
+ *   localApi?: { active: (k: string) => boolean, call: (k: string, payload: Record<string, unknown>) => Promise<unknown> } | null,
+ *   hooks?: HubHooks | null,
+ *   availableModels?: () => unknown,
+ *   toolsGeneration?: () => number,
+ *   capabilitiesOf?: (moduleId: string) => string[],
+ *   mind?: HubMind | null,
+ *   trashDir?: string,
+ * }} CreateHubOptions
  */
-// 模拟测试：这里面发出去的消息只记下来，不真发
-const captureStore = new AsyncLocalStorage()
-const failStore = new AsyncLocalStorage() // deliver 这一次里发失败的原因，好让调用方如实告诉她
+
 /**
- * 一轮结束时该发到 QQ 的文字：只认「这一轮最后一条 assistant 消息」里的 text 块。
- * 带工具调用的 assistant 消息是过程性发言（模型在调工具前写的计划/心里话），不是给用户看的回复；
- * 如果把它当回复补发，就会出现「模型把自己的思考发出来」——这种情况宁可沉默，也不要把过程性文字发出去。
+ * 创建消息中枢实例。
+ * @param {CreateHubOptions} options
  */
-export function assistantReplyText (message) {
-  if (!message || !Array.isArray(message.content)) return ''
-  const hasToolCall = message.content.some((b) => b && (b.type === 'tool-call' || b.type === 'tool_use'))
-  if (hasToolCall) return ''
-  return message.content.filter((b) => b && b.type === 'text' && typeof b.text === 'string').map((b) => b.text).join('\n').trim()
-}
-
-export function createHub({ dsh, getConfig, log, channels, onebot, outbox, stickers, tts, buildTools, contextProviders, onActivity, memoryScore, onCommand, isMuted, dislikes, random = Math.random, moodEffects, localApi, hooks, availableModels, toolsGeneration, capabilitiesOf, mind, trashDir, purge }) {
-  const purgeScope = purge || createPurgeScope({ log })
-  const toolScope = createToolScope({ log })
-  // 心情对行为的影响（表情 / 语音概率、回复快慢、插话积极程度），没接就是 1
-  /** 她现在怎么叫管理员：心智核心里她自己改过就用她的，没改过用管理员设定的。 */
-  const ownerLabel = () => { try { return mind?.ownerCall?.() || getConfig().ownerName || '管理员' } catch { return getConfig().ownerName || '管理员' } }
-  const mood = () => (typeof moodEffects === 'function' ? moodEffects() : null) || { sticker: 1, voice: 1, delay: 1, chatty: 1 }
-  // 聊天平台的连接：所有收发都经过它（见 src/channels/）
-  if (!channels) channels = channelsFromOnebot({ onebot, outbox, getConfig, log })
-  const channelOf = (chatId) => channels.of(chatId)
-  /** 网关明确说没发出去（可以换一种方式再发）；超时、结果不确定的不算。 */
-  const definiteFailure = (chatId, error) => Boolean(channelOf(chatId)?.isDefiniteFailure?.(error))
-  const mapFile = () => dataDir('sessions.json')
-  const map = () => readJson(mapFile(), () => ({ chats: {} }))
-  const saveMap = (m) => writeJson(mapFile(), m)
-  function audienceRevision(chatId) {
-    const target = parseChat(chatId)
-    if (!target || (target.kind === 'private' && isOwner(getConfig(), target.id, chatId))) return ''
-    return mind?.audienceRevision?.() || ''
-  }
-
-  const mounted = new Map() // sessionKey → { agent, offs, chatId, toolsKey }  按会话记，agent 对象换了也能清掉旧工具（#90）
-
-  const mounts = new Set() // 可遍历的挂载记录：插件卸载时要撤掉仍存活会话里的注册
-  const toolDisposers = new Map() // `${sessionKey}|${工具名}` → disposer，防注册表里残留同名工具时挂不上（#90）
-  const sessionToChat = new Map() // sessionKey → chatId
-  const sessionTarget = new Map() // sessionKey → { provider, model }：记 token 用量时按这次会话用的模型计价
-  const turnState = new Map() // sessionKey → { lastTurn, text, images, senders:Set, system?: {resolve, reject, timedOutAt} }
-  const systemTurns = new Map() // chatId → 当前后台轮次，权限档位变化时也不能绕过它
-  const systemStarting = new Set() // 建会话和恢复期间，同一个聊天只能有一个调用
-  const systemFailures = new Map() // 已启动轮次的失败 / 超时恢复；建会话失败发生在它之前
-  const sessionFailures = new Map() // chatId → 工作区挂载失败退避，QQ 和后台共用
-  const sessionCreating = new Map() // chatId → 正在创建的 Promise，防 QQ 并发绕过退避
-  const SESSION_BACKOFF_MS = [1, 5, 15, 30, 60].map((minutes) => minutes * 60_000)
-  const SYSTEM_STUCK_GRACE_MS = 5 * 60_000
-  const SYSTEM_BACKOFF = [2, 5, 15, 30, 60, 120].map((minutes) => minutes * 60_000)
-  const groupBuf = new Map() // groupId → [{t, uid, nick, text, at, replyId, quote}]
-  const groupInterjects = new Map() // groupId → [t]  她主动开口（插话、接话）的时间
-  const groupSaid = new Map() // groupId → [t]  她每次在群里说话的时间（刹车用）
-  const groupMusts = new Map() // groupId → [t]  她因被 @/叫到而必回的时间（每小时必回上限用；管理员触发的不计入）
-  const groupRefs = new Map() // groupId → { 编号: { mid, uid } }  上一段提示词里的编号，引用回复用
-  const groupEngaged = new Map() // groupId → 加入话题到什么时候（毫秒）
-  const groupEngagedRun = new Map() // groupId → 没人叫她、连着接了几次话
-  const ENGAGE_MS = 3 * 60_000
-  const groupNames = new Map()
-  const privateSources = new Map() // 带渠道的私聊 ID → 最近一次临时会话的来源群
-  const recentMedia = createRecentMedia({ log }) // 最近发来的图片和表情，短期落盘恢复
-  const recentFiles = new Map() // chatId → 最近发来的文件
-  const stickerStash = createStickerStash({ file: () => dataDir('sticker-stash.json'), log })
-
-  const slowNoticeSent = new Set() // sessionKey → 这一轮已经发过「正在做」提示（慢工具，issue #74）
-  const slowTimers = new Map() // timer → sessionKey，轮次结束、替换挂载、卸载时一并撤销
-  const pauses = new Set() // 拆条间隔：卸载时立即结束，后面的消息不再投递
-  const replyWaits = new Set() // 正在等回复的后台轮次：卸载时立即拒绝，不用等模型或超时
-  const sendChain = new Map() // chatId → 串行发送链：中间段和最后一段排同一条队列，保证发出顺序和生成顺序一致
-
-  /**
-   * 把一次发送排到该聊天队列的尾巴上，前一条发完（无论成败）再发下一条。
-   * 中间段的 deliver 是不 await 的，连续几段各自在内部 await sendText + pause(bubbleDelay)，
-   * 不排队就会交错，用户看到的消息顺序可能和生成顺序不一致（#214 review 提出）。
-   */
-  function chainSend (chatId, run, label) {
-    const start = () => { try { return Promise.resolve(run()) } catch (error) { return Promise.reject(error) } }
-    const prev = sendChain.get(chatId)
-    // 队列空的时候直接同步开工：调用时机和没排队时完全一样，别因为多包一层 then 把时序往后挪
-    const next = (prev ? prev.then(start, start) : start()).catch((error) => log.warn(label, error.message))
-    sendChain.set(chatId, next)
-    const done = () => { if (sendChain.get(chatId) === next) sendChain.delete(chatId) }
-    next.then(done, done)
-    return next
-  }
-  // 主动贴表情：看到消息就可能贴一个，跟「回不回复」无关——她可以只窥屏、不出声。
-  // 概率跟 stickers.autoChance 同源（reactChance 留空即完全跟随），同样吃心情系数；
-  // 每个会话每小时有上限（reactMaxPerHour），免得在热闹的群里变成刷屏。
-  // 自己被禁言（isMuted）时不贴；自己发的消息在入口就 filtered 掉了。
-  const reactStamps = new Map() // chatId → [时间戳]
-  // 贴表情在 chat/react-sticker.js（闸门与频率限制都在那边）。
-  const maybeReact = createReactSticker({ getConfig, log, mind, mood, channelOf, reactStamps })
-  // 按头衔过滤是 QQ 才有的（群头衔），走 QQ 连接
-  const titleFilter = createTitleFilter({ getConfig, onebot: { call: (a, p, o) => { const q = channels.get('qq'); return q ? q.call(a, p, o) : Promise.reject(new Error('没有 QQ 连接')) } }, log }) // 勾选的群里，头衔是某个词的成员（别的机器人）不理
-  const groupMembers = new Map() // groupId → { at, list }  群成员（真 @ 时按名字找人，缓存 10 分钟）
-  const noticesFor = new Map() // chatId → [一句话]  下次交给她时带上的群事件（撤回、禁言、进群……）
-  const saidElsewhere = new Map() // chatId → [{ at, text }]  别处安排她在这里发的话，下次这个聊天交给她时补进去
-  const outputSources = new Map() // 只保存本聊天实际渲染/注入的这一轮原文
-  const outputScope = new AsyncLocalStorage() // 投递期间固定快照，下一轮渲染不能改掉它
-  const turnSendLocks = new Map() // chatId → 多气泡发送 job；后台通知/补发等它结束
-  function sourcesFor(chatId) {
-    if (!outputSources.has(chatId)) outputSources.set(chatId, { chatId, system: new Map(), context: '', memory: [], userText: '' })
-    return outputSources.get(chatId)
-  }
-  function cleaningFor(chatId) {
-    const active = currentPromptSources()
-    const sources = outputScope.getStore()?.chatId === chatId ? outputScope.getStore().sources : active || outputSources.get(chatId)
-    const target = parseChat(chatId)
-    const ownerPrivate = target?.kind === 'private' && isOwner(getConfig(), target.id, chatId)
-    let protectedGrams
-    let protectedTokens
-    let shared
-    let restrictedShares
-    function protectedText(text) {
-      if (!mind?.protectedText || !text.trim()) return false
-      shared ??= mind.sharedText?.(chatId) || []
-      for (const excerpt of shared) text = text.replaceAll(excerpt, ' ')
-      const chars = normalizeForMatch(text).chars
-      restrictedShares ??= (mind.restrictedShareText?.(chatId) || []).map((excerpt) => normalizeForMatch(excerpt).chars.join('')).filter(Boolean)
-      if (restrictedShares.some((excerpt) => chars.join('').includes(excerpt))) return true
-      if (!protectedGrams) {
-        protectedGrams = new Set()
-        protectedTokens = new Set()
-        for (const value of mind.protectedText(chatId)) {
-          const privateChars = normalizeForMatch(value).chars
-          for (let i = 0; i + 10 <= privateChars.length; i++) protectedGrams.add(privateChars.slice(i, i + 10).join(''))
-          for (const [, token] of value.matchAll(/(?:暗号|口令|密码|验证码)\s*(?:是|[：:=])\s*[`「“"']?([a-z\d_-]{4,32})\b/gi)) protectedTokens.add(token.toLowerCase())
-        }
-      }
-      if (protectedTokens.size && text.toLowerCase().split(/[^a-z\d_-]+/).some((token) => protectedTokens.has(token))) return true
-      for (let i = 0; i + 10 <= chars.length; i++) if (protectedGrams.has(chars.slice(i, i + 10).join(''))) return true
-      return false
-    }
-    return {
-      warn: (message) => {
-        log.warn(`${chatId}：${message}`)
-        const scope = outputScope.getStore()
-        if (scope?.chatId === chatId) scope.blocked = true
-      },
-      allowPromptEcho: outputScope.getStore()?.chatId === chatId && outputScope.getStore().allowPromptEcho,
-      promptSources: [...(sources?.system.size ? sources.system.values() : hooks?.secrets?.({ chatId }) || []), sources?.context || '', ...(sources?.memory || [])],
-      userText: sources?.userText || '',
-      ownerPrivate,
-      protectedText: ownerPrivate ? undefined : protectedText,
-    }
-  }
-
-  let disposed = false
-  // 大文件下载口：网关在 Docker / 虚拟机里看不到本机路径、文件又大到不能塞 base64 时用（见 file-relay.js）
-  const fileRelay = createFileRelay({ host: () => getConfig().files?.relayHost, log })
-  const disposedError = () => Object.assign(new Error('Aurabot 插件已卸载'), { code: 'AURABOT_DISPOSED' })
-  const assertActive = () => { if (disposed) throw disposedError() }
-
-  // 拆条间隔可在卸载时立即结束，后面的消息不再投递。
-  function pause(ms) {
-    if (disposed) return Promise.resolve()
-    return new Promise((resolve) => {
-      const done = () => { clearTimeout(timer); pauses.delete(done); resolve() }
-      const timer = setTimeout(done, ms)
-      pauses.add(done)
-    })
-  }
-
-  function clearSlowNotices(key) {
-    for (const [timer, sid] of slowTimers) {
-      if (key !== undefined && sid !== key) continue
-      clearTimeout(timer)
-      slowTimers.delete(timer)
-    }
-  }
-
-  async function membersOf(groupId, platform = 'qq') {
-    const key = `${platform}:${groupId}`
-    const hit = groupMembers.get(key)
-    if (hit && Date.now() - hit.at < 10 * 60_000) return hit.list
-    try {
-      const chatId = `${platform}:group:${groupId}`
-      const list = await channelOf(chatId).members(chatId)
-      groupMembers.set(key, { at: Date.now(), list })
-      return list
-    } catch (error) {
-      log.debug('拉群成员失败，@ 按文字发：', error.message)
-      return hit?.list || []
-    }
-  }
-  const sentIds = new Set()
-  const stats = { received: 0, sent: 0, voice: 0, stickers: 0, errors: 0, day: new Date().toDateString() }
-  let selfId = ''
-  let lastChatAt = 0
-  let lastOwnerChatAt = 0
-  let lastOwnerChatId = ''
-  const lastPrivateAt = new Map() // QQ 号 → 最后一次和这个人私聊的时间（主动搭话白名单用）
-  const lastPoker = new Map() // chatId → 最后一次戳她的人
-  const lastSpeaker = new Map() // chatId → 群里最后说话的人
-  const pokeAt = new Map() // chatId → 最后一次处理戳一戳的时间
-  let lastBotToOwner = { at: 0, text: '' } // 她在管理员私聊里最后说的话
-
-  function bump(k) {
-    const d = new Date().toDateString()
-    if (stats.day !== d) Object.assign(stats, { received: 0, sent: 0, voice: 0, stickers: 0, errors: 0, day: d })
-    stats[k]++
-  }
-
-  // ---------- 聊天流水（给空间日记、主动搭话、面板用） ----------
-  const { logChat, chatLogDays, chatLogOf, canReadChatLog, resetPruneForTest } = createChatLog({
-    getConfig, log, trashDir, mind, hooks, cleaningFor,
-  })
-
-  /** 外部模块在 QQ 之外说的话：记进这个聊天，对方在 QQ 回她时她知道在接哪句（#133）。 */
-  function noteSaid(chatId, text) {
-    logChat(chatId, 'bot', text)
-    saidElsewhere.set(chatId, [...(saidElsewhere.get(chatId) || []), { at: Date.now(), text: String(text).slice(0, 300) }].slice(-5))
-  }
-
-  // ---------- 工作区与会话 ----------
-  function targetOf(chatId) {
-    return parseChat(chatId)
-  }
-
-  const onDelivered = createOnDelivered({
-    isDisposed: () => disposed, parseChat, sentIds, mind, log, recordReply: (...args) => recordReply(...args), deliveredItems, bump,
-  })
-
-  // system：系统通知，不算她说的话。
-  // quiet：额外消息（如语音后的表情）失败只写日志，不进入本轮错误列表。
-  const sendSegments = createSendSegments({
-    isDisposed: () => disposed, targetOf, cleaningFor, cleanOutboundSegments, hooks, log, outputScope,
-    audienceRevision, getMind: () => mind, capOutboundText, captureStore, getConfig, channelOf,
-    privateSources, normChat, deliveredItems, onDelivered, bump, failStore,
-  })
-
-  /** replyId：要引用回复的那条 QQ 消息（可选）。 */
-  const quote = (replyId) => (replyId ? [{ type: 'reply', data: { id: String(replyId) } }] : [])
-
-  const mention = (userId, segs = []) => (userId && !segs.some((s) => s.type === 'at' && String(s.data?.qq) === String(userId)) ? [{ type: 'at', data: { qq: String(userId) } }, { type: 'text', data: { text: ' ' } }] : [])
-
-  const sendText = createTextSender({
-    cleanOutboundText, cleaningFor, channelOf, getConfig, stripFaceTags,
-    chatInfo, hasMention, membersOf, expandMentions, quote, mention,
-    sendSegments, definiteFailure, log,
-  })
-
-  const sendVoice = createVoiceSender({
-    cleanOutboundText, cleaningFor, channelOf, getConfig, audienceRevision, outputScope,
-    mind, tts, sendText, sendSegments, log, failStore, definiteFailure,
-  })
-
-  const sendVoiceFile = createVoiceFileSender({ isDisposed: () => disposed, channelOf, getConfig, sendSegments, durationOf: (file) => audioDurationSec(file, getConfig) })
-
-  // 发文件：网关可能和插件不在同一台机器上（Docker / 远程 OneBot），它看不到本机路径，
-  // 所以按本机路径发失败时，小文件会用 base64 再试一次；超时留长一点，别把大文件上传误判成失败。
-  // 安全默认（#52）：功能默认关；只允许发 QQ 工作区（她平时写文件的地方）和面板里额外加的目录里的文件；
-  // 单个文件有大小上限；只在管理员私聊里能触发；发了什么会写进日志。
-  const sendFile = createFileSender({
-    isDisposed: () => disposed,
-    getConfig,
-    targetOf,
-    channelOf,
-    definiteFailure,
-    cleanOutboundText,
-    cleaningFor,
-    captureStore,
-    fileRelay,
-    bump,
-    log,
-    workspaceDirOf,
-  })
-
-  const sendSticker = createStickerSender({ channelOf, getConfig, stickers, sendSegments, quote, mention, bump })
-
-  /**
-   * 发一张图。本地绝对路径（或 file://）先试「路径直发」——网关和 NapCat 在同一台机器/共享挂载时，省掉读盘和
-   * base64 膨胀（#169）。只有网关明确拒绝（路径读不到、retcode 非 0）才改用 base64；超时、断线可能已经发出去了，
-   * 再发会变成两张，所以不回退。files.imageByPath 关掉就一直是 base64。
-   */
-  const sendImage = createImageSender({
-    isDisposed: () => disposed, getConfig, quote, mention, sendSegments, log, definiteFailure, fetchImage, maxBytes: MAX_IMAGE_BYTES,
-  })
-
-  const recordReply = createReplyJournal({
-    chatInfo, groupKey, groupSaid, groupEngaged, engageMs: ENGAGE_MS, logChat, saidElsewhere,
-    getConfig, itemsToLine, onActivity,
-    touchLastChat: () => { lastChatAt = Date.now() },
-    touchPrivate: (id) => lastPrivateAt.set(id, Date.now()),
-    setLastBotToOwner: (value) => { lastBotToOwner = value },
-  })
-
-  // ---------- 盯 DSH 会话：一轮结束就发 ----------
-
-
-  /** 记下这个会话最近一次请求的输入量和时间（换新会话用）。 */
-  function noteUsage(chatId, key, usage) {
-    try {
-      const u = usage || {}
-      const input = (Number(u.inputTokens) || 0) + (Number(u.cacheReadTokens) || 0) + (Number(u.cacheWriteTokens) || 0)
-      const m = map()
-      const e = m.chats[chatId]
-      if (!e || sessionKey(e.sessionId) !== key) return
-      if (input > 0) e.lastInput = input
-      e.lastAt = Date.now()
-      saveMap(m)
-    } catch (error) {
-      log.debug('记录会话用量失败：', error.message)
-    }
-  }
-
-  const completedTurn = (d) => Boolean(d?.reason && d.reason.kind === 'completed')
-
-  function blockSessionPrivacy(chatId, key) {
-    const sessions = map()
-    const entry = sessions.chats[chatId]
-    if (!entry || (key && sessionKey(entry.sessionId) !== key)) return
-    const mode = entry.mode || 'live'
-    entry.privacyBlocked = { ...entry.privacyBlocked, [mode]: entry.sessionId }
-    saveMap(sessions)
-  }
-
-  async function groupName(gid, platform = 'qq') {
-    const chatId = parseChat(gid)?.kind === 'group' ? normChat(gid) : `${platform}:group:${gid}`
-    const key = groupKey(chatId)
-    if (groupNames.has(key)) return groupNames.get(key)
-    try {
-      // 查群名是锦上添花：失败就退回群号，别在网关抖动时白等重试
-      const info = await channelOf(chatId)?.group?.(chatId)
-      if (info?.name) groupNames.set(key, info.name)
-    } catch {}
-    return groupNames.get(key) || gid
-  }
-
-  // ---------- 引用消息 ----------
-  const quotedInfo = createQuoteResolver({ channelOf, getConfig, selfId, log })
-  const quoteCache = quotedInfo.cache
-
-  const { senderLabel, quoteImages, referenceImage, repliedToBot } = createReferenceTools({
-    isDisposed: () => disposed, disposedError, getConfig, isOwner, quotedInfo, quoteCache, imagesOf: (...args) => imagesOf(...args),
-    recentMedia, segmentBytes, channelOf, maxImageBytes: MAX_IMAGE_BYTES, sentIds, parseChat,
-  })
-
-  const { transcribe, localTranscribe } = createTranscriber({
-    getConfig, channelOf, localApi, log, dsh, toMono16k, asrConfigured, transcribeAudio,
-  })
-
-  const { animatedNote, fitForModel, imagesOf } = createImageTools({
-    getConfig, channelOf, segmentBytes, log, maxImageBytes: MAX_IMAGE_BYTES, maxMessageImages: MAX_MESSAGE_IMAGES, modelImageBytes: MODEL_IMAGE_BYTES,
-  })
-
-  /** 收到一条消息。msg 是连接拆好的通用形状（src/channels/qq/convert.js 的 parseMessageEvent）。 */
-  /** 没触发回复的群消息带的图：如果正有一段在等她回，把图也带上（最多 4 张）。 */
-  const pending = new Map() // chatId → { chat, texts, images, senders, wantVoice, timer, firstAt, mode, count }
-  const attentionRetryTimers = new Map() // chatId → timer：注意力/忙碌兜底重试，dispose 时清理
-  const keyOf = (t) => (t ? `${t.provider}::${t.model}::${t.reasoningEffort || ''}` : '')
-  const handoffEncodings = new Map() // chatId → 换会话交接的编码任务
-  const secretaryLogs = new Map() // chatId → 最近几次秘书判断（面板排错用）
-  const secretaryStatsFile = dataDir('secretary-stats.json')
-  const secretaryStats = (() => { const v = readJson(secretaryStatsFile, {}); return v && typeof v === 'object' ? v : {} })()
-  const busy = new Map() // chatId → 这一轮开始的时间（她正在想 / 正在发）
-  const flushing = new Set() // chatId：flush 正在准备提示词/等网络，避免第二个定时器并发
-  const BUSY_MAX_MS = 4 * 60_000 // 卡住保护：超过这么久就当她已经回完了
-  const RANK = { engaged: 1, interject: 2, must: 3 }
-  const running = new Map() // chatId → 这一轮的编号（模型 / 工具还没结束，turn/end 之前）；私聊此时新消息直接 steer 进去
-  // 轮次兜底（来自原项目 9c8c0f5 / 077b56c）：模型或工具卡住时 turn/end 永远不来，running 一直挂着，
-  // 后面的私聊消息全被当成 steer 塞进那一轮，看上去就是「不理人」。超过上限就强制放开，下一条消息正常开新一轮。
-  const turnEpochs = new Map()
-  const runningTimers = new Map() // chatId → timer
-  let turnSeq = 0
-  const turnMaxMs = () => {
-    const mins = Number(getConfig()?.chat?.turnTimeoutMinutes)
-    if (!Number.isFinite(mins)) return 30 * 60_000
-    return mins <= 0 ? 0 : mins * 60_000 // 0 = 关掉兜底
-  }
-  function release(chatId, token) {
-    if (token !== undefined && turnEpochs.get(chatId)?.token !== token) return
-    const state = turnEpochs.get(chatId)?.st
-    if (state) {
-      const key = sessionKey(map().chats[chatId]?.sessionId)
-      if (turnState.get(key) === state) {
-        slowNoticeSent.delete(key)
-        clearSlowNotices(key)
-        stopTyping(key)
-      }
-      rememberFinished(state, state.activeTurn)
-      state.runToken = undefined
-      state.activeTurn = null
-      state.rewriting = false
-      state.recovering = false
-      state.retry = null
-      state.deliveryReceipt?.(false)
-      state.deliveryReceipt = null
-      state.deliveryTokens = 0
-    }
-    turnEpochs.delete(chatId)
-    const waiter = debugWaiters.get(chatId)
-    if (waiter) { debugWaiters.delete(chatId); waiter('') }
-    busy.delete(chatId)
-    clearRunning(chatId)
-    mind?.endTurn?.(chatId)
-    const p = pending.get(chatId)
-    if (p && p.waiting) {
-      p.waiting = false
-      flush(chatId).catch(() => {})
-      return
-    }
-    drainAttention()
-  }
-
-  // ---------- 单一注意力（心智核心的设置）----------
-  const attentionQueue = new Map() // chatId → { at, priority }：在等她回完别处的聊天
-  const ownerIn = (p) => [...(p?.senders || [])].some((u) => isOwner(getConfig(), u, p.chat.chatId)) || (p?.chat?.kind === 'private' && isOwner(getConfig(), p.chat.userId, p.chat.chatId))
-  // 单一注意力的排序/放行规则住在 attention.js（可以从那里直接测）。
-  // 这里用惰性委托：isBusy / flush 在文件后面才初始化，函数声明可以被提前调用，
-  // 真正在 createAttentionQueue 之前才把 ranking 装好（踩过 TDZ：Cannot access 'isBusy' before initialization）。
-  let attentionRanking = null
-  function attentionPriority(chatId, p) { return attentionRanking.priority(chatId, p) }
-  function attentionBlocked(chatId, p) { return attentionRanking.blocked(chatId, p) }
-  function drainAttention() { return attentionRanking.drain() }
-
-
-  // 图片准入在 chat/image-admission.js（纯准入策略，不碰会话状态）。
-  const admit = createImageAdmission({ optionalService, withoutImageBlocks, log, redact })
-  // 私聊里等她回复时，在 QQ 上显示「对方正在输入…」（模型慢的时候让人知道她在想）
-  // 「对方正在输入」在 chat/typing-indicator.js；这里只做惰性委托（startTyping 需要在
-  // disposed / channelOf 就绪后才用到，且 stopTyping 会在 dispose 时被调用）。
-  const typingIndicator = createTypingIndicator({ getConfig, channelOf, isDisposed: () => disposed })
-  const startTyping = (...a) => typingIndicator.startTyping(...a)
-  const stopTyping = (...a) => typingIndicator.stopTyping(...a)
-
-  // 补历史住在 chat/history-seed.js；这里保留同名委托，其它逻辑照旧调用 seedHistoryOnce。
-  const historySeeding = createHistorySeeding({ sessionKey, getConfig, cleaningFor, mind, log, targetOf, channelOf, flatHistory })
-  const seedHistoryOnce = (...a) => historySeeding.seedHistoryOnce(...a)
-  const historySeeded = historySeeding.historySeeded
-  const historyRetry = historySeeding.historyRetry
-
-  async function canSeeFor(chat) {
-    const cfg = getConfig()
-    if (cfg.model?.vision === 'on') return true
-    if (cfg.model?.vision === 'off') return false
-    const selected = targetModel(chat)
-    return selected ? modelVision(dsh, selected.provider, selected.model) : null
-  }
-
-  /** 模型明确不支持看图：硬塞图片块会让整轮请求被拒（她就一个字都回不了），改成一行文字提示。 */
-  async function dropUnseenImages(chat, content) {
-    const count = content.filter((c) => c?.type === 'image').length
-    if (!count || (await canSeeFor(chat)) !== false) return content
-    log.debug(`模型不支持看图：${chat.chatId} 的 ${count} 张图换成文字提示`)
-    return [...withoutImageBlocks(content), { type: 'text', text: `（这里有 ${count} 张图片，你现在的模型看不了图，只能知道有这么回事）` }]
-  }
-
-  async function pushToSession(chat, content, senderId, opts = {}) {
-    assertActive(); opts.assertAuthorized?.()
-    const busyForConfirmedDelivery = () => opts.confirmDelivery && (running.has(chat.chatId) || sendChain.has(chat.chatId) || turnEpochs.get(chat.chatId)?.st?.deliveryReceipt)
-    if (busyForConfirmedDelivery()) return false
-    const { agent, sessionId } = await agentFor(chat)
-    if (!opts.steer) await waitForHandoff(chat.chatId)
-    assertActive(); opts.assertAuthorized?.()
-    const key = sessionKey(sessionId)
-    const st = turnState.get(key) || { lastTurn: -1, text: '', senders: new Set() }
-    // 上一句也带上：相关记忆检索遇到「嗯嗯」这种短句时，用上一句一起找（#79 之后由模块在提示词里加）
-    const prevText = st.lastText || st.prevText || ''
-    const previousSources = sourcesFor(chat.chatId)
-    const sources = opts.steer ? previousSources : { chatId: chat.chatId, system: new Map(previousSources.system), context: previousSources.context, memory: [], userText: '' }
-    // 只把注入块加入指纹；不能把用户正文当作系统提示。排队的轮次各持一份。
-    const userText = String(opts.queryText ?? content.filter((c) => c.type === 'text').map((c) => c.text).join('\n'))
-    sources.userText += '\n' + userText
-    if (hooks?.prompt) {
-      try {
-        const canShareRecent = getConfig().chat?.shareRecentWithModules && !opts.internal && senderId
-          && [senderId, ...(opts.extraSenders || [])].every((id) => isOwner(getConfig(), id, chat.chatId))
-        const recentMessages = canShareRecent ? mind?.recentUserMessages?.(chat, userText) || [] : []
-        const next = await hooks.prompt(content, { chat, sessionId, senderId, prevText, ...opts, recentMessages })
-        if (next === null) {
-          log.info(`${chat.chatId}：扩展模块决定这次不交给她`)
-          if (!opts.steer && !opts.confirmDelivery) release(chat.chatId) // 插话被拦下时，当前这一轮还在跑，不能放开
-          return
-        }
-        if (Array.isArray(next)) content = next
-      } catch (error) {
-        log.warn('扩展模块改提示词出错：', error.message)
-      }
-    }
-    content = await dropUnseenImages(chat, content)
-    assertActive()
-    // 心智核心：这一轮要看的话当线索，想起相关的事放进工作记忆（插话进行中的一轮不重新想）
-    if (mind?.beforeTurn && !opts.steer) {
-      try {
-        const speakers = opts.speakers?.length ? opts.speakers : [senderId, ...(opts.extraSenders || [])]
-        const plan = await mind.beforeTurn(chat, userText, speakers, { direct: opts.mindDirect !== false, observations: opts.observations })
-        if (plan?.speak === false) return opts.confirmDelivery ? false : release(chat.chatId)
-        const configured = getConfig()
-        if (plan?.thinking && !running.has(chat.chatId) && !resolveChatModel(configured, chat)?.reasoningEffort &&
-            (!configured.model.reasoningEffort || configured.model.reasoningEffort === 'low')) {
-          const model = targetModel(chat)
-          if (model && model.reasoningEffort !== plan.thinking) {
-            const effort = await pickReasoningEffort(dsh, model.provider, model.model, plan.thinking)
-            assertActive()
-            applyModel(agent, { ...model, reasoningEffort: effort })
-          }
-        }
-      } catch (error) { log.debug('心智准备回复失败：', error.message) }
-      assertActive()
-    }
-    content = applyContextNotes({ content, chatId: chat.chatId, noticesFor, saidElsewhere, mustReply: opts.mustReply })
-    content = cleanContent(content)
-    // 这一轮还在跑、这句是排队给下一轮的：额外记到 pendingSenders，等上一轮 turn/end 时接过去（#90）
-    // ⚠ 不能用 busy：flush 一开始就把 busy 置上了，否则会把这一批自己的说话人塞进下一轮，
-    //    管理员和群友混在一起会让「仅管理员」判断误拒（sticker-owner 回归抓到过）。
-    if (busyForConfirmedDelivery()) return false
-    const queuedNextTurn = !opts.steer && running.has(chat.chatId)
-    const addSender = (u) => {
-      st.senders.add(String(u))
-      if (queuedNextTurn) {
-        if (!st.pendingSenders) st.pendingSenders = new Set()
-        st.pendingSenders.add(String(u))
-      }
-    }
-    if (senderId) addSender(senderId)
-    for (const s of opts.extraSenders || []) addSender(s)
-    turnState.set(key, st)
-    // 群聊本机工具按「这一轮说话的人」开合：全是管理员就放开，掺了别人就收回去
-    if (chat.kind === 'group') toolScope.applyGate(key, turnSendersAllOwner(sessionId))
-    // 上一句也留着：这一句太短（「嗯嗯」「然后呢」）时一起拿去想起相关的事
-    if (st.lastText) st.prevText = st.lastText
-    st.lastText = String(opts.queryText ?? content.filter((c) => c.type === 'text').map((c) => c.text).join('\n')).slice(-600)
-    const quoteId = opts.observations?.findLast(({ replyId }) => replyId)?.replyId || ''
-    if (queuedNextTurn) st.pendingQuoteId = quoteId
-    else if (!opts.steer || quoteId) st.quoteId = quoteId
-    st.speakers = opts.speakers || (senderId ? [String(senderId), ...(opts.extraSenders || []).map(String)] : [])
-    if (opts.wantVoice) st.wantVoice = true
-    if (!opts.steer) st.autoReply = opts.autoReply || null
-    content = await seedHistoryOnce(sessionId, chat, content, userText)
-    const admitted = await admit(content)
-    for (const block of admitted.filter((c) => c.type === 'text')) {
-      for (const r of memoryPromptRanges(block.text, { toEndOfText: true })) sources.memory.push(block.text.slice(r.start, r.end))
-    }
-    assertActive(); opts.assertAuthorized?.()
-    if (busyForConfirmedDelivery()) return false
-    startTyping(key, chat)
-    // 告诉同一会话里的其他插件是谁在说（#145）：说话的全是管理员才标 owner，混着别人或不知道是谁都是 guest。
-    // chat 标私聊还是群聊：群里管理员说话也是 owner，但回复全群都看得到，要不要放私事由插件自己判断
-    const speakers = (chat.kind === 'group' && opts.speakers?.length ? opts.speakers : [senderId, ...(opts.extraSenders || [])]).filter(Boolean).map(String)
-    const speakerRole = opts.internal ? 'none' : speakers.length && speakers.every((u) => isOwner(getConfig(), u, chat.chatId)) ? 'owner' : 'guest'
-    const message = { id: randomUUID(), role: 'user', content: admitted, source: { kind: SOURCE_KIND, speaker: { role: speakerRole, chat: chat.kind } } }
-    // 正在跑的这一轮：steer = 下一步就看到这句（DSH 界面插话走的也是它）；空闲时照旧 followup 开新一轮
-    outputSources.set(chat.chatId, sources)
-    let receipt
-    if (opts.steer && typeof agent.steer === 'function') {
-      st.retry = null
-      log.info(`${chat.chatId}：她还在忙，这句直接插进当前这一轮（steer）`)
-      await withPromptCapture(sources, () => agent.steer(message))
-    } else {
-      const token = markRunning(chat.chatId, st)
-      let receiptTimer
-      if (opts.confirmDelivery) {
-        receipt = new Promise((resolve) => {
-          st.deliveryTokens = 0
-          const finish = (delivered) => {
-            clearTimeout(receiptTimer)
-            resolve({ delivered, tokens: st.deliveryTokens })
-          }
-          st.deliveryReceipt = finish
-          receiptTimer = setTimeout(() => finish(false), BUSY_MAX_MS)
-          receiptTimer.unref?.()
-        })
-      }
-      st.retry = null
-      try {
-        if (mind?.mind && senderId && !opts.internal && opts.mindDirect !== false && userText.trim() && admitted.every((block) => block.type === 'text')) {
-          st.retry = { chat, text: userText.slice(-1800), persona: (ownerPrivateChat(sessionId) ? mind.mind.personaCard() : mind.mind.publicPersona().card).slice(0, 4500),
-            model: sessionTarget.get(key), sources, assertAuthorized: opts.assertAuthorized, mustReply: opts.mustReply }
-        }
-      } catch (error) { log.debug('准备回复兜底失败：', error.name) }
-      try {
-        const followup = withPromptCapture(sources, () => agent.followup(message))
-        if (receipt) await Promise.race([receipt, followup])
-        else await followup
-      }
-      catch (error) {
-        if (turnEpochs.get(chat.chatId)?.token !== token) return
-        if (error?.code !== 'TOOL_ACTIVATION_FAILED' && !isSessionBackoff(error) && recoverReply(chat.chatId, key, st, token)) return
-        release(chat.chatId, token)
-        throw Object.assign(new Error(error?.message || String(error), { cause: error }), { code: error?.code, aurabotTurnReleased: true })
-      }
-    }
-    try {
-      if (dsh.sessions && typeof dsh.sessions.flush === 'function') await dsh.sessions.flush(agent.session)
-    } catch {}
-    if (receipt) return receipt
-  }
-
-  /** 已验证管理员身份的外部入口；复用已有聊天、心智核心、转写和投递路径。调用方负责鉴权（移植自原项目 5cdbcd4）。 */
-  async function receiveOwnerMessage(chatId, { text = '', image, wav, via = 'external', originId, assertAuthorized = () => {} } = {}) {
-    const owner = String(getConfig().ownerQQ || '')
-    const validate = () => {
-      assertActive(); assertAuthorized()
-      const cfg = getConfig()
-      if (!cfg.enabled || !owner || String(cfg.ownerQQ || '') !== owner) throw Object.assign(new Error('请先启用 Aurabot 并配置管理员身份'), { status: 503, code: 'not_ready' })
-      const match = /^(private|group):(\d+)$/.exec(String(chatId))
-      if (!map().chats[chatId]?.sessionId || !match) throw Object.assign(new Error('会话不存在'), { status: 404, code: 'chat_not_found' })
-      const chat = { chatId, kind: match[1], userId: match[1] === 'private' ? match[2] : owner, groupId: match[1] === 'group' ? match[2] : '', nickname: ownerLabel() }
-      if (!checkAllowed(cfg, chat).allowed || isMuted?.(chatId)) throw Object.assign(new Error('这个聊天未开放或已暂停'), { status: 403, code: 'chat_disabled' })
-      return chat
-    }
-    let chat = validate()
-    const source = String(via || 'external').replace(/[\r\n【】]/g, '').slice(0, 40)
-    if (wav) text = await transcribe({ records: [{ data: {} }], messageId: '' }, wav)
-    const content = [{ type: 'text', text: `【${chat.kind === 'group' ? '群聊' : '私聊'} · ${source}】${chat.nickname}(${owner})：${text || '[图片]'}` }]
-    if (image) {
-      const bytes = await fitForModel(image)
-      content.push({ type: 'image', data: bytes.toString('base64'), mediaType: mimeOf(bytes), name: 'external-image' })
-    }
-    chat = validate()
-    // 心智核心：模块转进来的管理员消息和 QQ 里收到的一样记进她的感知（语音记转出来的字）
-    try { mind?.perceive?.({ ...chat, text: text || '', images: image ? [{}] : [], messageId: originId ? `${source}:${originId}` : '' }) } catch (error) { log.debug('心智感知失败：', error.message) }
-    logChat(chatId, chat.nickname, text || '[图片]', owner, { via: source, originId })
-    lastChatAt = Date.now()
-    if (chatId === `private:${owner}`) { lastOwnerChatAt = lastChatAt; lastOwnerChatId = chatId; lastPrivateAt.set(owner, lastChatAt) }
-    onActivity?.({ kind: 'in', chatId, userId: owner, nickname: chat.nickname, text, direct: true, owner: true })
-    await pushToSession(chat, content, owner, { queryText: text || '[图片]', steer: running.has(chatId) && !turnEpochs.get(chatId)?.st?.rewriting, assertAuthorized: validate })
-    return { ok: true }
-  }
-
-  function systemFailed(chatId) {
-    const count = (systemFailures.get(chatId)?.count || 0) + 1
-    const delay = SYSTEM_BACKOFF[Math.min(count - 1, SYSTEM_BACKOFF.length - 1)]
-    systemFailures.set(chatId, { count, until: Date.now() + delay })
-    log.warn(`${chatId}：后台轮次失败，${delay / 60_000} 分钟后再试`)
-  }
-
-  /** 超时的轮次确实停稳并归档后，才能撤销挂载、换新会话。 */
-  async function recoverSystemTurn(chatId, current) {
-    const { agent, sessionId, key } = current
-    current.needsRecovery = true
-    if (typeof agent.cancel !== 'function' || typeof agent.whenIdle !== 'function') throw new Error('宿主没有取消或等待会话停止的能力')
-    let timer
-    try {
-      await Promise.race([
-        Promise.resolve().then(async () => { await agent.cancel({ kind: 'user' }); await agent.whenIdle() }),
-        new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('等待旧后台轮次停止超时')), 15_000) }),
-      ])
-    } finally { clearTimeout(timer) }
-    assertActive()
-    const reg = dsh.workspaceRegistry || dsh.get('workspaceRegistry')
-    if (typeof reg?.archiveSession !== 'function') throw new Error('宿主没有归档会话的能力')
-    if (!current.archived && !(reg.archivedSessionIds || []).includes(sessionId)) {
-      await archiveOwnedSession(sessionId)
-      current.archived = true
-    }
-    assertActive()
-    const rec = mounted.get(key)
-    if (rec) { unmount(rec); mounted.delete(key) }
-    sessionToChat.delete(key)
-    turnState.delete(key)
-    clearSlowNotices(key)
-    slowNoticeSent.delete(key)
-    const m = map()
-    if (m.chats[chatId]?.sessionId === sessionId) {
-      delete m.chats[chatId]
-      saveMap(m)
-    }
-    systemTurns.delete(chatId)
-    log.warn(`${chatId}：卡住的后台轮次已取消并归档，换新会话`)
-  }
-
-  /** 后台任务（写日记、主动搭话的草稿）：在专用会话里跑一轮，拿到正文但不自动转发。
-   *  key：同一个模块有**多种**后台用途时用来分会话（如外部模块的不同后台用途）——
-   *  不带 key 走 `<name>` 那条（向后兼容，老会话继续复用），带 key 走 `<name>:<key>`，
-   *  于是工作区里各自一条会话、进度互不阻塞，也不会把两种提示词混进同一段上下文。 */
-  // 会话/轮次归属判定在 chat/session-ownership.js（纯查询，不写状态）。
-  const { ownerPrivateChat, turnHasOwner, turnSenders, turnSendersAllOwner, chatOfSession, isOwnedSession } = createSessionOwnership({
-    getConfig, isOwner, parseChat, turnState, sessionKey, sessionToChat, map, mounted,
-  })
-
-  /**
-   * 面板里的调试对话（来自原项目 f476866，改成走正常的管理员私聊链路）：
-   * 交给她的内容和真的 QQ 私聊一样（带上此刻、记忆、心情、眼前的人），所以能试出她真实的样子；
-   * 调试模式下不发 QQ、不写进心智，回复只交回面板和日志。
-   */
-  const debugWaiters = new Map() // chatId → resolve
-  // 面板调试对话在 chat/debug-say.js；waiters 表留在 hub（卸载时要清）。
-  // 惰性构造：isBusy / pushToSession 在本文件更靠后才初始化，提前读会踩 TDZ（1.7.48 就是这么红的）。
-  let debugSayImpl = null
-  const debugSay = (...a) => {
-    debugSayImpl ||= createDebugSay({ getConfig, ownerLabel, isBusy, log, debugWaiters, busy, pushToSession: (...args) => pushToSession(...args), release })
-    return debugSayImpl(...a)
-  }
-  /** 一个聊天记着的所有会话（正式 + 调试，去重）。 */
-  const sessionsOf = (e) => [...new Set([e.sessionId, ...Object.values(e.sessions || {})].filter(Boolean))]
-
-  async function archiveOwnedSession(sessionId) {
-    const reg = optionalService('workspaceRegistry')
-    if (typeof reg?.archiveSession !== 'function') throw new Error('宿主没有归档会话的能力')
-    if ((reg.archivedSessionIds || []).includes(sessionId)) return 'archived'
-    const query = optionalService('sessionQuery')
-    // DSH 的归档可以触发工作树清理。读取公开的会话快照，保留有自行创建工作树记录的会话。
-    if (typeof query?.observeSession === 'function') {
-      let observation
-      try {
-        observation = await query.observeSession(sessionId, { projectionMode: 'none', signal: AbortSignal.timeout(3000) })
-        const inherited = Number(observation.inheritedEventCount) || 0
-        if (observation.events.some((event) => event.seq >= inherited && event.type === 'plugin:worktree/created' && event.ignorable === true)) return 'retained'
-      } catch (error) {
-        log.debug(`无法核对会话 ${String(sessionId).slice(-8)} 的工作树，保留该会话：`, error.message)
-        return 'retained'
-      } finally { observation?.[Symbol.dispose]?.() }
-    } else if (optionalService('worktrees')) {
-      return 'retained'
-    }
-    const result = await reg.archiveSession(sessionId)
-    if (result === false || result?.ok === false) throw new Error(result?.message || '归档会话失败')
-    return 'archived'
-  }
-
-  function archiveQuietly(sessionId) {
-    archiveOwnedSession(sessionId).then((state) => {
-      if (state === 'retained') log.info(`保留会话 ${String(sessionId).slice(-8)}，避免归档时清理工作树`)
-    }).catch((error) => log.debug('归档会话失败：', error.message))
-  }
-
-  /** 只让一个聊天重新开始，下一条消息开新会话。 */
-  function resetChat(chatId) {
-    const m = map()
-    const e = m.chats[chatId]
-    if (!e) return false
-    encodeForHandoff(chatId)
-    // 正式和调试两条都归档
-    for (const sid of sessionsOf(e)) {
-      archiveQuietly(sid)
-      sessionToChat.delete(sessionKey(sid))
-      turnState.delete(sessionKey(sid))
-      stopTyping(sessionKey(sid))
-      clearSlowNotices(sessionKey(sid))
-    }
-    outputSources.delete(chatId)
-    delete m.chats[chatId]
-    saveMap(m)
-    release(chatId)
-    log.info(`${chatId} 重新开始`)
-    return true
-  }
-
-  /** 只断开 AuraBot 自己映射的聊天会话。共享工作区的其它 DSH 会话由用户管理。 */
-  async function resetSessions() {
-    const m = map()
-    const chats = Object.entries(m.chats)
-    const ids = new Set()
-    for (const [chatId, entry] of chats) {
-      encodeForHandoff(chatId)
-      for (const sid of sessionsOf(entry)) {
-        ids.add(sid)
-        sessionToChat.delete(sessionKey(sid))
-        turnState.delete(sessionKey(sid))
-        stopTyping(sessionKey(sid))
-        clearSlowNotices(sessionKey(sid))
-      }
-      outputSources.delete(chatId)
-      delete m.chats[chatId]
-    }
-    saveMap(m)
-    for (const [chatId] of chats) release(chatId)
-    const result = { archived: 0, retained: 0, failed: 0 }
-    for (const id of ids) {
-      try { result[await archiveOwnedSession(id)]++ }
-      catch (error) { result.failed++; log.debug('归档会话失败：', error.message) }
-    }
-    return result
-  }
-
-  /** 模拟测试：fn 里发出去的消息都记下来不真发，返回 { result, sent }。 */
-  async function capture(fn) {
-    const sent = []
-    const result = await captureStore.run(sent, fn)
-    return { result, sent }
-  }
-  /** 模拟测试：假装这个会话这一轮是谁在说话（工具里的「管理员才能用」靠它判断）。 */
-  function simulateTurn(sessionId, senders) {
-    turnState.set(sessionKey(sessionId), { lastTurn: -1, text: '', senders: new Set(senders.map(String)) })
-  }
-
-  // ---------- 子智能体委派（DSH subagent 服务，spawn 后端 + delivery:'caller'）----------
-  const subagentParentChat = { chatId: 'system:ext-subagent-parent', kind: 'system', title: '子智能体调度' }
-  let subagentParentAgent = null // 常驻父级 agent：spawn 子级必须有活的 parent 句柄，这里挂一次反复用
-  const subagentRuns = new Set()
-
-  function optionalService(name) {
-    try { return dsh.get?.(name) ?? dsh[name] } catch { return null }
-  }
-
-  function disposeActivation(activation) {
-    if (typeof activation?.dispose === 'function') {
-      Promise.resolve().then(() => activation.dispose()).catch((error) => log.debug('释放子智能体失败：', error.message))
-    }
-  }
-  async function subagentParent() {
-    if (subagentParentAgent) {
-      const live = dsh.agents?.get?.(subagentParentAgent.id) || dsh.agents?.get?.('session-' + subagentParentAgent.id)
-      if (live === subagentParentAgent) return subagentParentAgent // 还活着就直接复用
-      subagentParentAgent = null
-    }
-    // 父级不能 noTools：spawn 子级继承父级的工具配置，父级没工具子级就拿不到 shell，跑不了 adb。
-    // 父级本身从不发起回合（只当 spawn 挂钩），带工具没有副作用。
-    const { agent } = await agentFor(subagentParentChat)
-    subagentParentAgent = agent
-    return agent
-  }
-
-  /** 现在这次调用算不算「管理员开口」：最近 5 分钟有管理员私聊消息算 owner，否则后台（一审 #177 复审：source 由宿主判断）。 */
-  const OWNER_ACTIVE_MS = 5 * 60_000
-  function ownerSourceNow() {
-    if (lastOwnerChatAt && lastOwnerChatId && Date.now() - lastOwnerChatAt <= OWNER_ACTIVE_MS) return { kind: 'owner', chatId: lastOwnerChatId }
-    return { kind: 'system', reason: 'background' }
-  }
-
-  /**
-   * 宿主给模块的委派入口（模块 API 层唯一暴露的形态）：moduleId 由宿主注入、source 由宿主判断，
-   * 调用方传的 moduleId / source 一律不认——模块写 `moduleId: 'phone'` 也变不成别人（一审 #177 复审第 1 条）。
-   */
-  function subagentFor(moduleId) {
-    return (name, title, prompt, opts = {}) => runSubagentTurn(name, title, prompt, { ...opts, moduleId, source: ownerSourceNow() })
-  }
-
-  /**
-   * 子智能体委派：spawn 一个全新子 agent（空对话、继承工作目录与模型）跑一轮自足任务，
-   * 结果经 Promise 直接返回给调用方——不占用工作区会话窗的常规聊天流（子级按 subagent 族归档展示）。
-   * 调用方（模块）自己把关：任务提示词必须自足（子级看不到任何对话历史）。
-   * @returns {Promise<string>} 子智能体的最终输出文本
-   */
-  function dispose() {
-    if (disposed) return
-    disposed = true
-    fileRelay.close()
-    // 三审 #177：常驻的子智能体父级 agent 一并置空——插件重装/重启后下次 spawn 重新建，
-    // 别攥着旧句柄不放（旧的父会话交给 DSH 自己的会话回收去清）。
-    subagentParentAgent = null
-    for (const run of subagentRuns) run.abort(disposedError())
-    subagentRuns.clear()
-    historySeeding.reset()
-    for (const p of pending.values()) clearTimeout(p.timer)
-    pending.clear()
-    typingIndicator.stopAll()
-    for (const done of [...pauses]) done()
-    for (const wait of [...replyWaits]) {
-      clearTimeout(wait.timer)
-      try { wait.reject(disposedError()) } catch {}
-    }
-    replyWaits.clear()
-    clearSlowNotices()
-    slowNoticeSent.clear()
-    for (const rec of [...mounts]) unmount(rec)
-    toolScope.closeAll()
-    mounted.clear()
-    toolDisposers.clear()
-    sessionToChat.clear()
-    for (const st of turnState.values()) st.deliveryReceipt?.(false)
-    turnState.clear()
-    outputSources.clear()
-    systemTurns.clear()
-    systemStarting.clear()
-    systemFailures.clear()
-    privateSources.clear()
-    quoteCache.clear()
-    busy.clear()
-    for (const timer of runningTimers.values()) clearTimeout(timer)
-    runningTimers.clear()
-    for (const timer of attentionRetryTimers.values()) clearTimeout(timer)
-    attentionRetryTimers.clear()
-    for (const map of [groupBuf, recentFiles, sendChain, turnSendLocks, reactStamps, noticesFor, saidElsewhere, groupSaid, groupInterjects, groupMusts, groupRefs, groupEngaged, groupEngagedRun, groupNames, lastPoker, lastSpeaker, pokeAt, lastPrivateAt, attentionQueue, debugWaiters, handoffEncodings, historySeeded, sessionFailures, sessionCreating, stickerStash]) { try { map?.clear?.() } catch {} }
-    turnEpochs.clear()
-    secretaryLogs.clear()
-    running.clear()
-    recentMedia.dispose()
-  }
-
-  const { turnSessionCurrent, rememberFinished, recoverReply, requestReplyRewrite, markRunning, clearRunning, isBusy, turnCurrent } = createTurnState({
-    BUSY_MAX_MS, CHAT_STYLE_INSTRUCTION, MARKER_INSTRUCTION, SOURCE_KIND, archiveQuietly: (...a) => archiveQuietly(...a),
-    askModel, audienceRevision, busy, checkAllowed, createSession: (...a) => createSession(...a),
-    debugWaiters, deliver: (...a) => deliver(...a), dsh, encodeForHandoff: (...a) => encodeForHandoff(...a), getConfig, getMind: () => mind,
-    guardReply, isMuted, isSilence, levelFor, log, map, mounted, randomUUID,
-    release: (...a) => release(...a), running, runningTimers, sessionKey, sessionToChat, sourcesFor,
-    stopTyping, turnEpochs, turnMaxMs, turnSeq, withPromptCapture, isDisposed: () => disposed,
-  })
-
-  // 用量记账单独一个模块（谁该为这次 token 付费的规则在那边）
-  const accountUsage = createUsageAccounting({ recordUsage, moduleLabel, moduleOfTool })
-  const onSessionEvent = createSessionEventHandler({
-    sessionKey, sessionToChat, chatOfSession, turnState, running, turnCurrent, markRunning,
-    accountUsage, sessionTarget, reasoningOf, assistantReplyText,
-    cleaningFor, blockSessionPrivacy, log, getConfig, getMind: () => mind, noteUsage, takeInterim, extractReply,
-    guardReply, chainSend, deliver: (...a) => deliver(...a), map, audienceRevision, release, rememberFinished,
-    slowNoticeSent, clearSlowNotices, clearRunning, stopTyping, rescueFromThinking, isSilence,
-    requestReplyRewrite, completedTurn, redact, recoverReply, debugWaiters, turnSessionCurrent,
-    outputSources, turnEpochs, sendChain,
-    notePreset: (id, preset, info) => purge.notePreset(id, preset, info),
-  })
-
-  const onMessage = createOnMessageHandler({
-    LEGACY_PLATFORM, addGroupImages: (...a) => addGroupImages(...a), animatedNote, bump, canSeeFor, channelOf, checkAllowed,
-    decideGroupReply, dislikes, enqueue: (...a) => enqueue(...a), forwardBody, getConfig, groupBuf, groupEngaged,
-    groupEngagedRun, groupInterjects, groupKey, groupMusts, groupSaid, hooks, imagesOf,
-    indentBody, inlineLabel, isMuted, isOwner, log, logChat, maybeReact, memoryScore, mood,
-    normChat, onActivity, onCommand, ownerAuthorizationRevision, parseChat, pending, policyFor,
-    privateSources, quoteImages, quoteInline, quotedInfo, random, recentFiles, recentMedia,
-    repliedToBot, sendSegments, senderLabel, sleep, stickerStash, stickers, titleFilter, lastPrivateAt,
-    topicRelevance, transcribe, wantsVoice,
-    getMind: () => mind, getSelfId: () => selfId, setSelfId: (value) => { selfId = value },
-    setLastChat: (value) => { lastChatAt = value },
-    setLastOwner: (at, chatId) => { lastOwnerChatAt = at; lastOwnerChatId = chatId },
-    isDisposed: () => disposed,
-  })
-
-  const { onNotice, onPoke } = createNotifyEvents({
-    getConfig, channels, logChat, noticesFor, sentIds, isDisposed: () => disposed,
-    hooks, titleFilter, channelOf, lastPoker, pokeAt, log, onMessage: (...args) => onMessage(...args),
-  })
-
-  const deliverTurn = createDeliverTurn({
-    audienceRevision, blockSessionPrivacy, bubbleDelay, capOutboundText, chatInfo, cleanOutboundSegments,
-    cleanOutboundText, cleaningFor, dataDir, failStore, getConfig, groupKey, groupRefs, guardReply, hooks,
-    isDisposed: () => disposed, localImageBlocked, log, mood, outputScope, parseReply, pause, polishChatProse,
-    sendImage: (...a) => sendImage(...a), sendSticker: (...a) => sendSticker(...a),
-    sendText: (...a) => sendText(...a), sendVoice: (...a) => sendVoice(...a),
-    silenceTurn: (...a) => silenceTurn(...a), stickers, turnSendLocks, workspaceDirOf, getMind: () => mind,
-    recordReply: (...a) => recordReply(...a), pokeBack: (...a) => pokeBack(...a),
-  })
-
-  const runSubagentTurn = createRunSubagentTurn({
-    assertActive, capabilitiesOf, disposeActivation, getConfig, getMind: () => mind, optionalService,
-    resolveTarget: (...a) => resolveTarget(...a), subagentParent, subagentParentChat, subagentRuns,
-  })
-
-  const runSystemTurn = createRunSystemTurn({
-    SOURCE_KIND, SYSTEM_STUCK_GRACE_MS, agentFor: (...a) => agentFor(...a), assertActive, chatOfSession, cleanText, getConfig,
-    getMind: () => mind, isDisposed: () => disposed, isOwner, parseChat, randomUUID, recoverSystemTurn,
-    replyWaits, sessionKey, sourcesFor, systemFailed, systemFailures, systemStarting, systemTurns,
-    turnState, withPromptCapture,
-  })
-
-  const { pokeBack, silenceTurn, deliver, whenTurnIdle, sendBackground } = createTurnHelpers({
-    getConfig, channelOf, chatInfo, lastPoker, lastSpeaker, captureStore, log, groupEngaged,
-    groupEngagedRun, groupKey, currentPromptSources, outputSources, outputScope, deliverTurn,
-    turnSendLocks, sendSegments,
-  })
-
-  const { addGroupImages, groupPrompt } = createGroupContext({
-    IMAGE_SOURCE_PREFIX, MAX_MESSAGE_IMAGES, animatedNote, canSeeFor, engagedHint, groupBuf,
-    groupEngagedRun, groupKey, groupName, groupRefs, imagesOf, indentBody, inlineLabel, log,
-    pickAutoReply, quoteImages, quoteInline, quoteWho, quotedInfo, sameNameNote, senderLabel, pending
-  })
-
-  attentionRanking = createAttentionRanking({
-    ownerIn, getMind: () => mind, attentionQueue, busy, pending,
-    flush: (id) => { flush(id).catch(() => {}) }, isBusy, isDisposed: () => disposed,
-  })
-
-  const { enqueue, flush } = createAttentionQueue({
-    MAX_MESSAGE_IMAGES, RANK, askModel, attentionBlocked, attentionPriority, attentionQueue,
-    attentionRetryTimers, bump, busy, defaultModel, dsh, flushing, getConfig, getMind: () => mind,
-    groupBuf, groupEngagedRun, groupInterjects, groupKey, groupMusts,
-    groupPrompt: (...a) => groupPrompt(...a), groupRefs, isBusy, isDisposed: () => disposed,
-    isOwner, isSessionBackoff, lastSpeaker, log, pending, pushToSession: (...a) => pushToSession(...a),
-    release, running, secretaryLogs, secretaryStats, secretaryStatsFile, stickerStash, targetModel: (...a) => targetModel(...a),
-    turnEpochs, writeJson,
-  })
-
-  const { ensureWorkspace, controller, titleFor, workspacePathOf, isCurrentWorkspacePath } = createWorkspaceHelpers({
-    channels, chatInfo: (...a) => chatInfo(...a), dsh, getConfig, groupKey, groupNames, log, mkdirSync,
-    ownerLabel, parseChat, workspaceDirOf, workspaceTitleOf: (...a) => workspaceTitleOf(...a),
-  })
-
-  const { createSession, recordAttachFailure } = createSessionCreate({
-    SESSION_BACKOFF_MS, assertActive, audienceRevision, backoffError: (...a) => backoffError(...a),
-    cleanOrphan: (...a) => cleanOrphan(...a), controller, ensureWorkspace, getConfig, getMind: () => mind,
-    isDisposed: () => disposed, log, map, parseChat, presetFor, recoverSessionAttach: (...a) => recoverSessionAttach(...a),
-    notePreset: (...a) => purge.notePreset(...a),
-    recoveredAttachStillCurrent: (...a) => recoveredAttachStillCurrent(...a), saveMap, sessionCreating,
-    sessionFailure: (...a) => sessionFailure(...a), sessionFailures, titleFor, workspaceDirOf,
-  })
-
-  const { targetModel, resolveTarget, applyModel } = createModelTarget({
-    availableModels, controller, defaultModel, dsh, getConfig, hooks, log, pickReasoningEffort, resolveChatModel,
-  })
-
-  const { encodeForHandoff, waitForHandoff, agentFor } = createAgentResolve({
-    applyModel, archiveQuietly: (...a) => archiveQuietly(...a), assertActive, audienceRevision, controller,
-    createSession, dsh, getConfig, getMind: () => mind, keyOf, levelFor, log, map, modelContextWindow,
-    mount: (...a) => mount(...a), optionalService, parseChat, presetFor, resolveTarget, running, saveMap,
-    sessionKey, sessionTarget, sessionToChat, targetModel, turnState, handoffEncodings,
-  })
-
-  const { ensureDebugSession, unmount, mount } = createMount({
-    CHAT_STYLE_INSTRUCTION, CODE_INSTRUCTION, DIRECT_REPLY_INSTRUCTION, MARKER_INSTRUCTION, agentFor,
-    assertActive, buildTools, busy, cleanText, contextProviders, currentPromptSources, getConfig, hooks,
-    isBusy, isDisposed: () => disposed, isGuestSafeTool, isPrivilegedQqTool, levelFor, log, map, mounted,
-    mounts, outputSources, ownerAuthorizationRevision, ownerLabel, purgeScope,
-    pushToSession: (...a) => pushToSession(...a), release, running, saveMap,
-    sendText: (...a) => sendText(...a), sessionKey, slowNoticeSent, slowTimers, sourcesFor, toolDisposers,
-    toolScope, toolsGeneration, turnSendersAllOwner, turnState,
-  })
-
+export function createHub(options) {
   const {
-    sessionFailure, backoffError, systemSessionCooldown, recoveredAttachStillCurrent, recoverSessionAttach, cleanOrphan,
-  } = createSessionRecovery({
-    SESSION_BACKOFF, assertActive, dsh, isCurrentWorkspacePath, log, map, sessionFailures, sessionKey,
-    sessionToChat, systemFailures, workspacePathOf, recordAttachFailure,
+    dsh, getConfig, log, channels: initialChannels, onebot, outbox, stickers, tts, buildTools,
+    contextProviders, onActivity, memoryScore, onCommand, isMuted, dislikes, random = Math.random,
+    moodEffects, localApi, hooks, availableModels, toolsGeneration, capabilitiesOf, mind, trashDir,
+  } = options
+
+  const toolScope = createToolScope({ log })
+  const getMind = () => mind
+  const ownerLabel = () => {
+    try { return mind?.ownerCall?.() || String(getConfig().ownerName || '管理员') } catch { return String(getConfig().ownerName || '管理员') }
+  }
+  const mood = () => (typeof moodEffects === 'function' ? moodEffects() : null) || { sticker: 1, voice: 1, delay: 1, chatty: 1 }
+  const runtime = createHubRuntime({ dsh, getConfig, log, channels: initialChannels, onebot, outbox, getMind })
+  const saveMap = (/** @type {unknown} */ m) => runtime.saveMap(m, (p, data) => writeJson(p, data, { durable: true }))
+  const channelsTyped = /** @type {Parameters<typeof createNotifyEvents>[0]['channels'] & Parameters<typeof createWorkspaceHelpers>[0]['channels'] & typeof runtime.channels} */ (/** @type {unknown} */ (runtime.channels))
+  const channelOfNotify = /** @type {Parameters<typeof createNotifyEvents>[0]['channelOf']} */ (/** @type {unknown} */ (runtime.channelOf))
+  const channelOfReact = /** @type {Parameters<typeof createReactSticker>[0]['channelOf']} */ (/** @type {unknown} */ (runtime.channelOf))
+
+  const maybeReact = createReactSticker({ getConfig, log, mind, mood, channelOf: channelOfReact, reactStamps: runtime.reactStamps })
+  const titleFilter = createTitleFilter({
+    getConfig,
+    onebot: {
+      call: (/** @type {string} */ a, /** @type {unknown} */ p, /** @type {unknown} */ o) => {
+        const q = /** @type {{ call?: (a: string, p: unknown, o: unknown) => Promise<unknown> } | undefined} */ (/** @type {{ get: (k: string) => unknown }} */ (runtime.channels).get('qq'))
+        return q?.call ? q.call(a, p, o) : Promise.reject(new Error('没有 QQ 连接'))
+      },
+    },
+    log,
+  })
+  const { audienceRevision, sourcesFor, cleaningFor, noteUsage, blockSessionPrivacy, discardRejectedInputs } = createPrivacyCleaning({
+    getConfig, getMind, parseChat, isOwner,
+    currentPromptSources: /** @type {Parameters<typeof createPrivacyCleaning>[0]['currentPromptSources']} */ (currentPromptSources),
+    outputScope: /** @type {Parameters<typeof createPrivacyCleaning>[0]['outputScope']} */ (runtime.outputScope),
+    outputSources: runtime.outputSources, normalizeForMatch, log, hooks,
+    map: runtime.map, saveMap, sessionKey, chatOfSession: (id) => chatOfSession(id), groupBuf: runtime.groupBuf, groupKey, turnState: runtime.turnState,
+  })
+  const { logChat, chatLogDays, chatLogOf, canReadChatLog, resetPruneForTest } = createChatLog({
+    getConfig, log, trashDir: typeof trashDir === 'string' ? trashDir : undefined,
+    mind, hooks, cleaningFor,
+  })
+  const noteSaid = (/** @type {string} */ chatId, /** @type {string} */ text) => {
+    logChat(chatId, 'bot', text)
+    runtime.saidElsewhere.set(chatId, [...(runtime.saidElsewhere.get(chatId) || []), { at: Date.now(), text: String(text).slice(0, 300) }].slice(-5))
+  }
+  const delivery = createHubDelivery({
+    runtime, getConfig, getMind, hooks,
+    stickers, tts, mood, onActivity, log,
+    cleaningFor, audienceRevision, capOutboundText, workspaceDirOf, MAX_IMAGE_BYTES, logChat, chatInfo, groupKey, blockSessionPrivacy,
+  })
+  const media = createHubMedia({
+    runtime, getConfig, getMind, isOwner, localApi, dsh, log, cleaningFor,
+    getTargetModel: (c) => targetModel(c), MAX_IMAGE_BYTES, MAX_MESSAGE_IMAGES, MODEL_IMAGE_BYTES,
   })
 
+  const ownerIn = (/** @type {{ senders?: Set<string>, chat?: { chatId: string, kind: string, userId?: string } }} */ p) => (
+    [...(p?.senders || [])].some((u) => isOwner(getConfig(), u, p.chat?.chatId))
+    || Boolean(p?.chat?.kind === 'private' && p.chat.userId && isOwner(getConfig(), p.chat.userId, p.chat.chatId))
+  )
+  /** @type {ReturnType<typeof createAttentionRanking> | null} */
+  let attentionRanking = null
+  const { ownerPrivateChat, turnHasOwner, turnSenders, turnSendersAllOwner, chatOfSession, isOwnedSession } = createSessionOwnership({
+    getConfig, isOwner, parseChat, turnState: runtime.turnState, sessionKey, sessionToChat: runtime.sessionToChat, map: runtime.map, mounted: runtime.mounted,
+  })
+  /** @type {((text: string, opts?: { timeoutMs?: number }) => Promise<unknown>) | null} */
+  let debugSayImpl = null
+  const debugSay = (/** @type {string} */ text, /** @type {{ timeoutMs?: number } | undefined} */ opts) => {
+    debugSayImpl ||= createDebugSay({
+      getConfig, ownerLabel, isBusy, log, debugWaiters: runtime.debugWaiters, busy: runtime.busy,
+      pushToSession: (c, m, s, o) => pushToSession(c, m, s, o),
+      release: runtime.release,
+    })
+    return debugSayImpl(text, opts)
+  }
+  const { archiveOwnedSession, archiveQuietly, resetChat, resetSessions } = createSessionArchive({
+    optionalService: runtime.optionalService, log, map: runtime.map, saveMap,
+    encodeForHandoff: (/** @type {string} */ chatId) => encodeForHandoff(chatId),
+    sessionKey, sessionToChat: runtime.sessionToChat, turnState: runtime.turnState,
+    stopTyping: (/** @type {string} */ k) => media.typingIndicator.stopTyping(k),
+    clearSlowNotices: runtime.clearSlowNotices, outputSources: runtime.outputSources, release: runtime.release,
+  })
+  const subagentDelegation = createSubagentDelegation({
+    dsh, log, agentFor: (c) => agentFor(c),
+    getLastOwner: () => ({ at: runtime.getLastOwnerChatAt(), chatId: runtime.getLastOwnerChatId() }),
+    runSubagentTurn: (/** @type {Parameters<typeof runSubagentTurn>} */ ...a) => runSubagentTurn(...a),
+  })
+  const { turnSessionCurrent, rememberFinished, recoverReply, requestEmptyFollowup, requestReplyRewrite, markRunning, clearRunning, isBusy, turnCurrent } = createTurnState({
+    BUSY_MAX_MS, CHAT_STYLE_INSTRUCTION, MARKER_INSTRUCTION, SOURCE_KIND,
+    archiveQuietly: (/** @type {string} */ sid) => archiveQuietly(sid), askModel, audienceRevision, busy: runtime.busy, checkAllowed,
+    createSession: (c, l, a) => createSession(c, l, a),
+    debugWaiters: runtime.debugWaiters, deliver: (id, d, o) => delivery.deliver(id, d, o),
+    dsh, encodeForHandoff: (/** @type {string} */ chatId) => encodeForHandoff(chatId),
+    getConfig, getMind, guardReply, isMuted, isSilence, levelFor, log, map: runtime.map,
+    mounted: /** @type {Parameters<typeof createTurnState>[0]['mounted']} */ (/** @type {unknown} */ (runtime.mounted)),
+    randomUUID,
+    release: runtime.release, running: runtime.running, runningTimers: runtime.runningTimers, sessionKey, sessionToChat: runtime.sessionToChat,
+    sourcesFor, stopTyping: media.typingIndicator.stopTyping, turnEpochs: runtime.turnEpochs,
+    turnMaxMs: () => {
+      const mins = Number(getConfig()?.chat?.turnTimeoutMinutes)
+      return !Number.isFinite(mins) ? 30 * 60_000 : mins <= 0 ? 0 : mins * 60_000
+    },
+    turnSeq: 0, withPromptCapture, isDisposed: runtime.isDisposed,
+  })
+
+  const onSessionEvent = createSessionEventHandler({
+    sessionKey, sessionToChat: runtime.sessionToChat, chatOfSession, turnState: runtime.turnState, running: runtime.running, turnCurrent, markRunning,
+    accountUsage: createUsageAccounting({ recordUsage, moduleLabel, moduleOfTool }), sessionTarget: runtime.sessionTarget, reasoningOf, assistantReplyText,
+    cleaningFor, blockSessionPrivacy, log, getConfig, getMind, noteUsage, takeInterim, extractReply, guardReply, chainSend: runtime.chainSend,
+    deliver: /** @type {Parameters<typeof createSessionEventHandler>[0]['deliver']} */ (/** @type {unknown} */ (delivery.deliver)),
+    map: runtime.map, audienceRevision, release: runtime.release, rememberFinished, slowNoticeSent: runtime.slowNoticeSent,
+    clearSlowNotices: runtime.clearSlowNotices, clearRunning, stopTyping: media.typingIndicator.stopTyping, rescueFromThinking, isSilence,
+    requestReplyRewrite, completedTurn: (d) => Boolean(d?.reason && d.reason.kind === 'completed'),
+    redact, recoverReply, requestEmptyFollowup, discardRejectedInputs, debugWaiters: runtime.debugWaiters, turnSessionCurrent, outputSources: runtime.outputSources, turnEpochs: runtime.turnEpochs, sendChain: runtime.sendChain,
+  })
+  const onMessage = createOnMessageHandler({
+    LEGACY_PLATFORM,
+    addGroupImages: (/** @type {Parameters<typeof addGroupImages>[0]} */ m, /** @type {Parameters<typeof addGroupImages>[1]} */ e) => addGroupImages(m, e),
+    animatedNote: /** @type {Parameters<typeof createOnMessageHandler>[0]['animatedNote']} */ (/** @type {unknown} */ (media.animatedNote)),
+    bump: runtime.bump, canSeeFor: /** @type {Parameters<typeof createOnMessageHandler>[0]['canSeeFor']} */ (media.canUnderstandFor),
+    channelOf: /** @type {Parameters<typeof createOnMessageHandler>[0]['channelOf']} */ (/** @type {unknown} */ (runtime.channelOf)),
+    checkAllowed, decideGroupReply, dislikes,
+    enqueue: (/** @type {Parameters<typeof enqueue>} */ ...a) => enqueue(...a),
+    forwardBody, getConfig,
+    groupBuf: runtime.groupBuf, groupEngaged: runtime.groupEngaged, groupEngagedRun: runtime.groupEngagedRun, groupInterjects: runtime.groupInterjects,
+    groupKey, groupMusts: runtime.groupMusts, groupSaid: runtime.groupSaid, hooks, imagesOf: media.imagesOf, indentBody, inlineLabel, isMuted, isOwner, log,
+    logChat, maybeReact, memoryScore, mood, normChat, onActivity, onCommand, ownerAuthorizationRevision, parseChat, pending: runtime.pending,
+    policyFor, privateSources: runtime.privateSources, quoteImages: media.quoteImages, quoteInline,
+    quotedInfo: /** @type {Parameters<typeof createOnMessageHandler>[0]['quotedInfo']} */ (media.quotedInfo),
+    random, recentFiles: runtime.recentFiles,
+    recentMedia: runtime.recentMedia, repliedToBot: media.repliedToBot,
+    sendSegments: /** @type {Parameters<typeof createOnMessageHandler>[0]['sendSegments']} */ (/** @type {unknown} */ (delivery.sendSegments)),
+    senderLabel: media.senderLabel,
+    sentIds: runtime.sentIds, sleep, stickerStash: runtime.stickerStash, stickers, titleFilter, lastPrivateAt: runtime.lastPrivateAt, topicRelevance,
+    transcribe: media.transcribe, getMind, getSelfId: runtime.getSelfId, setSelfId: runtime.setSelfId, setLastChat: runtime.setLastChatAt,
+    setLastOwner: runtime.setLastOwner, isDisposed: runtime.isDisposed, wantsVoice,
+  })
+  const { onNotice, onPoke } = createNotifyEvents({
+    getConfig, channels: channelsTyped, logChat, noticesFor: runtime.noticesFor, sentIds: runtime.sentIds, isDisposed: runtime.isDisposed,
+    hooks, titleFilter, channelOf: channelOfNotify, lastPoker: runtime.lastPoker, pokeAt: runtime.pokeAt, log,
+    onMessage: (msg) => onMessage(/** @type {Parameters<typeof onMessage>[0]} */ (msg)),
+  })
+  const resolveSessionAgent = async (/** @type {import('./agent-resolve.js').ResolveChat} */ chat) => {
+    const res = await agentFor(chat)
+    if (!res.agent) throw new Error('会话未挂载')
+    return {
+      agent: /** @type {HubAgent} */ (res.agent),
+      sessionId: String(res.sessionId),
+    }
+  }
+  const runSubagentTurn = createRunSubagentTurn({
+    assertActive: runtime.assertActive, capabilitiesOf, disposeActivation: subagentDelegation.disposeActivation, getConfig,
+    optionalService: runtime.optionalService, resolveTarget: (c) => resolveTarget(/** @type {Parameters<typeof resolveTarget>[0]} */ (c)),
+    subagentParent: subagentDelegation.subagentParent, subagentParentChat: subagentDelegation.subagentParentChat,
+    subagentRuns: /** @type {Set<AbortController>} */ (/** @type {unknown} */ (subagentDelegation.subagentRuns)),
+  })
+  const runSystemTurn = createRunSystemTurn({
+    SOURCE_KIND, SYSTEM_STUCK_GRACE_MS, agentFor: resolveSessionAgent, assertActive: runtime.assertActive, cleanText, getMind,
+    isDisposed: runtime.isDisposed, randomUUID, replyWaits: runtime.replyWaits, sessionKey, sourcesFor, systemFailures: runtime.systemFailures,
+    systemStarting: runtime.systemStarting, systemTurns: runtime.systemTurns, turnState: runtime.turnState,
+    withPromptCapture: /** @type {Parameters<typeof createRunSystemTurn>[0]['withPromptCapture']} */ (withPromptCapture),
+    log,
+    optionalService: runtime.optionalService, archiveOwnedSession,
+    unmount: (rec) => unmount(/** @type {import('./mount.js').MountRecord} */ (rec)),
+    mounted: runtime.mounted,
+    slowNoticeSent: runtime.slowNoticeSent, clearSlowNotices: runtime.clearSlowNotices, sessionToChat: runtime.sessionToChat, map: runtime.map, saveMap,
+  })
+  const { addGroupImages, groupPrompt } = createGroupContext({
+    IMAGE_SOURCE_PREFIX, MAX_MESSAGE_IMAGES, animatedNote: media.animatedNote, canSeeFor: media.canUnderstandFor, engagedHint, groupBuf: runtime.groupBuf,
+    groupEngagedRun: runtime.groupEngagedRun, groupKey,
+    groupName: (gid) => runtime.groupName(String(gid || '')),
+    groupRefs: runtime.groupRefs, imagesOf: media.imagesOf, indentBody,
+    inlineLabel, log, pickAutoReply, quoteImages: media.quoteImages, quoteInline, quoteWho, quotedInfo: media.quotedInfo, sameNameNote,
+    senderLabel: media.senderLabel, pending: runtime.pending,
+  })
+  attentionRanking = createAttentionRanking({
+    ownerIn, getMind, attentionQueue: runtime.attentionQueue, busy: runtime.busy, pending: runtime.pending,
+    flush: (/** @type {string} */ id) => { flush(id).catch(() => {}) }, isBusy, isDisposed: runtime.isDisposed,
+  })
+  const { enqueue, flush } = createAttentionQueue({
+    MAX_MESSAGE_IMAGES, RANK, askModel, attentionBlocked: (c, p) => attentionRanking?.blocked(c, p) ?? false,
+    attentionPriority: (c, p) => attentionRanking?.priority(c, p) ?? 0,
+    attentionQueue: runtime.attentionQueue, attentionRetryTimers: runtime.attentionRetryTimers, bump: runtime.bump, busy: runtime.busy,
+    defaultModel, dsh, flushing: runtime.flushing, getConfig, getMind, groupBuf: runtime.groupBuf, groupEngagedRun: runtime.groupEngagedRun,
+    groupInterjects: runtime.groupInterjects, groupKey, groupMusts: runtime.groupMusts, groupPrompt, groupRefs: runtime.groupRefs, isBusy,
+    isDisposed: runtime.isDisposed, isOwner, isSessionBackoff, lastSpeaker: runtime.lastSpeaker, log, pending: runtime.pending,
+    pushToSession: (c, m, s, o) => pushToSession(c, /** @type {Parameters<typeof pushToSession>[1]} */ (m), s, o),
+    release: runtime.release, running: runtime.running, secretaryLogs: runtime.secretaryLogs, secretaryStats: runtime.secretaryStats,
+    secretaryStatsFile: runtime.secretaryStatsFile, stickerStash: runtime.stickerStash, targetModel: (c) => targetModel(c), turnEpochs: runtime.turnEpochs, writeJson,
+  })
+  const { ensureWorkspace, controller, titleFor, workspacePathOf, isCurrentWorkspacePath } = createWorkspaceHelpers({
+    channels: channelsTyped, chatInfo, dsh, getConfig, groupKey, groupNames: runtime.groupNames, log, mkdirSync, ownerLabel, parseChat, workspaceDirOf, workspaceTitleOf,
+  })
+  const { createSession, recordAttachFailure } = createSessionCreate({
+    SESSION_BACKOFF_MS, assertActive: runtime.assertActive, audienceRevision, backoffError: (...a) => backoffError(...a),
+    cleanOrphan: (e, ws, c) => cleanOrphan(e, ws, c),
+    controller: /** @type {Parameters<typeof createSessionCreate>[0]['controller']} */ (/** @type {unknown} */ (controller)),
+    ensureWorkspace, getConfig, isDisposed: runtime.isDisposed, log,
+    map: runtime.map, parseChat, presetFor, recoverSessionAttach: (...a) => recoverSessionAttach(...a),
+    recoveredAttachStillCurrent: (...a) => recoveredAttachStillCurrent(...a), saveMap, sessionCreating: runtime.sessionCreating,
+    sessionFailure: (...a) => sessionFailure(...a), sessionFailures: runtime.sessionFailures, titleFor, workspaceDirOf,
+  })
+  const { targetModel, resolveTarget, applyModel } = createModelTarget({
+    availableModels,
+    controller: /** @type {Parameters<typeof createModelTarget>[0]['controller']} */ (/** @type {unknown} */ (controller)),
+    defaultModel, dsh, getConfig, hooks, log, pickReasoningEffort, resolveChatModel,
+  })
+  const { encodeForHandoff, waitForHandoff, agentFor } = createAgentResolve({
+    applyModel: (a, t) => applyModel(/** @type {Parameters<typeof applyModel>[0]} */ (/** @type {unknown} */ (a)), t),
+    archiveQuietly: (/** @type {string} */ sid) => archiveQuietly(sid), assertActive: runtime.assertActive, audienceRevision,
+    controller: /** @type {Parameters<typeof createAgentResolve>[0]['controller']} */ (/** @type {unknown} */ (controller)),
+    createSession, dsh, getConfig, getMind, keyOf, levelFor, log, map: runtime.map, modelContextWindow,
+    mount: (a, c, l) => mount(/** @type {Parameters<typeof mount>[0]} */ (/** @type {unknown} */ (a)), c, l),
+    optionalService: runtime.optionalService, parseChat, presetFor, resolveTarget, running: runtime.running, saveMap, sessionKey,
+    sessionTarget: runtime.sessionTarget, sessionToChat: runtime.sessionToChat, targetModel, turnState: runtime.turnState, handoffEncodings: runtime.handoffEncodings,
+  })
+  const { ensureDebugSession, unmount, mount, applyTurnToolGate } = createMount({
+    CHAT_STYLE_INSTRUCTION, CODE_INSTRUCTION, DIRECT_REPLY_INSTRUCTION, MARKER_INSTRUCTION, agentFor,
+    assertActive: runtime.assertActive, buildTools, busy: runtime.busy, cleanText, contextProviders,
+    currentPromptSources: /** @type {Parameters<typeof createMount>[0]['currentPromptSources']} */ (currentPromptSources),
+    getConfig, hooks, isBusy, isDisposed: runtime.isDisposed, isGuestSafeTool, isPrivilegedQqTool, levelFor, log, map: runtime.map,
+    mounted: /** @type {Parameters<typeof createMount>[0]['mounted']} */ (/** @type {unknown} */ (runtime.mounted)),
+    mounts: /** @type {Parameters<typeof createMount>[0]['mounts']} */ (/** @type {unknown} */ (runtime.mounts)),
+    outputSources: runtime.outputSources, ownerAuthorizationRevision, ownerLabel,
+    pushToSession: (c, m, s, o) => pushToSession(c, m, s, o),
+    release: runtime.release, running: runtime.running, saveMap, sendText: delivery.sendText, sessionKey, slowNoticeSent: runtime.slowNoticeSent,
+    slowTimers: runtime.slowTimers, sourcesFor, toolDisposers: runtime.toolDisposers,
+    toolScope: /** @type {Parameters<typeof createMount>[0]['toolScope']} */ (/** @type {unknown} */ (toolScope)),
+    toolsGeneration, turnSendersAllOwner, turnState: runtime.turnState,
+  })
+  const { sessionFailure, backoffError, systemSessionCooldown, recoveredAttachStillCurrent, recoverSessionAttach, cleanOrphan } = createSessionRecovery({
+    SESSION_BACKOFF, assertActive: runtime.assertActive, dsh, isCurrentWorkspacePath, log, map: runtime.map,
+    sessionFailures: runtime.sessionFailures, sessionKey, sessionToChat: runtime.sessionToChat, systemFailures: runtime.systemFailures,
+    workspacePathOf, recordAttachFailure,
+  })
+  const pushToSession = createPushToSession({
+    SOURCE_KIND, BUSY_MAX_MS, assertActive: runtime.assertActive, agentFor: resolveSessionAgent, waitForHandoff, sessionKey, turnState: runtime.turnState,
+    sourcesFor, getConfig, hooks: /** @type {DynamicRecord | undefined} */ (/** @type {unknown} */ (hooks)), getMind, isOwner, log,
+    dropUnseenImages: /** @type {Parameters<typeof createPushToSession>[0]['dropUnseenImages']} */ (/** @type {unknown} */ (media.dropUnseenImages)),
+    senderLabel: media.senderLabel, running: runtime.running, targetModel, pickReasoningEffort, dsh,
+    applyModel: /** @type {Parameters<typeof createPushToSession>[0]['applyModel']} */ (/** @type {unknown} */ (applyModel)),
+    applyContextNotes: /** @type {Parameters<typeof createPushToSession>[0]['applyContextNotes']} */ (/** @type {unknown} */ (applyContextNotes)),
+    noticesFor: runtime.noticesFor,
+    saidElsewhere: /** @type {Parameters<typeof createPushToSession>[0]['saidElsewhere']} */ (/** @type {unknown} */ (runtime.saidElsewhere)),
+    cleanContent, sendChain: runtime.sendChain,
+    turnEpochs: /** @type {Parameters<typeof createPushToSession>[0]['turnEpochs']} */ (/** @type {unknown} */ (runtime.turnEpochs)),
+    applyTurnToolGate,
+    seedHistoryOnce: /** @type {Parameters<typeof createPushToSession>[0]['seedHistoryOnce']} */ (/** @type {unknown} */ (media.historySeeding.seedHistoryOnce)),
+    admit: /** @type {Parameters<typeof createPushToSession>[0]['admit']} */ (/** @type {unknown} */ (media.admit)),
+    memoryPromptRanges, startTyping: media.typingIndicator.startTyping,
+    outputSources: runtime.outputSources, randomUUID,
+    withPromptCapture: /** @type {Parameters<typeof createPushToSession>[0]['withPromptCapture']} */ (withPromptCapture),
+    markRunning, ownerPrivateChat, sessionTarget: runtime.sessionTarget,
+    recoverReply, release: runtime.release, isSessionBackoff, resolveChatModel, discardRejectedInputs,
+  })
+  const receiveOwnerMessage = createOwnerIntake({
+    getConfig, assertActive: runtime.assertActive, map: runtime.map, ownerLabel, checkAllowed,
+    isMuted, transcribe: media.transcribe, fitForModel: media.fitForModel,
+    getMind, log, logChat, onActivity,
+    pushToSession: (c, m, s, o) => pushToSession(c, m, s, o), running: runtime.running, turnEpochs: runtime.turnEpochs,
+    touchOwnerActivity: (at, ownerChatId, owner) => {
+      runtime.setLastChatAt(at)
+      if (ownerChatId) { runtime.setLastOwner(at, ownerChatId); runtime.lastPrivateAt.set(owner, at) }
+    },
+  })
+
+  runtime.bindHooks({
+    stopTyping: media.typingIndicator.stopTyping, clearRunning, rememberFinished, flush,
+    drainAttention: () => attentionRanking?.drain(),
+    closeSubsystems: () => {
+      delivery.fileRelay.close()
+      subagentDelegation.dispose(runtime.disposedError())
+      media.historySeeding.reset()
+      media.typingIndicator.stopAll()
+      for (const rec of Array.from(runtime.mounts)) unmount(/** @type {import('./mount.js').MountRecord} */ (rec))
+      toolScope.closeAll()
+    },
+  })
+
+  const { fileRelay: _fileRelay, ...deliveryApi } = delivery
   return {
-    debugSay,
-    systemSessionCooldown,
-    // 哪些聊天的新会话挂不上工作区、正在冷却（面板概览排错用）
-    sessionHealth: () => [...sessionFailures.keys()].map((chatId) => ({ chatId, ...sessionFailure(chatId) })).filter((row) => row.message),
-    dispose,
-    // 给模块用的出站清洗（和 QQ 投递同一套：工具标记 + 提示词复读 + 格式变体）。
-    cleanOutbound: (chatId, text) => cleanOutboundText(String(text ?? ''), cleaningFor(chatId)),
-    containsProtectedText: (chatId, text) => Boolean(cleaningFor(chatId).protectedText?.(String(text ?? ''))),
-    checkOutgoingPrivacy: (chatId, text) => mind?.checkOutgoingPrivacy?.(chatId, text),
-    canReplayDelivery: (item) => {
+    debugSay, systemSessionCooldown, dispose: runtime.dispose, disposeRecentMedia: () => runtime.recentMedia.dispose(),
+    sessionHealth: () => [...runtime.sessionFailures.keys()].map((chatId) => ({ chatId, ...sessionFailure(chatId) })).filter((row) => row.message),
+    cleanOutbound: (/** @type {string} */ chatId, /** @type {unknown} */ text) => cleanOutboundText(String(text ?? ''), cleaningFor(chatId)),
+    containsProtectedText: (/** @type {string} */ chatId, /** @type {unknown} */ text) => Boolean(/** @type {{ protectedText?: (t: string) => boolean }} */ (cleaningFor(chatId)).protectedText?.(String(text ?? ''))),
+    checkOutgoingPrivacy: (/** @type {string} */ chatId, /** @type {unknown} */ text) => /** @type {{ checkOutgoingPrivacy?: (c: string, t: unknown) => unknown } | undefined} */ (mind)?.checkOutgoingPrivacy?.(chatId, text),
+    canReplayDelivery: (/** @type {{ chatId: string, privacyRevision?: string, params: { message?: Array<{ type: string, data?: Record<string, unknown> }> } }} */ item) => {
       const revision = audienceRevision(item.chatId)
       if (!revision) return true
       if (item.privacyRevision !== revision) return false
       const message = item.params.message || []
       return message.length > 0 && cleanOutboundSegments(message, cleaningFor(item.chatId)) === message
     },
-    // 仅关闭本中枢持有的短期媒体缓存，迟到的事件不能重新写入。
-    disposeRecentMedia: () => recentMedia.dispose(),
-    modelFor: targetModel,
-    /** 这个聊天最近发来的图片 / 表情（新的在后面），可选只要某人发的 */
-    recentMedia: (chatId, userId) => recentMedia.get(chatId, userId),
-    referenceImage,
-    recentFiles: (chatId) => recentFiles.get(chatId) || [],
-    stickerOf: stickerStash.get,
-    capture,
-    simulateTurn,
-    onMessage,
-    onPoke,
-    onSessionEvent,
-    /** 主动贴表情（内部实现，导出给回归测试用：#216 review 要求 dry-run 有测试兜底） */
-    maybeReact,
-    deliver,
-    sendText,
-    sendBackground,
-    whenTurnIdle,
-    secretaryLog: (chatId) => [...(secretaryLogs.get(String(chatId)) || [])],
-    secretaryStats: (chatId) => chatId ? (secretaryStats[String(chatId)] || { allowed: 0, blocked: 0, lastAt: 0 }) : { ...secretaryStats },
-    sendVoice,
-    sendVoiceFile,
-    sendFile,
-    sendSticker,
-    sendImage,
-    checkSendableFile: (cfg, file) => checkSendableFile(cfg, file, workspaceDirOf),
-    sendSegments,
-    pushToSession,
-    receiveOwnerMessage,
-    /** 这个聊天这一轮还在跑（她在想 / 在等工具、等授权）。 */
-    turnRunning: (chatId) => running.has(String(chatId)),
-    foregroundBusy: () => [...busy.keys(), ...running.keys()].some((chatId) => !chatId.startsWith('system:') && (isBusy(chatId) || running.has(chatId))),
-    titleFilter,
-    runSystemTurn,
-    runSubagentTurn,
-    subagentFor,
-    turnSendersAllOwner,
-    onNotice,
-    onDelivered,
-    turnHasOwner,
-    turnSenders,
-    resetChat,
-    joinTopic: (gid) => groupEngaged.set(topicKey(gid), Date.now() + ENGAGE_MS),
-    leaveTopic: (gid) => groupEngaged.delete(topicKey(gid)),
-    chatOfSession,
-    isOwnedSession,
-    canSeeImages: canSeeFor,
-    resetSessions,
-    ensureDebugSession,
-    lastTextOf: (sessionId) => turnState.get(sessionKey(sessionId))?.lastText || '',
-    quoteIdOf: (sessionId) => turnState.get(sessionKey(sessionId))?.quoteId || '',
-    prevTextOf: (sessionId) => turnState.get(sessionKey(sessionId))?.prevText || '',
-    speakersOf: (sessionId) => turnState.get(sessionKey(sessionId))?.speakers || [],
-    logChat,
-    localTranscribe,
-    ensureWorkspace,
-    chatLogOf,
-    canReadChatLog,
-    // 测试用：让下一次写流水时重新整理一遍
-    _resetPruneForTest: () => { resetPruneForTest() },
-    noteSaid,
-    chatLogDays,
-    sessions: () => map().chats,
-    groupName,
-    stats: () => ({ ...stats }),
-    get lastChatAt() { return lastChatAt },
-    get lastOwnerChatAt() { return lastOwnerChatAt },
-    lastPrivateAt: (qq) => lastPrivateAt.get(String(qq)) || 0,
-    get lastBotToOwner() { return lastBotToOwner },
-    get selfId() { return selfId },
-    channels,
-    groupNames,
+    modelFor: targetModel, recentMedia: (/** @type {string} */ chatId, /** @type {string} */ userId) => runtime.recentMedia.get(chatId, userId),
+    referenceImage: media.referenceImage, recentFiles: (/** @type {string} */ chatId) => runtime.recentFiles.get(chatId) || [], stickerOf: runtime.stickerStash.get,
+    capture: runtime.capture, simulateTurn: runtime.simulateTurn, onMessage, onPoke, onSessionEvent, maybeReact,
+    ...deliveryApi, pushToSession, receiveOwnerMessage,
+    turnRunning: (/** @type {string} */ chatId) => runtime.running.has(String(chatId)),
+    foregroundBusy: () => [...runtime.busy.keys(), ...runtime.running.keys()].some((chatId) => !chatId.startsWith('system:') && (isBusy(chatId) || runtime.running.has(chatId))),
+    titleFilter, runSystemTurn, runSubagentTurn, subagentFor: subagentDelegation.subagentFor, turnSendersAllOwner,
+    onNotice, turnHasOwner, turnSenders, resetChat, discardRejectedInputs,
+    joinTopic: (/** @type {string} */ gid) => runtime.groupEngaged.set(topicKey(gid), Date.now() + runtime.ENGAGE_MS),
+    leaveTopic: (/** @type {string} */ gid) => runtime.groupEngaged.delete(topicKey(gid)),
+    chatOfSession, isOwnedSession, canSeeImages: media.canSeeFor, resetSessions, ensureDebugSession,
+    checkSendableFile: (/** @type {import('./file-policy.js').FilePolicyConfig} */ cfg, /** @type {unknown} */ file) => checkSendableFile(cfg, file, workspaceDirOf),
+    secretaryLog: (/** @type {string} */ chatId) => [...(runtime.secretaryLogs.get(String(chatId)) || [])],
+    secretaryStats: (/** @type {string} */ chatId) => chatId ? (runtime.secretaryStats[String(chatId)] || { allowed: 0, blocked: 0, lastAt: 0 }) : { ...runtime.secretaryStats },
+    lastTextOf: (/** @type {unknown} */ sessionId) => runtime.turnState.get(sessionKey(sessionId))?.lastText || '',
+    quoteIdOf: (/** @type {unknown} */ sessionId) => runtime.turnState.get(sessionKey(sessionId))?.quoteId || '',
+    prevTextOf: (/** @type {unknown} */ sessionId) => runtime.turnState.get(sessionKey(sessionId))?.prevText || '',
+    speakersOf: (/** @type {unknown} */ sessionId) => runtime.turnState.get(sessionKey(sessionId))?.speakers || [],
+    logChat, localTranscribe: media.localTranscribe, ensureWorkspace, chatLogOf, canReadChatLog,
+    _resetPruneForTest: () => { resetPruneForTest() }, noteSaid, chatLogDays,
+    sessions: () => runtime.map().chats, groupName: runtime.groupName, stats: () => ({ ...runtime.stats }),
+    get lastChatAt() { return runtime.getLastChatAt() },
+    get lastOwnerChatAt() { return runtime.getLastOwnerChatAt() },
+    lastPrivateAt: (/** @type {unknown} */ qq) => runtime.lastPrivateAt.get(String(qq)) || 0,
+    get lastBotToOwner() { return runtime.getLastBotToOwner() },
+    get selfId() { return runtime.getSelfId() },
+    channels: runtime.channels, groupNames: runtime.groupNames,
   }
 }

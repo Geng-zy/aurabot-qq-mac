@@ -3,7 +3,8 @@
 // 来源写研究出处；没有研究可依的写「经验值」并说明理由（见设计文档「默认值从哪里来」）。
 // 这里只放通用默认值，不针对任何一个角色。
 
-/** @typedef {{ key: string, group: string, label: string, def: any, min?: number, max?: number, step?: number, unit?: string, options?: Array<{value:any,label:string}>, source: string, hint: string, advanced?: boolean, ownerOnly?: boolean }} Param */
+/** @typedef {string | number | boolean | null} ParamValue */
+/** @typedef {{ key: string, group: string, label: string, def: ParamValue, min?: number, max?: number, step?: number, unit?: string, options?: Array<{value: ParamValue, label: string}>, source: string, hint: string, advanced?: boolean, ownerOnly?: boolean }} Param */
 
 export const GROUPS = [
   { id: 'identity', label: '身份' },
@@ -49,6 +50,7 @@ export const PARAMS = [
   { key: 'body.stayUpMinutes', group: 'body', label: '和管理员聊着就熬着不睡', def: 20, min: 0, max: 120, step: 5, unit: '分钟', source: '设计决定', hint: '和你聊天后这么久之内她不会自己去睡，代价是第二天更困。0 = 不熬夜。' },
   { key: 'body.groggyMinutes', group: 'body', label: '刚醒迷糊多久', def: 20, min: 0, max: 90, step: 5, unit: '分钟', source: 'Tassi & Muzet 2000（睡眠惯性一般 15～30 分钟）', hint: '被叫醒或刚睡醒时反应慢、迷迷糊糊。', advanced: true },
   { key: 'body.jetLag', group: 'body', label: '换时区要倒时差', def: true, source: 'Waterhouse 等 2007（大约一天调一个时区，往西快一些）', hint: '改了时区以后，她的生物钟几天才跟上。关掉就立刻切换。' },
+  { key: 'body.weekdayMaxShiftHours', group: 'body', label: '工作日最大偏移上限', def: 24, min: 0, max: 72, step: 1, unit: '小时', source: '设计决定', hint: '限制工作日生物钟相对默认作息的最大偏移小时数；0 = 不限制（关闭偏移封顶）。' },
   { key: 'body.energyPerTurn', group: 'body', label: '每轮聊天消耗精力', def: 0.01, min: 0, max: 0.1, step: 0.005, source: EXP, hint: '精力 0～1；越大越容易聊累。', advanced: true },
 
   // ---------- 注意与意识流 ----------
@@ -84,6 +86,7 @@ export const PARAMS = [
   { key: 'memory.rerankTimeoutMs', group: 'memory', label: '精排最多等多久', def: 1500, min: 300, max: 8000, step: 100, unit: '毫秒', source: EXP, hint: '超过就这一轮按原来的顺序。', advanced: true },
   { key: 'memory.versionKeep', group: 'memory', label: '自动保留的版本数', def: 100, min: 5, max: 500, step: 5, source: EXP, hint: '人格、特质等的旧版本超过这个数自动清理（她标为重要的转折点不清）。', advanced: true },
   { key: 'memory.snapshotKeep', group: 'memory', label: '保留几份每日快照', def: 10, min: 2, max: 10, step: 1, source: '经验值', hint: '完整快照用于恢复心智数据库。', advanced: true },
+  { key: 'memory.perceptionRetentionDays', group: 'memory', label: '原始对话原话保留天数', def: 180, min: 0, max: 3650, step: 30, unit: '天', source: EXP, hint: '定期清理早于这么久的逐条原始对话（已整理成经历的记忆不变）；0 = 永久保留。', advanced: true },
   { key: 'memory.baseStability', group: 'memory', label: '一件普通小事记多牢', def: 0.6, min: 0.1, max: 5, step: 0.1, unit: '天', source: 'FSRS-4.5 默认参数（开源间隔重复算法，用数亿次复习记录拟合的幂函数遗忘模型；初次记住的稳定性按回答难易为 0.49 / 1.40 / 3.71 / 13.82 天，这里取最弱两档之间，因为聊天里的事不是刻意背的；取值是经验值）', hint: '稳定性 = 记得还有九成把握的天数。情绪、重要程度、专心程度会在这个基础上加成。', advanced: true },
   { key: 'memory.levelClear', group: 'memory', label: '记得清楚的线', def: 0.5, min: 0.2, max: 0.9, step: 0.05, source: EXP, hint: '记忆强度高于这条线，大意和细节都记得。', advanced: true },
   { key: 'memory.levelVague', group: 'memory', label: '只记得大概的线', def: 0.2, min: 0.05, max: 0.6, step: 0.05, source: EXP, hint: '在这条线和「记得清楚」之间，只记得「好像有这么回事」。', advanced: true },
@@ -116,6 +119,7 @@ export const PARAMS = [
   { key: 'motivation.actThreshold', group: 'motivation', label: '去做事的动力门槛', def: 0.5, min: 0.1, max: 0.95, step: 0.05, source: 'Steel 2007（时间动机理论的结构；门槛为经验值）', hint: '动力超过这个值才会真的去做；越高越容易犯懒。' },
   { key: 'motivation.pickTemperature', group: 'motivation', label: '在几件想做的事之间摇摆', def: 0.35, min: 0, max: 1, step: 0.05, source: EXP, hint: '几件事动力接近时，她有多可能在它们之间临时改主意；0 = 永远选最高分，1 = 更随性。' },
   { key: 'motivation.dailyOutreachCap', group: 'motivation', label: '每天最多主动找人几次', def: 0, min: 0, max: 50, step: 1, source: '设计决定', hint: '0 表示不设上限，由她自己拿捏分寸。' },
+  { key: 'motivation.speakUp', group: 'motivation', label: '会主动找管理员聊天', def: true, source: '设计决定', hint: '关闭后不在私聊里主动发起想念/搭话（已约定的定时提醒和权限询问不受影响）。' },
   { key: 'motivation.quietHours', group: 'motivation', label: '主动找你的勿扰时段', def: '', source: '设计决定', hint: '例如 00:00-08:00；留空表示不设，她按对你作息的了解自己判断。' },
   { key: 'motivation.rewardLearning', group: 'motivation', label: '从结果里学的快慢', def: 0.2, min: 0, max: 1, step: 0.05, source: 'Lefebvre 等 2017；2021 Scientific Reports（具体学习率待查，暂取中等）', hint: '一次结果比预想好/坏，对以后想不想做的影响有多大。' },
   { key: 'motivation.distractibility', group: 'motivation', label: '容易分心', def: 1, min: 0.2, max: 3, step: 0.1, source: 'Steel 2007（时间动机理论：容易分心 × 回报要等多久，越大越拖延）；以后由性格里的尽责性决定', hint: '越大，回报要等越久的事越容易拖着不做。' },
@@ -173,11 +177,12 @@ PARAMS.push(
 
 const byKey = new Map(PARAMS.map((p) => [p.key, p]))
 
+/** @param {string} key */
 export function paramOf(key) {
   return byKey.get(key)
 }
 
-/** 默认值表（扁平 key → 值） */
+/** 默认值表（扁平 key → 值） @returns {Record<string, ParamValue>} */
 export function defaults() {
   return Object.fromEntries(PARAMS.map((p) => [p.key, p.def]))
 }
@@ -186,9 +191,11 @@ const DEFAULT_SETTINGS = Object.freeze(defaults())
 
 /**
  * 把用户设置和默认值合起来，并按范围夹紧；未知的键丢掉。
- * @param {Record<string, any>} saved
+ * @param {Record<string, unknown>} [saved]
+ * @returns {Record<string, ParamValue>}
  */
 export function resolveSettings(saved = {}) {
+  /** @type {Record<string, ParamValue>} */
   const out = { ...DEFAULT_SETTINGS }
   for (const [key, value] of Object.entries(saved || {})) {
     const p = byKey.get(key)
@@ -197,15 +204,27 @@ export function resolveSettings(saved = {}) {
   }
   // 旧版只有一个「日常聊天」档位：保留用户当时的选择，分别作为管理员/其他人起点。
   if (saved?.['models.effort.casual'] !== undefined) {
-    if (saved['models.effort.casualOwner'] === undefined) out['models.effort.casualOwner'] = clampParam(byKey.get('models.effort.casualOwner'), saved['models.effort.casual'])
-    if (saved['models.effort.casualOther'] === undefined) out['models.effort.casualOther'] = clampParam(byKey.get('models.effort.casualOther'), saved['models.effort.casual'])
+    const ownerParam = byKey.get('models.effort.casualOwner')
+    const otherParam = byKey.get('models.effort.casualOther')
+    if (saved['models.effort.casualOwner'] === undefined && ownerParam) out['models.effort.casualOwner'] = clampParam(ownerParam, saved['models.effort.casual'])
+    if (saved['models.effort.casualOther'] === undefined && otherParam) out['models.effort.casualOther'] = clampParam(otherParam, saved['models.effort.casual'])
   }
   return out
 }
 
+/** @param {Param} p @param {unknown} value @returns {ParamValue} */
 export function clampParam(p, value) {
   if (value === null) return null
-  if (typeof p.def === 'boolean') return Boolean(value)
+  if (typeof p.def === 'boolean') {
+    if (typeof value === 'boolean') return value
+    if (typeof value === 'number') return value !== 0
+    if (typeof value === 'string') {
+      const normalized = value.trim().toLowerCase()
+      if (['false', '0', 'off', 'no'].includes(normalized)) return false
+      if (['true', '1', 'on', 'yes'].includes(normalized)) return true
+    }
+    return p.def
+  }
   if (typeof p.def === 'number' || (p.def === null && typeof p.min === 'number')) {
     const n = Number(value)
     if (!Number.isFinite(n)) return p.def
@@ -213,6 +232,6 @@ export function clampParam(p, value) {
     const hi = p.max ?? Infinity
     return Math.min(hi, Math.max(lo, n))
   }
-  if (p.options) return p.options.some((o) => o.value === value) ? value : p.def
+  if (p.options) return p.options.some((o) => o.value === value) ? /** @type {ParamValue} */ (value) : p.def
   return String(value)
 }

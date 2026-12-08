@@ -1,6 +1,22 @@
 // QQ 连接状态、登录信息、诊断、重连。连接本身由 transport 负责。
 import { diagnose as diagnoseOneBot } from '../diagnose.js'
 
+/**
+ * @param {{
+ *   call: (action: string, params?: Record<string, unknown>, opts?: Record<string, unknown>) => Promise<Record<string, unknown> | null>,
+ *   endpoint: () => { httpUrl: string, wsUrl: string },
+ *   getConfig: () => Record<string, unknown>,
+ *   getState: () => string,
+ *   ready: () => boolean,
+ *   getLogin: () => unknown,
+ *   getWrongAccount: () => string,
+ *   setWrongAccount: (v: string) => void,
+ *   isDisposed: () => boolean,
+ *   connectionProblem: () => string,
+ *   enabled: () => boolean,
+ *   restart: () => void,
+ * }} deps
+ */
 export function createConnectionApi({ call, endpoint, getConfig, getState, ready, getLogin, getWrongAccount, setWrongAccount, isDisposed, connectionProblem, enabled, restart }) {
   return {
     async login(timeoutMs = 5000) {

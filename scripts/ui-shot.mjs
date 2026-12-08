@@ -1,16 +1,15 @@
-// 面板 UI 的截图与断言：一条命令把 28 个页面、三态、深浅色、窄屏都过一遍。
+// 面板 UI 的截图与断言：一条命令把全量页面、三态、深浅色、窄屏与按需弹窗都过一遍。
 //
 // 依赖：playwright-core（npm i --no-save playwright-core）+ 本机 Chrome；
 // 预览服务由 scripts/ui-preview.mjs 起（本脚本自动拉起，用完关掉）。
 //
 // 产出：
-//   docs/ui-baseline/pages/<id>.png        28 个页面的正常态
-//   docs/ui-baseline/states/<page>-<mode>.png  五个代表页的加载/错误/空态
+//   docs/ui-baseline/pages/<id>.png          各固定页 + 合并 QQ 页 + 添加平台弹窗正常态
+//   docs/ui-baseline/states/<page>-<mode>.png  代表页的加载/错误/空态
 //   docs/ui-baseline/theme-dark.png / narrow.png
 // 断言失败时退出码非 0，并打印哪一条没通过。
 import { spawn } from 'node:child_process'
-import { existsSync, mkdirSync } from 'node:fs'
-import { mkdtempSync } from 'node:fs'
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -39,13 +38,17 @@ const WRITE_BASELINE = process.argv.includes('--write-baseline')
 const OUT = OUT_ARG || (WRITE_BASELINE ? join(ROOT, 'docs/ui-baseline') : mkdtempSync(join(tmpdir(), 'aurabot-ui-shot-')))
 const PAGE_DIR = join(OUT, 'pages')
 const STATE_DIR = join(OUT, 'states')
+if (WRITE_BASELINE && !ONLY) {
+  rmSync(PAGE_DIR, { recursive: true, force: true })
+  rmSync(STATE_DIR, { recursive: true, force: true })
+}
 mkdirSync(PAGE_DIR, { recursive: true })
 mkdirSync(STATE_DIR, { recursive: true })
 
 const PAGES = [
   'overview', 'now', 'mood', 'knowledge', 'persona', 'inner', 'selfmind', 'mindsettings', 'platforms',
-  'connect', 'access', 'group', 'model', 'asr', 'diary', 'voice', 'stickers', 'imagegen', 'song', 'video',
-  'logs', 'backup', 'security', 'browser', 'local', 'about', 'modules', 'market',
+  'access', 'group', 'model', 'asr', 'voice', 'stickers', 'imagegen', 'song', 'video', 'bili',
+  'logs', 'backup', 'security', 'local', 'about', 'modules', 'market',
 ]
 
 // 参数校验放在最前面：写错页名要当场失败，不能「跑 0 页还报通过」。
@@ -68,13 +71,10 @@ if (ONLY) {
 }
 const WITH_STATES = STATES_ARG === '1'
 
-// 五个代表页 × 三态：空态文案随页面不同
+// 各页面三态：每页只保留一条唯一配置，避免重复覆盖跑两次
 const STATES = [
   { page: 'overview', empty: /还没有接上任何一个平台/ },
-  { page: 'mindsettings', empty: /没有可调参数|心智核心没起来/ },
-  { page: 'voice', empty: /还没有可用的语音引擎|说话（文字转语音）/ },
   { page: 'modules', empty: /模块|还没有/ },
-  { page: 'logs', empty: /没有符合条件的日志/ },
   // B2 心智组
   { page: 'now', empty: /心智核心没起来|她现在/ },
   { page: 'mood', empty: /还没有记下的经历|没有匹配的记忆|心智核心没起来/ },
@@ -84,38 +84,46 @@ const STATES = [
   // B3 自我与设置
   { page: 'selfmind', empty: /心智核心没起来|性格（19 项）|人格与自我/ },
   { page: 'mindsettings', empty: /没有可调参数|心智核心没起来|没有找到匹配的设置/ },
-  // B4 QQ 会话组
-  { page: 'connect', empty: /还没填 QQ 网关地址|连接状态/ },
+  // B4 平台与会话组
+  { page: 'platforms', empty: /还没有接入任何消息平台/ },
   { page: 'access', empty: /白名单|私聊与群白名单/ },
   { page: 'model', empty: /还没有可用模型|聊天用的模型/ },
   { page: 'asr', empty: /听语音|语音转文字/ },
-  { page: 'diary', empty: /还没写过日记|空间日记/ },
   { page: 'group', empty: /群聊|回应/ },
   // B5 表达与创作
   { page: 'voice', empty: /还没有可用的语音引擎|说话（文字转语音）/ },
   { page: 'stickers', empty: /表情库还是空的|表情库/ },
   { page: 'imagegen', empty: /让ta画图|画图|生图/ },
   { page: 'song', empty: /翻唱|聊天用的模型|还没/ },
-  { page: 'video', empty: /本地接口|生视频/ },
+  { page: 'video', empty: /本地接口|生视频|视频/ },
+  { page: 'bili', empty: /Bilibili|扫码|还没|截图/ },
   // B6 系统组
   { page: 'logs', empty: /没有符合条件的日志/ },
   { page: 'backup', empty: /备份|恢复|读不到备份状态/ },
   { page: 'security', empty: /危险命令|SSRF|防护/ },
-  { page: 'browser', empty: /浏览器|侧边/ },
   { page: 'local', empty: /本地接口|还没有本地脚本/ },
   { page: 'about', empty: /AuraBot|许可|来源/ },
 ]
 
 const { chromium } = await loadPlaywright()
 // 端口交给系统分配：写死端口会撞上上一次跑剩下的预览进程，拿到旧页面
-const server = spawn(process.execPath, [join(ROOT, 'scripts/ui-preview.mjs'), '--port', '0'], { stdio: ['ignore', 'pipe', 'ignore'] })
+const server = spawn(process.execPath, [join(ROOT, 'scripts/ui-preview.mjs'), '--port', '0'], { stdio: ['ignore', 'pipe', 'pipe'] })
+let serverStderr = ''
+server.stderr.on('data', (chunk) => {
+  serverStderr += String(chunk)
+  process.stderr.write(chunk)
+})
 const base = await new Promise((resolve, reject) => {
   let buf = ''
-  const timer = setTimeout(() => reject(new Error('预览服务没在 20s 内报出地址')), 20000)
+  const timer = setTimeout(() => reject(new Error(`预览服务没在 20s 内报出地址${serverStderr ? `\n${serverStderr.trim()}` : ''}`)), 20000)
   server.stdout.on('data', (chunk) => {
     buf += String(chunk)
     const m = buf.match(/http:\/\/127\.0\.0\.1:\d+\//)
     if (m) { clearTimeout(timer); resolve(m[0]) }
+  })
+  server.once('exit', (code, sig) => {
+    clearTimeout(timer)
+    reject(new Error(`预览服务提前退出（code=${code}, sig=${sig}）${serverStderr ? `\n${serverStderr.trim()}` : ''}`))
   })
 })
 const wait = (ms) => new Promise((r) => setTimeout(r, ms))
@@ -161,7 +169,7 @@ try {
     await page.goto(base + '?' + query, { waitUntil: 'domcontentloaded' })
     try {
       await page.waitForSelector('.ab-root', { state: 'visible', timeout: 15000 })
-    } catch (error) {
+    } catch {
       const body = (await page.textContent('body')) || ''
       throw new Error(`打开 ${query} 后没有可见的 .ab-root。页面文字：${body.slice(0, 160)}；JS 错误：${jsErrors.slice(0, 2).join(' | ')}`)
     }
@@ -221,7 +229,9 @@ try {
   // 3) 设置页的字段级校验：超出范围当场标错、不发请求；改回范围内就保存
   await open('page=mindsettings&state=live&mode=normal')
   const num = page.locator('.ab-param-row input[type="number"]').first()
-  if (await num.count()) {
+  const numCount = await num.count()
+  check('设置页：数字参数输入框存在', numCount > 0)
+  if (numCount > 0) {
     const limit = await num.evaluate((el) => ({ min: el.min, max: el.max }))
     const bad = limit.max ? String(Number(limit.max) + 1) : '999999999'
     await num.fill(bad)
@@ -235,10 +245,33 @@ try {
     check('设置页：改回范围内错误消失', (await page.locator('.ab-row-err').count()) === 0)
   }
 
-  // 4) B4 三条流程：连接诊断、白名单保存校验、模型选择
-  await open('page=connect&state=live&mode=normal')
+  // 4) B4 三条流程：合并 QQ 页连接诊断、添加平台弹窗、白名单保存校验、模型选择（含会话压缩卡片）
+  if (!ONLY) {
+    await open('page=platform:qq&state=live&mode=normal')
+    await page.screenshot({ path: join(PAGE_DIR, 'qq.png'), animations: 'disabled', caret: 'hide' })
+    check('合并 QQ 页渲染没有 JS 错误', jsErrors.length === 0, jsErrors[0])
+    for (const mode of ['loading', 'error']) {
+      await open(`page=platform:qq&state=live&mode=${mode}`)
+      await page.screenshot({ path: join(STATE_DIR, `qq-${mode}.png`), animations: 'disabled', caret: 'hide' })
+    }
+    await open('page=platform:qq&state=empty&mode=normal')
+    await page.screenshot({ path: join(STATE_DIR, 'qq-empty.png'), animations: 'disabled', caret: 'hide' })
+
+    await open('page=platforms&state=live&mode=normal')
+    const addPlatBtn = page.getByRole('button', { name: '+ 添加平台' })
+    if ((await addPlatBtn.count()) > 0) {
+      await addPlatBtn.click()
+      await wait(250)
+      await page.screenshot({ path: join(PAGE_DIR, 'platforms-picker.png'), animations: 'disabled', caret: 'hide' })
+      check('添加平台弹窗渲染正常', (await page.locator('.ab-plat-dialog[open], [role="dialog"]').count()) > 0)
+    }
+  }
+
+  await open('page=platform:qq&state=live&mode=normal')
   const diagBtn = page.getByRole('button', { name: '一键诊断' })
-  if (await diagBtn.count()) {
+  const diagBtnCount = await diagBtn.count()
+  check('连接页：一键诊断按钮存在', diagBtnCount > 0)
+  if (diagBtnCount > 0) {
     await diagBtn.click()
     await wait(500)
     const hasResult = await page.locator('table.ab-table, .ab-errorblock, .ab-skeleton, .ab-skel').count()
@@ -247,7 +280,9 @@ try {
 
   await open('page=access&state=live&mode=normal')
   const allow = page.locator('.ab-listarea textarea').first()
-  if (await allow.count()) {
+  const allowCount = await allow.count()
+  check('白名单：输入框存在', allowCount > 0)
+  if (allowCount > 0) {
     await allow.fill('1234\nnot-a-number')
     await allow.blur()
     await wait(250)
@@ -263,6 +298,10 @@ try {
   await open('page=model&state=live&mode=normal')
   const modelSelect = page.locator('.ab-ctl button[aria-haspopup="listbox"], .ab-ctl [role="combobox"], .ab-ctl button').first()
   check('模型页：选择器存在', (await modelSelect.count()) > 0)
+  check('模型页：长会话压缩卡片存在', ((await page.textContent('.ab-content')) || '').includes('长会话压缩与换线阈值'))
+
+  await open('page=security&state=live&mode=normal')
+  check('安全页：DSH 侧边浏览器开关存在', ((await page.textContent('.ab-content')) || '').includes('DSH 侧边浏览器'))
 
   // 5) B5 两条流程：表情库有内容、翻唱六组件体检可读
   await open('page=stickers&state=live&mode=normal')
@@ -290,17 +329,22 @@ try {
   check('行内确认：取消返回 false 并收起', sheet.value === false && sheet.closed)
   // 这个输入在折叠区里，先展开
   const fold = page.locator('details').filter({ has: page.locator('input[placeholder*="完整路径"]') }).first()
+  check('备份：导入折叠区存在', (await fold.count()) > 0)
   if (await fold.count()) { await fold.locator('summary').first().click(); await wait(250) }
   const pathInput = page.locator('.ab-content input[placeholder*="完整路径"]').first()
-  if (await pathInput.count()) {
+  const pathCount = await pathInput.count()
+  check('备份：导入路径输入框存在', pathCount > 0)
+  if (pathCount > 0) {
     await pathInput.fill('/tmp/backup.zip')
     await wait(200)
     const importBtn = page.getByRole('button', { name: '导入', exact: true }).first()
+    check('备份：导入按钮存在', (await importBtn.count()) > 0)
     if (await importBtn.count()) {
       await importBtn.click()
       await wait(250)
       check('备份：导入前出现行内二次确认', (await page.locator('.ab-confirm-open').count()) > 0)
       const cancel = page.getByRole('button', { name: '取消', exact: true }).first()
+      check('备份：确认取消按钮存在', (await cancel.count()) > 0)
       if (await cancel.count()) { await cancel.click(); await wait(200) }
       check('备份：取消后确认块收起', (await page.locator('.ab-confirm-open').count()) === 0)
     }
@@ -316,13 +360,15 @@ try {
   check('模块管理：模块列表渲染出来', moduleCards > 0, `卡片 ${moduleCards}`)
 
   await open('page=market&state=live&mode=normal')
-  const installBtn = page.getByRole('button', { name: /安装/ }).first()
+  const installBtn = page.getByRole('button', { name: '安装', exact: true }).first()
+  check('模块库：安装按钮存在', (await installBtn.count()) > 0)
   if (await installBtn.count()) {
     await installBtn.click()
     await wait(250)
     const confirmCard = (await page.textContent('.ab-content')) || ''
     check('模块库：安装前先说明来源与能力', /来源|能力/.test(confirmCard))
     const cancelBtn = page.getByRole('button', { name: '取消', exact: true }).first()
+    check('模块库：取消安装按钮存在', (await cancelBtn.count()) > 0)
     if (await cancelBtn.count()) { await cancelBtn.click(); await wait(200) }
   }
 
@@ -355,6 +401,80 @@ try {
     return nav ? getComputedStyle(nav).flexWrap : 'none'
   })
   check('窄屏分区条可横向滑动', navWrap === 'nowrap', `flex-wrap=${navWrap}`)
+
+  if (WRITE_BASELINE && !ONLY) {
+    const inv = []
+    for (const id of [...PAGES, 'platform:qq']) {
+      jsErrors.length = 0
+      await open(`page=${id}&state=live&mode=normal`)
+      const snap = await page.evaluate(() => {
+        const cards = [...document.querySelectorAll('.ab-content .ab-card-h h2, .ab-content details > summary')].map((el) => (el.textContent || '').trim()).filter(Boolean)
+        const rows = document.querySelectorAll('.ab-content .ab-row').length
+        const folds = [...document.querySelectorAll('.ab-content [id^="ab-section-"]')].map((el) => {
+          const sec = el.id.replace(/^ab-section-/, '')
+          const title = (el.querySelector('h2, summary')?.textContent || '').trim()
+          return title ? `${sec}:${title}` : sec
+        })
+        const empty = [...document.querySelectorAll('.ab-content .ab-empty-title')].map((el) => (el.textContent || '').trim()).filter(Boolean)
+        const navLabel = (document.querySelector('.ab-breadcrumb')?.textContent || '').split('/').pop()?.trim() || ''
+        return { cards, rows, folds, empty, navLabel }
+      })
+      inv.push({
+        id: id === 'platform:qq' ? 'qq' : id,
+        label: snap.navLabel || id,
+        cards: snap.cards,
+        rows: snap.rows,
+        folds: snap.folds,
+        empty: snap.empty,
+        ...(jsErrors.length ? { error: jsErrors[0] } : {}),
+      })
+    }
+    writeFileSync(join(OUT, 'panel-inventory.json'), JSON.stringify(inv, null, 2) + '\n', 'utf8')
+
+    // 同步更新 README / 手册使用的 docs/screenshots/
+    const shotsDir = join(ROOT, 'docs/screenshots')
+    mkdirSync(shotsDir, { recursive: true })
+    rmSync(join(shotsDir, 'aurabot-connect.png'), { force: true })
+    const copyShots = [
+      ['pages/overview.png', 'aurabot-workbench-overview.png'],
+      ['theme-dark.png', 'aurabot-theme-dark.png'],
+      ['pages/platforms.png', 'aurabot-platforms.png'],
+      ['pages/platforms-picker.png', 'aurabot-platforms-picker.png'],
+      ['pages/qq.png', 'aurabot-qq.png'],
+      ['pages/bili.png', 'aurabot-bili.png'],
+      ['pages/persona.png', 'aurabot-relationships.png'],
+      ['pages/access.png', 'aurabot-section-nav.png'],
+      ['pages/access.png', 'aurabot-whitelist.png'],
+      ['pages/now.png', 'aurabot-mind-now.png'],
+      ['states/persona-empty.png', 'aurabot-mind-empty.png'],
+      ['pages/mindsettings.png', 'aurabot-mind-settings.png'],
+      ['states/mindsettings-error.png', 'aurabot-mind-settings-error.png'],
+      ['pages/stickers.png', 'aurabot-stickers.png'],
+      ['pages/song.png', 'aurabot-song.png'],
+      ['pages/backup.png', 'aurabot-backup.png'],
+      ['pages/security.png', 'aurabot-security.png'],
+      ['pages/modules.png', 'aurabot-modules.png'],
+      ['states/logs-error.png', 'aurabot-error-state.png'],
+      ['states/modules-empty.png', 'aurabot-empty-state.png'],
+      ['narrow.png', 'aurabot-narrow.png'],
+    ]
+    for (const [srcRel, destName] of copyShots) {
+      copyFileSync(join(OUT, srcRel), join(shotsDir, destName))
+    }
+
+    // 抓取功能搜索浮层截图
+    await page.setViewportSize({ width: 1360, height: 900 })
+    await open('page=overview&state=live&mode=normal')
+    const findBtn = page.locator('.ab-find-btn').first()
+    if ((await findBtn.count()) > 0) {
+      await findBtn.click()
+      await wait(200)
+      const findInput = page.locator('.ab-finder input').first()
+      if ((await findInput.count()) > 0) await findInput.fill('记忆')
+      await wait(250)
+      await page.screenshot({ path: join(shotsDir, 'aurabot-search.png'), animations: 'disabled', caret: 'hide' })
+    }
+  }
 
   await browser.close()
 } finally {

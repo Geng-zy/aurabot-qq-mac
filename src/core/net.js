@@ -5,7 +5,7 @@ import { lookup } from 'node:dns/promises'
 import { isIP } from 'node:net'
 import { fileURLToPath } from 'node:url'
 
-/** IPv4 地址是不是内网 / 本机 / 保留地址。 */
+/** IPv4 地址是不是内网 / 本机 / 保留地址。 @param {string} ip */
 function isPrivateIpv4(ip) {
   const o = String(ip || '').split('.').map(Number)
   if (o.length !== 4 || o.some((x) => !Number.isInteger(x) || x < 0 || x > 255)) return true
@@ -23,9 +23,10 @@ function isPrivateIpv4(ip) {
     || a >= 224 // 组播 / 保留
 }
 
+/** @param {number} hi @param {number} lo */
 const v4FromGroups = (hi, lo) => `${hi >> 8}.${hi & 255}.${lo >> 8}.${lo & 255}`
 
-/** 把 IPv6 文本拆成 8 个 16 位数字；不合法返回 null。 */
+/** 把 IPv6 文本拆成 8 个 16 位数字；不合法返回 null。 @param {string} ip */
 function v6Groups(ip) {
   const s = String(ip || '').toLowerCase().split('%')[0]
   const parts = s.split('::')
@@ -41,6 +42,7 @@ function v6Groups(ip) {
   return [...head, ...Array(fill).fill('0'), ...tail].map(parseGroup)
 }
 
+/** @param {string} x */
 function parseGroup(x) {
   if (!/^[0-9a-f]{1,4}$/.test(x)) return NaN
   return parseInt(x, 16)
@@ -48,8 +50,8 @@ function parseGroup(x) {
 
 /**
  * IPv6 里嵌的 IPv4（::ffff:a.b.c.d / ::ffff:xxxx:xxxx）已经在上层转成十六进制；
- * 这里统一按 16 位分组判断。IPv4-mapped、NAT64、6to4、Teredo 等能夹带内网 IPv4 的
- * 前缀在严格模式下整套拒绝，避免用一条公网 IPv6 骗过检查。
+ * 这里统一按 16 位分组判断。
+ * @param {number[] | null} g
  */
 function isPrivateIpv6(g) {
   if (!g || g.some((x) => !Number.isInteger(x) || x < 0 || x > 0xffff)) return true
@@ -79,6 +81,7 @@ function isPrivateIpv6(g) {
   return false
 }
 
+/** @param {unknown} ip */
 export function isPrivateIp(ip) {
   if (!ip) return true
   let s = String(ip).trim().toLowerCase().split('%')[0]
@@ -100,16 +103,18 @@ export function isPrivateIp(ip) {
 // ---------- SSRF 防护强度 ----------
 // 默认严格；setSsrpMode 保留给宿主/测试注入，未接面板时始终 strict。
 let modeGetter = () => 'strict'
+/** @param {() => string} fn */
 export function setSsrpMode (fn) { if (typeof fn === 'function') modeGetter = fn }
 export const currentSsrpMode = () => (modeGetter() === 'loose' ? 'loose' : 'strict')
 
-/** strict：只要有一个内网地址就拒绝；loose：全部都是内网才拒绝。 */
+/** strict：只要有一个内网地址就拒绝；loose：全部都是内网才拒绝。 @param {unknown[]} ips @param {'strict'|'loose'} [mode] */
 export function ssrfBlocked (ips, mode = currentSsrpMode()) {
   const list = (Array.isArray(ips) ? ips : []).filter((x) => typeof x === 'string' && x)
   if (!list.length) return true
   return mode === 'loose' ? list.every(isPrivateIp) : list.some(isPrivateIp)
 }
 
+/** @param {string} url */
 export async function assertPublicUrl(url) {
   const u = new URL(url)
   if (u.protocol !== 'http:' && u.protocol !== 'https:') throw new Error('只允许 http / https')
@@ -119,6 +124,7 @@ export async function assertPublicUrl(url) {
   if (ssrfBlocked(ips)) throw new Error('不允许访问内网地址')
 }
 
+/** @param {number} timeoutMs @param {AbortSignal} [signal] */
 export function withTimeoutSignal(timeoutMs, signal) {
   const timeout = AbortSignal.timeout(timeoutMs)
   return signal ? AbortSignal.any([signal, timeout]) : timeout
@@ -126,7 +132,8 @@ export function withTimeoutSignal(timeoutMs, signal) {
 
 /**
  * 手动跟重定向：每一跳都重新做 SSRF 检查，避免「公网地址 302 到你内网」。
- * 默认最多 5 跳；fetchImpl 只给测试注入。
+ * @param {string} url
+ * @param {{ timeoutMs?: number, signal?: AbortSignal, fetchImpl?: typeof fetch }} [o]
  */
 export async function fetchGuarded(url, o = {}) {
   const fetchImpl = o.fetchImpl || fetch
@@ -151,25 +158,29 @@ export async function fetchGuarded(url, o = {}) {
 
 /**
  * 取一个 OneBot 图片 / 表情段的字节：先试 url，再试 file；都不行就问网关 get_image 换真实地址。
- * （SnowLuma 对内联来源的图片只给 `file: <md5>.png`，url 为空。）
+ * @param {{ data?: Record<string, unknown> } | null | undefined} seg
+ * @param {{ call?: (a: string, p: Record<string, unknown>, o?: Record<string, unknown>) => Promise<unknown> } | null | undefined} onebot
+ * @param {{ maxBytes?: number, timeoutMs?: number, allowLocal?: boolean, fetchImpl?: typeof fetch, signal?: AbortSignal }} [o]
  */
 export async function segmentBytes(seg, onebot, o = {}) {
   const d = (seg && seg.data) || {}
   const tries = [d.url, d.file, d.path].filter((x) => typeof x === 'string' && x.trim())
+  /** @type {unknown} */
   let lastErr = null
   for (const src of tries) {
     try {
-      return await fetchImage(src, o)
+      return await fetchImage(String(src), o)
     } catch (error) {
       lastErr = error
     }
   }
   if (typeof onebot?.call === 'function' && d.file) {
     try {
-      const info = await onebot.call('get_image', { file: d.file }, { timeoutMs: 15000 })
+      const raw = await onebot.call('get_image', { file: d.file }, { timeoutMs: 15000 })
+      const info = raw && typeof raw === 'object' ? /** @type {{ file?: unknown, url?: unknown }} */ (raw) : null
       for (const src of [info?.file, info?.url].filter(Boolean)) {
         try {
-          return await fetchImage(src, o)
+          return await fetchImage(String(src), o)
         } catch (error) {
           lastErr = error
         }
@@ -182,8 +193,62 @@ export async function segmentBytes(seg, onebot, o = {}) {
 }
 
 /**
+ * 请求头文本 → 对象。一行一个「Key: Value」，忽略空行、# 注释与含 CRLF 注入风险的条目。
+ * @param {unknown} raw
+ * @returns {Record<string, string>}
+ */
+export function parseHeaderText(raw) {
+  /** @type {Record<string, string>} */
+  const out = {}
+  for (const line of String(raw || '').split(/\r?\n/)) {
+    const s = line.trim()
+    if (!s || s.startsWith('#')) continue
+    const i = s.indexOf(':')
+    if (i <= 0) continue
+    const k = s.slice(0, i).trim()
+    const v = s.slice(i + 1).trim()
+    if (k && v && !/[\r\n]/.test(k) && !/[\r\n]/.test(v)) out[k] = v
+  }
+  return out
+}
+
+/**
+ * 流式读取并校验响应字节上限，先检查 Content-Length，再边读边计数防内存耗尽。
+ * @param {Response} r
+ * @param {number} maxBytes
+ * @param {string} [tooBigMsg]
+ * @returns {Promise<Buffer>}
+ */
+export async function readResponseBytes(r, maxBytes, tooBigMsg = '太大了') {
+  const len = Number(r.headers.get('content-length') || 0)
+  if (len > maxBytes) {
+    await r.body?.cancel().catch(() => {})
+    throw new Error(tooBigMsg)
+  }
+  if (!r.body) {
+    const ab = await r.arrayBuffer()
+    if (ab.byteLength > maxBytes) throw new Error(tooBigMsg)
+    return Buffer.from(ab)
+  }
+  const reader = r.body.getReader()
+  const chunks = []
+  let total = 0
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) break
+    total += value.length
+    if (total > maxBytes) {
+      await reader.cancel().catch(() => {})
+      throw new Error(tooBigMsg)
+    }
+    chunks.push(Buffer.from(value))
+  }
+  return Buffer.concat(chunks)
+}
+
+/**
  * @param {string} src http(s) 地址 / base64://… / file:// / 本地绝对路径
- * @param {{maxBytes?:number, timeoutMs?:number, allowLocal?:boolean, fetchImpl?:Function, signal?:AbortSignal}} [o]
+ * @param {{ maxBytes?: number, timeoutMs?: number, allowLocal?: boolean, fetchImpl?: typeof fetch, signal?: AbortSignal }} [o]
  */
 export async function fetchImage(src, o = {}) {
   o.signal?.throwIfAborted()
@@ -201,26 +266,7 @@ export async function fetchImage(src, o = {}) {
       await r.body?.cancel().catch(() => {})
       throw new Error(`HTTP ${r.status}`)
     }
-    const len = Number(r.headers.get('content-length') || 0)
-    if (len > maxBytes) {
-      await r.body?.cancel().catch(() => {})
-      throw new Error('太大了')
-    }
-    if (!r.body) throw new Error('没有下载内容')
-    const reader = r.body.getReader()
-    const chunks = []
-    let total = 0
-    for (;;) {
-      const { done, value } = await reader.read()
-      if (done) break
-      total += value.length
-      if (total > maxBytes) {
-        await reader.cancel().catch(() => {})
-        throw new Error('太大了')
-      }
-      chunks.push(Buffer.from(value))
-    }
-    return Buffer.concat(chunks)
+    return readResponseBytes(r, maxBytes, '太大了')
   }
   // 本地文件：只在调用方明确允许时读（QQ 网关在本机，给的可能是本地缓存路径）
   if (o.allowLocal !== false) {

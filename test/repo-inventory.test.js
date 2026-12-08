@@ -54,7 +54,7 @@ const git = tracked()
 const AUTO = [
   { test: (p) => p.startsWith('test/') || p.endsWith('.test.js'), why: '测试文件' },
   { test: (p) => p.startsWith('docs/repo-audit/'), why: '审计数据' },
-  // UI 截图基线：每次跑 scripts/ui-shot.mjs 整目录重写（28 页 + 5×3 态），
+  // UI 截图基线：每次跑 scripts/ui-shot.mjs 整目录重写（全量页面 + 各页面三态），
   // 逐个文件写结论没有意义。放行规则与生成器共用 isGenerated（只认脚本真会产出的图片名），
   // 否则往 archive/ 里丢一个手写 .md 也会被静默豁免（审查 M4）。
   { test: isGenerated, why: '截图基线生成物' },
@@ -68,7 +68,7 @@ test('审计结论覆盖每一个需要人工结论的文件（测试与审计�
 })
 
 test('自动放行的只有测试文件与审计数据，不能拿它绕开源码审计', () => {
-  const bad = ['src/host.js', 'client/client.js', 'scripts/build-client.mjs', 'docs/HANDOFF.md'].filter(isAuto)
+  const bad = ['src/host.js', 'client/client.js', 'scripts/build-client.mjs', 'docs/USER-MANUAL.md'].filter(isAuto)
   assert.deepEqual(bad, [], `这些不该被自动放行：${bad.join(', ')}`)
 })
 

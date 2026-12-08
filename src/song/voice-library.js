@@ -5,37 +5,35 @@ import { readZip } from '../core/zip.js'
 import { basename, join } from 'node:path'
 import { existsSync, mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 
+/** @param {{ applio: string, python: string }} p */
 export function applioPython(p, { exists = existsSync } = {}) {
   const own = join(p.applio, '.venv', 'bin', 'python')
   return exists(own) ? own : p.python
 }
 
-/** 找 rubberband（伴奏变调用）：翻唱环境 bin/、PATH、Homebrew 常见位置。找不到返回 ''（自动定调时只挪八度，整首不挪）。 */
+/** 找 rubberband（伴奏变调用）：翻唱环境 bin/、PATH、Homebrew 常见位置。找不到返回 ''（自动定调时只挪八度，整首不挪）。 @param {{ bin: string }} p */
 export function findRubberband(p, { pathEnv = process.env.PATH || '', exists = existsSync } = {}) {
   const cands = [join(p.bin, 'rubberband'), ...String(pathEnv).split(':').filter(Boolean).map((d) => join(d, 'rubberband')),
     '/opt/homebrew/bin/rubberband', '/usr/local/bin/rubberband']
   return cands.find((c) => { try { return exists(c) } catch { return false } }) || ''
 }
 
-/** 像不像 RVC 模型：PyTorch 存的 .pth 要么是 zip 格式（PK 开头），要么是老的 pickle（0x80 开头）。 */
+/** 像不像 RVC 模型：PyTorch 存的 .pth 要么是 zip 格式（PK 开头），要么是老的 pickle（0x80 开头）。 @param {Buffer} buf */
 export function looksLikePth(buf) {
   return buf.length > 1024 * 1024 && ((buf[0] === 0x50 && buf[1] === 0x4b) || buf[0] === 0x80)
 }
 
-const safeName = (n) => basename(String(n).replace(/\\/g, '/')).replace(/[<>:"|?*\x00-\x1f]/g, '_').trim()
+/** @param {unknown} n */
+const safeName = (n) => Array.from(basename(String(n).replace(/\\/g, '/')), (ch) => (ch.charCodeAt(0) < 32 || '<>:"|?*'.includes(ch) ? '_' : ch)).join('').trim()
 
-/**
- * 导入音色：.pth / .index，或者装着它们的 zip。存进 models 目录。
- * zip 里只有一个音色时，index 自动改名成「音色名.index」配上。
- * @returns {{ok: boolean, added: string[], indexes: number, message: string}}
- */
-/** models 目录里的音色：[{id, pth, index}]，同名 .index 可选。 */
+/** models 目录里的音色：[{id, pth, index}]，同名 .index 可选。 @param {string} modelsDir */
 export function listVoices(modelsDir) {
+  /** @type {string[]} */
   let names = []
   try { names = readdirSync(modelsDir) } catch { return [] }
   const pths = names.filter((n) => n.toLowerCase().endsWith('.pth')).sort()
   const ids = pths.map((n) => n.slice(0, -4))
-  const indexFor = (id) => {
+  const indexFor = (/** @type {string} */ id) => {
     const idl = id.toLowerCase()
     const hits = names.filter((m) => {
       if (!m.toLowerCase().endsWith('.index')) return false
@@ -61,6 +59,12 @@ export function listVoices(modelsDir) {
 /**
  * 换声用哪个 Python：Applio 自己的环境（Applio/.venv，一键安装照 Applio 官方 Mac 方式建的）；
  * 万一没有（老的单环境安装），退回翻唱环境 env/。
+ * 导入音色：.pth / .index，或者装着它们的 zip。存进 models 目录。
+ * zip 里只有一个音色时，index 自动改名成「音色名.index」配上。
+ * @param {string} modelsDir
+ * @param {string} filename
+ * @param {Buffer} buf
+ * @returns {{ok: boolean, added: string[], indexes: number, message: string}}
  */
 export function importModels(modelsDir, filename, buf) {
   const name = safeName(filename)
@@ -91,7 +95,7 @@ export function importModels(modelsDir, filename, buf) {
   }
 }
 
-/** 删掉一个音色（连同配套的 index）。 */
+/** 删掉一个音色（连同配套的 index）。 @param {string} modelsDir @param {string} id */
 export function deleteVoice(modelsDir, id) {
   const v = listVoices(modelsDir).find((x) => x.id === id)
   if (!v) return { ok: false, message: '没有这个音色' }
@@ -102,8 +106,9 @@ export function deleteVoice(modelsDir, id) {
   return { ok: true, message: `删掉了「${id}」` }
 }
 
-/** 缓存目录只留最新的 keep 个文件。 */
+/** 缓存目录只留最新的 keep 个文件。 @param {string} dir @param {number} keep */
 export function pruneCache(dir, keep) {
+  /** @type {Array<{ n: string, t: number }>} */
   let files = []
   try { files = readdirSync(dir).map((n) => ({ n, t: statSync(join(dir, n)).mtimeMs })) } catch { return 0 }
   const old = files.sort((a, b) => b.t - a.t).slice(keep)

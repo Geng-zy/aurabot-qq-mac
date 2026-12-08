@@ -9,12 +9,12 @@ import { execFile } from 'node:child_process'
 
 const LOCAL = new Set(['127.0.0.1', 'localhost', '::1', '0.0.0.0'])
 
-/** 本机端口有没有人在听。 */
+/** 本机端口有没有人在听。 @param {number} port @returns {Promise<boolean>} */
 export function tcpOpen(port, host = '127.0.0.1', timeoutMs = 800) {
   return new Promise((resolve) => {
     const socket = new net.Socket()
     let done = false
-    const finish = (value) => {
+    const finish = (/** @type {boolean} */ value) => {
       if (done) return
       done = true
       try { socket.destroy() } catch {}
@@ -28,7 +28,7 @@ export function tcpOpen(port, host = '127.0.0.1', timeoutMs = 800) {
   })
 }
 
-/** 跑一条只读命令，拿输出；跑不了返回 null。 */
+/** 跑一条只读命令，拿输出；跑不了返回 null。 @param {string} cmd @param {string[]} args @returns {Promise<string | null>} */
 function run(cmd, args, timeoutMs = 4000) {
   return new Promise((resolve) => {
     try {
@@ -37,13 +37,13 @@ function run(cmd, args, timeoutMs = 4000) {
   })
 }
 
-/** 有没有一个叫这个名字的进程在跑（pgrep -x）。 */
+/** 有没有一个叫这个名字的进程在跑（pgrep -x）。 @param {string} name */
 async function processRunning(name) {
   const out = await run('/usr/bin/pgrep', ['-x', name])
   return out === null ? false : out.trim().length > 0
 }
 
-/** ws://host:port/path → { host, port }；不是合法地址返回 null。 */
+/** ws://host:port/path → { host, port }；不是合法地址返回 null。 @param {unknown} url @param {number} fallbackPort */
 export function hostPort(url, fallbackPort) {
   try {
     const u = new URL(String(url))
@@ -55,19 +55,21 @@ export function hostPort(url, fallbackPort) {
 }
 
 /**
+ * @typedef {Record<string, unknown>} DiagRec
  * @param {object} o
- * @param {object} o.cfg 插件配置
+ * @param {DiagRec & { enabled?: boolean, botQQ?: string, snowluma?: { wsUrl?: string, httpUrl?: string } }} o.cfg 插件配置
  * @param {string} o.state OneBot 连接状态（connected / connecting / …）
  * @param {string} [o.wrongAccount] 连上的号不是机器人号时，那个号
- * @param {(action: string, params?: object, opts?: object) => Promise<any>} o.call 调 OneBot
- * @param {object} [o.probe] 测试时替换：{ tcpOpen, processRunning, docker }
+ * @param {(action: string, params?: DiagRec, opts?: DiagRec) => Promise<DiagRec | null>} o.call 调 OneBot
+ * @param {{ tcpOpen?: typeof tcpOpen, processRunning?: typeof processRunning, docker?: () => Promise<string | null> }} [o.probe] 测试时替换：{ tcpOpen, processRunning, docker }
  */
 export async function diagnose({ cfg, state, wrongAccount = '', call, probe = {} }) {
   const open = probe.tcpOpen || tcpOpen
   const running = probe.processRunning || processRunning
   const dockerPs = probe.docker || (() => run('docker', ['ps', '--format', '{{.Names}}\t{{.Image}}\t{{.Status}}']))
+  /** @type {Array<{ label: string, ok: boolean | null, detail: string, hint: string }>} */
   const items = []
-  const add = (label, ok, detail, hint = '') => items.push({ label, ok, detail, hint })
+  const add = (/** @type {string} */ label, /** @type {boolean | null} */ ok, /** @type {string} */ detail, hint = '') => items.push({ label, ok, detail, hint })
   const s = cfg.snowluma || {}
 
   // 1. 插件自己的设置
@@ -108,13 +110,15 @@ export async function diagnose({ cfg, state, wrongAccount = '', call, probe = {}
   const connected = state === 'connected'
   add('插件连上网关', connected, connected ? '连上了' : `现在是「${state || '未连接'}」`, 'token 填错也会连不上：对一下 SnowLuma 里 OneBot 的 token 和这里填的是不是一样，然后点「重新连接」')
   if (connected) {
+    /** @type {{ user_id?: unknown, nickname?: unknown } | null} */
     let info = null
-    try { info = await call('get_login_info', {}, { timeoutMs: 6000 }) } catch {}
+    try { info = /** @type {{ user_id?: unknown, nickname?: unknown } | null} */ (await call('get_login_info', {}, { timeoutMs: 6000 })) } catch {}
     const uin = String(info?.user_id ?? '')
-    if (!uin) add('登录的号', null, '网关没回登录信息', '')
+    if (!uin || !info) add('登录的号', null, '网关没回登录信息', '')
     else add('登录的号', uin === String(cfg.botQQ), `${info.nickname || ''}（${uin}）`, `网关登录的不是机器人号 ${cfg.botQQ}：在远程桌面里换成机器人号登录`)
+    /** @type {{ online?: unknown } | null} */
     let st = null
-    try { st = await call('get_status', {}, { timeoutMs: 6000 }) } catch {}
+    try { st = /** @type {{ online?: unknown } | null} */ (await call('get_status', {}, { timeoutMs: 6000 })) } catch {}
     if (st && typeof st.online === 'boolean') add('QQ 在线', st.online, st.online ? '在线' : '掉线了', '在远程桌面里看看 QQ 是不是被踢下线、要不要重新扫码')
   } else if (wrongAccount) {
     add('登录的号', false, wrongAccount, `网关登录的是 ${wrongAccount}，不是机器人号 ${cfg.botQQ}，插件已经断开：在远程桌面里换成机器人号登录`)

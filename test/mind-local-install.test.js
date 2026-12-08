@@ -41,7 +41,7 @@ test('一键安装：五步都在心智核心目录里，用共用的 uv 和 Pyt
       assert.equal(c.env.UV_PYTHON_INSTALL_DIR, join(s.root, 'python'))
       assert.equal(c.env.UV_PYTHON_BIN_DIR, join(s.root, 'python', 'bin'), '快捷方式不往 ~/.local/bin 放')
       assert.equal(c.env.UV_PYTHON_PREFERENCE, 'only-managed')
-      assert.equal(c.env.UV_CACHE_DIR, join(s.root, 'uv-cache'))
+      assert.equal(c.env.UV_CACHE_DIR, join(s.root, 'cache', 'uv'))
     }
     assert.equal(venv.cmd, join(s.root, 'bin', 'uv'))
     assert.equal(pip.env.UV_PYTHON_DOWNLOADS, 'never')
@@ -51,7 +51,7 @@ test('一键安装：五步都在心智核心目录里，用共用的 uv 和 Pyt
     assert.equal(dl.cmd, join(s.root, 'env', 'bin', 'python'))
     assert.match(dl.args[1], /snapshot_download/)
     assert.deepEqual(dl.args.slice(2), ['Qwen/Qwen3.5-9B', s.inst.paths().official])
-    assert.equal(dl.env.HF_HOME, join(s.root, 'hf-home'))
+    assert.equal(dl.env.HF_HOME, join(s.root, 'cache', 'hf'))
     assert.deepEqual(conv.args.slice(0, 3), ['-m', 'mlx_lm', 'convert'])
     assert.ok(conv.args.includes('-q') && conv.args.includes('4'))
     assert.ok(existsSync(join(s.root, 'models', 'Qwen3.5-9B-mlx4', 'config.json')))

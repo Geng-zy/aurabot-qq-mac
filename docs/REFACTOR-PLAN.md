@@ -3,7 +3,7 @@
 本文件是这次全仓重构的唯一口径。任何一批的改动、审计结论和验收证据都对齐这里；口径要改，先改这里再动手。
 
 - 起点：`main@3658ee3`（`v1.6.30`），工作区带未提交的 `1.6.31` 语音修复。
-- 唯一宿主兼容目标：**DSH Desktop `0.2.2-rc.3` + dsh-purge `1.7.20`**。
+- 唯一宿主兼容目标：**DSH Desktop `0.2.2-rc.3`**（`dsh-purge` 专属集成已于 `ag-optimize` 阶段移除）。
 - 不做的事：改远端历史、覆盖已有 tag、动用户的真实数据与会话标识。
 
 ## 1. 目标架构
@@ -37,8 +37,8 @@ tooling / test ──→ 可依赖任意层
 | `media` | `src/voice/`、`src/song/`、`src/local/` | 语音、翻唱、本地接口 | chat 业务 |
 | `modules` | `src/modules/` | 可插拔模块内核与内置模块 | 面板、平台私有实现 |
 | `security` | `src/security/` | 危险命令、审批中继、SSRF 策略 | 业务逻辑 |
-| `integration` | `src/integration/` | 宿主接缝：purge 范围、人格前置、宿主工具 | 面板路由 |
-| `client` | `client/` | 网页半边：模板 + 片段，构建成 `client/client.js` | `src/`、Node API |
+| `integration` | `src/integration/` | 宿主工具只读发现边界（`host-tools.js`） | 面板路由 |
+| `client` | `client/` | 网页半边：严格 TS/React TSX (`client/src/`)，打包为 `client/client.js` | `src/`、Node API |
 | `tooling` | `scripts/` | 构建、校验、回放、清单等开发脚本 | 运行时状态 |
 | `test` | `test/` | 离线回归：fake DSH、mock OneBot、fixtures | 真实账号与网络 |
 
@@ -54,8 +54,8 @@ tooling / test ──→ 可依赖任意层
 这些不是重构对象，改动必须有迁移和回滚方案：
 
 1. `package.json` 的 `main` / `exports` / `dsh.bundle.patch` / `files` 形状；
-2. `cordis.patch.yml` 的五个 preset id 与 `<!-- AURABOT:PERSONA:START/END -->` 标记；
-3. `dsh-purge*` 段名、`purge_*` 工具名、`rewritePromptAssembly` 接缝行为；
+2. `cordis.patch.yml` 的五个 preset id；
+3. （已移除）`dsh-purge` 专属集成契约已废弃并清理；
 4. 面板路由 `/aurabot/api/*` 的路径与返回字段；
 5. 配置键名与默认值（`config.json`）、数据目录布局（`~/.dsh/plugins-data/aurabot`、`~/Aurabot`）；
 6. 会话标识格式（`private:<qq>` / `group:<gid>` / telegram 对应形式）、`sessions.json` 映射；
@@ -115,7 +115,7 @@ tooling / test ──→ 可依赖任意层
 | B5 | `core` | 配置/备份/模块内核边界 | `backup*`、`modules*`、`config` 迁移 |
 | B6 | `mind` + `mind-adapter` | 装配门面与内部边界 | `mind-*`、迁移/快照/隐私版本 |
 | B7 | `client` | 片段分组、模板收敛、构建校验 | `client-build`、面板源码契约测试 |
-| B8 | `media` / `modules` / `security` / `integration` | 接缝显式化 | `purge-scope*`、`persona-hoist`、`danger-*` |
+| B8 | `media` / `modules` / `security` / `integration` | 接缝显式化 | `host-tools`、`danger-*` |
 | B9 | `test` / `tooling` / CI | 助手去重、脚本归一 | 全量 + 语法 + lint |
 | B10 | 收尾 | 全仓清单复核 + 最终实机验收 | 清单 100% 有结论 |
 
@@ -148,6 +148,10 @@ B0 之后每批都要在 `docs/ACCEPTANCE-LOG.md` 追加一段：自动测试、
 | B8c | 1.6.48 | 当前预设来源 | 自记 > `agent.preset` > header，避免读到过期 header |
 | B9 | 1.6.49 | 清单闸门稳定化 | 测试/审计数据自动结论，源码仍需人工；新增 `npm run inventory` |
 | B10 | 1.6.50 | 终验 | 清单依据对齐现实（0 处行数漂移）、19/19 资产哈希一致、`scripts/verify-release.mjs` 可复跑 |
+| P1-C1 | 1.7.50 (`ag-optimize`) | 前端零 `any` + 全仓依赖门禁 + Top 4 巨石拆分 | `tsconfig.client.json` 零 `any`；`dependency-cruiser` 452 模块 0 违规入 CI；`backup.js` 688→30、`qzone-web.js` 723→106、`hub.js` 1049→348、`host.js` 570→240，全部 `@ts-check` 0 错误 |
+| P1-C2 | 1.7.50 (`ag-optimize`) | 后端全仓严格 `checkJs` + 剩余大文件拆分 + `fetch_file.py` 迁 Node 24 | `tsconfig.json` 开启 `checkJs/strict/noImplicitAny` 全仓 0 错误 0 `any`；`mind-routes`/`config-normalize`/`song/session`/`outbound-clean`/`on-message` 深模块拆分；`fetch-file.js` 替代 `fetch_file.py`；463 模块 0 违规、451 文件 oxlint 0/0 |
+| P1-B2 ~ P2-B2 | 1.7.50 (`ag-optimize`) | Porcelain/Obsidian UI 重构 + 视频/豆包/Fish + L2 矩阵/Bilibili + 8 平台适配器 | 全面重设计桌面工作台、Clean-Room 多后端视频与语音、WBI Bilibili、Node 24 原生 6 大新平台适配器与按需「+ 添加平台」 |
+| P2-C1 ~ P2-C4 | 1.7.50 (`ag-optimize`) | 24/7 加固 + SQLite v4 + 环境缓存瘦身 + 文档/UI基线/打包白名单全面同步 | `usePolling` / 日志磁盘上限 / `0o600` 凭据权限；SQLite v4 + FTS5 + `SAVEPOINT`；`~/Aurabot/cache` 与托管 FFmpeg 整合；文档/截图/`npm pack` 收尾 |
 
 ## 5. rc.5 判定方法
 

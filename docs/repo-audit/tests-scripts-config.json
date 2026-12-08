@@ -4,7 +4,7 @@
     "area": "tooling",
     "owner": "tooling-build",
     "verdict": "keep",
-    "evidence": "12 行；package.json 的 scripts.build:client 调用（`node scripts/build-client.mjs`）；被 test/client-build.test.js:8 用 execFileSync 执行并复核产物；读 client/client.template.js（L7）与 client/parts/*.js（L8 排序后拼接），写 client/client.js（L12），L11 校验残留 `@include`；职责只有拼装，无重复脚本"
+    "evidence": "64 行；package.json 的 scripts.build:client 调用（`node scripts/build-client.mjs`）；被 test/client-build.test.js 用 execFileSync 执行并复核产物；使用 esbuild 将 client/src/index.ts（TS/TSX + CSS tokens）打包为单文件 client/client.js，并外部化 react 与宿主 UI primitives。"
   },
   {
     "path": "scripts/check-syntax.mjs",
@@ -53,14 +53,14 @@
     "area": "config",
     "owner": "tooling-lint",
     "verdict": "keep",
-    "evidence": "15 行；rules 只有 no-undef:error 与 no-unused-vars:warn；ignorePatterns 忽略 client/client.template.js 与 client/parts/**，被忽略的是源片段、被 lint 的反而是生成物 client/client.js；本次 `./node_modules/.bin/oxlint src client` 实测 282 个文件、165 warning / 0 error；scripts/ 与 test/ 不在 `npm run lint` 的目录参数里"
+    "evidence": "全仓严格 TS 零 any 与零 warnings 的 oxlint 配置：覆盖 src、client/src、scripts（tests/scripts 另配规则）；npm run lint 实测 0 errors / 0 warnings。"
   },
   {
     "path": "cordis.patch.yml",
     "area": "config",
     "owner": "host",
     "verdict": "keep",
-    "evidence": "239 行；6 个 id（aurabot 本体 + 5 个 preset：private L14 / private-long L65 / subagent L124 / social L163 / group-owner L191）；`AURABOT:PERSONA:START` 与 `{{aurabot_identity_lock}}` 各 4 处，与 test/integration-architecture.test.js 的 4/4/4 断言一致；preset 清单属 docs/REFACTOR-PLAN.md 1.1-2 契约，改动需迁移方案"
+    "evidence": "239 行；6 个 id（aurabot 本体 + 5 个 preset：private / private-long / subagent / social / group-owner）；preset 清单属 docs/REFACTOR-PLAN.md 1.1-2 契约，已于 ag-optimize 移除 dsh-purge 专属标记"
   },
   {
     "path": ".github/workflows/pr-check.yml",
@@ -81,7 +81,7 @@
     "area": "doc",
     "owner": "repo",
     "verdict": "keep",
-    "evidence": "21 行 MIT 全文；Copyright (c) 2026 Aurabot contributors；与 package.json 的 `\"license\": \"MIT\"` 和 README.md 末尾「许可证：[MIT](LICENSE)」一致"
+    "evidence": "21 行 MIT 全文；Copyright (c) 2026 Aurabot contributors；与 package.json 的 `\"license\": \"MIT\"` 和 README.md 末尾「MIT 许可证（LICENSE）」一致"
   },
   {
     "path": "THIRD-PARTY-NOTICES.md",
@@ -95,21 +95,21 @@
     "area": "doc",
     "owner": "repo",
     "verdict": "keepDoc",
-    "evidence": "随发布更新（行数见清单「行」列）：审计期间仍在被并发编辑）；版本 1.6.31（L46、L142）与实测 v1.6.31 一致；DSH Desktop 0.2.2-rc.3（L139）与实测宿主一致；L233「558 个文件语法检查通过」、L234「1572 个测试通过」、L235「oxlint 0 error / 165 warning」与本次实测一致，但 HEAD 版本仍是 1560 tests / 393 文件（`git show HEAD:README.md` 的 L12/L217/L218）；L56 链接的 docs/HOST-COMPAT.md 尚未入库（git status ??），提交前该链接 404"
+    "evidence": "246 行；v2.0.0 ag-optimize 中文 README 主页：引用 docs/USER-MANUAL.md、docs/FEATURES-AND-IMPLEMENTATION.md 与 docs/screenshots/aurabot-*.png，含 8 平台汇总、SQLite v4 与 npm test 开发门禁。"
   },
   {
     "path": "README_EN.md",
     "area": "doc",
     "owner": "repo",
     "verdict": "keepDoc",
-    "evidence": "随发布更新（行数见清单「行」列）：版本 1.6.31（L44、L140）、DSH Desktop 0.2.2-rc.3（L137）与实测一致；L184「558 files syntax-checked」、L185「1572 tests passing」、L186「oxlint: 0 error / 165 warning」与本次实测一致，HEAD 版本仍是 1560/393（`git show HEAD:README_EN.md` 的 L12/L170/L171）；L54 同样指向未入库的 docs/HOST-COMPAT.md"
+    "evidence": "README.md 的英文对应版，同步展示 v2.0.0 8 平台适配器、SQLite v4、Bilibili/视频生成与理解、全仓 TS/DAG 门禁及英文截图。"
   },
   {
     "path": "CHANGELOG.md",
     "area": "doc",
     "owner": "repo",
     "verdict": "keep",
-    "evidence": "随发布更新（行数见清单「行」列）：顶部 `## 1.6.31`（L5）的修复条目对应工作区未提交的 src/voice/duration.js + src/voice/tts.js + src/chat/voice-file.js；L10「全量 1572 个测试通过（新增 10 个音频时长/空音频用例）」与本次实测 `ℹ tests 1572 / pass 1572` 一致；上一条 1.6.30 记的是 1562（L17）"
+    "evidence": "版本变更日志（.md）：记录从 1.2.0 至 2.0.0 及 ag-optimize P1-A ~ P2-C4 的全部重构、平台接入、SQLite v4 与测试历史，被 README.md 引用。"
   },
   {
     "path": "docs/DESIGN.md",
@@ -123,21 +123,14 @@
     "area": "doc",
     "owner": "doc",
     "verdict": "keep",
-    "evidence": "57 行；列需要真实账号/密钥/硬件的验收项，与 docs/HANDOFF.md:30「离线用例不能替代实机验收」同一口径；被 README.md 末尾导航引用"
+    "evidence": "列出需真实账号/密钥/硬件验收的 8 类实机清单，与 docs/SESSION-HANDOFF.md 的实机验收边界口径一致，被 README.md / README_EN.md 引用。"
   },
   {
     "path": "docs/FEATURES-AND-IMPLEMENTATION.md",
     "area": "doc",
     "owner": "doc",
     "verdict": "keep",
-    "evidence": "84 行；L3 自称以 v1.6.31 源码为准，与 package.json 的 1.6.31 一致；按「工作台与功能入口」分节给功能→文件对应，被 README.md 与 docs/HANDOFF.md 引用"
-  },
-  {
-    "path": "docs/HANDOFF.md",
-    "area": "doc",
-    "owner": "doc",
-    "verdict": "keepDoc",
-    "evidence": "96 行；测试体系表（L23-28）把 6 个区域映射到入口文件与针对性测试，L30 说明 e2e/fake DSH 跑法与 `node scripts/check-syntax.mjs`；Node 版本已统一到 24（package.json engines >=24.0.0 与 pr-check.yml node 24 一致）"
+    "evidence": "88 行；以 v2.0.0 源码为准，按「工作台与功能入口」分节给功能→文件对应，被 README.md 引用"
   },
   {
     "path": "docs/MODULE-TUTORIAL.md",
@@ -151,21 +144,7 @@
     "area": "doc",
     "owner": "doc",
     "verdict": "keep",
-    "evidence": "47 行；对照 DSH 0.2.2-rc.3 的 @deepseek-ai/dsh-* 包清单分「真重复/名义重复/AuraBot 独有」三类，与 docs/REFACTOR-PLAN.md 第 4 节的 rc.5 判定方法同一口径；不含过期版本号"
-  },
-  {
-    "path": "docs/P2-MIGRATION.md",
-    "area": "doc",
-    "owner": "doc",
-    "verdict": "keep",
-    "evidence": "76 行；L26 记录 client 拆分结论（build-client.mjs 拼回单文件、test/client-build.test.js 校验可重建），与现存 client/parts 的 104 个片段一致；modules.js 900 行的判断属 P2 排期文档"
-  },
-  {
-    "path": "docs/PURGE-COMPAT.md",
-    "area": "doc",
-    "owner": "doc",
-    "verdict": "keepDoc",
-    "evidence": "57 行；L3 写「适用 AuraBot 1.5.10，DSH 0.2.2-rc.3」，AuraBot 版本落后于 package.json 的 1.6.31；DSH 与 dsh-purge 1.7.20 的口径与 docs/HANDOFF.md:93 一致；建议改版本号或标注「1.5.10 起未变」"
+    "evidence": "47 行；对照 DSH 0.2.2-rc.3 的 @deepseek-ai/dsh-* 包清单分「真重复/名义重复/AuraBot 独有」三类，与 docs/REFACTOR-PLAN.md 同一口径；同步 24/7 加固与现代架构状态"
   },
   {
     "path": "docs/USER-MANUAL.md",
@@ -250,5 +229,26 @@
     "owner": "vendor-model",
     "verdict": "vendor",
     "evidence": "压缩 ES module 77024 字节（bundle 内 `versions.web = '1.31.1'`）；src/mind-adapter/local-embedding-worker.js:78 用 `await import(pathToFileURL(...))` 加载；不在语法/lint 范围内（scripts/check-syntax.mjs 的 SKIP 含 models）"
+  },
+  {
+    "path": "AGENTS.md",
+    "area": "root",
+    "owner": "repo",
+    "verdict": "keep",
+    "evidence": "48 行；Agent 自动路由表、现代代码/UI 基线与项目硬约束；不进 package.json files[] 发布白名单，由 test/repo-inventory.test.js 校验归属"
+  },
+  {
+    "path": "tsconfig.client.json",
+    "area": "config",
+    "owner": "tooling-typecheck",
+    "verdict": "keep",
+    "evidence": "Phase 1-C1 前端严格 TS 配置（strict/noImplicitAny/noUncheckedIndexedAccess）；被 package.json 的 typecheck 脚本（tsc -p tsconfig.client.json --noEmit）执行，不进发布 files[]"
+  },
+  {
+    "path": ".dependency-cruiser.cjs",
+    "area": "config",
+    "owner": "tooling-arch",
+    "verdict": "keep",
+    "evidence": "Phase 1-C1 全仓 DAG 与零循环依赖守卫（no-circular + docs/REFACTOR-PLAN.md §1 跨层禁令）；被 package.json 的 arch:check 脚本与 .github/workflows/pr-check.yml 执行，不进发布 files[]"
   }
 ]

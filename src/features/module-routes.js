@@ -2,16 +2,55 @@
 
 import { readFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
+import { resolveToolName } from '../core/tools.js'
 
+/** @param {unknown} error */
+const errMsg = (error) => (error instanceof Error ? error.message : String(error))
+
+/**
+ * @param {{
+ *   route: (path: string, fn: (req: unknown, res: unknown) => Promise<unknown>) => void,
+ *   readBody: (req: unknown) => Promise<Record<string, unknown>>,
+ *   query: (req: unknown) => Record<string, string | undefined>,
+ *   getConfig: () => import('../../types/aurabot-core.d.ts').ConfigObject,
+ *   mods: {
+ *     dir: () => string, status: () => unknown[], promptFor: (id: string) => string, sync: () => Promise<unknown>,
+ *     reload: (id: string) => Promise<{ error?: string } | null | undefined>,
+ *     create: (id: string, name: string) => { ok: boolean, message?: string },
+ *     fork: (id: string) => { ok: boolean, message?: string },
+ *     commands: () => unknown,
+ *     claim: (ev: string, msg: Record<string, unknown>) => Promise<boolean>,
+ *     buildTools: (where: { chat: Record<string, unknown>, level: string, sessionId: string }) => Array<{ name: string, description: string, parameters: unknown, execute: (args: Record<string, unknown>, exec: unknown) => Promise<unknown> }>,
+ *     panelSource: (id: string) => string | null,
+ *   },
+ *   community: {
+ *     list: (opts: { force?: boolean }) => Promise<Record<string, unknown>>,
+ *     progress: () => unknown,
+ *     install: (id: string, opts: { confirmReplace?: boolean, registry?: string, version?: string }) => Promise<Record<string, unknown>>,
+ *     remove: (id: string, opts: { purge?: boolean }) => Promise<Record<string, unknown>>,
+ *   },
+ *   hub: {
+ *     capture: (fn: () => Promise<unknown>) => Promise<{ result?: unknown, sent: Array<{ chatId: string, note: string, message: Array<{ type: string, data?: { text?: unknown } }> }> }>,
+ *     sendText: (chatId: string, text: string) => Promise<unknown>,
+ *     deliver: (chatId: string, text: string, opts?: Record<string, unknown>) => Promise<unknown[] | null | undefined>,
+ *     simulateTurn: (sid: string, users: string[]) => void,
+ *   },
+ *   parseCommand: (text: string, cmds: unknown) => { name: string, arg: string, ext?: { module: string, run: (arg: string, msg: Record<string, unknown>) => Promise<unknown> } } | null,
+ *   send: (res: unknown, code: number, body: unknown, type?: string) => void,
+ *   openFolder: (dir: string) => unknown,
+ *   root: string,
+ *   apiVersion: number,
+ * }} deps
+ */
 export function registerModuleRoutes({
   route, readBody, query, getConfig, mods, community, hub, parseCommand, send, openFolder, root, apiVersion,
 }) {
   route('/modules', async () => ({ ok: true, dir: mods.dir(), safeMode: getConfig().safeMode, apiVersion, list: mods.status(), prompt: mods.promptFor('') }))
   route('/modules/community', async (req) => {
-    try { return { ok: true, ...(await community.list({ force: query(req).force === '1' })) } } catch (error) { return { ok: false, message: error.message, list: [] } }
+    try { return { ok: true, ...(await community.list({ force: query(req).force === '1' })) } } catch (error) { return { ok: false, message: errMsg(error), list: [] } }
   })
   route('/modules/tutorial', async () => {
-    try { return { ok: true, text: readFileSync(join(root, 'docs', 'MODULE-TUTORIAL.md'), 'utf8') } } catch (error) { return { ok: false, message: '教程文件不见了' } }
+    try { return { ok: true, text: readFileSync(join(root, 'docs', 'MODULE-TUTORIAL.md'), 'utf8') } } catch { return { ok: false, message: '教程文件不见了' } }
   })
   route('/modules/community/progress', async () => ({ ok: true, progress: community.progress() }))
   route('/modules/community/install', async (req) => {
@@ -54,6 +93,7 @@ export function registerModuleRoutes({
     return openFolder(dir)
   })
 
+  /** @param {Record<string, unknown>} b */
   const simChat = (b) => {
     const cfg = getConfig()
     const owner = b.as !== 'other'
@@ -62,11 +102,12 @@ export function registerModuleRoutes({
     const groupId = String(b.groupId || cfg.allow.groups[0] || '10002')
     return { owner, userId, chat: group ? { chatId: `group:${groupId}`, kind: 'group', groupId, userId } : { chatId: `private:${userId}`, kind: 'private', userId } }
   }
+  /** @param {Array<{ chatId: string, note: string, message: Array<{ type: string, data?: { text?: unknown } }> }>} sent */
   const sentLines = (sent) => sent.map((s) => ({
     chatId: s.chatId,
     note: s.note,
     text: s.message.some((seg) => seg.type === 'text')
-      ? s.message.map((seg) => (seg.type === 'text' ? seg.data.text : seg.type === 'reply' ? '' : `[${seg.type}]`)).join('')
+      ? s.message.map((seg) => (seg.type === 'text' ? seg.data?.text : seg.type === 'reply' ? '' : `[${seg.type}]`)).join('')
       : s.note,
   }))
 
@@ -76,6 +117,7 @@ export function registerModuleRoutes({
     const b = await readBody(req)
     const { owner, chat } = simChat(b)
     const text = String(b.text || '')
+    /** @type {string[]} */
     const steps = []
     const msg = { ...chat, nickname: owner ? cfg.ownerName || '管理员' : '路人', role: '', messageId: 'sim', text, mentioned: Boolean(b.mentioned), replyId: '', images: [], stickers: [], records: [], forwards: [], raw: { simulated: true } }
     const { sent } = await hub.capture(async () => {
@@ -111,10 +153,12 @@ export function registerModuleRoutes({
     const b = await readBody(req)
     const { owner, userId, chat } = simChat(b)
     const level = owner && chat.kind === 'private' ? 'full' : 'social'
-    const tool = mods.buildTools({ chat, level, sessionId: 'sim' }).find((t) => t.name === b.name)
+    const rawName = String(b.name || '')
+    const canonicalName = resolveToolName(rawName)
+    const tool = mods.buildTools({ chat, level, sessionId: 'sim' }).find((t) => t.name === rawName || t.name === canonicalName)
     if (!tool) return { ok: false, message: `这个场合没有 ${b.name} 这个工具` }
     hub.simulateTurn('sim', [userId])
-    const { result, sent } = await hub.capture(() => tool.execute(b.args && typeof b.args === 'object' ? b.args : {}, {}))
+    const { result, sent } = await hub.capture(() => tool.execute(b.args && typeof b.args === 'object' ? /** @type {Record<string, unknown>} */ (b.args) : {}, {}))
     return { ok: true, result, sent: sentLines(sent) }
   })
 

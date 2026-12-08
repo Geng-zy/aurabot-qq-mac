@@ -9,13 +9,13 @@
 // 依赖：React 18 UMD（npm i --no-save react@18 react-dom@18，或用 --react 指到已有目录）。
 //
 // 查询参数：
-//   page=overview              页面 id（见 client/parts/navigation.js 的 TABS）
+//   page=overview              页面 id（见 client/src/lib/navData.tsx 的 TABS）
 //   state=live|empty           数据：真机快照 / 空数据
 //   mode=normal|loading|error  正常 / 强制骨架屏 / 强制错误块
 //   theme=light|dark           主题（深色用 body[data-ds-dark-theme]）
 //   w=1280                     视口宽度（窄屏走容器查询；由截图脚本设置视口）
 import { createServer } from 'node:http'
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readFileSync, statSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -38,7 +38,28 @@ function fixtures() {
 }
 
 function snapshot() {
-  try { return JSON.parse(readFileSync(join(ROOT, 'docs/ui-baseline/state.live.json'), 'utf8')) } catch { return null }
+  try {
+    const snap = JSON.parse(readFileSync(join(ROOT, 'docs/ui-baseline/state.live.json'), 'utf8'))
+    if (snap && Array.isArray(snap.modules) && !snap.modules.some((m) => m && m.id === 'bili')) {
+      snap.modules = [...snap.modules, { id: 'bili', name: 'Bilibili', running: 'builtin', tab: 'bili' }]
+    }
+    if (snap && snap.config && !snap.config.bili) {
+      snap.config.bili = {
+        enabled: true,
+        ownerOnly: false,
+        allowGroups: true,
+        shareThrottleSec: 60,
+        groupQueueLimit: 1,
+        includeDanmaku: true,
+        includeComments: true,
+        includeSubtitles: true,
+        visualUnderstand: true,
+        galleryMaxEntries: 48,
+        pollPausedNotice: true,
+      }
+    }
+    return snap
+  } catch { return null }
 }
 
 /**
@@ -52,11 +73,11 @@ function emptyState() {
     clone.channels = []
     clone.stats = {}
     clone.sessions = {}
-    clone.onebot = { ...(clone.onebot || {}), state: 'idle', login: null, problem: '' }
-    clone.voice = { ...(clone.voice || {}), edgeInstalled: false, custom: {} }
+    clone.onebot = { ...clone.onebot, state: 'idle', endpoint: { wsUrl: '', httpUrl: '' }, login: null, problem: '' }
+    clone.voice = { ...clone.voice, edgeInstalled: false, custom: {} }
     if (clone.mind) clone.mind = { ...clone.mind, groups: [], diary: [], thoughts: [] }
     if (clone.voice) clone.voice = { ...clone.voice, edgeInstalled: false, custom: {} }
-    if (clone.config) clone.config = { ...clone.config, enabled: false }
+    if (clone.config) clone.config = { ...clone.config, enabled: false, botQQ: '', snowluma: {}, platforms: {} }
     return clone
   }
   return {
@@ -68,7 +89,21 @@ function emptyState() {
 
 const PAGE_HTML = `<!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><title>Aurabot 面板预览</title>
-<style>html,body{margin:0;height:100%;background:var(--ab-bg,#fff)}#root{height:100%}</style>
+<style>
+html,body{margin:0;height:100%;background:var(--ab-bg,#fff)}#root{height:100%}
+.ab-root button[data-variant]{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:32px;padding:0 12px;border-radius:9px;border:1px solid var(--ab-line-2);background:var(--ab-card-2);color:var(--ab-text);font:600 12.5px/1 inherit;cursor:pointer;white-space:nowrap;transition:background .12s,border-color .12s,transform .1s}
+.ab-root button[data-variant][data-size="sm"],.ab-confirm-sheet button[data-variant][data-size="sm"]{min-height:28px;padding:0 10px;border-radius:8px;font-size:12px}
+.ab-root button[data-variant="primary"],.ab-confirm-sheet button[data-variant="primary"]{background:var(--ab-sea);border-color:var(--ab-sea);color:var(--ab-on-accent)}
+.ab-root button[data-variant="ghost"]{background:transparent;border-color:transparent;color:var(--ab-sub)}
+.ab-root button[data-variant="ghost"]:hover{background:var(--ab-hover);color:var(--ab-text)}
+.ab-root button[data-variant="outline"],.ab-confirm-sheet button[data-variant="outline"]{background:var(--ab-card);border-color:var(--ab-line-2);color:var(--ab-text)}
+.ab-root button[data-variant]:disabled{opacity:.5;cursor:not-allowed}
+.ab-root button[role="switch"]{position:relative;display:inline-flex;align-items:center;flex:none;width:36px;height:20px;padding:0;border-radius:999px;border:1px solid var(--ab-line-2);background:var(--ab-line-2);cursor:pointer;transition:background .16s,border-color .16s}
+.ab-root button[role="switch"]::after{content:"";position:absolute;left:2px;top:50%;width:14px;height:14px;border-radius:50%;background:var(--ab-on-dark,#fff);box-shadow:0 1px 2px rgba(0,0,0,.28);transform:translateY(-50%);transition:transform .16s}
+.ab-root button[role="switch"][aria-checked="true"]{background:var(--ab-sea);border-color:var(--ab-sea)}
+.ab-root button[role="switch"][aria-checked="true"]::after{transform:translate(16px,-50%)}
+.ab-root button[role="switch"]:disabled{opacity:.5;cursor:not-allowed}
+</style>
 <script src="/vendor/react.development.js"></script>
 <script src="/vendor/react-dom.development.js"></script>
 <script>
@@ -104,29 +139,118 @@ if ((q.get('theme') || 'light') === 'dark') document.body.setAttribute('data-ds-
 
 const JSON_OK = (v) => ({ ok: true, status: 200, json: async () => v, text: async () => JSON.stringify(v) })
 window.__realFetch = window.fetch.bind(window)
-window.fetch = async (url) => {
+window.fetch = async (url, init) => {
   const path = String(url).replace(/^.*\\/aurabot\\/api/, '')
   if (mode === 'loading') { await new Promise((r) => setTimeout(r, 3600000)); return JSON_OK({ ok: true }) }
   if (mode === 'error') return { ok: false, status: 500, json: async () => ({ ok: false, message: '预览：这一块故意失败（用来看错误态）' }), text: async () => '' }
   const live = window.__PREVIEW_STATE__ || {}
   const fixtures = window.__PREVIEW_FIXTURES__ || {}
+  if (path === '/mind/settings/save' || path === '/mind/settings/reset') {
+    const emptyMind = state === 'empty'
+    if (emptyMind) return JSON_OK({ ok: true, values: {}, saved: {} })
+    const base = window.__PREVIEW_MIND_SETTINGS__ || (fixtures['/mind/settings'] ? JSON.parse(JSON.stringify(fixtures['/mind/settings'])) : { values: {}, saved: {}, params: [] })
+    let body = {}
+    if (init && init.body) { try { body = JSON.parse(String(init.body)) || {} } catch {} }
+    const forbidden = new Set(['__proto__', 'constructor', 'prototype'])
+    const allowed = new Set((base.params || []).map((p) => p && p.key).filter(Boolean))
+    const canKey = (k) => typeof k === 'string' && !forbidden.has(k) && (!allowed.size || allowed.has(k))
+    if (path === '/mind/settings/save' && body.patch && typeof body.patch === 'object') {
+      base.values = base.values || {}
+      base.saved = base.saved || {}
+      for (const [k, v] of Object.entries(body.patch)) {
+        if (canKey(k)) { base.values[k] = v; base.saved[k] = v }
+      }
+    } else if (path === '/mind/settings/reset' && canKey(body.key)) {
+      const def = ((base.params || []).find((p) => p.key === body.key) || {}).def
+      if (base.values) base.values[body.key] = def
+      if (base.saved) delete base.saved[body.key]
+    }
+    window.__PREVIEW_MIND_SETTINGS__ = base
+    return JSON_OK({ ok: true, values: base.values || {}, saved: base.saved || {} })
+  }
   if (fixtures[path.split('?')[0]]) return JSON_OK(state === 'empty' ? window.__PREVIEW_EMPTY_API__[path.split('?')[0]] || fixtures[path.split('?')[0]] : fixtures[path.split('?')[0]])
+  if (path.startsWith('/persona/get')) {
+    const id = new URLSearchParams(path.split('?')[1] || '').get('id') || 'default'
+    const meta = (live.personas || []).find((x) => x.id === id) || (live.personas || [])[0] || { id, name: '大肥鱼', tags: ['仿真', '真人感', '甜美', '粘人'] }
+    return JSON_OK({
+      ok: true,
+      persona: {
+        id: meta.id,
+        name: meta.name || '大肥鱼',
+        nickname: meta.nickname || '',
+        tags: meta.tags || ['仿真', '真人感', '甜美', '粘人'],
+        body: '你是「' + (meta.name || '大肥鱼') + '」，一个真实存在的人，正在用手机 QQ 和对面聊天。\\n\\n【打字习惯】\\n- 短句、口语，像发 QQ 一样自然。\\n\\n【性格底色】\\n- 温柔体贴，偶尔俏皮，有自己的生活节奏。',
+      },
+    })
+  }
+  if (path.startsWith('/mind/people/graph')) {
+    if (state === 'empty') return JSON_OK({ ok: true, self: '大肥鱼', people: [], edges: [] })
+    const raw = (fixtures['/mind/people'] && fixtures['/mind/people'].list) || []
+    const people = raw.slice(0, 24).map((p) => ({
+      id: p.id, name: p.name, owner: Boolean(p.owner),
+      closeness: Number(p.rel?.closeness ?? 0.5), typeLabel: p.typeLabel, noMemory: Boolean(p.noMemory),
+    }))
+    const edges = people.length > 1 ? people.slice(1, 5).map((p, i) => ({ a: people[0].id, b: p.id, n: Math.max(1, 6 - i) })) : []
+    return JSON_OK({ ok: true, self: '大肥鱼', people, edges })
+  }
   if (path.startsWith('/state')) return JSON_OK(live)
   if (path.startsWith('/usage')) {
     const z = { runs: 0, totalTokens: 0, cost: 0, cacheHitRate: 0 }
     return JSON_OK({ ok: true, ranges: { today: z, yesterday: z, 7: z, 30: z }, currency: '元' })
   }
   if (path.startsWith('/logs')) return JSON_OK({ ok: true, entries: state === 'empty' ? [] : [{ at: Date.now(), level: 'info', area: 'core', msg: '预览日志：插件已加载' }] })
+  if (path.startsWith('/modules/community/progress')) return JSON_OK({ ok: true, progress: null })
+  if (path.startsWith('/modules/community')) {
+    return JSON_OK({
+      ok: true,
+      list: state === 'empty' ? [] : [{
+        id: 'demo-mod',
+        name: '示例社区模块',
+        registry: 'mac',
+        version: '1.0.0',
+        author: 'AuraBot',
+        category: 'tool',
+        description: '用于面板预览与安装确认弹窗校验的示例模块',
+        capabilities: ['network'],
+      }],
+    })
+  }
   if (path.startsWith('/modules')) return JSON_OK({ ok: true, list: live.modules || [] })
   if (path.startsWith('/mind/settings')) return JSON_OK(state === 'empty' ? { ok: true, groups: [] } : { ok: true, groups: [] })
   if (path.startsWith('/image/gallery')) return JSON_OK({ ok: true, items: [], total: 0, dir: '' })
+  if (path === '/save') {
+    let body = {}
+    if (init && init.body) { try { body = JSON.parse(String(init.body)) || {} } catch {} }
+    const nextCfg = JSON.parse(JSON.stringify(live.config || {}))
+    if (body && typeof body === 'object') {
+      if (body.platforms && typeof body.platforms === 'object') nextCfg.platforms = { ...(nextCfg.platforms || {}), ...body.platforms }
+      if ('enabled' in body) nextCfg.enabled = Boolean(body.enabled)
+      if ('debug' in body) nextCfg.debug = Boolean(body.debug)
+      if ('dryRun' in body) nextCfg.dryRun = Boolean(body.dryRun)
+      if ('botQQ' in body) nextCfg.botQQ = String(body.botQQ || '')
+      if (body.snowluma && typeof body.snowluma === 'object') nextCfg.snowluma = { ...(nextCfg.snowluma || {}), ...body.snowluma }
+    }
+    live.config = nextCfg
+    window.__PREVIEW_STATE__ = live
+    return JSON_OK({ ...live, ok: true, config: nextCfg, message: '预览已更新' })
+  }
+  if (path.startsWith('/platforms/') && path.includes('/qr/')) {
+    const action = path.split('/').pop()
+    if (action === 'logout') return JSON_OK({ ok: true, loggedIn: false })
+    if (action === 'cancel') return JSON_OK({ ok: true, session: { id: 'qr-prev', provider: 'wechat-clawbot', url: '', status: 'cancelled', message: '已取消扫码' } })
+    return JSON_OK({
+      ok: true,
+      loggedIn: false,
+      session: { id: 'qr-prev', provider: 'wechat-clawbot', url: 'https://ilinkai.weixin.qq.com/qr/demo', status: 'pending', message: '等待微信扫码确认' },
+    })
+  }
   return JSON_OK({ ok: true, list: [], entries: [], items: [] })
 }
 
 const renderPanel = () => {
   const mod = window.__PANEL__
   const { TABS } = mod.__panelTest
-  const meta = TABS.find((t) => t.id === page) || TABS[0]
+  const meta = TABS.find((t) => t.id === page) || (page.startsWith('platform:') || page === 'connect' || page === 'diary' ? { id: page, label: page } : TABS[0])
   document.title = 'Aurabot · ' + meta.label
   // 工作台按 localStorage 记住的页签打开；预览用它直接落到指定页
   try { localStorage.setItem('aurabot.tab', meta.id); localStorage.setItem('aurabot.persona-tab-v2', '1') } catch (e) {}
@@ -137,6 +261,7 @@ const renderPanel = () => {
   if (Toaster) ReactDOM.createRoot(document.getElementById('overlay')).render(React.createElement(Toaster))
 }
 const boot = async () => {
+  if (mode === 'loading') { try { sessionStorage.removeItem('aurabot.recent-state.v1') } catch (e) {} }
   window.__PREVIEW_STATE__ = await (await window.__realFetch('/state.json?state=' + state)).json()
   window.__PREVIEW_FIXTURES__ = await (await window.__realFetch('/fixtures.json')).json()
   // 空态：这几个接口给「同样的键、空的值」，页面才会落进教学空态而不是报错
@@ -149,6 +274,8 @@ const boot = async () => {
     '/knowledge/list': { ok: true, list: [] },
     '/diary/history': { ok: true, list: [] },
     '/logs': { ok: true, entries: [] },
+    '/bili/shots': { ok: true, items: [], total: 0, page: 1, pageSize: 12, totalPages: 1 },
+    '/bili/status': { ok: true, active: false, videoUnderstandReady: false, account: { loggedIn: false, paused: false, pauseReason: '', pausedAt: 0, mid: '', uname: '', hasBuvid: false, updatedAt: 0 }, shotsCount: 0, maxEntries: 48, throttleSec: 60, queueLimit: 1 },
   }
   renderPanel()
 }
@@ -163,7 +290,7 @@ const server = createServer((req, res) => {
     const full = join(REACT_DIR || '/nonexistent', 'react', 'umd', file)
     const fullDom = join(REACT_DIR || '/nonexistent', 'react-dom', 'umd', file)
     const p = existsSync(full) ? full : fullDom
-    if (existsSync(p)) return send(readFileSync(p, 'utf8'), 'text/javascript; charset=utf-8')
+    if (existsSync(p) && statSync(p).isFile()) return send(readFileSync(p, 'utf8'), 'text/javascript; charset=utf-8')
     return send('/* 缺 React UMD：npm i --no-save react@18 react-dom@18，或用 --react <dir> */', 'text/javascript')
   }
   if (url.pathname === '/client.js') return send(readFileSync(join(ROOT, 'client/client.js'), 'utf8'), 'text/javascript; charset=utf-8')
@@ -171,6 +298,14 @@ const server = createServer((req, res) => {
   if (url.pathname === '/state.json') {
     const live = url.searchParams.get('state') === 'empty' ? emptyState() : (snapshot() || emptyState())
     return send(JSON.stringify(live), 'application/json; charset=utf-8')
+  }
+  if (url.pathname === '/aurabot/api/avatar') {
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#2a6856"/><stop offset="100%" stop-color="#14322b"/></linearGradient></defs><rect width="128" height="128" rx="64" fill="url(#g)"/><ellipse cx="64" cy="70" rx="34" ry="24" fill="#d9efe6"/><circle cx="76" cy="64" r="4" fill="#14322b"/><path d="M24 70 L36 60 L36 80 Z" fill="#b7dfd0"/><path d="M58 46 Q66 34 74 46" stroke="#d9efe6" stroke-width="5" stroke-linecap="round" fill="none"/></svg>'
+    return send(svg, 'image/svg+xml; charset=utf-8')
+  }
+  if (url.pathname.startsWith('/aurabot/api/sticker/image') || url.pathname.startsWith('/aurabot/api/image/') || url.pathname.startsWith('/aurabot/api/bili/shot')) {
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96"><rect width="96" height="96" rx="16" fill="#edf4f0"/><circle cx="48" cy="48" r="24" fill="#327260" opacity=".2"/><circle cx="40" cy="44" r="3" fill="#234e41"/><circle cx="56" cy="44" r="3" fill="#234e41"/><path d="M40 55 Q48 63 56 55" stroke="#234e41" stroke-width="3" stroke-linecap="round" fill="none"/></svg>'
+    return send(svg, 'image/svg+xml; charset=utf-8')
   }
   return send(PAGE_HTML, 'text/html; charset=utf-8')
 })

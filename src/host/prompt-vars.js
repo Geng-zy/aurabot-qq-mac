@@ -6,18 +6,21 @@
 import { captureSystemPrompt } from '../security/leak-guard.js'
 import { cleanText } from '../core/text.js'
 import { currentPersonaText, rulesText } from '../persona/personas.js'
-import { IDENTITY_LOCK_TEXT } from '../integration/purge-scope.js'
 
 /**
- * @param {object} ctx DSH 插件上下文
+ * @typedef {{ ownerName?: string, persona: { current: string }, security?: { dangerConfirm?: boolean } } & Record<string, unknown>} PromptVarConfig
+ * @typedef {{ ownerCall?: () => string, rules: (kind: string) => string[], selfPrompt: (opts?: { publicOnly?: boolean }) => string }} PromptMind
+ * @typedef {{ builtinOff: () => Set<string>, rules: (kind: string) => string[], filterSync: (ev: string, val: unknown, ...a: unknown[]) => unknown }} PromptMods
+ * @param {{ effect: (fn: () => unknown, desc: string) => unknown, systemPrompt: { variable: (name: string, fn: (...a: unknown[]) => string) => unknown } }} ctx DSH 插件上下文
  * @param {{
- *   getConfig: () => object,
- *   getMind: () => object|null,
- *   getMods: () => object|null,
+ *   getConfig: () => import('../../types/aurabot-core.d.ts').ConfigObject,
+ *   getMind: () => PromptMind | null,
+ *   getMods: () => PromptMods | null,
  * }} deps
  * @returns {{ ownerCall: () => string }}
  */
-export function installPromptVariables(ctx, { getConfig, getMind, getMods } = {}) {
+export function installPromptVariables(ctx, { getConfig, getMind, getMods }) {
+  /** @param {string} name @param {(...args: unknown[]) => string} fn */
   const variable = (name, fn) => ctx.effect(
     () => ctx.systemPrompt.variable(name, (...args) => captureSystemPrompt(name, cleanText(fn(...args)))),
     `aurabot: 变量 ${name}`,
@@ -27,12 +30,13 @@ export function installPromptVariables(ctx, { getConfig, getMind, getMods } = {}
   const ownerCall = () => {
     try {
       const cfg = getConfig()
-      return (getMind()?.ownerCall?.()) || cfg.ownerName || '管理员'
+      return String((getMind()?.ownerCall?.()) || cfg.ownerName || '管理员')
     } catch { 
-      return getConfig().ownerName || '管理员'
+      return String(getConfig().ownerName || '管理员')
      }
   }
 
+  /** @param {string} kind */
   const rulesOpts = (kind) => {
     const mods = getMods()
     const mind = getMind()
@@ -46,6 +50,7 @@ export function installPromptVariables(ctx, { getConfig, getMind, getMods } = {}
   }
 
   // 扩展模块能整段改写人格和规则（同步：提示词变量不能等）
+  /** @param {string} event @param {string} text @param {unknown[]} args */
   const rewrite = (event, text, ...args) => {
     const mods = getMods()
     const result = mods ? mods.filterSync(event, text, ...args) : text
@@ -63,10 +68,6 @@ export function installPromptVariables(ctx, { getConfig, getMind, getMods } = {}
     }
     return rewrite('persona', core || currentPersonaText(cfg.persona.current))
   })
-
-  // 身份边界：宿主维护插件追加提示词时，人设、称呼和语气以人格卡为准。
-  // 关掉 purge.identityLock 时返回空串，preset 里的引用自然消失。
-  variable('aurabot_identity_lock', () => (getConfig().purge?.identityLock === false ? '' : IDENTITY_LOCK_TEXT))
 
   variable('aurabot_persona_public', () => {
     try { return getMind()?.selfPrompt({ publicOnly: true }) || '你是大肥鱼。' } catch { return '你是大肥鱼。' }

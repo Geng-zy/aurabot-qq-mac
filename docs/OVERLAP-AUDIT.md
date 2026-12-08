@@ -6,7 +6,7 @@
 
 | 能力 | AuraBot 旧实现 | DSH 对应 | 处理 |
 |---|---|---|---|
-| 插件更新检查/一键更新 | `src/core/update.js`、`/update/check`、`/update/apply`、面板更新卡 | `dsh-plugin-manager`、`dsh-plugin-market`、桌面更新器 | 已删除自更新；只保留 `/changelog` 版本说明，更新交给 DSH 插件管理器 |
+| 插件更新检查/一键更新 | `src/core/update.js`、`/update/check`、`/update/apply`、面板更新卡 | `dsh-plugin-manager`、`dsh-plugin-market`、桌面更新器 | P2-C1 按 Clean-Room 恢复 `update.js` + `github-mirror.js`（镜像加速与 `link` 开发软链接保护），并与 DSH 插件管理器并存 |
 | 旧模块源码路径 | `src/modules/qq-api/*`、`qq-tools/*`、`qzone-social/*`、`features/qzone-social.js` | 无直接对应，但只是 re-export | 已删除；外部模块迁移时改新路径 |
 
 ## 名义重复但不等价，保留
@@ -21,23 +21,20 @@
 
 ## 看起来重复，但属于 AuraBot 产品能力
 
-- QQ 渠道、OneBot、群策略、引用/合并转发、QQ 输出拆条；
-- 心智核心（长期人格、关系、情绪、记忆、念头）；
+- QQ 与多平台渠道（OneBot、Telegram、飞书、QQ 官方 Bot、钉钉、企业微信、微信 ClawBot、Bridge）及 L2 能力矩阵；
+- 心智核心（SQLite Schema v4、长期人格、关系星图、情绪、记忆、念头与显式提醒）；
 - 动态人格/规则变量（DSH persona 是静态 prefix/suffix）；
-- TTS/RVC/翻唱/生图/空间日记/表情库/视频；
-- 审批转 QQ、her-voice、备份/云备份、工作区搬家；
-- `src/integration/persona-hoist.js`（purge 排序 workaround）和 `purge-scope.js`（维护工具收窄）。
+- 豆包 v3 / Fish / Edge TTS、RVC 翻唱、多后端生图/生视频/视频理解、Bilibili 模块、空间日记、表情库；
+- 审批转聊中台、her-voice、备份/云备份、工作区搬家与 `src/integration/host-tools.js` 只读宿主工具探测。
 
 ## 后续 P1/P2
 
 - P1：`usage.js`、`tasks.js`、`chat-log.js`、`recent-media.js` 改成 DSH 会话/任务/附件数据的投影；`danger.js` 黑名单交给 DSH 审批，只留 QQ 中转；确认 `host/http.js` 能否复用 DSH 路由鉴权。
-- P2：`modules.js` 逐步改成 DSH 插件/MCP/skill；`client/client.js` 通用 UI 迁移到 `client-ui-primitives`/`client-ui-settings`；删除旧模块兼容层。
+- P2（`ag-optimize` 已完成落地）：前后端全量严格 TypeScript（`client/src/` TSX + `esbuild` 单文件 `client/client.js` + `src/` `checkJs`）、全仓 `dependency-cruiser` DAG 零违规、8 平台适配器与 L2 能力矩阵、SQLite Schema v4 + 24/7 加固。
 
-## P1 复核（beta/1.5.10）
+## 安全守卫核复（`danger.js`）
 
-| 项 | 复核结论 | 处理 |
-|---|---|---|
-| `danger.js` 交给 DSH 审批 | 当前组合里 dsh-purge 把 DSH 的 approval 服务改成自动放行；删掉本地守卫会失去唯一 QQ 确认 | 保留守卫，只把规则/shell 解析拆到 `danger-rules.js`，行为不变 |
+- 保留本地高危命令拦截与聊天审批中继，将纯规则/shell 解析拆分至 `src/security/danger-rules.js`，行为隔离不退化。
 | `usage.js` → DSH sessionStats | DSH 的 stats 只有 turns/steps/耗时，没有 token、费用和模块归因 | 保留 AuraBot 的按调用账本 |
 | `tasks.js` → DSH jobs | DSH jobs 面向 shell 后台进程；生图/翻唱需要自己的排队长、取消、发送未确认状态 | 保留创作任务状态机 |
 | `chat-log.js` → DSH session query | session query 有会话日志，但没有 QQ 聊天的按天保留、管理员私聊隐私标记和空间/日记读取语义 | 暂保留，后续做只读投影再替换 |

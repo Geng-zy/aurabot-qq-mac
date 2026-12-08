@@ -1,5 +1,6 @@
 // 危险命令规则与 shell 解析（纯函数，不接触 QQ / 配置）。
 // danger.js 负责确认流程；这里只回答「这条命令危险吗、命中哪条规则」。
+import { PREFIX_ARG_FLAGS, PREFIX_WORDS, TOKEN_RE, baseName, splitSegments, unquote } from './danger-parse.js'
 
 // 危险终端命令确认（可选保护，默认关）：
 // 打开后，她在管理员私聊里要执行「删根目录 / 格式化 / 关机 / 下载后直接执行」这类命令时，
@@ -59,6 +60,7 @@ const MENTION_WORDS = {
 const AURABOT_MODULES_PATH_RE = /plugins-data[\\/]+aurabot[\\/]+modules(?:-data)?(?:[\\/]|["'\s;]|$)/i
 const AURABOT_MODULES_ACTION_RE = /\b(?:Remove-Item|Move-Item|Rename-Item|rm|del|erase|rd|rmdir|mv|move|ren|rename)\b/i
 const AURABOT_MODULES_DANGER = '删除/移动 Aurabot 模块目录'
+/** @param {string} text */
 function touchesAurabotModules (text) {
   return AURABOT_MODULES_PATH_RE.test(text) && AURABOT_MODULES_ACTION_RE.test(text)
 }
@@ -67,6 +69,7 @@ function touchesAurabotModules (text) {
 const PARTED_READ_ONLY = new Set(['-l', '--list', '-p', 'print', '--pretend'])
 const PARTED_WRITE = new Set(['mklabel', 'mkpart', 'mkpartfs', 'mkfs', 'mkswap', 'rm', 'resizepart', 'resize', 'set', 'toggle', 'name', 'flag', 'disk_set', 'disk_toggle', 'select', 'rescue', 'align-check'])
 
+/** @param {string[]} tokens */
 function commandIndex (tokens) {
   let i = 0
   while (i < tokens.length) {
@@ -88,7 +91,7 @@ function commandIndex (tokens) {
     }
     if (PREFIX_WORDS.has(base)) {
       i++
-      const argFlags = PREFIX_ARG_FLAGS[base]
+      const argFlags = /** @type {Record<string, Set<string>>} */ (PREFIX_ARG_FLAGS)[base]
       while (i < tokens.length) {
         const n = tokens[i]
         if (n.startsWith('-')) {
@@ -106,9 +109,10 @@ function commandIndex (tokens) {
   return -1
 }
 
-/** 命令位置规则：命中返回中文标签，不命中返回 ''。 */
+/** 命令位置规则：命中返回中文标签，不命中返回 ''。 @param {string} cmd @param {string[]} args */
 function mentionHit (cmd, args) {
   const a = args.map((x) => unquote(x).toLowerCase())
+  /** @param {...string} xs */
   const has = (...xs) => xs.some((x) => a.includes(x))
   if (cmd === 'mkfs' || cmd.startsWith('mkfs.') || cmd === 'mke2fs' || cmd.startsWith('mke2fs.')) return '清空磁盘/分区'
   if (cmd === 'fdisk') return has('-l', '--list') ? '' : '清空磁盘/分区'
@@ -144,6 +148,7 @@ const SSH_ARG_FLAGS = new Set(['-p', '-i', '-l', '-o', '-F', '-J', '-L', '-R', '
  * 命令替换：反引号和 $(...) 里的内容是会被执行的，递归扫一遍。
  * 单引号里的内容字面执行、不算，跳过（避免 `echo '$(mkfs)'` 这种笔记式文本误伤）。
  */
+/** @param {string} text */
 function commandSubs (text) {
   const out = []
   const raw = String(text)
@@ -189,7 +194,7 @@ function commandSubs (text) {
   return out
 }
 
-/** 跳过一组前置选项（含带参数的选项），返回第一个非选项 token 的下标。 */
+/** 跳过一组前置选项（含带参数的选项），返回第一个非选项 token 的下标。 @param {string[]} args @param {number} start @param {Set<string>} [argFlags] */
 function skipFlags (args, start, argFlags) {
   let i = start
   while (i < args.length) {
@@ -201,7 +206,7 @@ function skipFlags (args, start, argFlags) {
   return i
 }
 
-/** 命令位置扫描；遇到 sh -c / pwsh -Command / cmd /c 时递归扫描它的 payload。 */
+/** 命令位置扫描；遇到 sh -c / pwsh -Command / cmd /c 时递归扫描它的 payload。 @param {string} text @param {number} depth @returns {string} */
 function scanMentions (text, depth) {
   if (depth > 4) return ''
   // 命令替换里的内容会被真正执行：递归扫描
@@ -268,7 +273,7 @@ function scanMentions (text, depth) {
   return ''
 }
 
-/** 剥 PowerShell here-string 正文；不平衡返回 null（调用方按原文 fail-closed）。 */
+/** 剥 PowerShell here-string 正文；不平衡返回 null（调用方按原文 fail-closed）。 @param {string} text */
 function stripHereStrings (text) {
   const lines = String(text).split('\n')
   const out = []
@@ -288,9 +293,11 @@ function stripHereStrings (text) {
 
 /** 剥 bash heredoc 正文；不平衡返回 null（调用方按原文 fail-closed）。 */
 const HEREDOC_RE = /<<(-?)\s*(?:'([^']+)'|"([^"]+)"|([A-Za-z_][A-Za-z0-9_]*))/g
+/** @param {string} text */
 function stripHeredocs (text) {
   const lines = String(text).split('\n')
   const out = []
+  /** @type {Array<{ stripTabs: boolean, tag: string }>} */
   const queue = []
   for (const line of lines) {
     if (queue.length) {
@@ -310,6 +317,7 @@ function stripHeredocs (text) {
 /**
  * 预处理：剥 heredoc / here-string 正文。解析不平衡时返回 null。
  * 注意这里只剥「正文」，命令本身的引号内容保留（`sh -c "mkfs ..."` 还要靠递归扫描来发现）。
+ * @param {string} text
  */
 function stripNoise (text) {
   const once = stripHereStrings(String(text))
@@ -326,7 +334,7 @@ const BROAD_MENTION_RULES = [
   { label: '删除卷影副本/引导配置', re: /\b(?:vssadmin\s+delete\s+shadows|bcdedit|wbadmin\s+delete)\b/i },
 ]
 
-/** 规则全套扫描（供递归 payload 复用）。 */
+/** 规则全套扫描（供递归 payload 复用）。 @param {string} text @param {number} [depth] @returns {string} */
 function scanAll (text, depth = 0) {
   const stripped = stripNoise(text)
   if (stripped === null) {
@@ -344,9 +352,7 @@ function scanAll (text, depth = 0) {
   return scanMentions(stripped, depth)
 }
 
-/** 判断一条命令是否危险；返回命中的规则（含中文标签），不危险返回 null。 */
-import { PREFIX_ARG_FLAGS, PREFIX_WORDS, TOKEN_RE, baseName, splitSegments, unquote } from './danger-parse.js'
-
+/** 判断一条命令是否危险；返回命中的规则（含中文标签），不危险返回 null。 @param {unknown} command */
 export function isDangerousCommand (command) {
   const text = String(command || '')
   if (!text.trim()) return null

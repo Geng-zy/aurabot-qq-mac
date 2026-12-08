@@ -4,7 +4,11 @@ import { readJson, writeJson } from '../core/store.js'
 
 export const STICKER_STASH_TTL = 30 * 60_000
 
-export function createStickerStash({ file, log, ttl = STICKER_STASH_TTL } = {}) {
+/**
+ * @param {{ file?: () => string, log?: { debug?: (...a: unknown[]) => void }, ttl?: number }} [opts]
+ */
+export function createStickerStash({ file = () => '', log, ttl = STICKER_STASH_TTL } = {}) {
+  /** @type {Map<string, { at: number, segs: unknown[] }>} */
   const stash = new Map() // chatId → { at, segs }
   let loaded = false
 
@@ -15,21 +19,23 @@ export function createStickerStash({ file, log, ttl = STICKER_STASH_TTL } = {}) 
       const raw = readJson(file(), () => ({}))
       const now = Date.now()
       for (const [chatId, value] of Object.entries(raw && typeof raw === 'object' ? raw : {})) {
-        if (value && Array.isArray(value.segs) && value.segs.length && now - Number(value.at || 0) < ttl) {
-          stash.set(chatId, { at: Number(value.at) || now, segs: value.segs })
+        const rec = value && typeof value === 'object' ? /** @type {{ at?: unknown, segs?: unknown }} */ (value) : null
+        if (rec && Array.isArray(rec.segs) && rec.segs.length && now - Number(rec.at || 0) < ttl) {
+          stash.set(chatId, { at: Number(rec.at) || now, segs: rec.segs })
         }
       }
-    } catch (error) { log?.debug?.('读取表情暂存失败：', error.message) }
+    } catch (error) { log?.debug?.('读取表情暂存失败：', error instanceof Error ? error.message : String(error)) }
   }
 
   function save() {
     const now = Date.now()
+    /** @type {Record<string, { at: number, segs: unknown[] }>} */
     const out = {}
     for (const [chatId, value] of stash) if (value && now - value.at < ttl) out[chatId] = value
-    try { writeJson(file(), out) } catch (error) { log?.debug?.('保存表情暂存失败：', error.message) }
+    try { writeJson(file(), out) } catch (error) { log?.debug?.('保存表情暂存失败：', error instanceof Error ? error.message : String(error)) }
   }
 
-  /** 记下这一轮收到的表情，返回张数。 */
+  /** 记下这一轮收到的表情，返回张数。 @param {string} chatId @param {unknown[]} segs */
   function remember(chatId, segs) {
     load()
     const list = (segs || []).slice(0, 4)
@@ -39,7 +45,7 @@ export function createStickerStash({ file, log, ttl = STICKER_STASH_TTL } = {}) 
     return list.length
   }
 
-  /** 取第 index 张（从 1 开始）。过期或没有就返回 null。 */
+  /** 取第 index 张（从 1 开始）。过期或没有就返回 null。 @param {string} chatId @param {number} index */
   function get(chatId, index) {
     load()
     const entry = stash.get(chatId)
@@ -52,6 +58,7 @@ export function createStickerStash({ file, log, ttl = STICKER_STASH_TTL } = {}) 
    * 「她挑」模式那句轻提示。
    * 措辞要像她自己的念头，不能像发图的人在提醒她 —— 否则每来一张表情她就回报一次
    * “我收了 / 我已经有了”，完全不像偷偷攒表情。收不收、说不说都随她。
+   * @param {number} n
    */
   function hint(n) {
     const range = n > 1 ? `1~${n}` : '1'

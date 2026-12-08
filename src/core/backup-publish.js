@@ -15,20 +15,24 @@ let restoreInProgress = false
 export const restoreBusy = () => restoreInProgress
 
 
+/** @template T @param {() => Promise<T>} run @returns {Promise<T>} */
 export async function withRestoreStage(run) {
   if (restoreInProgress) throw new Error('另一个备份正在暂存')
   restoreInProgress = true
   try { return await run() } finally { restoreInProgress = false }
 }
 
+/** @param {import('./backup-fs.js').BoundaryBase} data @param {string} job */
 export function publishStage(data, job) {
-  const plan = [
+  /** @type {Array<[string, string, boolean]>} */
+  const rawPlan = [
     ['.restore', 'data', true],
     ['.restore-sessions', 'sessions', true],
     ['.restore-pending.json', 'pending.json', false],
     ['.restore-sessions-pending.json', 'sessions-marker', false],
     ['.restore-stage-id', 'stage-id', false],
-  ].map(([rel, name, directory]) => ({
+  ]
+  const plan = rawPlan.map(([rel, name, directory]) => ({
     rel, name, directory,
     current: checkPath(data, rel, { directory }),
     incoming: checkPath(data, job + '/' + name, { directory }),
@@ -36,7 +40,7 @@ export function publishStage(data, job) {
   const journal = { job, phase: 'prepared', at: Date.now(), steps: plan.map(({ rel, name, directory, current }) => ({ rel, name, directory, hadCurrent: Boolean(current.info) })) }
   writeFileSync(checkPath(data, '.restore-publish.json').path, JSON.stringify(journal), { mode: 0o600 })
   try {
-    runRestoreMoves((move) => {
+    runRestoreMoves((/** @type {Function} */ move) => {
       for (const { rel, name, directory, current, incoming } of plan) {
         if (current.info) move(data, { rel, key: current.key }, data, job + '/old-' + name, directory)
         if (incoming.info) move(data, { rel: job + '/' + name, key: incoming.key }, data, rel, directory)
@@ -54,7 +58,7 @@ export function publishStage(data, job) {
 
 
 
-/** 启动/取消/新导入前，把上次中断的发布回滚到旧版本；已发布成功的只清理旧目录。 */
+/** 启动/取消/新导入前，把上次中断的发布回滚到旧版本；已发布成功的只清理旧目录。 @param {import('./backup-fs.js').BoundaryBase} data */
 export function recoverPublish(data) {
   const journalPath = checkPath(data, '.restore-publish.json')
   if (!journalPath.info) return
@@ -88,7 +92,7 @@ export function recoverPublish(data) {
         stepped.push(rel)
       }
     } catch (error) {
-      throw Object.assign(new Error('上次恢复发布中断，回滚失败：' + rel + '；' + error.message), { code: 'RESTORE_ROLLBACK_FAILED' })
+      throw Object.assign(new Error('上次恢复发布中断，回滚失败：' + rel + '；' + (error instanceof Error ? error.message : String(error))), { code: 'RESTORE_ROLLBACK_FAILED' })
     }
   }
   removeChecked(data, job, true)

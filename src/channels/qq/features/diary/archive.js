@@ -7,6 +7,7 @@ import { readJson, writeJson } from '../../../../core/store.js'
 import { createDiaryAssets } from './assets.js'
 import { collectSources, insideFolder, sourceId } from './sources.js'
 
+/** @param {number} at */
 export function archiveDate(at) {
   return new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(at)).replaceAll('-', '')
 }
@@ -14,12 +15,13 @@ export function archiveDate(at) {
 /**
  * 系统自带的链接（macOS 的 /var、/tmp、/etc 指向 /private/…）归 root 所有，普通用户造不出来，
  * 放行它们不会让归档写到别处；用户自己建的链接仍然拒绝。
+ * @param {{ uid: number }} stat
  */
 export function isSystemLink(stat) {
   return stat.uid === 0
 }
 
-/** 路径的已有各层均不能是（用户建的）链接；输出目录只允许显式的绝对路径。 */
+/** 路径的已有各层均不能是（用户建的）链接；输出目录只允许显式的绝对路径。 @param {unknown} value */
 function outputFolder(value) {
   const folder = String(value || '').trim()
   if (!folder || !isAbsolute(folder) || resolve(folder) === parse(resolve(folder)).root) throw new Error('请先指定归档文件夹的完整路径，不能使用磁盘根目录')
@@ -35,13 +37,21 @@ function outputFolder(value) {
   return root
 }
 
+/**
+ * @typedef {{ id: string, kind: string, src: string, root?: string, sourceKind?: string, caption?: unknown, title?: string, author?: string, platform?: string, url?: string, at: number }} ArchivePicture
+ * @typedef {{ sourceId: string, hash: string, day?: string, name?: string, at?: number }} ArchiveItem
+ * @param {{ config: () => { enabled?: boolean, dryRun?: boolean, diary: { archive?: { folder?: string, enabled?: boolean } } }, dataDir: (...p: string[]) => string, use?: (id: string) => { state?: () => { history?: unknown[] }, library?: () => { items?: unknown[] } } | null }} api
+ * @param {{ assets?: ReturnType<typeof createDiaryAssets>, now?: () => number }} [opts]
+ */
 export function createDiaryArchive(api, { assets = createDiaryAssets(api.dataDir('archive-cache')), now = Date.now } = {}) {
   const settings = () => api.config().diary.archive || {}
   // 换目录时单独记账，不因旧目录已保存过而跳过新目录；切回旧目录也保留去重记录。
   const file = () => api.dataDir('archives', sourceId(settings().folder || '') + '.json')
+  /** @returns {{ items: ArchiveItem[], lastAt: number, error: string }} */
   const load = () => readJson(file(), () => ({ items: [], lastAt: 0, error: '' }))
   let busy = false
   let stopped = false
+  /** @param {string | undefined} folder */
   function assertActive(folder) {
     const cfg = api.config()
     if (stopped || !cfg.enabled || cfg.dryRun || cfg.diary.archive?.enabled !== true || cfg.diary.archive.folder !== folder) throw new Error('归档已停止、试运行开启或目录设置已变化，本次停止保存')
@@ -56,7 +66,7 @@ export function createDiaryArchive(api, { assets = createDiaryAssets(api.dataDir
     const snapshot = { ...settings() }
     // 开关、试运行或空目录时不取素材、不创建目录，也不改归档记录。
     try { assertActive(snapshot.folder) }
-    catch (error) { return { ok: false, message: error.message } }
+    catch (error) { return { ok: false, message: error instanceof Error ? error.message : String(error) } }
     busy = true
     let saved = 0
     let failed = 0
@@ -64,7 +74,7 @@ export function createDiaryArchive(api, { assets = createDiaryAssets(api.dataDir
       const initial = load()
       const seen = new Set(initial.items.map((item) => item.sourceId))
       const pictures = collectSources(api, { browsing: true }, [], now()).pictures
-        .filter((picture) => picture.kind === 'browsing' && !seen.has(picture.id)).slice(0, 8)
+        .filter((/** @type {ArchivePicture} */ picture) => picture.kind === 'browsing' && !seen.has(picture.id)).slice(0, 8)
       for (const picture of pictures) {
         try {
           const image = await assets.materialize(picture)
@@ -114,7 +124,7 @@ export function createDiaryArchive(api, { assets = createDiaryAssets(api.dataDir
       writeJson(file(), current)
       return { ok: true, saved, failed, message: `已归档 ${saved} 张浏览图` }
     } catch (error) {
-      return { ok: false, saved, message: error.message }
+      return { ok: false, saved, message: error instanceof Error ? error.message : String(error) }
     } finally { busy = false }
   }
   return { collect, state, dispose: () => { stopped = true } }

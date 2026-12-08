@@ -2,6 +2,7 @@
 
 import { crc32, inflateRawSync } from 'node:zlib'
 
+/** @param {Buffer} bytes @param {number} utf8Flag */
 function decodeName(bytes, utf8Flag) {
   if (utf8Flag) return bytes.toString('utf8')
   // Windows 上打的中文 zip 文件名多半是 GBK；先试 UTF-8，不合法再按 GBK
@@ -76,7 +77,7 @@ export function safeRelativePath(name) {
  * 严格解开一个第三方 zip。
  * @param {Buffer} buf
  * @param {object} [o]
- * @param {(name: string) => boolean} [o.validateName] 路径检查（传 safeRelativePath 即拒绝穿越）
+ * @param {((name: string) => boolean) | null} [o.validateName] 路径检查（传 safeRelativePath 即拒绝穿越）
  * @param {number} [o.maxTotalBytes] 解压后总大小上限
  * @returns {Array<{name: string, data: Buffer}>}
  */

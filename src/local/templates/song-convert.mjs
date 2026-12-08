@@ -20,15 +20,45 @@ import { spawn } from 'node:child_process'
 const PYTHON = '/Users/你/RVC/.venv/bin/python'
 const PROJECT = '/Users/你/RVC'
 
-export default async function convert({ input, output, pitch, voiceFile, indexFile, log }) {
+export default async function convert({ input, output, pitch, voiceFile, indexFile, signal, log }) {
+  signal?.throwIfAborted?.()
   const args = ['tools/infer_cli.py', '--input_path', input, '--opt_path', output, '--f0up_key', String(pitch), '--model_name', voiceFile, '--index_path', indexFile || '', '--f0method', 'rmvpe']
   await new Promise((resolve, reject) => {
-    const child = spawn(PYTHON, args, { cwd: PROJECT })
+    const child = spawn(PYTHON, args, { cwd: PROJECT, detached: true })
     let tail = ''
+    let settled = false
+    let killTimer = null
+    const clearKillTimer = () => {
+      if (killTimer) { clearTimeout(killTimer); killTimer = null }
+    }
+    const finish = (err) => {
+      if (settled) return
+      settled = true
+      signal?.removeEventListener?.('abort', onAbort)
+      if (err) reject(err)
+      else resolve()
+    }
+    const stopChild = () => {
+      const send = (sig) => {
+        if (child.pid) { try { process.kill(-child.pid, sig); return } catch {} }
+        try { child.kill(sig) } catch {}
+      }
+      send('SIGTERM')
+      if (!killTimer) {
+        killTimer = setTimeout(() => { killTimer = null; send('SIGKILL') }, 3000)
+        killTimer.unref?.()
+      }
+    }
+    const onAbort = () => {
+      stopChild()
+      finish(signal?.reason instanceof Error ? signal.reason : new Error('已取消'))
+    }
+    if (signal?.aborted) { onAbort(); return }
+    signal?.addEventListener?.('abort', onAbort, { once: true })
     child.stdout.on('data', (b) => { tail = (tail + b).slice(-2000) })
     child.stderr.on('data', (b) => { tail = (tail + b).slice(-2000) })
-    child.on('error', reject)
-    child.on('exit', (code) => (code === 0 ? resolve() : reject(new Error(`推理失败（退出码 ${code}）：${tail.slice(-300)}`))))
+    child.on('error', (err) => { clearKillTimer(); finish(err) })
+    child.on('exit', (code) => { clearKillTimer(); finish(code === 0 ? null : new Error(`推理失败（退出码 ${code}）：${tail.slice(-300)}`)) })
   })
   log.info('本地换声完成')
   return output

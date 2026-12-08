@@ -2,6 +2,7 @@
 // 每项是 [谁能用, 参数（! = 必填）, 说明]。open：这一轮谁都能用，只能查当前群；owner：只有管理员开口才行。
 // 没列的就是不开放：取 Cookie 和凭据、发原始包、读写本机路径、绕过发送闸门的 send_msg、删好友、退群。
 
+/** @type {Record<string, [string, string, string]>} */
 export const QQ_API = {
   _del_group_notice: ['owner', 'group_id!,fid,notice_id', '删除群公告'],
   _get_friend_dress: ['owner', 'user_id!', '获取指定 QQ 用户正在使用的个性装扮'],
@@ -52,6 +53,8 @@ export const QQ_API = {
   get_group_ignore_add_request: ['owner', '', '按 NapCat 字段格式获取被忽略的入群请求'],
   get_group_ignored_notifies: ['owner', '', '获取被过滤的入群请求及处理状态'],
   get_group_info_ex: ['open', 'group_id!,no_cache', '获取指定群的扩展信息'],
+  get_group_list: ['owner', 'no_cache,offset', '查询当前账号已加入的群列表（群名称、群号），可按群名查找编号；返回 total 和 next_offset，未读完时用 next_offset 作为 offset 继续查询。同名群需确认，不猜编号'],
+  get_group_member_list: ['open', 'group_id!,no_cache,offset', '获取群成员列表（账号、昵称、群名片、角色）；返回 total 和 next_offset，未读完时用 next_offset 作为 offset 继续查询'],
   get_group_root_files: ['open', 'group_id!', '获取群文件根目录的文件和文件夹'],
   get_group_share_link: ['open', 'group_id!,need_short_url,src_id,additional_param', '获取用于分享或邀请加入指定群的链接'],
   get_group_shut_list: ['open', 'group_id!', '获取群内仍处于禁言状态的成员列表'],
@@ -122,4 +125,5 @@ export const QQ_API = {
   translate_en2zh: ['open', 'words!', '将英语词句数组翻译为中文'],
 }
 
+/** @param {string} action */
 export const paramsOf = (action) => String(QQ_API[action]?.[1] || '').split(',').filter(Boolean).map((p) => ({ name: p.replace('!', ''), required: p.endsWith('!') }))
