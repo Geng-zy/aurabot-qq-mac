@@ -2,11 +2,10 @@ import React, { useEffect, useState } from 'react'
 import { errMsg, get, post } from '../lib/api'
 import { cx, setPath, timeAgo, type ToastFn } from '../lib/format'
 import type {
-  KithConfig, DraftSetter, VideoStatusResponse, VideoUnderstandStatusResponse,
+  KithConfig, DraftSetter, GoFn, LocalScriptItem, LocalStatusResponse, VideoStatusResponse, VideoUnderstandStatusResponse,
 } from '../types'
 import { Btn, Card, Row, Seg } from '../components/Primitives'
 import { notify, useField } from '../components/FormKit'
-import { LocalApi } from './LocalApi'
 
 const PROVIDER_OPTS = [
   { value: 'local', label: '本地脚本' },
@@ -29,10 +28,11 @@ const METHOD_OPTS = [
   { value: 'GET', label: 'GET' },
 ]
 
-export function Video({ draft, setDraft, toast }: { draft: KithConfig; setDraft: DraftSetter; toast: ToastFn }) {
+export function Video({ draft, setDraft, toast, go }: { draft: KithConfig; setDraft: DraftSetter; toast: ToastFn; go?: GoFn }) {
   const f = useField(draft, setDraft)
   const [st, setSt] = useState<VideoStatusResponse | null>(null)
   const [vu, setVu] = useState<VideoUnderstandStatusResponse | null>(null)
+  const [localVideo, setLocalVideo] = useState<LocalScriptItem | null>(null)
   const [busy, setBusy] = useState('')
   const [testResult, setTestResult] = useState<{ ok: boolean; message: string } | null>(null)
 
@@ -42,6 +42,12 @@ export function Video({ draft, setDraft, toast }: { draft: KithConfig; setDraft:
     }).catch(() => {})
     void get<VideoUnderstandStatusResponse>('/video/understand/status').then((r) => {
       if (r && r.ok !== false) setVu(r)
+    }).catch(() => {})
+    void get<LocalStatusResponse>('/local/status').then((r) => {
+      if (r && r.ok !== false) {
+        const hit = (r.list || []).find((x) => x.slot === 'video') || null
+        setLocalVideo(hit)
+      }
     }).catch(() => {})
   }
 
@@ -252,7 +258,29 @@ export function Video({ draft, setDraft, toast }: { draft: KithConfig; setDraft:
         ) : null}
       </Card>
 
-      {provider === 'local' ? <LocalApi draft={draft} setDraft={setDraft} toast={toast} slot="video" /> : null}
+      {provider === 'local' ? (
+        <Card id="video-local-summary" title="本地视频脚本" desc="本地视频脚本的模板生成、确认、开关与超时已收口到「安全与本地运行 → 本地接口与 FFmpeg」。">
+          <Row
+            label="脚本状态"
+            hint={localVideo?.last ? '上次' + (localVideo.last.ok ? '成功：' + (localVideo.last.message || '') : '出错：' + (localVideo.last.message || '')) : undefined}
+          >
+            <div className="ab-flex ab-wrap">
+              <span className={cx('ab-small', localVideo?.active ? 'ab-ok-text' : 'ab-muted')}>
+                {!localVideo ? '正在读取本地脚本状态…'
+                  : localVideo.active ? '● 正在由本地脚本接管'
+                    : !localVideo.exists ? '尚未生成本地视频脚本'
+                      : !localVideo.approved ? '脚本尚未确认（不会执行）'
+                        : !localVideo.enabled ? '脚本已就绪，开关未开启' : '未就绪'}
+              </span>
+              {go ? (
+                <Btn small={true} kind="primary" onClick={() => go('runtime', { subTab: 'local' })}>
+                  前往本地接口配置 →
+                </Btn>
+              ) : null}
+            </div>
+          </Row>
+        </Card>
+      ) : null}
     </div>
   )
 }

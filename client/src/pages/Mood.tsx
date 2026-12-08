@@ -235,6 +235,7 @@ export function Mood({ draft, setDraft, toast }: { draft: KithConfig; setDraft: 
   const [vp, setVp] = useState<MindVectorsResponse | null>(null)
   const [ms, setMs] = useState<Record<string, MindParamValue> | null>(null)
   const [savingPrivacy, setSavingPrivacy] = useState(false)
+  const [savingRerank, setSavingRerank] = useState(false)
   const loadMs = () => get<{ values?: Record<string, MindParamValue> }>('/mind/settings').then((r) => setMs(r && r.ok ? (r.values || null) : null)).catch(() => {})
   const shareEveryday = 'memory.ownerEverydayExcerpts'
   const setPrivacy = async (value: boolean) => {
@@ -245,6 +246,15 @@ export function Mood({ draft, setDraft, toast }: { draft: KithConfig; setDraft: 
       setMs(r.values || null)
       toast('已保存隐私设置', 'ok')
     } finally { setSavingPrivacy(false) }
+  }
+  const setRerank = async (value: boolean) => {
+    setSavingRerank(true)
+    try {
+      const r = await post<{ values?: Record<string, MindParamValue> }>('/mind/settings/save', { patch: { 'memory.rerank': value } })
+      if (!r.ok) { toast(r.message || '精排开关保存失败', 'err'); return }
+      setMs(r.values || null)
+      toast(value ? '已开启记忆精排' : '已关闭记忆精排', 'ok')
+    } finally { setSavingRerank(false) }
   }
   const backend = mc.embedBackend || 'remote'
   const offline = backend === 'local'
@@ -282,7 +292,7 @@ export function Mood({ draft, setDraft, toast }: { draft: KithConfig; setDraft: 
             {vp?.backend !== 'local' ? '保存设置后切换到离线模型。' : vp.error || '本机模型 bge-small-zh-v1.5 已就绪。'}
           </div>
         ) : null}
-        {!offline ? <Row label="向量服务密钥" hint="只存在本机，不会显示出来。按意思想起相近的事（向量）和精排（「设置 → 记忆」里打开）都用它">{f.secret('mind.embedKey')}</Row> : null}
+        {!offline ? <Row label="向量服务密钥" hint="只存在本机，不会显示出来。按意思想起相近的事（向量）和下方精排都用它">{f.secret('mind.embedKey')}</Row> : null}
         {!offline && ms ? (
           <Row label="向量模型" hint={'现在用的：' + (String(ms['memory.embedModel'] || '—')) + '。换了以后，旧记忆她每晚睡觉时分批重新算'}>
             <div className="ab-flex-1">
@@ -290,8 +300,13 @@ export function Mood({ draft, setDraft, toast }: { draft: KithConfig; setDraft: 
             </div>
           </Row>
         ) : null}
+        {!offline && ms && typeof ms['memory.rerank'] === 'boolean' ? (
+          <Row className="ab-param-row" label="启用精排" hint="候选记忆较多时用交叉编码器重新排序；请求失败或超时会沿用原排序，离线中文模型模式会自动暂停远程精排。">
+            <Switch label="启用精排" on={Boolean(ms['memory.rerank'])} disabled={savingRerank} onChange={setRerank} />
+          </Row>
+        ) : null}
         {!offline && ms ? (
-          <Row label="精排模型" hint={'现在用的：' + (String(ms['memory.rerankModel'] || '—')) + (ms['memory.rerank'] ? '' : '（精排没开，在「设置 → 记忆」打开）')}>
+          <Row label="精排模型" hint={'现在用的：' + (String(ms['memory.rerankModel'] || '—')) + (ms['memory.rerank'] ? '' : '（上方精排开关未开）')}>
             <div className="ab-flex-1">
               <ModelPicker kind="rerank" keyFrom="mind" toast={toast} baseUrl={String(ms['memory.embedUrl'] || '')} apiKey={mc.embedKey} value={String(ms['memory.rerankModel'] || '')} onPick={(m) => pickMind('memory.rerankModel', m)} />
             </div>

@@ -4,7 +4,7 @@ import { usePolling } from '../lib/usePolling'
 import { AB_CONFIRM } from '../lib/confirmBus'
 import { timeAgo, type ToastFn } from '../lib/format'
 import type {
-  ApiResponse, MindInnerMotive, MindInnerResponse, MindLocalInstallPollResponse,
+  ApiResponse, GoFn, MindInnerMotive, MindInnerResponse, MindLocalInstallPollResponse,
   MindSettingsResponse, MindUsageSummary,
 } from '../types'
 import { Btn, Card, Meter, Row } from '../components/Primitives'
@@ -94,7 +94,7 @@ export function MindLocalModel({ toast, usage, settings }: { toast: ToastFn; usa
   )
 }
 
-export function MindInner({ toast }: { toast: ToastFn }) {
+export function MindInner({ toast, go }: { toast: ToastFn; go?: GoFn }) {
   const [d, setD] = useState<ApiResponse<MindInnerResponse> | null>(null)
   const [busy, setBusy] = useState('')
   const [err, setErr] = useState('')
@@ -256,7 +256,12 @@ export function MindInner({ toast }: { toast: ToastFn }) {
           </div>
         ) : null}
       </Card>
-      <MindLocalModel toast={toast} usage={d.usage} />
+      <div className="ab-note ab-flex ab-between ab-wrap">
+        <span>
+          {'本地小模型安装与状态已收口到「安全与本地运行 → 本地小模型」' + (d.usage ? `（今日后台用量 ${Math.round((d.usage.tokens || 0) / 1000)}K token）` : '') + '。'}
+        </span>
+        {go ? <Btn small={true} kind="ghost" onClick={() => go('runtime', { subTab: 'localModel' })}>前往本地小模型 →</Btn> : null}
+      </div>
     </Fragment>
   )
 }

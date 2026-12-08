@@ -9,7 +9,7 @@ import { notify } from '../components/FormKit'
 import { MindVersions } from '../components/MindVersions'
 import { Persona } from '../components/PersonaEditor'
 
-export function MindSelf({ toast }: { toast: ToastFn }) {
+export function MindSelf({ toast, onEditPersona }: { toast: ToastFn; onEditPersona?: () => void }) {
   const [d, setD] = useState<ApiResponse<MindSelfResponse> | null>(null)
   const [draft, setDraft] = useState<Record<string, number> | null>(null)
   const [busy, setBusy] = useState(false)
@@ -165,13 +165,14 @@ export function MindSelf({ toast }: { toast: ToastFn }) {
           </div>
         ) : <Empty text="还没有" />}
       </Card>
-      <Card title="她自己写下的" desc="她想通了可以随时改这些（人格卡、名字、价值观、爱好、外貌、自我故事、想变成的样子），改完会给你发通知（「设置 → 身份」里可以关），不需要你同意。年龄、生日、「专一」只有你能改。你也可以在这里改。">
-        <Row label="名字" hint={identity.name || '（没有）'}><Btn small={true} onClick={() => changeSelf('name', '名字')}>改</Btn></Row>
-        <Row label="小名" hint={identity.nickname || '（没有）'}><Btn small={true} onClick={() => changeSelf('nickname', '小名')}>改</Btn></Row>
+      <Card title="她自己写下的" desc="她想通了可以随时改这些（人格卡、名字、价值观、爱好、外貌、自我故事、想变成的样子），改完会给你发通知（「心智参数 → 身份」里可以关），不需要你同意。年龄、生日、「专一」只有你能改。名字与小名在「人格卡与头像」中统一编辑并双向同步。">
+        <Row label="名字与小名" hint={`名字：${identity.name || '（没有）'} · 小名：${identity.nickname || '（没有）'}（在「人格卡与头像」保存后会双向同步）`}>
+          {onEditPersona ? <Btn small={true} kind="ghost" onClick={onEditPersona}>去人格卡修改 →</Btn> : null}
+        </Row>
         <Row label="价值观" hint={profile.values || '（没写）'}><Btn small={true} onClick={() => changeSelf('values', '价值观')}>改</Btn></Row>
         <Row label="爱好" hint={(profile.hobbies || '（没写）') + '（群里聊到这些，她更想接话）'}><Btn small={true} onClick={() => changeSelf('hobbies', '爱好')}>改</Btn></Row>
         <Row label="外貌" hint={profile.looks || '（没写）'}><Btn small={true} onClick={() => changeSelf('looks', '外貌')}>改</Btn></Row>
-        <Row label="对你的称呼" hint={'她现在叫你「' + (d.ownerCall || '管理员') + '」' + (profile.ownerCall ? '' : '（你一开始设的）') + '。' + (d.ownerCallOk === true ? '她可以自己换个叫法，会通知你。' : '她现在不能自己改：' + d.ownerCallOk + '。') + '开关在「设置 → 身份」。'}>
+        <Row label="对你的称呼" hint={'她现在叫你「' + (d.ownerCall || '管理员') + '」' + (profile.ownerCall ? '' : '（你一开始设的）') + '。' + (d.ownerCallOk === true ? '她可以自己换个叫法，会通知你。' : '她现在不能自己改：' + d.ownerCallOk + '。') + '开关在「心智参数 → 身份」。'}>
           <Btn small={true} onClick={() => changeSelf('ownerCall', '对你的称呼')}>改</Btn>
         </Row>
         <Row label="想变成的样子" hint={(profile.goals || []).length ? (profile.goals || []).map((g) => g.text).join('；') : '（没有）'}>
@@ -250,7 +251,7 @@ export function Identity({ st, toast, reload, jump }: { st: PanelState; toast: T
       <Card title="人格与自我" desc="人格卡是叙述底稿；名字、小名、自我描述和故事是她的自我记录。改名字/小名会双向同步。">
         <Seg value={mode} onChange={pick} options={[{ value: 'self', label: '自我与性格' }, { value: 'persona', label: '人格卡与头像' }]} />
       </Card>
-      {mode === 'persona' ? <Persona st={st} toast={toast} reload={reload} /> : <MindSelf toast={toast} />}
+      {mode === 'persona' ? <Persona st={st} toast={toast} reload={reload} /> : <MindSelf toast={toast} onEditPersona={() => pick('persona')} />}
     </div>
   )
 }

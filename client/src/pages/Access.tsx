@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import { errMsg, type AllowListConfig, type KithConfig, type ChatNamesResponse, type DraftSetter, type PanelState } from '../types'
+import { errMsg, type AllowListConfig, type KithConfig, type ChatNamesResponse, type DraftSetter, type GoFn, type PanelState } from '../types'
 import { exPath, get, post } from '../lib/api'
 import { cx, setPath, type ToastFn } from '../lib/format'
 import { modOn } from '../lib/navData'
@@ -233,7 +233,7 @@ function CommandList() {
   )
 }
 
-export function Access({ st, draft, setDraft, toast }: { st: PanelState; draft: KithConfig; setDraft: DraftSetter; toast: ToastFn }) {
+export function Access({ st, draft, setDraft, toast, go }: { st: PanelState; draft: KithConfig; setDraft: DraftSetter; toast: ToastFn; go?: GoFn }) {
   const f = useField(draft, setDraft)
   return (
     <div className="ab-grid">
@@ -244,8 +244,8 @@ export function Access({ st, draft, setDraft, toast }: { st: PanelState; draft: 
       <DrawChatPermissions st={st} draft={draft} setDraft={setDraft} />
       <Card fold="qq-owner" title="管理员与私聊权限" desc="管理员的 QQ 号。群管、点歌、电脑上的操作只听管理员的。">
         <Row label="管理员 QQ 号">{f.text('platforms.qq.ownerQQ')}</Row>
-        <Row label="ta怎么称呼你" hint="一开始她这么叫你；之后她可以自己换个叫法（会通知你，「人格与自我」页能看、能退回）。你在这里改了，就以你改的为准。">
-          {f.text('ownerName', { placeholder: '管理员' })}
+        <Row label="对你的称呼" hint="已收口到「人格与自我 → 自我与性格」统一管理（支持她自行换称呼、查看记录与版本退回）。">
+          {go ? <Btn small={true} kind="ghost" onClick={() => go('selfmind')}>前往人格与自我 →</Btn> : <span className="ab-muted ab-small">{draft.ownerName || '管理员'}</span>}
         </Row>
         <Row label="管理员私聊的权限" hint="群聊永远没有电脑操作权限，这里管不到群。">
           <div className="ab-w-full">

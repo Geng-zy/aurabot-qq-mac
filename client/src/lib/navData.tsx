@@ -57,13 +57,20 @@ export const NAV_GROUPS: NavGroup[] = [
     { id: 'backup', label: '备份与恢复', search: '换电脑 迁移 导入 导出 WebDAV Gitee' },
     { id: 'security', label: '安全防护', search: 'SSRF 内网 图片下载 更新 浏览器 侧边栏 Ego 共享 独立窗口' },
     { id: 'local', label: '本地接口', search: '脚本 FFmpeg SD SoVITS ComfyUI' },
-    { id: 'about', label: '关于', search: '版本 许可 鸣谢 开源' },
   ] },
   { id: 'extensions', label: '扩展', icon: 'puzzle', pages: [
     { id: 'modules', label: '模块管理', search: '扩展 已安装 内置 自己写 模板 安全模式' },
     { id: 'market', label: '模块库', search: '插件 社区 下载 安装 外部模块 空间互动' },
   ] },
 ]
+
+export const DEDUPED_MIND_SETTING_KEYS = new Set([
+  'memory.ownerEverydayExcerpts',
+  'memory.embedModel',
+  'memory.rerankModel',
+  'memory.rerank',
+  'memory.followup',
+])
 
 export const TABS: NavPage[] = NAV_GROUPS.flatMap((group) => group.pages.map((page) => ({ ...page, group: group.id })))
 

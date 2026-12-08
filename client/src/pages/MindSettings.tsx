@@ -4,7 +4,9 @@ import { get, post } from '../lib/api'
 import { cx, isEnterSubmit, type ToastFn } from '../lib/format'
 import { Btn, Card, Row, Select, Switch } from '../components/Primitives'
 import { Empty, ErrorBlock, Skeleton } from '../components/StateViews'
-import { MindLocalModel } from './MindInner'
+import { DEDUPED_MIND_SETTING_KEYS } from '../lib/navData'
+
+export { DEDUPED_MIND_SETTING_KEYS }
 
 export function MindInput({ value, label, number, min, max, step, unit, onCommit, disabled, invalid }: {
   value: MindParamValue | undefined
@@ -133,7 +135,7 @@ export function MindSettings({ toast, jump, go }: { toast: ToastFn; jump?: JumpT
     return <MindInput value={v} label={p.label} disabled={Boolean(pending)} number={number} min={p.min} max={p.max} step={p.step} unit={p.unit} invalid={Boolean(fieldErr[p.key])} onCommit={save} />
   }
 
-  const paramsAll = d.params || []
+  const paramsAll = (d.params || []).filter((p) => !DEDUPED_MIND_SETTING_KEYS.has(p.key))
   const hasAdvanced = paramsAll.some((p) => p.advanced)
   const words = search.trim().toLowerCase().split(/\s+/).filter(Boolean)
   const groups = (d.groups || []).filter((g: MindParamGroup) => paramsAll.some((p) => p.group === g.id && (advanced || !p.advanced)))
@@ -187,7 +189,12 @@ export function MindSettings({ toast, jump, go }: { toast: ToastFn; jump?: JumpT
         </nav>
       </Card>
       <div className="ab-grid ab-settings-body">
-        {!words.length && current?.id === 'local' ? <MindLocalModel toast={toast} settings={d.values} /> : null}
+        {!words.length && current?.id === 'local' ? (
+          <div className="ab-note ab-flex ab-between ab-wrap">
+            <span>本地小模型的一键下载安装、状态查看与测试已收口到「安全与本地运行 → 本地小模型」，这里仅保留路径与闲置参数。</span>
+            {go ? <Btn small={true} kind="ghost" onClick={() => go('runtime', { subTab: 'localModel' })}>前往本地小模型 →</Btn> : null}
+          </div>
+        ) : null}
         {panels.length ? panels : (
           <Card>
             <Empty

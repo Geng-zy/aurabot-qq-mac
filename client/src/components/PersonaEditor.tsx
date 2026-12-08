@@ -284,8 +284,8 @@ export function Persona({ st, toast, reload }: { st: PanelState; toast: ToastFn;
               <Btn small={true} kind="ghost" onClick={discardDraft}>丢弃</Btn>
             </div>
           ) : null}
-          <Row label="名字"><input className="ab-input" value={edit.name} onChange={(e) => patch({ name: e.target.value })} /></Row>
-          <Row label="小名" hint="和「人格与自我」里的小名联动"><input className="ab-input" value={edit.nickname || ''} onChange={(e) => patch({ nickname: e.target.value })} /></Row>
+          <Row label="名字" hint="当前启用人格卡的名字会与「自我与性格」及唤醒词双向同步"><input className="ab-input" value={edit.name} onChange={(e) => patch({ name: e.target.value })} /></Row>
+          <Row label="小名" hint="保存当前人格卡后会同步到「自我与性格」与群聊唤醒词"><input className="ab-input" value={edit.nickname || ''} onChange={(e) => patch({ nickname: e.target.value })} /></Row>
           <Row label="标签" hint="用逗号隔开"><input className="ab-input" value={edit.tags} onChange={(e) => patch({ tags: e.target.value })} /></Row>
           <div className="ab-flex ab-mt-3">
             <Seg value={whole ? 'whole' : 'secs'} onChange={(v) => setMode(v === 'whole')} options={[{ value: 'secs', label: '分节' }, { value: 'whole', label: '整段' }]} />

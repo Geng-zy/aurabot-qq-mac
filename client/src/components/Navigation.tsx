@@ -3,7 +3,7 @@ import type { KithConfig, GoFn, MindParamSpec, MindSettingsResponse, ModuleDescr
 import { get } from '../lib/api'
 import { cx, isEnterSubmit, runMode } from '../lib/format'
 import { isMacLike } from '../lib/primitives'
-import { FIND_SECTIONS, modOn, moduleSearchText, navIcon, pageNavId, unsavedDot, type NavGroup, type NavPage } from '../lib/navData'
+import { DEDUPED_MIND_SETTING_KEYS, FIND_SECTIONS, modOn, moduleSearchText, navIcon, pageNavId, unsavedDot, type NavGroup, type NavPage } from '../lib/navData'
 import { platformNavId, unaddedPlatformItems } from '../lib/platforms'
 import { Switch } from './Primitives'
 import { WhaleIcon } from './WhaleIcon'
@@ -210,15 +210,17 @@ export function FeatureFinder({ groups, go, st, embeddedModules }: {
         }]
       }),
     )
-    const settings: CatalogEntry[] = t.id === 'mindsettings' ? (params || []).map((p) => ({
-      id: p.key,
-      tab: t.id,
-      label: p.label,
-      path,
-      search: [p.key, p.hint].join(' '),
-      aliases: p.key === 'models.backgroundTokensDaily' ? ['后台预算', '后台额度', '每日额度'] : [],
-      setting: p,
-    })) : []
+    const settings: CatalogEntry[] = t.id === 'mindsettings'
+      ? (params || []).filter((p) => !DEDUPED_MIND_SETTING_KEYS.has(p.key)).map((p) => ({
+          id: p.key,
+          tab: t.id,
+          label: p.label,
+          path,
+          search: [p.key, p.hint].join(' '),
+          aliases: p.key === 'models.backgroundTokensDaily' ? ['后台预算', '后台额度', '每日额度'] : [],
+          setting: p,
+        }))
+      : []
     const embedded: CatalogEntry[] = (embeddedModules[t.id] || []).map((m) => {
       const section = 'module-' + m.id
       return { id: section, tab: t.id, label: m.name, path, search: moduleSearchText(m), section }
@@ -232,7 +234,14 @@ export function FeatureFinder({ groups, go, st, embeddedModules }: {
     path: '平台 / 按需接入',
     search: [p.label, p.badge, p.description, p.search].filter(Boolean).join(' '),
   })) : []
-  const catalog: CatalogEntry[] = [...visibleCatalog, ...unaddedCatalog]
+  const aboutCatalog: CatalogEntry[] = open ? [{
+    id: 'about',
+    tab: 'about',
+    label: '关于与更新',
+    path: '系统 / 左下角版本号',
+    search: '版本 更新 检查新版本 许可 鸣谢 开源 升级 重启',
+  }] : []
+  const catalog: CatalogEntry[] = [...visibleCatalog, ...unaddedCatalog, ...aboutCatalog]
   const hits = words.length ? catalog.flatMap((entry) => {
     const title = entry.label.toLowerCase()
     const haystack = [title, entry.path, entry.search, entry.id, ...(entry.aliases || [])].join(' ').toLowerCase()

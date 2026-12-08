@@ -662,14 +662,20 @@ window.__ModuleLoader__.load({
         { id: "logs", label: "日志", search: "诊断 报错" },
         { id: "backup", label: "备份与恢复", search: "换电脑 迁移 导入 导出 WebDAV Gitee" },
         { id: "security", label: "安全防护", search: "SSRF 内网 图片下载 更新 浏览器 侧边栏 Ego 共享 独立窗口" },
-        { id: "local", label: "本地接口", search: "脚本 FFmpeg SD SoVITS ComfyUI" },
-        { id: "about", label: "关于", search: "版本 许可 鸣谢 开源" }
+        { id: "local", label: "本地接口", search: "脚本 FFmpeg SD SoVITS ComfyUI" }
       ] },
       { id: "extensions", label: "扩展", icon: "puzzle", pages: [
         { id: "modules", label: "模块管理", search: "扩展 已安装 内置 自己写 模板 安全模式" },
         { id: "market", label: "模块库", search: "插件 社区 下载 安装 外部模块 空间互动" }
       ] }
     ];
+    var DEDUPED_MIND_SETTING_KEYS = /* @__PURE__ */ new Set([
+      "memory.ownerEverydayExcerpts",
+      "memory.embedModel",
+      "memory.rerankModel",
+      "memory.rerank",
+      "memory.followup"
+    ]);
     var TABS = NAV_GROUPS.flatMap((group) => group.pages.map((page) => ({ ...page, group: group.id })));
     var FIND_SECTIONS = {
       platforms: [["platforms-status", "平台状态", "QQ Telegram 飞书 适配器 能力 连接"]],
@@ -1523,7 +1529,7 @@ window.__ModuleLoader__.load({
             }];
           })
         );
-        const settings = t.id === "mindsettings" ? (params || []).map((p) => ({
+        const settings = t.id === "mindsettings" ? (params || []).filter((p) => !DEDUPED_MIND_SETTING_KEYS.has(p.key)).map((p) => ({
           id: p.key,
           tab: t.id,
           label: p.label,
@@ -1545,7 +1551,14 @@ window.__ModuleLoader__.load({
         path: "平台 / 按需接入",
         search: [p.label, p.badge, p.description, p.search].filter(Boolean).join(" ")
       })) : [];
-      const catalog = [...visibleCatalog, ...unaddedCatalog];
+      const aboutCatalog = open ? [{
+        id: "about",
+        tab: "about",
+        label: "关于与更新",
+        path: "系统 / 左下角版本号",
+        search: "版本 更新 检查新版本 许可 鸣谢 开源 升级 重启"
+      }] : [];
+      const catalog = [...visibleCatalog, ...unaddedCatalog, ...aboutCatalog];
       const hits = words.length ? catalog.flatMap((entry) => {
         const title = entry.label.toLowerCase();
         const haystack = [title, entry.path, entry.search, entry.id, ...entry.aliases || []].join(" ").toLowerCase();
@@ -2004,9 +2017,9 @@ window.__ModuleLoader__.load({
       }, []);
       return /* @__PURE__ */ import_react8.default.createElement(Card, { fold: "qq-commands", title: "QQ 命令", desc: "管理员在 QQ 里（私聊或白名单群）直接发这些命令就能管ta，别人发了不算。总开关关着时也能用。" }, /* @__PURE__ */ import_react8.default.createElement("div", { className: "ab-scroll-table" }, /* @__PURE__ */ import_react8.default.createElement("table", { className: "ab-table" }, /* @__PURE__ */ import_react8.default.createElement("tbody", null, list.map((c) => /* @__PURE__ */ import_react8.default.createElement("tr", { key: c.name }, /* @__PURE__ */ import_react8.default.createElement("td", { className: "ab-nowrap" }, /* @__PURE__ */ import_react8.default.createElement("code", null, "/" + c.name), c.aliases.length ? /* @__PURE__ */ import_react8.default.createElement("div", { className: "ab-muted ab-small" }, c.aliases.map((a) => "/" + a).join(" ")) : null), /* @__PURE__ */ import_react8.default.createElement("td", null, c.desc)))))));
     }
-    function Access({ st, draft, setDraft, toast }) {
+    function Access({ st, draft, setDraft, toast, go }) {
       const f = useField(draft, setDraft);
-      return /* @__PURE__ */ import_react8.default.createElement("div", { className: "ab-grid" }, /* @__PURE__ */ import_react8.default.createElement(Card, { section: "qq-allowlist", className: "ab-allowlist", title: "私聊与群白名单", desc: "只有名单里的人和群，ta才会理。一行一个号码。" }, /* @__PURE__ */ import_react8.default.createElement(Row, { label: "私聊白名单", hint: "管理员默认就在里面。" }, f.list("platforms.qq.allow.private", { placeholder: "每行一个 QQ 号", numbers: true })), /* @__PURE__ */ import_react8.default.createElement(Row, { label: "群白名单", hint: "把机器人拉进群后，把群号加到这里。" }, f.list("platforms.qq.allow.groups", { placeholder: "每行一个群号", numbers: true }))), /* @__PURE__ */ import_react8.default.createElement(DrawChatPermissions, { st, draft, setDraft }), /* @__PURE__ */ import_react8.default.createElement(Card, { fold: "qq-owner", title: "管理员与私聊权限", desc: "管理员的 QQ 号。群管、点歌、电脑上的操作只听管理员的。" }, /* @__PURE__ */ import_react8.default.createElement(Row, { label: "管理员 QQ 号" }, f.text("platforms.qq.ownerQQ")), /* @__PURE__ */ import_react8.default.createElement(Row, { label: "ta怎么称呼你", hint: "一开始她这么叫你；之后她可以自己换个叫法（会通知你，「人格与自我」页能看、能退回）。你在这里改了，就以你改的为准。" }, f.text("ownerName", { placeholder: "管理员" })), /* @__PURE__ */ import_react8.default.createElement(Row, { label: "管理员私聊的权限", hint: "群聊永远没有电脑操作权限，这里管不到群。" }, /* @__PURE__ */ import_react8.default.createElement("div", { className: "ab-w-full" }, /* @__PURE__ */ import_react8.default.createElement(
+      return /* @__PURE__ */ import_react8.default.createElement("div", { className: "ab-grid" }, /* @__PURE__ */ import_react8.default.createElement(Card, { section: "qq-allowlist", className: "ab-allowlist", title: "私聊与群白名单", desc: "只有名单里的人和群，ta才会理。一行一个号码。" }, /* @__PURE__ */ import_react8.default.createElement(Row, { label: "私聊白名单", hint: "管理员默认就在里面。" }, f.list("platforms.qq.allow.private", { placeholder: "每行一个 QQ 号", numbers: true })), /* @__PURE__ */ import_react8.default.createElement(Row, { label: "群白名单", hint: "把机器人拉进群后，把群号加到这里。" }, f.list("platforms.qq.allow.groups", { placeholder: "每行一个群号", numbers: true }))), /* @__PURE__ */ import_react8.default.createElement(DrawChatPermissions, { st, draft, setDraft }), /* @__PURE__ */ import_react8.default.createElement(Card, { fold: "qq-owner", title: "管理员与私聊权限", desc: "管理员的 QQ 号。群管、点歌、电脑上的操作只听管理员的。" }, /* @__PURE__ */ import_react8.default.createElement(Row, { label: "管理员 QQ 号" }, f.text("platforms.qq.ownerQQ")), /* @__PURE__ */ import_react8.default.createElement(Row, { label: "对你的称呼", hint: "已收口到「人格与自我 → 自我与性格」统一管理（支持她自行换称呼、查看记录与版本退回）。" }, go ? /* @__PURE__ */ import_react8.default.createElement(Btn, { small: true, kind: "ghost", onClick: () => go("selfmind") }, "前往人格与自我 →") : /* @__PURE__ */ import_react8.default.createElement("span", { className: "ab-muted ab-small" }, draft.ownerName || "管理员")), /* @__PURE__ */ import_react8.default.createElement(Row, { label: "管理员私聊的权限", hint: "群聊永远没有电脑操作权限，这里管不到群。" }, /* @__PURE__ */ import_react8.default.createElement("div", { className: "ab-w-full" }, /* @__PURE__ */ import_react8.default.createElement(
         Choices,
         {
           value: draft.ownerLevel,
@@ -3299,8 +3312,8 @@ window.__ModuleLoader__.load({
           } }, "删除") : null)
         },
         restore ? /* @__PURE__ */ import_react17.default.createElement("div", { className: "ab-flex ab-restore-banner" }, /* @__PURE__ */ import_react17.default.createElement("span", { className: "ab-small" }, "发现上次没保存的人格改动（" + String(restore.body || "").length + " 字" + (restore.at ? "，" + new Date(restore.at).toLocaleString() : "") + "）。要恢复吗？"), /* @__PURE__ */ import_react17.default.createElement("div", { className: "ab-spacer" }), /* @__PURE__ */ import_react17.default.createElement(Btn, { small: true, kind: "primary", onClick: restoreDraft }, "恢复"), /* @__PURE__ */ import_react17.default.createElement(Btn, { small: true, kind: "ghost", onClick: discardDraft }, "丢弃")) : null,
-        /* @__PURE__ */ import_react17.default.createElement(Row, { label: "名字" }, /* @__PURE__ */ import_react17.default.createElement("input", { className: "ab-input", value: edit.name, onChange: (e) => patch({ name: e.target.value }) })),
-        /* @__PURE__ */ import_react17.default.createElement(Row, { label: "小名", hint: "和「人格与自我」里的小名联动" }, /* @__PURE__ */ import_react17.default.createElement("input", { className: "ab-input", value: edit.nickname || "", onChange: (e) => patch({ nickname: e.target.value }) })),
+        /* @__PURE__ */ import_react17.default.createElement(Row, { label: "名字", hint: "当前启用人格卡的名字会与「自我与性格」及唤醒词双向同步" }, /* @__PURE__ */ import_react17.default.createElement("input", { className: "ab-input", value: edit.name, onChange: (e) => patch({ name: e.target.value }) })),
+        /* @__PURE__ */ import_react17.default.createElement(Row, { label: "小名", hint: "保存当前人格卡后会同步到「自我与性格」与群聊唤醒词" }, /* @__PURE__ */ import_react17.default.createElement("input", { className: "ab-input", value: edit.nickname || "", onChange: (e) => patch({ nickname: e.target.value }) })),
         /* @__PURE__ */ import_react17.default.createElement(Row, { label: "标签", hint: "用逗号隔开" }, /* @__PURE__ */ import_react17.default.createElement("input", { className: "ab-input", value: edit.tags, onChange: (e) => patch({ tags: e.target.value }) })),
         /* @__PURE__ */ import_react17.default.createElement("div", { className: "ab-flex ab-mt-3" }, /* @__PURE__ */ import_react17.default.createElement(Seg, { value: whole ? "whole" : "secs", onChange: (v) => setMode(v === "whole"), options: [{ value: "secs", label: "分节" }, { value: "whole", label: "整段" }] }), /* @__PURE__ */ import_react17.default.createElement("div", { className: "ab-spacer" }), /* @__PURE__ */ import_react17.default.createElement("span", { className: "ab-muted ab-small" }, edit.secs.length - 1 + " 节 · " + body.length + " 字")),
         whole ? /* @__PURE__ */ import_react17.default.createElement("textarea", { className: "ab-textarea ab-persona-whole", value: body, onChange: (e) => setSecs(splitPersona(e.target.value)) }) : /* @__PURE__ */ import_react17.default.createElement("div", { className: "ab-psecs" }, edit.secs.map((s, i) => /* @__PURE__ */ import_react17.default.createElement(
@@ -3325,7 +3338,7 @@ window.__ModuleLoader__.load({
     }
 
     // client/src/pages/Identity.tsx
-    function MindSelf({ toast }) {
+    function MindSelf({ toast, onEditPersona }) {
       const [d, setD] = (0, import_react18.useState)(null);
       const [draft, setDraft] = (0, import_react18.useState)(null);
       const [busy, setBusy] = (0, import_react18.useState)(false);
@@ -3438,7 +3451,7 @@ window.__ModuleLoader__.load({
           },
           /* @__PURE__ */ import_react18.default.createElement("div", { className: "ab-trait-ctl" }, /* @__PURE__ */ import_react18.default.createElement(Range, { value: draft ? draft[t.id] ?? t.base : t.base, min: 0.02, max: 0.98, step: 0.01, onChange: (v) => setDraft({ ...draft, [t.id]: v }), fmt: (v) => "本来 " + Math.round(v * 100) }), /* @__PURE__ */ import_react18.default.createElement("span", { className: "ab-small", title: "现在的值" }, "现在 " + Math.round(t.cur * 100) + (t.shadow !== null && t.shadow !== void 0 && t.shadow !== t.cur ? "（影子 " + Math.round(t.shadow * 100) + "）" : "")))
         ))))
-      ), /* @__PURE__ */ import_react18.default.createElement(Card, { fold: "self-habits", title: "小习惯", desc: "同一类场合里反复出现、又被正面回应的反应会变成习惯；被冷落、被责怪的慢慢消失。" }, (ps.habits || []).length ? /* @__PURE__ */ import_react18.default.createElement("div", { className: "ab-list" }, (ps.habits || []).map((x) => /* @__PURE__ */ import_react18.default.createElement("div", { key: x.id || `${x.sit}-${x.act}`, className: "ab-li" }, /* @__PURE__ */ import_react18.default.createElement("div", { className: "meta" }, (x.active ? "已经是习惯" : "还在形成") + " · 出现过 " + (x.count ?? 0) + " 次"), /* @__PURE__ */ import_react18.default.createElement("div", { className: "body" }, x.sit + "时，" + x.act)))) : /* @__PURE__ */ import_react18.default.createElement(Empty, { text: "还没有" })), /* @__PURE__ */ import_react18.default.createElement(Card, { title: "她自己写下的", desc: "她想通了可以随时改这些（人格卡、名字、价值观、爱好、外貌、自我故事、想变成的样子），改完会给你发通知（「设置 → 身份」里可以关），不需要你同意。年龄、生日、「专一」只有你能改。你也可以在这里改。" }, /* @__PURE__ */ import_react18.default.createElement(Row, { label: "名字", hint: identity.name || "（没有）" }, /* @__PURE__ */ import_react18.default.createElement(Btn, { small: true, onClick: () => changeSelf("name", "名字") }, "改")), /* @__PURE__ */ import_react18.default.createElement(Row, { label: "小名", hint: identity.nickname || "（没有）" }, /* @__PURE__ */ import_react18.default.createElement(Btn, { small: true, onClick: () => changeSelf("nickname", "小名") }, "改")), /* @__PURE__ */ import_react18.default.createElement(Row, { label: "价值观", hint: profile.values || "（没写）" }, /* @__PURE__ */ import_react18.default.createElement(Btn, { small: true, onClick: () => changeSelf("values", "价值观") }, "改")), /* @__PURE__ */ import_react18.default.createElement(Row, { label: "爱好", hint: (profile.hobbies || "（没写）") + "（群里聊到这些，她更想接话）" }, /* @__PURE__ */ import_react18.default.createElement(Btn, { small: true, onClick: () => changeSelf("hobbies", "爱好") }, "改")), /* @__PURE__ */ import_react18.default.createElement(Row, { label: "外貌", hint: profile.looks || "（没写）" }, /* @__PURE__ */ import_react18.default.createElement(Btn, { small: true, onClick: () => changeSelf("looks", "外貌") }, "改")), /* @__PURE__ */ import_react18.default.createElement(Row, { label: "对你的称呼", hint: "她现在叫你「" + (d.ownerCall || "管理员") + "」" + (profile.ownerCall ? "" : "（你一开始设的）") + "。" + (d.ownerCallOk === true ? "她可以自己换个叫法，会通知你。" : "她现在不能自己改：" + d.ownerCallOk + "。") + "开关在「设置 → 身份」。" }, /* @__PURE__ */ import_react18.default.createElement(Btn, { small: true, onClick: () => changeSelf("ownerCall", "对你的称呼") }, "改")), /* @__PURE__ */ import_react18.default.createElement(Row, { label: "想变成的样子", hint: (profile.goals || []).length ? (profile.goals || []).map((g) => g.text).join("；") : "（没有）" }, (profile.goals || []).length ? /* @__PURE__ */ import_react18.default.createElement(Btn, { small: true, onClick: async () => {
+      ), /* @__PURE__ */ import_react18.default.createElement(Card, { fold: "self-habits", title: "小习惯", desc: "同一类场合里反复出现、又被正面回应的反应会变成习惯；被冷落、被责怪的慢慢消失。" }, (ps.habits || []).length ? /* @__PURE__ */ import_react18.default.createElement("div", { className: "ab-list" }, (ps.habits || []).map((x) => /* @__PURE__ */ import_react18.default.createElement("div", { key: x.id || `${x.sit}-${x.act}`, className: "ab-li" }, /* @__PURE__ */ import_react18.default.createElement("div", { className: "meta" }, (x.active ? "已经是习惯" : "还在形成") + " · 出现过 " + (x.count ?? 0) + " 次"), /* @__PURE__ */ import_react18.default.createElement("div", { className: "body" }, x.sit + "时，" + x.act)))) : /* @__PURE__ */ import_react18.default.createElement(Empty, { text: "还没有" })), /* @__PURE__ */ import_react18.default.createElement(Card, { title: "她自己写下的", desc: "她想通了可以随时改这些（人格卡、名字、价值观、爱好、外貌、自我故事、想变成的样子），改完会给你发通知（「心智参数 → 身份」里可以关），不需要你同意。年龄、生日、「专一」只有你能改。名字与小名在「人格卡与头像」中统一编辑并双向同步。" }, /* @__PURE__ */ import_react18.default.createElement(Row, { label: "名字与小名", hint: `名字：${identity.name || "（没有）"} · 小名：${identity.nickname || "（没有）"}（在「人格卡与头像」保存后会双向同步）` }, onEditPersona ? /* @__PURE__ */ import_react18.default.createElement(Btn, { small: true, kind: "ghost", onClick: onEditPersona }, "去人格卡修改 →") : null), /* @__PURE__ */ import_react18.default.createElement(Row, { label: "价值观", hint: profile.values || "（没写）" }, /* @__PURE__ */ import_react18.default.createElement(Btn, { small: true, onClick: () => changeSelf("values", "价值观") }, "改")), /* @__PURE__ */ import_react18.default.createElement(Row, { label: "爱好", hint: (profile.hobbies || "（没写）") + "（群里聊到这些，她更想接话）" }, /* @__PURE__ */ import_react18.default.createElement(Btn, { small: true, onClick: () => changeSelf("hobbies", "爱好") }, "改")), /* @__PURE__ */ import_react18.default.createElement(Row, { label: "外貌", hint: profile.looks || "（没写）" }, /* @__PURE__ */ import_react18.default.createElement(Btn, { small: true, onClick: () => changeSelf("looks", "外貌") }, "改")), /* @__PURE__ */ import_react18.default.createElement(Row, { label: "对你的称呼", hint: "她现在叫你「" + (d.ownerCall || "管理员") + "」" + (profile.ownerCall ? "" : "（你一开始设的）") + "。" + (d.ownerCallOk === true ? "她可以自己换个叫法，会通知你。" : "她现在不能自己改：" + d.ownerCallOk + "。") + "开关在「心智参数 → 身份」。" }, /* @__PURE__ */ import_react18.default.createElement(Btn, { small: true, onClick: () => changeSelf("ownerCall", "对你的称呼") }, "改")), /* @__PURE__ */ import_react18.default.createElement(Row, { label: "想变成的样子", hint: (profile.goals || []).length ? (profile.goals || []).map((g) => g.text).join("；") : "（没有）" }, (profile.goals || []).length ? /* @__PURE__ */ import_react18.default.createElement(Btn, { small: true, onClick: async () => {
         const g = profile.goals?.[0];
         if (!g) return;
         if (!await confirm.ask("删掉「" + g.text + "」？", { confirmLabel: "删掉" })) return;
@@ -3464,7 +3477,7 @@ window.__ModuleLoader__.load({
         } catch {
         }
       };
-      return /* @__PURE__ */ import_react18.default.createElement("div", { className: "ab-grid" }, /* @__PURE__ */ import_react18.default.createElement(Card, { title: "人格与自我", desc: "人格卡是叙述底稿；名字、小名、自我描述和故事是她的自我记录。改名字/小名会双向同步。" }, /* @__PURE__ */ import_react18.default.createElement(Seg, { value: mode, onChange: pick, options: [{ value: "self", label: "自我与性格" }, { value: "persona", label: "人格卡与头像" }] })), mode === "persona" ? /* @__PURE__ */ import_react18.default.createElement(Persona, { st, toast, reload }) : /* @__PURE__ */ import_react18.default.createElement(MindSelf, { toast }));
+      return /* @__PURE__ */ import_react18.default.createElement("div", { className: "ab-grid" }, /* @__PURE__ */ import_react18.default.createElement(Card, { title: "人格与自我", desc: "人格卡是叙述底稿；名字、小名、自我描述和故事是她的自我记录。改名字/小名会双向同步。" }, /* @__PURE__ */ import_react18.default.createElement(Seg, { value: mode, onChange: pick, options: [{ value: "self", label: "自我与性格" }, { value: "persona", label: "人格卡与头像" }] })), mode === "persona" ? /* @__PURE__ */ import_react18.default.createElement(Persona, { st, toast, reload }) : /* @__PURE__ */ import_react18.default.createElement(MindSelf, { toast, onEditPersona: () => pick("persona") }));
     }
 
     // client/src/pages/ImageGen.tsx
@@ -4381,7 +4394,7 @@ window.__ModuleLoader__.load({
         status.running ? "正在检查或安装…" : local.configured ? "检查与修复" : "一键下载安装"
       ), /* @__PURE__ */ import_react25.default.createElement(Btn, { small: true, disabled: !local.configured || status.running || Boolean(busy), onClick: () => act("test") }, busy === "test" ? "正在测试…" : "试一下")) : null, local && !canInstall ? /* @__PURE__ */ import_react25.default.createElement("p", { className: "ab-muted ab-small" }, "一键安装需要 Apple 芯片 Mac。") : null);
     }
-    function MindInner({ toast }) {
+    function MindInner({ toast, go }) {
       const [d, setD] = (0, import_react25.useState)(null);
       const [busy, setBusy] = (0, import_react25.useState)("");
       const [err, setErr] = (0, import_react25.useState)("");
@@ -4453,7 +4466,7 @@ window.__ModuleLoader__.load({
         return /* @__PURE__ */ import_react25.default.createElement("div", { key: x.id, className: "ab-li" }, /* @__PURE__ */ import_react25.default.createElement("div", { className: "meta" }, "动力 " + x.motive.toFixed(2) + (x.why ? " · " + x.why : "") + (learned ? " · 以前做了 " + learned.runs + " 次，满意度 " + Math.round(learned.expect * 100) + "%" : "")), /* @__PURE__ */ import_react25.default.createElement("div", { className: "body" }, x.label, x.wants.length ? /* @__PURE__ */ import_react25.default.createElement("span", { className: "ab-muted ab-small" }, "  惦记着：" + x.wants.join("、")) : null), /* @__PURE__ */ import_react25.default.createElement(Btn, { small: true, disabled: !x.available || Boolean(busy), onClick: () => act("/mind/act", { id: x.id }, x.id) }, busy === x.id ? "在做…" : "让她现在去"));
       })) : /* @__PURE__ */ import_react25.default.createElement(Empty, { text: "还没有模块交给她事情做" }), (m.log || []).length ? /* @__PURE__ */ import_react25.default.createElement("div", { className: "ab-mt-3" }, /* @__PURE__ */ import_react25.default.createElement("b", null, "最近做过的"), /* @__PURE__ */ import_react25.default.createElement("div", { className: "ab-list" }, (m.log || []).slice(0, 10).map((x, i) => /* @__PURE__ */ import_react25.default.createElement("div", { key: i, className: "ab-li" }, /* @__PURE__ */ import_react25.default.createElement("div", { className: "meta" }, timeAgo(x.at)), /* @__PURE__ */ import_react25.default.createElement("div", { className: "body" }, (x.ok ? "" : "没做成：") + (x.label || "") + (x.summary ? "——" + x.summary : "")))))) : null), /* @__PURE__ */ import_react25.default.createElement(Card, { fold: "mind-outreach", title: "主动找你", desc: "想你了、有事想分享、答应你的事做好了、要申请权限时，她自己决定找不找你。你没回之前她不会追着发；一直没回她会有点失落。勿扰时段和每天上限在「设置 → 动机与行动」里设（默认不设，由她自己拿捏）。" }, outreach.pending ? /* @__PURE__ */ import_react25.default.createElement("p", null, "刚找过你，还在等你回：" + (outreach.pending.reason || "")) : null, (outreach.log || []).length ? /* @__PURE__ */ import_react25.default.createElement("div", { className: "ab-list" }, (outreach.log || []).slice(0, 10).map((x, i) => /* @__PURE__ */ import_react25.default.createElement("div", { key: i, className: "ab-li" }, /* @__PURE__ */ import_react25.default.createElement("div", { className: "meta" }, timeAgo(x.at) + (x.kind === "permission" ? " · 申请权限" : "")), /* @__PURE__ */ import_react25.default.createElement("div", { className: "body" }, x.reason)))) : /* @__PURE__ */ import_react25.default.createElement("p", { className: "ab-muted" }, "还没主动找过你")), /* @__PURE__ */ import_react25.default.createElement(Card, { fold: "mind-grants", title: "权限申请", desc: "她想要一项还没有的权限时会私聊问你，说清楚要什么、为什么。你在 QQ 私聊里回「同意 #编号」或「不同意 #编号」就行（群里有人替你说不算），这里也能批。批过的随时可以收回。" }, pending.length ? /* @__PURE__ */ import_react25.default.createElement("div", { className: "ab-list" }, pending.map((r) => /* @__PURE__ */ import_react25.default.createElement("div", { key: r.n, className: "ab-li" }, /* @__PURE__ */ import_react25.default.createElement("div", { className: "meta" }, "#" + r.n + " · " + timeAgo(r.at)), /* @__PURE__ */ import_react25.default.createElement("div", { className: "body" }, r.what, r.why ? /* @__PURE__ */ import_react25.default.createElement("div", { className: "ab-muted ab-small" }, "因为：" + r.why) : null), /* @__PURE__ */ import_react25.default.createElement("div", { className: "ab-flex ab-gap-1" }, /* @__PURE__ */ import_react25.default.createElement(Btn, { small: true, kind: "primary", onClick: () => act("/mind/permission/decide", { n: r.n, yes: true }) }, "批准"), /* @__PURE__ */ import_react25.default.createElement(Btn, { small: true, onClick: () => act("/mind/permission/decide", { n: r.n, yes: false }) }, "不批"))))) : /* @__PURE__ */ import_react25.default.createElement("p", { className: "ab-muted" }, "没有等你批的"), grantedKeys.length ? /* @__PURE__ */ import_react25.default.createElement("div", { className: "ab-mt-3" }, /* @__PURE__ */ import_react25.default.createElement("b", null, "已经批过的"), /* @__PURE__ */ import_react25.default.createElement("div", { className: "ab-flex ab-wrap ab-gap-1 ab-mt-2" }, grantedKeys.map((k) => /* @__PURE__ */ import_react25.default.createElement(Btn, { key: k, small: true, onClick: async () => {
         if (await AB_CONFIRM.ask("收回「" + k + "」？", { confirmLabel: "收回" })) await act("/mind/permission/revoke", { key: k });
-      } }, k + " ✕")))) : null), /* @__PURE__ */ import_react25.default.createElement(MindLocalModel, { toast, usage: d.usage }));
+      } }, k + " ✕")))) : null), /* @__PURE__ */ import_react25.default.createElement("div", { className: "ab-note ab-flex ab-between ab-wrap" }, /* @__PURE__ */ import_react25.default.createElement("span", null, "本地小模型安装与状态已收口到「安全与本地运行 → 本地小模型」" + (d.usage ? `（今日后台用量 ${Math.round((d.usage.tokens || 0) / 1e3)}K token）` : "") + "。"), go ? /* @__PURE__ */ import_react25.default.createElement(Btn, { small: true, kind: "ghost", onClick: () => go("runtime", { subTab: "localModel" }) }, "前往本地小模型 →") : null));
     }
 
     // client/src/pages/MindNow.tsx
@@ -5085,7 +5098,7 @@ window.__ModuleLoader__.load({
         const number = typeof p.def === "number" || p.min !== void 0;
         return /* @__PURE__ */ import_react28.default.createElement(MindInput, { value: v, label: p.label, disabled: Boolean(pending), number, min: p.min, max: p.max, step: p.step, unit: p.unit, invalid: Boolean(fieldErr[p.key]), onCommit: save });
       };
-      const paramsAll = d.params || [];
+      const paramsAll = (d.params || []).filter((p) => !DEDUPED_MIND_SETTING_KEYS.has(p.key));
       const hasAdvanced = paramsAll.some((p) => p.advanced);
       const words = search.trim().toLowerCase().split(/\s+/).filter(Boolean);
       const groups = (d.groups || []).filter((g) => paramsAll.some((p) => p.group === g.id && (advanced || !p.advanced)));
@@ -5118,7 +5131,7 @@ window.__ModuleLoader__.load({
         setSearch("");
         setExact("");
         setGroup(g.id);
-      } }, g.label)))), /* @__PURE__ */ import_react28.default.createElement("div", { className: "ab-grid ab-settings-body" }, !words.length && current2?.id === "local" ? /* @__PURE__ */ import_react28.default.createElement(MindLocalModel, { toast, settings: d.values }) : null, panels.length ? panels : /* @__PURE__ */ import_react28.default.createElement(Card, null, /* @__PURE__ */ import_react28.default.createElement(
+      } }, g.label)))), /* @__PURE__ */ import_react28.default.createElement("div", { className: "ab-grid ab-settings-body" }, !words.length && current2?.id === "local" ? /* @__PURE__ */ import_react28.default.createElement("div", { className: "ab-note ab-flex ab-between ab-wrap" }, /* @__PURE__ */ import_react28.default.createElement("span", null, "本地小模型的一键下载安装、状态查看与测试已收口到「安全与本地运行 → 本地小模型」，这里仅保留路径与闲置参数。"), go ? /* @__PURE__ */ import_react28.default.createElement(Btn, { small: true, kind: "ghost", onClick: () => go("runtime", { subTab: "localModel" }) }, "前往本地小模型 →") : null) : null, panels.length ? panels : /* @__PURE__ */ import_react28.default.createElement(Card, null, /* @__PURE__ */ import_react28.default.createElement(
         Empty,
         {
           icon: "🔍",
@@ -5832,6 +5845,7 @@ window.__ModuleLoader__.load({
       const [vp, setVp] = (0, import_react31.useState)(null);
       const [ms, setMs] = (0, import_react31.useState)(null);
       const [savingPrivacy, setSavingPrivacy] = (0, import_react31.useState)(false);
+      const [savingRerank, setSavingRerank] = (0, import_react31.useState)(false);
       const loadMs = () => get("/mind/settings").then((r) => setMs(r && r.ok ? r.values || null : null)).catch(() => {
       });
       const shareEveryday = "memory.ownerEverydayExcerpts";
@@ -5847,6 +5861,20 @@ window.__ModuleLoader__.load({
           toast("已保存隐私设置", "ok");
         } finally {
           setSavingPrivacy(false);
+        }
+      };
+      const setRerank = async (value) => {
+        setSavingRerank(true);
+        try {
+          const r = await post("/mind/settings/save", { patch: { "memory.rerank": value } });
+          if (!r.ok) {
+            toast(r.message || "精排开关保存失败", "err");
+            return;
+          }
+          setMs(r.values || null);
+          toast(value ? "已开启记忆精排" : "已关闭记忆精排", "ok");
+        } finally {
+          setSavingRerank(false);
         }
       };
       const backend = mc.embedBackend || "remote";
@@ -5867,7 +5895,7 @@ window.__ModuleLoader__.load({
       return /* @__PURE__ */ import_react31.default.createElement("div", { className: "ab-grid" }, /* @__PURE__ */ import_react31.default.createElement(MindMemory, { toast, privacy }), /* @__PURE__ */ import_react31.default.createElement(Card, { fold: "memory-vectors", title: "向量检索与精排", desc: "向量可用来找措辞不同但意思相近的记忆。切换方式并保存后，旧记忆会在睡眠整理时分批重算。" }, /* @__PURE__ */ import_react31.default.createElement(Row, { label: "向量后端" }, f.select("mind.embedBackend", [
         { value: "remote", label: "兼容接口", desc: "用设置的接口计算向量" },
         { value: "local", label: "离线中文模型", desc: "在本机计算，暂停远程精排" }
-      ])), offline ? /* @__PURE__ */ import_react31.default.createElement("div", { className: "ab-muted ab-small" }, vp?.backend !== "local" ? "保存设置后切换到离线模型。" : vp.error || "本机模型 bge-small-zh-v1.5 已就绪。") : null, !offline ? /* @__PURE__ */ import_react31.default.createElement(Row, { label: "向量服务密钥", hint: "只存在本机，不会显示出来。按意思想起相近的事（向量）和精排（「设置 → 记忆」里打开）都用它" }, f.secret("mind.embedKey")) : null, !offline && ms ? /* @__PURE__ */ import_react31.default.createElement(Row, { label: "向量模型", hint: "现在用的：" + String(ms["memory.embedModel"] || "—") + "。换了以后，旧记忆她每晚睡觉时分批重新算" }, /* @__PURE__ */ import_react31.default.createElement("div", { className: "ab-flex-1" }, /* @__PURE__ */ import_react31.default.createElement(ModelPicker, { kind: "embedding", keyFrom: "mind", toast, baseUrl: String(ms["memory.embedUrl"] || ""), apiKey: mc.embedKey, value: String(ms["memory.embedModel"] || ""), onPick: (m) => pickMind("memory.embedModel", m) }))) : null, !offline && ms ? /* @__PURE__ */ import_react31.default.createElement(Row, { label: "精排模型", hint: "现在用的：" + String(ms["memory.rerankModel"] || "—") + (ms["memory.rerank"] ? "" : "（精排没开，在「设置 → 记忆」打开）") }, /* @__PURE__ */ import_react31.default.createElement("div", { className: "ab-flex-1" }, /* @__PURE__ */ import_react31.default.createElement(ModelPicker, { kind: "rerank", keyFrom: "mind", toast, baseUrl: String(ms["memory.embedUrl"] || ""), apiKey: mc.embedKey, value: String(ms["memory.rerankModel"] || ""), onPick: (m) => pickMind("memory.rerankModel", m) }))) : null, vp && vp.backend === backend && vp.total ? /* @__PURE__ */ import_react31.default.createElement("div", { className: "ab-muted ab-small ab-mt-2" }, (vp.done ?? 0) >= vp.total ? "全部 " + vp.total + " 条记忆都算好了（" + (vp.model || "") + "）。" : "已经按意思算好 " + (vp.done ?? 0) + " / " + vp.total + " 条（" + (vp.model || "") + "）。换过向量模型或刚填密钥时，剩下的她每晚睡觉时分批算，没算到的照常按字找。") : null), /* @__PURE__ */ import_react31.default.createElement(Card, { fold: "memory-chat-log", title: "聊天流水保留", desc: "聊天中枢自己的近几天流水（空间日记等功能会看今天的）。她的完整经历在心智核心里，和这个无关。" }, /* @__PURE__ */ import_react31.default.createElement(Row, { label: "聊天流水留多久", hint: "超过的按天移到废纸篓（不直接删）；-1 = 一直留；0 = 只留今天" }, f.num("memory.keepChatlogDays", { min: -1, max: 3650 }))));
+      ])), offline ? /* @__PURE__ */ import_react31.default.createElement("div", { className: "ab-muted ab-small" }, vp?.backend !== "local" ? "保存设置后切换到离线模型。" : vp.error || "本机模型 bge-small-zh-v1.5 已就绪。") : null, !offline ? /* @__PURE__ */ import_react31.default.createElement(Row, { label: "向量服务密钥", hint: "只存在本机，不会显示出来。按意思想起相近的事（向量）和下方精排都用它" }, f.secret("mind.embedKey")) : null, !offline && ms ? /* @__PURE__ */ import_react31.default.createElement(Row, { label: "向量模型", hint: "现在用的：" + String(ms["memory.embedModel"] || "—") + "。换了以后，旧记忆她每晚睡觉时分批重新算" }, /* @__PURE__ */ import_react31.default.createElement("div", { className: "ab-flex-1" }, /* @__PURE__ */ import_react31.default.createElement(ModelPicker, { kind: "embedding", keyFrom: "mind", toast, baseUrl: String(ms["memory.embedUrl"] || ""), apiKey: mc.embedKey, value: String(ms["memory.embedModel"] || ""), onPick: (m) => pickMind("memory.embedModel", m) }))) : null, !offline && ms && typeof ms["memory.rerank"] === "boolean" ? /* @__PURE__ */ import_react31.default.createElement(Row, { className: "ab-param-row", label: "启用精排", hint: "候选记忆较多时用交叉编码器重新排序；请求失败或超时会沿用原排序，离线中文模型模式会自动暂停远程精排。" }, /* @__PURE__ */ import_react31.default.createElement(Switch, { label: "启用精排", on: Boolean(ms["memory.rerank"]), disabled: savingRerank, onChange: setRerank })) : null, !offline && ms ? /* @__PURE__ */ import_react31.default.createElement(Row, { label: "精排模型", hint: "现在用的：" + String(ms["memory.rerankModel"] || "—") + (ms["memory.rerank"] ? "" : "（上方精排开关未开）") }, /* @__PURE__ */ import_react31.default.createElement("div", { className: "ab-flex-1" }, /* @__PURE__ */ import_react31.default.createElement(ModelPicker, { kind: "rerank", keyFrom: "mind", toast, baseUrl: String(ms["memory.embedUrl"] || ""), apiKey: mc.embedKey, value: String(ms["memory.rerankModel"] || ""), onPick: (m) => pickMind("memory.rerankModel", m) }))) : null, vp && vp.backend === backend && vp.total ? /* @__PURE__ */ import_react31.default.createElement("div", { className: "ab-muted ab-small ab-mt-2" }, (vp.done ?? 0) >= vp.total ? "全部 " + vp.total + " 条记忆都算好了（" + (vp.model || "") + "）。" : "已经按意思算好 " + (vp.done ?? 0) + " / " + vp.total + " 条（" + (vp.model || "") + "）。换过向量模型或刚填密钥时，剩下的她每晚睡觉时分批算，没算到的照常按字找。") : null), /* @__PURE__ */ import_react31.default.createElement(Card, { fold: "memory-chat-log", title: "聊天流水保留", desc: "聊天中枢自己的近几天流水（空间日记等功能会看今天的）。她的完整经历在心智核心里，和这个无关。" }, /* @__PURE__ */ import_react31.default.createElement(Row, { label: "聊天流水留多久", hint: "超过的按天移到废纸篓（不直接删）；-1 = 一直留；0 = 只留今天" }, f.num("memory.keepChatlogDays", { min: -1, max: 3650 }))));
     }
 
     // client/src/pages/Overview.tsx
@@ -7258,10 +7286,11 @@ window.__ModuleLoader__.load({
       { value: "POST", label: "POST" },
       { value: "GET", label: "GET" }
     ];
-    function Video({ draft, setDraft, toast }) {
+    function Video({ draft, setDraft, toast, go }) {
       const f = useField(draft, setDraft);
       const [st, setSt] = (0, import_react38.useState)(null);
       const [vu, setVu] = (0, import_react38.useState)(null);
+      const [localVideo, setLocalVideo] = (0, import_react38.useState)(null);
       const [busy, setBusy] = (0, import_react38.useState)("");
       const [testResult, setTestResult] = (0, import_react38.useState)(null);
       const load = () => {
@@ -7271,6 +7300,13 @@ window.__ModuleLoader__.load({
         });
         void get("/video/understand/status").then((r) => {
           if (r && r.ok !== false) setVu(r);
+        }).catch(() => {
+        });
+        void get("/local/status").then((r) => {
+          if (r && r.ok !== false) {
+            const hit = (r.list || []).find((x) => x.slot === "video") || null;
+            setLocalVideo(hit);
+          }
         }).catch(() => {
         });
       };
@@ -7361,7 +7397,14 @@ window.__ModuleLoader__.load({
         /* @__PURE__ */ import_react38.default.createElement(Row, { label: "自动提示词扩写", hint: "用模型把简短想法润色成带镜头语言的分镜描述，失败自动退回原句" }, f.sw("video.expandPrompt")),
         /* @__PURE__ */ import_react38.default.createElement(Row, { label: "生成后 4 帧自检", hint: "调用可复用视频理解模块抽取 4 个时间点，交给 VLM 检查画面质量" }, f.sw("video.selfCheck")),
         /* @__PURE__ */ import_react38.default.createElement(Row, { label: "连通性校验" }, /* @__PURE__ */ import_react38.default.createElement(Btn, { small: true, kind: "primary", disabled: Boolean(busy), onClick: runTest }, busy === "test" ? "正在检查…" : "测试连通性"), testResult ? /* @__PURE__ */ import_react38.default.createElement("span", { role: "status", "aria-live": "polite", className: cx("ab-small", testResult.ok ? "ab-ok-text" : "ab-err-text") }, testResult.message) : null)
-      ), pending.length > 0 ? /* @__PURE__ */ import_react38.default.createElement(Card, { id: "video-confirm-queue", title: "待确认的生成请求", desc: "以下请求等待发起方回复「确认」或由面板放行，5 分钟未答将自动作废。" }, pending.map((item) => /* @__PURE__ */ import_react38.default.createElement(Row, { key: item.id, label: `${item.provider} · ${item.chatId}`, hint: `单号 ${item.id} · ${item.prompt}` }, /* @__PURE__ */ import_react38.default.createElement("div", { className: "ab-flex" }, /* @__PURE__ */ import_react38.default.createElement(Btn, { small: true, kind: "primary", disabled: Boolean(busy), onClick: () => handleConfirm(item.id, "confirm") }, "确认生成"), /* @__PURE__ */ import_react38.default.createElement(Btn, { small: true, kind: "ghost", disabled: Boolean(busy), onClick: () => handleConfirm(item.id, "cancel") }, "取消"))))) : null, /* @__PURE__ */ import_react38.default.createElement(Card, { id: "video-understand", title: "视频理解管线与缓存", desc: "三级渐进分析（字幕直读 → 音轨 ASR → FFmpeg 抽帧 VLM），内置内容哈希缓存与体积/时长限制。" }, /* @__PURE__ */ import_react38.default.createElement(Row, { label: "抽帧与理解能力" }, /* @__PURE__ */ import_react38.default.createElement("span", { className: cx("ab-small", vu?.ffmpegReady ? "ab-ok-text" : "ab-muted") }, vu?.ffmpegReady ? "● ffmpeg 已就绪，可解析音轨与抽取关键帧" : "未检测到 ffmpeg（仅支持外挂字幕）")), /* @__PURE__ */ import_react38.default.createElement(Row, { label: "哈希缓存条目" }, /* @__PURE__ */ import_react38.default.createElement("div", { className: "ab-flex" }, /* @__PURE__ */ import_react38.default.createElement("span", { className: "ab-small" }, `${vu?.entries ?? 0} / ${vu?.maxEntries ?? 64} 条`), /* @__PURE__ */ import_react38.default.createElement(Btn, { small: true, disabled: Boolean(busy), onClick: clearUnderstandCache }, "清空缓存"))), st?.lastJob ? /* @__PURE__ */ import_react38.default.createElement(Row, { label: "最近一次任务", hint: `${st.lastJob.provider} · ${timeAgo(st.lastJob.at)}` }, /* @__PURE__ */ import_react38.default.createElement("span", { className: cx("ab-small", st.lastJob.ok ? "ab-ok-text" : "ab-err-text") }, st.lastJob.ok ? `生成成功${st.lastJob.selfCheck?.summary ? " · 自检：" + st.lastJob.selfCheck.summary : ""}` : `失败：${st.lastJob.error || "未知原因"}`)) : null), provider === "local" ? /* @__PURE__ */ import_react38.default.createElement(LocalApi, { draft, setDraft, toast, slot: "video" }) : null);
+      ), pending.length > 0 ? /* @__PURE__ */ import_react38.default.createElement(Card, { id: "video-confirm-queue", title: "待确认的生成请求", desc: "以下请求等待发起方回复「确认」或由面板放行，5 分钟未答将自动作废。" }, pending.map((item) => /* @__PURE__ */ import_react38.default.createElement(Row, { key: item.id, label: `${item.provider} · ${item.chatId}`, hint: `单号 ${item.id} · ${item.prompt}` }, /* @__PURE__ */ import_react38.default.createElement("div", { className: "ab-flex" }, /* @__PURE__ */ import_react38.default.createElement(Btn, { small: true, kind: "primary", disabled: Boolean(busy), onClick: () => handleConfirm(item.id, "confirm") }, "确认生成"), /* @__PURE__ */ import_react38.default.createElement(Btn, { small: true, kind: "ghost", disabled: Boolean(busy), onClick: () => handleConfirm(item.id, "cancel") }, "取消"))))) : null, /* @__PURE__ */ import_react38.default.createElement(Card, { id: "video-understand", title: "视频理解管线与缓存", desc: "三级渐进分析（字幕直读 → 音轨 ASR → FFmpeg 抽帧 VLM），内置内容哈希缓存与体积/时长限制。" }, /* @__PURE__ */ import_react38.default.createElement(Row, { label: "抽帧与理解能力" }, /* @__PURE__ */ import_react38.default.createElement("span", { className: cx("ab-small", vu?.ffmpegReady ? "ab-ok-text" : "ab-muted") }, vu?.ffmpegReady ? "● ffmpeg 已就绪，可解析音轨与抽取关键帧" : "未检测到 ffmpeg（仅支持外挂字幕）")), /* @__PURE__ */ import_react38.default.createElement(Row, { label: "哈希缓存条目" }, /* @__PURE__ */ import_react38.default.createElement("div", { className: "ab-flex" }, /* @__PURE__ */ import_react38.default.createElement("span", { className: "ab-small" }, `${vu?.entries ?? 0} / ${vu?.maxEntries ?? 64} 条`), /* @__PURE__ */ import_react38.default.createElement(Btn, { small: true, disabled: Boolean(busy), onClick: clearUnderstandCache }, "清空缓存"))), st?.lastJob ? /* @__PURE__ */ import_react38.default.createElement(Row, { label: "最近一次任务", hint: `${st.lastJob.provider} · ${timeAgo(st.lastJob.at)}` }, /* @__PURE__ */ import_react38.default.createElement("span", { className: cx("ab-small", st.lastJob.ok ? "ab-ok-text" : "ab-err-text") }, st.lastJob.ok ? `生成成功${st.lastJob.selfCheck?.summary ? " · 自检：" + st.lastJob.selfCheck.summary : ""}` : `失败：${st.lastJob.error || "未知原因"}`)) : null), provider === "local" ? /* @__PURE__ */ import_react38.default.createElement(Card, { id: "video-local-summary", title: "本地视频脚本", desc: "本地视频脚本的模板生成、确认、开关与超时已收口到「安全与本地运行 → 本地接口与 FFmpeg」。" }, /* @__PURE__ */ import_react38.default.createElement(
+        Row,
+        {
+          label: "脚本状态",
+          hint: localVideo?.last ? "上次" + (localVideo.last.ok ? "成功：" + (localVideo.last.message || "") : "出错：" + (localVideo.last.message || "")) : void 0
+        },
+        /* @__PURE__ */ import_react38.default.createElement("div", { className: "ab-flex ab-wrap" }, /* @__PURE__ */ import_react38.default.createElement("span", { className: cx("ab-small", localVideo?.active ? "ab-ok-text" : "ab-muted") }, !localVideo ? "正在读取本地脚本状态…" : localVideo.active ? "● 正在由本地脚本接管" : !localVideo.exists ? "尚未生成本地视频脚本" : !localVideo.approved ? "脚本尚未确认（不会执行）" : !localVideo.enabled ? "脚本已就绪，开关未开启" : "未就绪"), go ? /* @__PURE__ */ import_react38.default.createElement(Btn, { small: true, kind: "primary", onClick: () => go("runtime", { subTab: "local" }) }, "前往本地接口配置 →") : null)
+      )) : null);
     }
 
     // client/src/pages/Voice.tsx
@@ -7706,7 +7749,6 @@ window.__ModuleLoader__.load({
         "platforms.qq.allow",
         "platforms.qq.drawAllow",
         "ownerQQ",
-        "ownerName",
         "ownerLevel",
         "freedom",
         "notice",
@@ -7742,12 +7784,12 @@ window.__ModuleLoader__.load({
       voice: ["voice"],
       asr: ["voice.asr", "voice.asrApi"],
       stickers: ["stickers"],
-      imagegen: ["imageGen", "local"],
+      imagegen: ["imageGen"],
       diary: ["diary", "qzoneSocial"],
       mood: ["mind", "memory"],
       song: ["song"],
       local: ["local"],
-      video: ["video", "local"],
+      video: ["video"],
       bili: ["bili"],
       security: ["security", "browser"],
       modules: ["modules", "safeMode"]
@@ -7773,14 +7815,15 @@ window.__ModuleLoader__.load({
       const extTabs = customUi.filter((m) => !embedded(m)).map((m) => ({ id: "ext:" + m.id, label: m.name, ext: m.id, group: "extensions", search: moduleSearchText(m) }));
       const groups = NAV_GROUPS.map((g) => ({ ...g, pages: [...tabs, ...extTabs].filter((t) => t.group === g.id) }));
       const firstTab = tabs[0];
-      const pendingPlatformPage = () => {
+      const standalonePage = () => {
+        if (tab === "about") return { id: "about", label: "关于", group: "system", search: "版本 许可 鸣谢 开源 更新" };
         if (!tab.startsWith("platform:")) return null;
         const pid = tab.slice("platform:".length);
         if (!pid) return null;
         const meta = resolvePlatformMeta(pid);
         return { id: tab, label: meta.label, group: "platforms", platformId: pid, search: meta.search };
       };
-      const current2 = [...tabs, ...extTabs].find((t) => t.id === tab) || pendingPlatformPage() || firstTab;
+      const current2 = [...tabs, ...extTabs].find((t) => t.id === tab) || standalonePage() || firstTab;
       const group = groups.find((g) => g.id === current2.group) || groups[0];
       const body = current2.ext ? extPage : current2.platformId ? tabContent[current2.id] || tabContent[current2.platformId === "qq" ? "connect" : "platforms"] : tabContent[current2.id];
       const tabDirty = (id) => {

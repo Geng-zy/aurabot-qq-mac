@@ -43,14 +43,15 @@ export function buildPageModel({
     .map((m) => ({ id: 'ext:' + m.id, label: m.name, ext: m.id, group: 'extensions', search: moduleSearchText(m) }))
   const groups = NAV_GROUPS.map((g) => ({ ...g, pages: [...tabs, ...extTabs].filter((t) => t.group === g.id) }))
   const firstTab = tabs[0]!
-  const pendingPlatformPage = (): NavPage | null => {
+  const standalonePage = (): NavPage | null => {
+    if (tab === 'about') return { id: 'about', label: '关于', group: 'system', search: '版本 许可 鸣谢 开源 更新' }
     if (!tab.startsWith('platform:')) return null
     const pid = tab.slice('platform:'.length)
     if (!pid) return null
     const meta = resolvePlatformMeta(pid)
     return { id: tab, label: meta.label, group: 'platforms', platformId: pid, search: meta.search }
   }
-  const current = [...tabs, ...extTabs].find((t) => t.id === tab) || pendingPlatformPage() || firstTab
+  const current = [...tabs, ...extTabs].find((t) => t.id === tab) || standalonePage() || firstTab
   const group = groups.find((g) => g.id === current.group) || groups[0]!
   const body = current.ext
     ? extPage
