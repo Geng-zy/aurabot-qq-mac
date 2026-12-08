@@ -1,0 +1,111 @@
+name: Release Kith
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Tag name to release (e.g. v2.1.1)'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - name: Resolve tag
+        id: tag
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            TAG="${{ inputs.tag }}"
+          else
+            TAG="${GITHUB_REF_NAME}"
+          fi
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "ver=${TAG#v}" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.tag.outputs.tag }}
+
+      - name: Setup Node 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Validate package.json version and zero dependencies
+        run: |
+          node -e '
+            const fs = require("fs");
+            const pkg = JSON.parse(fs.readFileSync("package.json", "utf8"));
+            const ver = "${{ steps.tag.outputs.ver }}";
+            if (pkg.version !== ver) {
+              throw new Error(`Tag version (${ver}) !== package.json version (${pkg.version})`);
+            }
+            if (pkg.dependencies && Object.keys(pkg.dependencies).length > 0) {
+              throw new Error("Runtime dependencies must be empty");
+            }
+            console.log("Validated:", pkg.name, pkg.version);
+          '
+
+      - name: Pack tarball and generate release notes
+        run: |
+          VER="${{ steps.tag.outputs.ver }}"
+          npm pack --ignore-scripts
+          TGZ="dsh-kith-${VER}.tgz"
+          cp "$TGZ" "dsh-kith-latest.tgz"
+          BYTES=$(wc -c < "$TGZ" | tr -d ' ')
+          SHA=$(sha256sum "$TGZ" | awk '{print $1}')
+          node -e '
+            const fs = require("fs");
+            const ver = "${{ steps.tag.outputs.ver }}";
+            const tag = "${{ steps.tag.outputs.tag }}";
+            const bytes = "${BYTES}";
+            const sha = "${SHA}";
+            const cl = fs.readFileSync("CHANGELOG.md", "utf8");
+            const re = new RegExp(`^## ${ver.replace(/\./g, "\\.")}\\s*\\n([\\s\\S]*?)(?=\\n## \\d+\\.\\d+\\.\\d+|$)`, "m");
+            const m = re.exec(cl);
+            const section = m ? m[1].trim() : `Kith ${tag} 发布。`;
+            const notes = [
+              `# Kith ${tag}`,
+              "",
+              section,
+              "",
+              "## 安装方式",
+              "> 安装桌面端前请先 `⌘ + Q` 完全退出 DeepSeek Harness；Web 版请将 `--profile desktop` 替换为 `--profile web`。若未安装全局 `dsh` 软链，请将 `dsh` 替换为 `\"/Applications/DeepSeek Harness.app/Contents/Resources/runtime/cli/bin/dsh\"`。",
+              "",
+              "- **在线直装最新版（免版本号）**：",
+              "  ```bash",
+              "  dsh plugin --profile desktop add https://github.com/Geng-zy/kith-mac/releases/latest/download/dsh-kith-latest.tgz",
+              "  ```",
+              "- **本地离线安装**：",
+              "  ```bash",
+              `  dsh plugin --profile desktop add ./dsh-kith-${ver}.tgz`,
+              "  ```",
+              "",
+              "## 校验信息",
+              `- \`dsh-kith-${ver}.tgz\` / \`dsh-kith-latest.tgz\`：\`${bytes}\` 字节`,
+              `- SHA-256：\`${sha}\``,
+            ].join("\n");
+            fs.writeFileSync("release-notes.md", notes, "utf8");
+          '
+
+      - name: Publish GitHub Release
+        run: |
+          TAG="${{ steps.tag.outputs.tag }}"
+          VER="${{ steps.tag.outputs.ver }}"
+          TGZ="dsh-kith-${VER}.tgz"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$TGZ" "dsh-kith-latest.tgz" --clobber
+            gh release edit "$TAG" --title "Kith $TAG" --notes-file release-notes.md --latest
+          else
+            gh release create "$TAG" "$TGZ" "dsh-kith-latest.tgz" --title "Kith $TAG" --notes-file release-notes.md --latest
+          fi
