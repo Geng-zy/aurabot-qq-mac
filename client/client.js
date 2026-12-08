@@ -1795,7 +1795,7 @@ window.__ModuleLoader__.load({
 
     // client/src/pages/About.tsx
     var import_react7 = __toESM(require("react"), 1);
-    function About({ st, draft, setDraft, toast, updateInfo, onUpdateInfo }) {
+    function About({ st, draft, setDraft, toast, updateInfo, onUpdateInfo, reload }) {
       const savedMirror = st?.config?.update?.mirror;
       const activeMirror = draft?.update?.mirror || savedMirror || { mode: "direct", customUrl: "" };
       const [mirrorLocal, setMirrorLocal] = (0, import_react7.useState)(activeMirror);
@@ -1833,7 +1833,10 @@ window.__ModuleLoader__.load({
         try {
           const r = await post("/update/apply", { mirror: currentMirror });
           setCheckRes(r);
-          if (r.ok && r.updated) onUpdateInfo?.(null);
+          if (r.ok && r.updated) {
+            onUpdateInfo?.(null);
+            void reload?.();
+          }
           toast?.(r.message || (r.ok ? "更新完成" : "未能更新"), r.ok ? "ok" : "err");
         } catch (e) {
           const msg = errMsg(e);
@@ -4355,7 +4358,17 @@ window.__ModuleLoader__.load({
       const canInstall = status?.supported !== false;
       const notice = status?.running ? "" : result?.message || status?.message || local?.lastError;
       const pathRow = (label, path) => path ? /* @__PURE__ */ import_react25.default.createElement(Row, { label }, /* @__PURE__ */ import_react25.default.createElement("code", { className: "ab-small ab-code-path" }, path)) : null;
-      return /* @__PURE__ */ import_react25.default.createElement(Card, { fold: "mind-local-model", title: "本地小模型", desc: "处理日常念头。已有模型和 Python 环境会直接复用，约占 6 GB 内存，闲置后自动停止。" }, /* @__PURE__ */ import_react25.default.createElement(Row, { label: "状态" }, !status ? "读取中…" : !local ? status.message || "心智核心未就绪" : local.configured ? local.running ? "已就绪 · 运行中" : "已就绪 · 用时启动" : local.reason || "尚未安装"), pathRow("实际模型路径", local?.modelDir || status?.paths?.model), pathRow("实际 Python 路径", local?.python || status?.paths?.python), usage ? /* @__PURE__ */ import_react25.default.createElement(Row, { label: "今日后台用量" }, Math.round((usage.tokens || 0) / 1e3) + "K token") : null, status?.running || busy === "install" ? /* @__PURE__ */ import_react25.default.createElement(Row, { label: "安装进度", hint: (status?.log || []).at(-1) || "" }, status?.step || "正在检查本地环境…") : null, notice && busy !== "install" ? /* @__PURE__ */ import_react25.default.createElement("div", { className: "ab-small", role: "status" }, notice) : null, local ? /* @__PURE__ */ import_react25.default.createElement("div", { className: "ab-flex ab-gap-2" }, /* @__PURE__ */ import_react25.default.createElement(
+      return /* @__PURE__ */ import_react25.default.createElement(Card, { fold: "mind-local-model", title: "本地小模型", desc: "处理日常念头。已有模型和 Python 环境会直接复用，约占 6 GB 内存，闲置后自动停止。" }, /* @__PURE__ */ import_react25.default.createElement(Row, { label: "状态" }, !status ? "读取中…" : !local ? status.message || "心智核心未就绪" : local.configured ? local.running ? "已就绪 · 运行中" : "已就绪 · 用时启动" : local.reason || "尚未安装"), pathRow("实际模型路径", local?.modelDir || status?.paths?.model), pathRow("实际 Python 路径", local?.python || status?.paths?.python), usage ? /* @__PURE__ */ import_react25.default.createElement(Row, { label: "今日后台用量" }, Math.round((usage.tokens || 0) / 1e3) + "K token") : null, status?.running || busy === "install" ? /* @__PURE__ */ import_react25.default.createElement(
+        Row,
+        {
+          label: "安装进度",
+          hint: [
+            status?.downloadedBytes ? `已下载 ${status.downloadedBytes >= 1024 ** 3 ? (status.downloadedBytes / 1024 ** 3).toFixed(2) + " GB" : (status.downloadedBytes / 1024 ** 2).toFixed(1) + " MB"}` : "",
+            status?.progressDetail || (status?.log || []).at(-1) || ""
+          ].filter(Boolean).join(" · ")
+        },
+        status?.step || "正在检查本地环境…"
+      ) : null, notice && busy !== "install" ? /* @__PURE__ */ import_react25.default.createElement("div", { className: "ab-small", role: "status" }, notice) : null, local ? /* @__PURE__ */ import_react25.default.createElement("div", { className: "ab-flex ab-gap-2" }, /* @__PURE__ */ import_react25.default.createElement(
         Btn,
         {
           small: true,
@@ -7968,6 +7981,18 @@ window.__ModuleLoader__.load({
       });
       const [collapsedGroup, setCollapsedGroup] = (0, import_react42.useState)(null);
       const [wizardOpen, setWizardOpen] = (0, import_react42.useState)(false);
+      const [dismissedRestartVer, setDismissedRestartVer] = (0, import_react42.useState)("");
+      const restartDialogRef = (0, import_react42.useRef)(null);
+      (0, import_react42.useEffect)(() => {
+        const targetVer = st?.pendingRestart?.toVersion || "";
+        const dlg = restartDialogRef.current;
+        if (!dlg) return;
+        if (targetVer && dismissedRestartVer !== targetVer) {
+          if (!dlg.open && typeof dlg.showModal === "function") dlg.showModal();
+        } else if (dlg.open && typeof dlg.close === "function") {
+          dlg.close();
+        }
+      }, [st?.pendingRestart?.toVersion, dismissedRestartVer]);
       const [updateInfo, setUpdateInfo] = (0, import_react42.useState)(() => {
         try {
           const curVer = st?.version || "";
@@ -8284,7 +8309,28 @@ window.__ModuleLoader__.load({
           onSave: () => save(),
           onReset: () => setDraft(clone(cfg))
         }
-      ) : savedFlash ? /* @__PURE__ */ import_react42.default.createElement(SaveBar, { state: "saved" }) : null))), toastMsg && !AB_TOAST.hosted() ? toastView(toastMsg) : null, /* @__PURE__ */ import_react42.default.createElement(GlobalConfirmHost, null));
+      ) : savedFlash ? /* @__PURE__ */ import_react42.default.createElement(SaveBar, { state: "saved" }) : null))), toastMsg && !AB_TOAST.hosted() ? toastView(toastMsg) : null, /* @__PURE__ */ import_react42.default.createElement(GlobalConfirmHost, null), /* @__PURE__ */ import_react42.default.createElement(
+        "dialog",
+        {
+          ref: restartDialogRef,
+          className: "ab-confirm-sheet",
+          "aria-labelledby": "kith-restart-title",
+          onCancel: (e) => {
+            e.preventDefault();
+            setDismissedRestartVer(st.pendingRestart?.toVersion || "");
+          }
+        },
+        st.pendingRestart ? /* @__PURE__ */ import_react42.default.createElement("div", { style: { padding: 20, maxWidth: 420 } }, /* @__PURE__ */ import_react42.default.createElement("h3", { id: "kith-restart-title", style: { margin: "0 0 10px", fontSize: 16 } }, "Kith 已更新至 v" + st.pendingRestart.toVersion), /* @__PURE__ */ import_react42.default.createElement("p", { style: { margin: "0 0 10px", fontSize: 13.5, color: "var(--ab-text)" } }, "已通过 ", /* @__PURE__ */ import_react42.default.createElement("b", null, st.pendingRestart.usedSource), " 完成更新，当前内存仍运行 ", /* @__PURE__ */ import_react42.default.createElement("code", null, "v" + st.pendingRestart.fromVersion), "。"), /* @__PURE__ */ import_react42.default.createElement("p", { style: { margin: "0 0 16px", fontSize: 13.5, fontWeight: 600, color: "var(--ab-sea)" } }, "请按 ⌘ + Q 彻底退出 DeepSeek Harness，再重新打开即可生效。"), /* @__PURE__ */ import_react42.default.createElement("div", { style: { display: "flex", justifyContent: "flex-end" } }, /* @__PURE__ */ import_react42.default.createElement(
+          "button",
+          {
+            type: "button",
+            className: "primary",
+            "data-variant": "primary",
+            onClick: () => setDismissedRestartVer(st.pendingRestart?.toVersion || "")
+          },
+          "我知道了（稍后重启）"
+        ))) : null
+      ));
     }
     function KithEntry() {
       return /* @__PURE__ */ import_react42.default.createElement(ErrorBoundary, { title: "面板遇到了意外错误", hint: "点击再试一次恢复界面，或刷新当前插件面板。" }, /* @__PURE__ */ import_react42.default.createElement(KithPage, null));

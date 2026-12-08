@@ -211,6 +211,8 @@ export interface MindLocalModelStatus {
 }
 
 export interface MindLocalInstallPollResponse {
+  downloadedBytes?: number
+  progressDetail?: string
   running?: boolean
   step?: string
   log?: string[]

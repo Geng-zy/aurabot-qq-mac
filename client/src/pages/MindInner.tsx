@@ -61,7 +61,13 @@ export function MindLocalModel({ toast, usage, settings }: { toast: ToastFn; usa
       {pathRow('实际 Python 路径', local?.python || status?.paths?.python)}
       {usage ? <Row label="今日后台用量">{Math.round((usage.tokens || 0) / 1000) + 'K token'}</Row> : null}
       {status?.running || busy === 'install' ? (
-        <Row label="安装进度" hint={(status?.log || []).at(-1) || ''}>
+        <Row
+          label="安装进度"
+          hint={[
+            status?.downloadedBytes ? `已下载 ${status.downloadedBytes >= 1024 ** 3 ? (status.downloadedBytes / 1024 ** 3).toFixed(2) + ' GB' : (status.downloadedBytes / 1024 ** 2).toFixed(1) + ' MB'}` : '',
+            status?.progressDetail || (status?.log || []).at(-1) || '',
+          ].filter(Boolean).join(' · ')}
+        >
           {status?.step || '正在检查本地环境…'}
         </Row>
       ) : null}

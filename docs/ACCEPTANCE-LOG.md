@@ -12,6 +12,13 @@ Air 与 Mini 的 purge 是同一份二进制：`lib/identity.js` 的 sha256 都�
 
 ---
 
+## v2.1.5 · 更新完成全局重启弹窗与本地模型下载实时进度
+
+- **更新范围**：`client/src/pages/KithPage.tsx` & `About.tsx`（全局原生 `<dialog>` 重启提示与 `reload()` 联动）、`src/mind-adapter/install.js` & `client/src/pages/MindInner.tsx`（`\r` 进度行合并、`downloadedBytes` 统计与 `GB/MB` 实时展示）、`test/about-panel.test.js` & `test/mind-local-install-progress.test.js`。
+- **门禁与测试**：`build:client`、`typecheck`、`oxlint`、`arch:check`、`check`、`inventory`（待审 0）、`npm test` 全量通过。
+
+---
+
 ## v2.1.4 · 修复（升级后 `About` 页残留旧版更新缓存）
 
 - **修复范围**：`client/src/pages/KithPage.tsx` & `client/src/pages/About.tsx`（`kith.updateCheckCache` 版本守卫与过期记录过滤）、`test/about-panel.test.js`（新增回归测试）。

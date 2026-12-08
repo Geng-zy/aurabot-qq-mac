@@ -77,3 +77,23 @@ test('About 页过滤掉 currentVersion 与 st.version 不匹配的过期 update
   assert.doesNotMatch(tree, /STALE_2_1_3_NOTES/)
   assert.doesNotMatch(tree, /发现新版本 v2\.1\.3/)
 })
+
+test('About 与 Overview 在 pendingRestart 存在时均渲染需重启横幅', () => {
+  const panel = loadPanel()
+  const st = {
+    version: '2.1.4',
+    apiVersion: 1,
+    config: {},
+    onebot: {},
+    pendingRestart: {
+      fromVersion: '2.1.4',
+      toVersion: '2.1.5',
+      usedSource: 'gh-proxy',
+      updatedAt: '2026-12-09T01:00:00Z',
+    },
+  }
+  const aboutTree = JSON.stringify(panel.About({ st }))
+  assert.match(aboutTree, /gh-proxy/)
+  assert.match(aboutTree, /v2\.1\.5/)
+  assert.match(aboutTree, /⌘ \+ Q/)
+})

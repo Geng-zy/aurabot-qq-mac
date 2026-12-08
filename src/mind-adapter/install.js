@@ -8,7 +8,7 @@
 // 下载的官方原版权重（约 18 GB）转换完就移到废纸篓，不直接删。
 
 import { spawn } from 'node:child_process'
-import { existsSync, mkdirSync, readFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { LOCAL_DEFAULT } from './index.js'
 import { hasLocalModel } from './local-runner.js'
@@ -37,7 +37,7 @@ function run(cmd, args, { env, onLine, timeoutMs = 60 * 60_000, spawnImpl = spaw
     /** @param {unknown} d */
     const take = (d) => {
       tail = (tail + d).slice(-4000)
-      for (const line of String(d).split(/\r?\n/)) if (line.trim()) onLine?.(line.trim().slice(0, 200))
+      for (const line of String(d).split(/[\r\n]+/)) if (line.trim()) onLine?.(line.trim().slice(0, 200))
     }
     p.stdout?.on('data', take)
     p.stderr?.on('data', take)
@@ -46,6 +46,24 @@ function run(cmd, args, { env, onLine, timeoutMs = 60 * 60_000, spawnImpl = spaw
     p.on('error', (e) => { clearTimeout(timer); reject(e) })
     p.on('close', (code) => { clearTimeout(timer); if (code === 0) resolve(tail); else reject(new Error(tail.trim().split('\n').slice(-3).join(' ') || '退出码 ' + code)) })
   })
+}
+
+/** @param {string} s */
+const isProgressLine = (s) => /(?:\d+%|MB\/s|GB\/s|kB\/s|B\/s|Fetching\s+\d+\s+files)/i.test(s)
+
+/** @param {string} dir @returns {number} */
+function sumDirBytes(dir) {
+  let total = 0
+  try {
+    for (const ent of readdirSync(dir, { withFileTypes: true })) {
+      const full = join(dir, ent.name)
+      if (ent.isDirectory()) total += sumDirBytes(full)
+      else if (ent.isFile()) total += statSync(full).size
+    }
+  } catch {
+    return 0
+  }
+  return total
 }
 
 /**
@@ -93,7 +111,14 @@ export function createLocalInstaller(o) {
     const p = paths()
     job = { running: true, step: '', stepIndex: -1, steps: LOCAL_STEPS, log: [], ok: null, message: '', startedAt: Date.now() }
     /** @param {string} s */
-    const note = (s) => { job.log.push(s); if (job.log.length > 200) job.log.shift() }
+    const note = (s) => {
+      if (isProgressLine(s) && job.log.length > 0 && isProgressLine(job.log[job.log.length - 1])) {
+        job.log[job.log.length - 1] = s
+      } else {
+        job.log.push(s)
+        if (job.log.length > 200) job.log.shift()
+      }
+    }
     /** @param {string} name @param {() => Promise<void>} fn */
     const step = async (name, fn) => {
       Object.assign(job, { step: name, stepIndex: LOCAL_STEPS.indexOf(name) })
@@ -155,5 +180,32 @@ export function createLocalInstaller(o) {
     return { ok: job.ok, message: job.message, ...(job.ok ? { python: reusedPython || p.python } : {}) }
   }
 
-  return { install, installed, supported, status: () => ({ ...job, installed: installed(), supported, root, paths: paths() }), paths, pinned: () => readFileSync(LOCAL_STACK.requirements, 'utf8') }
+  let cachedBytes = 0
+  let cachedBytesAt = 0
+  const downloadedBytes = () => {
+    const now = Date.now()
+    if (now - cachedBytesAt < 2000) return cachedBytes
+    cachedBytesAt = now
+    cachedBytes = sumDirBytes(paths().model)
+    return cachedBytes
+  }
+  return {
+    install,
+    installed,
+    supported,
+    status: () => {
+      const last = job.log.length > 0 ? job.log[job.log.length - 1] : ''
+      return {
+        ...job,
+        installed: installed(),
+        supported,
+        root,
+        paths: paths(),
+        downloadedBytes: job.running ? downloadedBytes() : 0,
+        progressDetail: isProgressLine(last) ? last : '',
+      }
+    },
+    paths,
+    pinned: () => readFileSync(LOCAL_STACK.requirements, 'utf8'),
+  }
 }

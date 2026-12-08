@@ -4,13 +4,14 @@ import { Btn, Card, Row, Seg } from '../components/Primitives'
 import { MODULE_REPOS, PROJECT_REPO, UPSTREAM_REPO, errMsg, post } from '../lib/api'
 import { setPath, type ToastFn } from '../lib/format'
 
-export function About({ st, draft, setDraft, toast, updateInfo, onUpdateInfo }: {
+export function About({ st, draft, setDraft, toast, updateInfo, onUpdateInfo, reload }: {
   st: PanelState
   draft?: KithConfig
   setDraft?: DraftSetter
   toast?: ToastFn
   updateInfo?: UpdateCheckResult | null
   onUpdateInfo?: (next: UpdateCheckResult | null) => void
+  reload?: (signal?: AbortSignal) => Promise<void>
 }) {
   const savedMirror = st?.config?.update?.mirror
   const activeMirror = draft?.update?.mirror || savedMirror || { mode: 'direct', customUrl: '' }
@@ -47,7 +48,10 @@ export function About({ st, draft, setDraft, toast, updateInfo, onUpdateInfo }: 
     try {
       const r = await post<UpdateCheckResult>('/update/apply', { mirror: currentMirror })
       setCheckRes(r)
-      if (r.ok && r.updated) onUpdateInfo?.(null)
+      if (r.ok && r.updated) {
+        onUpdateInfo?.(null)
+        void reload?.()
+      }
       toast?.(r.message || (r.ok ? '更新完成' : '未能更新'), r.ok ? 'ok' : 'err')
     } catch (e: unknown) {
       const msg = errMsg(e)

@@ -60,6 +60,18 @@ export function KithPage() {
   })
   const [collapsedGroup, setCollapsedGroup] = useState<string | null>(null)
   const [wizardOpen, setWizardOpen] = useState(false)
+  const [dismissedRestartVer, setDismissedRestartVer] = useState('')
+  const restartDialogRef = useRef<HTMLDialogElement | null>(null)
+  useEffect(() => {
+    const targetVer = st?.pendingRestart?.toVersion || ''
+    const dlg = restartDialogRef.current
+    if (!dlg) return
+    if (targetVer && dismissedRestartVer !== targetVer) {
+      if (!dlg.open && typeof dlg.showModal === 'function') dlg.showModal()
+    } else if (dlg.open && typeof dlg.close === 'function') {
+      dlg.close()
+    }
+  }, [st?.pendingRestart?.toVersion, dismissedRestartVer])
   const [updateInfo, setUpdateInfo] = useState<UpdateCheckResult | null>(() => {
     try {
       const curVer = st?.version || ''
@@ -421,6 +433,39 @@ export function KithPage() {
       </div>
       {toastMsg && !AB_TOAST.hosted() ? toastView(toastMsg) : null}
       <GlobalConfirmHost />
+      <dialog
+        ref={restartDialogRef}
+        className="ab-confirm-sheet"
+        aria-labelledby="kith-restart-title"
+        onCancel={(e) => {
+          e.preventDefault()
+          setDismissedRestartVer(st.pendingRestart?.toVersion || '')
+        }}
+      >
+        {st.pendingRestart ? (
+          <div style={{ padding: 20, maxWidth: 420 }}>
+            <h3 id="kith-restart-title" style={{ margin: '0 0 10px', fontSize: 16 }}>
+              {'Kith 已更新至 v' + st.pendingRestart.toVersion}
+            </h3>
+            <p style={{ margin: '0 0 10px', fontSize: 13.5, color: 'var(--ab-text)' }}>
+              {'已通过 '}<b>{st.pendingRestart.usedSource}</b>{' 完成更新，当前内存仍运行 '}<code>{'v' + st.pendingRestart.fromVersion}</code>{'。'}
+            </p>
+            <p style={{ margin: '0 0 16px', fontSize: 13.5, fontWeight: 600, color: 'var(--ab-sea)' }}>
+              请按 ⌘ + Q 彻底退出 DeepSeek Harness，再重新打开即可生效。
+            </p>
+            <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+              <button
+                type="button"
+                className="primary"
+                data-variant="primary"
+                onClick={() => setDismissedRestartVer(st.pendingRestart?.toVersion || '')}
+              >
+                我知道了（稍后重启）
+              </button>
+            </div>
+          </div>
+        ) : null}
+      </dialog>
     </div>
   )
 }

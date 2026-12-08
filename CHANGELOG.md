@@ -2,40 +2,27 @@
 
 1.2.1 起为 macOS 分支的版本记录。1.2.0 及以前的条目是沿用的上游历史，供查阅来源和旧版本变动。
 
+## 2.1.5
+
+### 2.1.5（更新完成全局重启弹窗与本地模型下载实时进度）
+- **全局主动弹出原生 `<dialog>` 重启提示**：`KithPage.tsx` 监听 `st?.pendingRestart`（以及 `About.tsx` 更新成功后触发 `reload()`），在任何页面立即弹出居中玻璃态 `<dialog>` 提示已通过 `<usedSource>` 更新至 `v{toVersion}` 并引导按 `⌘ + Q` 彻底退出重开；关闭弹窗后左下角 `需重启` 徽章与概览页/关于页顶部横幅继续保留直到重启生效。
+- **本地小模型下载实时 MB/GB 进度**：`src/mind-adapter/install.js` 按 `/[\r\n]+/` 切分输出并合并同类 `\r` 进度刷新行，新增 2 秒节流 `downloadedBytes` 统计与 `progressDetail`；`MindInner.tsx` 实时展示 `已下载 X.XX GB/MB` 与最新下载速率行，消除 `Fetching N files` 阶段「假卡死」体验。
+
 ## 2.1.4
 
-### 2.1.4（修复：升级后 `About` 页残留旧版更新缓存）
-- **缓存版本守卫**：`KithPage.tsx` 在初始化与 `useEffect([st?.version])` 中严格校验 `kith.updateCheckCache` 的 `version === st.version && data?.currentVersion === st.version`，不匹配时立即清除旧缓存并重新静默检查；`About.tsx` 移除 `useState(updateInfo || null)` 冻结状态，在 `st.version` 变化时重置 `checkRes` 并过滤 `currentVersion !== st.version` 的过期记录。
+### 2.1.5
+
+### 2.1.5（更新完成全局重启弹窗与本地模型下载实时进度）
+- **全局主动弹出原生 `<dialog>` 重启提示**：`KithPage.tsx` 监听 `st?.pendingRestart`（以及 `About.tsx` 更新成功后触发 `reload()`），在任何页面立即弹出居中玻璃态 `<dialog>` 提示已通过 `<usedSource>` 更新至 `v{toVersion}` 并引导按 `⌘ + Q` 彻底退出重开；关闭弹窗后左下角 `需重启` 徽章与概览页/关于页顶部横幅继续保留直到重启生效。
+- **本地小模型下载实时 MB/GB 进度**：`src/mind-adapter/install.js` 按 `/[\r\n]+/` 切分输出并合并同类 `\r` 进度刷新行，新增 2 秒节流 `downloadedBytes` 统计与 `progressDetail`；`MindInner.tsx` 实时展示 `已下载 X.XX GB/MB` 与最新下载速率行，消除 `Fetching N files` 阶段「假卡死」体验。
 
 ## 2.1.3
 
-### 2.1.4
+### 2.1.5
 
-### 2.1.4（修复：升级后 `About` 页残留旧版更新缓存）
-- **缓存版本守卫**：`KithPage.tsx` 在初始化与 `useEffect([st?.version])` 中严格校验 `kith.updateCheckCache` 的 `version === st.version && data?.currentVersion === st.version`，不匹配时立即清除旧缓存并重新静默检查；`About.tsx` 移除 `useState(updateInfo || null)` 冻结状态，在 `st.version` 变化时重置 `checkRes` 并过滤 `currentVersion !== st.version` 的过期记录。
-
-## 2.1.2
-
-### 2.1.4
-
-### 2.1.4（修复：升级后 `About` 页残留旧版更新缓存）
-- **缓存版本守卫**：`KithPage.tsx` 在初始化与 `useEffect([st?.version])` 中严格校验 `kith.updateCheckCache` 的 `version === st.version && data?.currentVersion === st.version`，不匹配时立即清除旧缓存并重新静默检查；`About.tsx` 移除 `useState(updateInfo || null)` 冻结状态，在 `st.version` 变化时重置 `checkRes` 并过滤 `currentVersion !== st.version` 的过期记录。
-
-### 2.1.3（体验精修：更新状态持久化、智能镜像回退与 UI 打磨）
-- **持久化「已更新待重启」状态**：`applyPluginUpdate` 原子替换前写入 `pending-restart.json`（含 `fromVersion`、`toVersion`、`usedSource`），`/kith/api/state` 自动读取并在重开生效后清理；侧边栏左下角显示 `需重启` 徽章，概览页与关于页顶部展示醒目横幅引导 `⌘ + Q` 彻底退出重开。
-- **智能下载源回退与网络错误解包**：`fetchWithMirrorFallback` 解包 `err.cause?.code` / `err.cause?.message` 并返回实际命中的 `usedSource`；默认按 `direct → gh-proxy → ghfast` 自动回退，全部失败时提示检查 VPN TUN 模式并提供带版本号的 CLI 升级命令。
-- **UI 与上游链接打磨**：修复 `.ab-topbar` 滚动时 `h1` 露头穿帮；默认次要按钮改为 `outline` 1px 细边框；恢复 `About.tsx` 与 `src/core/community.js` 外部上游链接为 `aureth-labs/dsh-aurabot-qq` 与 `aureth-labs/dsh-aurabot-qq-mods`。
-
-## 2.1.2（热修：只读 `/status` 路由放行与升级命令防缓存）
-- **修复 `GET /kith/api/mind/local/install/status` 被误拦**：在 `src/host/web-routes.js` 中增加只读后缀豁免 `READ_ONLY_SUFFIX = /\/(?:status|progress)$/`，放行 `/status`、`/progress` 结尾的只读查询接口，同时保持 `/mind/local/install` 与 `/mind/local/test` 严格拦截 GET（`405`）；并在 `test/panel-post-only.test.js` 补齐防回归与全量前端 `get()` 路由静态扫描。
-- **消除 `pnpm` 同 URL 升级缓存**：`src/core/update.js` 的 `cliUpgradeCmd` 改为带明确版本号的 Release 下载地址；`README.md` 与 `README_EN.md` 补充 `--force` 升级提示。
-
-## 2.1.1
-
-### 2.1.4
-
-### 2.1.4（修复：升级后 `About` 页残留旧版更新缓存）
-- **缓存版本守卫**：`KithPage.tsx` 在初始化与 `useEffect([st?.version])` 中严格校验 `kith.updateCheckCache` 的 `version === st.version && data?.currentVersion === st.version`，不匹配时立即清除旧缓存并重新静默检查；`About.tsx` 移除 `useState(updateInfo || null)` 冻结状态，在 `st.version` 变化时重置 `checkRes` 并过滤 `currentVersion !== st.version` 的过期记录。
+### 2.1.5（更新完成全局重启弹窗与本地模型下载实时进度）
+- **全局主动弹出原生 `<dialog>` 重启提示**：`KithPage.tsx` 监听 `st?.pendingRestart`（以及 `About.tsx` 更新成功后触发 `reload()`），在任何页面立即弹出居中玻璃态 `<dialog>` 提示已通过 `<usedSource>` 更新至 `v{toVersion}` 并引导按 `⌘ + Q` 彻底退出重开；关闭弹窗后左下角 `需重启` 徽章与概览页/关于页顶部横幅继续保留直到重启生效。
+- **本地小模型下载实时 MB/GB 进度**：`src/mind-adapter/install.js` 按 `/[\r\n]+/` 切分输出并合并同类 `\r` 进度刷新行，新增 2 秒节流 `downloadedBytes` 统计与 `progressDetail`；`MindInner.tsx` 实时展示 `已下载 X.XX GB/MB` 与最新下载速率行，消除 `Fetching N files` 阶段「假卡死」体验。
 
 ### 2.1.3（体验精修：更新状态持久化、智能镜像回退与 UI 打磨）
 - **持久化「已更新待重启」状态**：`applyPluginUpdate` 原子替换前写入 `pending-restart.json`（含 `fromVersion`、`toVersion`、`usedSource`），`/kith/api/state` 自动读取并在重开生效后清理；侧边栏左下角显示 `需重启` 徽章，概览页与关于页顶部展示醒目横幅引导 `⌘ + Q` 彻底退出重开。
