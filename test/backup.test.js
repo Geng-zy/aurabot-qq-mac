@@ -8,7 +8,7 @@ import { dirname, join } from 'node:path'
 import { loadConfig, ownerAuthorizationRevision, saveConfig } from '../src/core/config.js'
 
 let api
-const root = mkdtempSync(join(tmpdir(), 'aurabot-backup-'))
+const root = mkdtempSync(join(tmpdir(), 'kith-backup-'))
 const put = (rel, text) => {
   const file = join(root, rel)
   mkdirSync(dirname(file), { recursive: true })
@@ -17,7 +17,7 @@ const put = (rel, text) => {
 const read = (rel) => readFileSync(join(root, rel), 'utf8')
 
 before(async () => {
-  process.env.AURABOT_DATA_DIR = root
+  process.env.KITH_DATA_DIR = root
   api = await import('../src/core/backup.js')
 })
 
@@ -50,7 +50,7 @@ test('备份、暂存、启动时换上：内容一致，旧文件留底，排�
 
   // 备份来自别的路径：配置里的旧路径要换成这台电脑的
   const pending = join(root, '.restore-pending.json')
-  const oldRoot = join(tmpdir(), 'old', 'aurabot')
+  const oldRoot = join(tmpdir(), 'old', 'kith')
   const stageConfig = join(root, '.restore', 'config.json')
   writeFileSync(stageConfig, JSON.stringify({
     ownerQQ: '1', dir: join(oldRoot, 'songs'), ownerAuthorization: { owner: '1', revision: 'previous' },
@@ -117,7 +117,7 @@ test('取消恢复清掉暂存', async () => {
 })
 
 test('会话目录名和 DSH 的规则一致', () => {
-  assert.equal(api.sessionDirName('C:\\Aurabot\\qq-chats'), '--C-Aurabot-qq-chats--')
+  assert.equal(api.sessionDirName('C:\\Kith\\qq-chats'), '--C-Kith-qq-chats--')
   assert.equal(api.sessionDirName('C:\\Users\\17018\\.dsh\\profiles\\desktop'), '--C-Users-17018-.dsh-profiles-desktop--')
   assert.equal(api.sessionDirName('D:\\dsh插件开发'), '--D-dsh~63D2~4EF6~5F00~53D1--')
   assert.equal(api.sessionDirName('D:\\knorvia studio开发'), '--D-knorvia~0020studio~5F00~53D1--')
@@ -125,7 +125,7 @@ test('会话目录名和 DSH 的规则一致', () => {
 })
 
 test('模块库模块只记名字，会话带上并放回工作区目录，已有的不覆盖', async () => {
-  const home = mkdtempSync(join(tmpdir(), 'aurabot-home-'))
+  const home = mkdtempSync(join(tmpdir(), 'kith-home-'))
   process.env.DSH_HOME = home
   const ws = join(home, 'qq-chats')
   const sess = join(home, 'sessions', api.sessionDirName(ws))
@@ -133,7 +133,7 @@ test('模块库模块只记名字，会话带上并放回工作区目录，已�
   mkdirSync(join(sess, 'session-b'), { recursive: true })
   writeFileSync(join(sess, 'session-a', 'session.v4.jsonl.zstd'), 'A')
   writeFileSync(join(sess, 'session-b', 'session.v4.jsonl.zstd'), 'B')
-  put('modules/heybox/.aurabot-source.json', '{}')
+  put('modules/heybox/.kith-source.json', '{}')
   put('modules/heybox/index.mjs', 'x')
   put('modules/mine/index.mjs', 'mine')
   put('config.json', JSON.stringify({ ownerQQ: '10000001', workspaceDir: ws }))
@@ -200,10 +200,10 @@ test('心智核心：拿不到完整的库就让备份失败', async () => {
 })
 
 test('仅配置备份：只带配置/人格，排除画作、表情、截图、聊天流水', async () => {
-  const prev = process.env.AURABOT_DATA_DIR
-  const dir = mkdtempSync(join(tmpdir(), 'aurabot-config-only-'))
+  const prev = process.env.KITH_DATA_DIR
+  const dir = mkdtempSync(join(tmpdir(), 'kith-config-only-'))
   try {
-    process.env.AURABOT_DATA_DIR = dir
+    process.env.KITH_DATA_DIR = dir
     const w = (rel, text) => { const f = join(dir, rel); mkdirSync(dirname(f), { recursive: true }); writeFileSync(f, text) }
     w('config.json', '{"ownerQQ":"1"}')
     w('personas/鱼.md', '人设')
@@ -211,7 +211,7 @@ test('仅配置备份：只带配置/人格，排除画作、表情、截图、�
     w('stickers/a.png', 'p')
     w('chatlog/2026-11-07.jsonl', 'p')
     const b = await api.createBackup({ version: 'x', configOnly: true })
-    assert.match(b.name, /^aurabot-config-\d{8}-\d{4,6}(?:-\d{1,3})?(?:-[a-z0-9]{6,})?\.zip$/)
+    assert.match(b.name, /^kith-config-\d{8}-\d{4,6}(?:-\d{1,3})?(?:-[a-z0-9]{6,})?\.zip$/)
     assert.equal(b.configOnly, true)
     assert.equal(b.files, 3, '只打包 config、人格和轻量聊天流水')
     const checked = await api.inspectBackup(b.name)
@@ -219,16 +219,16 @@ test('仅配置备份：只带配置/人格，排除画作、表情、截图、�
     assert.equal(checked.files, 3)
     assert.equal(checked.configOnly, true)
   } finally {
-    process.env.AURABOT_DATA_DIR = prev
+    process.env.KITH_DATA_DIR = prev
     rmSync(dir, { recursive: true, force: true })
   }
 })
 
 test('整机和配置备份仅排除已知的生活推进旧暂存，保留正式状态及备份', async () => {
-  const previous = process.env.AURABOT_DATA_DIR
+  const previous = process.env.KITH_DATA_DIR
   const base = realpathSync(tmpdir())
-  const dir = mkdtempSync(join(base, 'aurabot-life-backup-'))
-  process.env.AURABOT_DATA_DIR = dir
+  const dir = mkdtempSync(join(base, 'kith-life-backup-'))
+  process.env.KITH_DATA_DIR = dir
   const id = 'ffffffff-ffff-4fff-bfff-ffffffffffff'
   const old = 'modules-data/life-advance/state-v2.json'
   const oldBackup = old + '.before-restore.1700000000000-' + id + '.bak'
@@ -266,21 +266,21 @@ test('整机和配置备份仅排除已知的生活推进旧暂存，保留正�
       for (const rel of kept) assert.equal(readFileSync(join(dir, '.restore', rel), 'utf8'), rel === 'config.json' ? '{"ownerQQ":"1"}' : rel)
     }
   } finally {
-    process.env.AURABOT_DATA_DIR = previous
+    process.env.KITH_DATA_DIR = previous
     const resolved = realpathSync(dir)
     if (dirname(resolved) === base) rmSync(resolved, { recursive: true, force: true })
   }
 })
 
 function isolatedBackup(t) {
-  const previous = process.env.AURABOT_DATA_DIR
+  const previous = process.env.KITH_DATA_DIR
   const base = realpathSync(tmpdir())
-  const sandbox = mkdtempSync(join(base, 'aurabot-backup-paths-'))
+  const sandbox = mkdtempSync(join(base, 'kith-backup-paths-'))
   const dir = join(sandbox, 'data')
   mkdirSync(dir)
-  process.env.AURABOT_DATA_DIR = dir
+  process.env.KITH_DATA_DIR = dir
   t.after(() => {
-    process.env.AURABOT_DATA_DIR = previous
+    process.env.KITH_DATA_DIR = previous
     const resolved = realpathSync(sandbox)
     if (dirname(resolved) === base) rmSync(resolved, { recursive: true, force: true })
   })
@@ -439,7 +439,7 @@ test('LA-21 提交标记移动失败时回退配置、模块登记和数据，�
   const currentConfig = '{"ownerQQ":"2"}'
   write('config.json', config)
   write('state.json', '归档状态')
-  write('modules/sample/.aurabot-source.json', '{}')
+  write('modules/sample/.kith-source.json', '{}')
   const archive = await api.createBackup()
   await api.stageRestore(archive.file)
   const pending = { ...api.pendingRestore(), dataDir: oldDir }
@@ -478,15 +478,15 @@ test('本机备份、恢复前留底只保留最近 10 份', () => {
   mkdirSync(backups, { recursive: true })
   for (let i = 1; i <= 12; i++) {
     const day = String(i).padStart(2, '0')
-    writeFileSync(join(backups, `aurabot-backup-202611${day}-0300.zip`), 'x')
+    writeFileSync(join(backups, `kith-backup-202611${day}-0300.zip`), 'x')
     mkdirSync(join(backups, `pre-restore-${1700000000000 + i}`))
   }
   api.pruneLocalBackups()
   api.prunePreRestore()
-  const zips = readdirSync(backups).filter((n) => /^aurabot-backup-/.test(n)).sort()
+  const zips = readdirSync(backups).filter((n) => /^kith-backup-/.test(n)).sort()
   const pre = readdirSync(backups).filter((n) => /^pre-restore-/.test(n)).sort()
   assert.equal(zips.length, 10)
   assert.equal(pre.length, 10)
-  assert.equal(zips.includes('aurabot-backup-20261101-0300.zip'), false, '最早的 zip 被删除')
+  assert.equal(zips.includes('kith-backup-20261101-0300.zip'), false, '最早的 zip 被删除')
   assert.equal(pre.includes('pre-restore-1700000000001'), false, '最早的留底被删除')
 })

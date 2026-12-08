@@ -38,10 +38,10 @@ test('levelFor：开了本机工具的群给 group-full，其余群仍旧 social
 })
 
 test('presetFor：group-full 走专用 preset，不能落到 private', () => {
-  assert.equal(presetFor('group-full', normalize({})), 'aurabot-group-owner')
-  assert.equal(presetFor('social', normalize({})), 'aurabot-social')
-  assert.equal(presetFor('full', normalize({ longTasks: false })), 'aurabot-private')
-  assert.equal(presetFor('full', normalize({ longTasks: true })), 'aurabot-private-long')
+  assert.equal(presetFor('group-full', normalize({})), 'kith-group-owner')
+  assert.equal(presetFor('social', normalize({})), 'kith-social')
+  assert.equal(presetFor('full', normalize({ longTasks: false })), 'kith-private')
+  assert.equal(presetFor('full', normalize({ longTasks: true })), 'kith-private-long')
 })
 
 test('配置归一化：默认 off，非法值回落 off，群号列表收成数组', () => {
@@ -68,13 +68,13 @@ test('人格：group-owner 承认手里有工具，social 仍然明说没有', (
 
 test('接线契约：preset、人格变量、闸门、面板开关都在', () => {
   const yml = read('cordis.patch.yml')
-  assert.ok(yml.includes('id: preset-aurabot-group-owner'), '缺 preset-aurabot-group-owner')
-  assert.ok(yml.includes('id: aurabot-group-owner'), 'preset 的 id 要叫 aurabot-group-owner')
-  assert.ok(yml.includes('{{aurabot_rules_group_owner}}'), 'preset 要挂 group-owner 的人格变量')
+  assert.ok(yml.includes('id: preset-kith-group-owner'), '缺 preset-kith-group-owner')
+  assert.ok(yml.includes('id: kith-group-owner'), 'preset 的 id 要叫 kith-group-owner')
+  assert.ok(yml.includes('{{kith_rules_group_owner}}'), 'preset 要挂 group-owner 的人格变量')
   assert.ok(/order: 62/.test(yml), 'order 62 与 social(61)/autotelic(63) 不能撞')
 
   const promptVars = read('src/host/prompt-vars.js')
-  assert.ok(promptVars.includes("variable('aurabot_rules_group_owner'"), 'prompt-vars 没定义 aurabot_rules_group_owner')
+  assert.ok(promptVars.includes("variable('kith_rules_group_owner'"), 'prompt-vars 没定义 kith_rules_group_owner')
   assert.ok(promptVars.includes("rulesText('group-owner'"), 'prompt-vars 没把 group-owner 传给 rulesText')
 
   const hub = read('src/chat/hub.js') + read('src/chat/mount.js')
@@ -112,7 +112,7 @@ test('闸门：群里非管理员说话时本机工具被收走', async () => {
   const { mkdtempSync } = await import('node:fs')
   const { tmpdir } = await import('node:os')
   const { join } = await import('node:path')
-  process.env.AURABOT_WORKSPACE = mkdtempSync(join(tmpdir(), 'aurabot-group-gate-'))
+  process.env.KITH_WORKSPACE = mkdtempSync(join(tmpdir(), 'kith-group-gate-'))
   const { createFakeDsh } = await import('./helpers/fake-dsh.js')
   const { createHub } = await import('../src/chat/hub.js')
 

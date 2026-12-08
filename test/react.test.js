@@ -10,9 +10,9 @@ import { normalize } from '../src/core/config.js'
 const ON = { stickers: { enabled: true, react: true, reactChance: 1, reactMaxPerHour: 10 } }
 
 function setup(t, patch = {}, { failure = false } = {}) {
-  const dir = mkdtempSync(join(tmpdir(), 'aurabot-react-'))
-  const old = process.env.AURABOT_DATA_DIR
-  process.env.AURABOT_DATA_DIR = dir
+  const dir = mkdtempSync(join(tmpdir(), 'kith-react-'))
+  const old = process.env.KITH_DATA_DIR
+  process.env.KITH_DATA_DIR = dir
   const calls = []
   const logs = []
   const cfg = normalize({ enabled: true, dryRun: false, workspaceDir: dir, ...patch })
@@ -30,8 +30,8 @@ function setup(t, patch = {}, { failure = false } = {}) {
   })
   t.after(() => {
     hub.dispose()
-    if (old === undefined) delete process.env.AURABOT_DATA_DIR
-    else process.env.AURABOT_DATA_DIR = old
+    if (old === undefined) delete process.env.KITH_DATA_DIR
+    else process.env.KITH_DATA_DIR = old
     rmSync(dir, { recursive: true, force: true })
   })
   return { hub, cfg, logs, reacts: () => calls.filter((c) => c.action === 'set_msg_emoji_like') }

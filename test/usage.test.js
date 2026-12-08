@@ -9,14 +9,14 @@ let dir
 let usage
 
 before(async () => {
-  dir = mkdtempSync(join(tmpdir(), 'aurabot-usage-'))
-  process.env.AURABOT_DATA_DIR = dir
+  dir = mkdtempSync(join(tmpdir(), 'kith-usage-'))
+  process.env.KITH_DATA_DIR = dir
   usage = await import('../src/core/usage.js')
   usage.initUsage()
 })
 
 after(() => {
-  delete process.env.AURABOT_DATA_DIR
+  delete process.env.KITH_DATA_DIR
   try { rmSync(dir, { recursive: true, force: true }) } catch (error) {}
 })
 

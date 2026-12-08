@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 let push
-const root = mkdtempSync(join(tmpdir(), 'aurabot-backup-push-'))
+const root = mkdtempSync(join(tmpdir(), 'kith-backup-push-'))
 
 // 假 git：不真跑命令，把「执行过什么」记下来；行为按真实 git 的关键特征模拟
 // （init 建 .git、commit 失败时说 nothing to commit、push 成功退出 0）。
@@ -34,7 +34,7 @@ const okApi = async () => ({ ok: true, status: 200, json: async () => apiRepo })
 const notFoundApi = async () => ({ ok: false, status: 404 })
 
 before(async () => {
-  process.env.AURABOT_DATA_DIR = root
+  process.env.KITH_DATA_DIR = root
   push = await import('../src/core/backup-push.js')
   push.pushHooks.spawn = fakeSpawn
   push.pushHooks.fetch = okApi
@@ -51,9 +51,9 @@ const fresh = () => { rmSync(join(root, 'backups'), { recursive: true, force: tr
 const readGitConfig = (wd) => { try { return readFileSync(join(wd, '.git', 'config'), 'utf8') } catch { return '' } }
 
 test('保留 N 份的淘汰计划：文件夹倒序留前 N 个，非备份文件夹不掺和', () => {
-  const plan = push.prunePlan(['aurabot-backup-20261102-0330', 'aurabot-backup-20261101-0330', 'aurabot-backup-20261031-0330', 'not-backup'], 2)
-  assert.deepEqual(plan.keep, ['aurabot-backup-20261102-0330', 'aurabot-backup-20261101-0330'])
-  assert.deepEqual(plan.drop, ['aurabot-backup-20261031-0330'])
+  const plan = push.prunePlan(['kith-backup-20261102-0330', 'kith-backup-20261101-0330', 'kith-backup-20261031-0330', 'not-backup'], 2)
+  assert.deepEqual(plan.keep, ['kith-backup-20261102-0330', 'kith-backup-20261101-0330'])
+  assert.deepEqual(plan.drop, ['kith-backup-20261031-0330'])
 })
 
 test('令牌在任何输出里都不出现', () => {
@@ -64,12 +64,12 @@ test('令牌在任何输出里都不出现', () => {
 
 test('完整推送：init → remote → 校验私有 → ls-remote → add → commit → push（首次中转目录是空的，没有旧的可清）', async () => {
   fresh()
-  backup('aurabot-backup-20261101-0330.zip')
-  backup('aurabot-backup-20261102-0330.zip')
-  backup('aurabot-backup-20261103-0330.zip')
+  backup('kith-backup-20261101-0330.zip')
+  backup('kith-backup-20261102-0330.zip')
+  backup('kith-backup-20261103-0330.zip')
   const r = await push.pushBackup(remote, { version: '1.2.0' })
   assert.equal(r.ok, true)
-  assert.equal(r.name, 'aurabot-backup-20261103-0330.zip')
+  assert.equal(r.name, 'kith-backup-20261103-0330.zip')
   assert.equal(r.kept, 1)
   assert.equal(r.dropped, 0)
   const names = commands.map((c) => c.args[0])
@@ -89,25 +89,25 @@ test('完整推送：init → remote → 校验私有 → ls-remote → add → 
   assert.ok(fetchUrl.includes('access_token=SECRET_TOKEN_A1'))
   push.pushHooks.fetch = okApi
   // 工作目录在 backups/.gitee（数据目录内、不进备份）；归档结构：backups/<日期文件夹>/<zip>
-  assert.equal(r.folder, 'backups/aurabot-backup-20261103-0330')
-  assert.equal(readFileSync(join(root, 'backups', '.gitee', 'backups', 'aurabot-backup-20261103-0330', r.name), 'utf8'), r.name)
+  assert.equal(r.folder, 'backups/kith-backup-20261103-0330')
+  assert.equal(readFileSync(join(root, 'backups', '.gitee', 'backups', 'kith-backup-20261103-0330', r.name), 'utf8'), r.name)
   // .git/config 里没有令牌（P1-2），且带上了备份仓标记（P1-5）
   assert.equal(readGitConfig(join(root, 'backups', '.gitee')).includes('SECRET_TOKEN_A1'), false)
-  assert.equal(existsSync(join(root, 'backups', '.gitee', '.aurabot-backup-marker')), true)
+  assert.equal(existsSync(join(root, 'backups', '.gitee', '.kith-backup-marker')), true)
 })
 
 test('第二次推送会清掉旧备份文件夹（远端跟着清，keep=1 只留最新）', async () => {
   fresh()
-  backup('aurabot-backup-20261103-0330.zip')
+  backup('kith-backup-20261103-0330.zip')
   await push.pushBackup(remote) // 先推一次把 .git 和标记建起来
-  backup('aurabot-backup-20261104-0330.zip')
+  backup('kith-backup-20261104-0330.zip')
   const r = await push.pushBackup({ ...remote, keep: 1 }, { version: 'x' })
   assert.equal(r.kept, 1)
   assert.equal(r.dropped, 1) // 20261103 那个文件夹被清掉
   const rms = commands.filter((c) => c.args[0] === 'rm').map((c) => c.args[c.args.length - 1])
-  assert.ok(rms.includes('backups/aurabot-backup-20261103-0330'))
+  assert.ok(rms.includes('backups/kith-backup-20261103-0330'))
   const root_ = join(root, 'backups', '.gitee', 'backups')
-  assert.deepEqual(readdirSync(root_).filter((n) => n.startsWith('aurabot')), ['aurabot-backup-20261104-0330'])
+  assert.deepEqual(readdirSync(root_).filter((n) => n.startsWith('kith')), ['kith-backup-20261104-0330'])
 })
 
 test('没填令牌/仓库直接拒绝，且报错不带令牌', async () => {
@@ -124,7 +124,7 @@ test('P1-4 输入注入：owner/repo/branch 的非法字符一律拒绝；令牌
   // token 带特殊字符（x@evil.example/）：不允许其改变 URL 语义——git 只收 origin（干净 URL）与
   // 环境变量里的 Basic 头，命令行任何参数都不出现原始令牌
   fresh()
-  backup('aurabot-backup-20261103-0330.zip')
+  backup('kith-backup-20261103-0330.zip')
   await push.pushBackup({ ...remote, token: 'x@evil.example/' })
   for (const c of commands) {
     assert.equal(c.args.some((a) => String(a).includes('x@evil.example/')), false, '令牌出现在命令行参数里：' + c.args.join(' '))
@@ -134,7 +134,7 @@ test('P1-4 输入注入：owner/repo/branch 的非法字符一律拒绝；令牌
 
 test('P1-1 私有性硬闸：公开仓库直接拒绝推送，报错不带令牌', async () => {
   fresh()
-  backup('aurabot-backup-20261103-0330.zip')
+  backup('kith-backup-20261103-0330.zip')
   apiRepo = { private: false }
   await assert.rejects(push.pushBackup(remote), /不是私有仓库，已拒绝推送/)
   assert.equal(commands.filter((c) => c.args[0] === 'push').length, 0, '公开仓连 git push 都不许发生')
@@ -144,7 +144,7 @@ test('P1-1 私有性硬闸：公开仓库直接拒绝推送，报错不带令牌
 
 test('P1-1 私有性硬闸：校验接口挂了也不推（fail-closed），异常里的令牌被脱掉', async () => {
   fresh()
-  backup('aurabot-backup-20261103-0330.zip')
+  backup('kith-backup-20261103-0330.zip')
   // 模拟底层 fetch 的异常消息带着完整带 token 的 URL
   push.pushHooks.fetch = async () => { throw new TypeError('fetch failed: https://gitee.com/api/v5/repos/owner-x/repo-x?access_token=SECRET_TOKEN_A1 connect ECONNREFUSED') }
   await assert.rejects(push.pushBackup(remote), (e) => {
@@ -156,7 +156,7 @@ test('P1-1 私有性硬闸：校验接口挂了也不推（fail-closed），异�
 
 test('P1-3 真实错误路径脱敏：createRepo 的 fetch 异常/HTTP 失败都只给人话，不带令牌', async () => {
   fresh()
-  backup('aurabot-backup-20261103-0330.zip')
+  backup('kith-backup-20261103-0330.zip')
   // 场景一：仓库不存在 → 走 createRepo → 底层 fetch 抛带 token 的异常 → 包装脱敏
   let first = true
   push.pushHooks.fetch = async () => {
@@ -169,7 +169,7 @@ test('P1-3 真实错误路径脱敏：createRepo 的 fetch 异常/HTTP 失败都
   })
   // 场景二：createRepo 的 HTTP 失败（403）也给人话
   fresh()
-  backup('aurabot-backup-20261103-0330.zip')
+  backup('kith-backup-20261103-0330.zip')
   let saw404 = false
   push.pushHooks.fetch = async (url) => {
     if (String(url).includes('/user/repos')) return { ok: false, status: 403 }
@@ -181,7 +181,7 @@ test('P1-3 真实错误路径脱敏：createRepo 的 fetch 异常/HTTP 失败都
 
 test('仓库不存在时自动建一个私有的，建完复核私有性；access_token 不进请求体', async () => {
   fresh()
-  backup('aurabot-backup-20261103-0330.zip')
+  backup('kith-backup-20261103-0330.zip')
   let sawNotFound = false
   push.pushHooks.fetch = async (url, init) => {
     if (String(url).includes('/user/repos')) {
@@ -202,7 +202,7 @@ test('仓库不存在时自动建一个私有的，建完复核私有性；acces
 
 test('autoCreate 建出来的仓不是私有（服务端异常），复核后拒绝推送', async () => {
   fresh()
-  backup('aurabot-backup-20261103-0330.zip')
+  backup('kith-backup-20261103-0330.zip')
   let first = true
   push.pushHooks.fetch = async (url) => {
     if (String(url).includes('/user/repos')) return { ok: true, status: 201 }
@@ -214,7 +214,7 @@ test('autoCreate 建出来的仓不是私有（服务端异常），复核后拒
 
 test('P1-2 换仓库后 remote URL 会更新（set-url），令牌永远不在 .git/config 里', async () => {
   fresh()
-  backup('aurabot-backup-20261103-0330.zip')
+  backup('kith-backup-20261103-0330.zip')
   await push.pushBackup(remote)
   const wd = join(root, 'backups', '.gitee')
   const urlOf = () => {
@@ -236,7 +236,7 @@ test('P1-2 换仓库后 remote URL 会更新（set-url），令牌永远不在 .
 
 test('git 没装时报「去装 git」而不是甩原始错误', async () => {
   fresh()
-  backup('aurabot-backup-20261103-0330.zip')
+  backup('kith-backup-20261103-0330.zip')
   try {
     push.pushHooks.spawn = (cmd) => ({ stdout: { on() {} }, stderr: { on() {} }, on(ev, fn) { if (ev === 'error') setImmediate(() => fn(Object.assign(new Error('spawn git ENOENT'), { code: 'ENOENT' }))) } })
     await assert.rejects(push.pushBackup(remote), /没装 git/)
@@ -247,7 +247,7 @@ test('git 没装时报「去装 git」而不是甩原始错误', async () => {
 
 test('被 pre-receive 拒收时自动重置历史再推一次（autoCreate + 空仓场景）', async () => {
   fresh()
-  backup('aurabot-backup-20261103-0330.zip')
+  backup('kith-backup-20261103-0330.zip')
   const realSpawn = push.pushHooks.spawn
   let inits = 0
   let pushes = 0
@@ -277,7 +277,7 @@ test('被 pre-receive 拒收时自动重置历史再推一次（autoCreate + 空
 
 test('P1-5 force 保护：远端已有内容且没勾「允许覆盖」时，分叉不自动 --force，报错提示去面板勾', async () => {
   fresh()
-  backup('aurabot-backup-20261103-0330.zip')
+  backup('kith-backup-20261103-0330.zip')
   const realSpawn = push.pushHooks.spawn
   push.pushHooks.spawn = (cmd, args, opts) => {
     if (args[0] === 'ls-remote') return childOf({ code: 0, out: 'abc123\trefs/heads/master\n' }) // 远端有内容
@@ -298,7 +298,7 @@ test('P1-5 force 保护：远端已有内容且没勾「允许覆盖」时，分
 
 test('P1-5 force 保护：勾了「允许覆盖」后分叉会 --force 覆盖', async () => {
   fresh()
-  backup('aurabot-backup-20261103-0330.zip')
+  backup('kith-backup-20261103-0330.zip')
   const realSpawn = push.pushHooks.spawn
   let pushes = 0
   push.pushHooks.spawn = (cmd, args, opts) => {
@@ -319,7 +319,7 @@ test('P1-5 force 保护：勾了「允许覆盖」后分叉会 --force 覆盖', 
 })
 test('P1-5 force 保护：远端已有内容时，pre-receive 拒收后的「重置历史重推」也不自动进行', async () => {
   fresh()
-  backup('aurabot-backup-20261103-0330.zip')
+  backup('kith-backup-20261103-0330.zip')
   const realSpawn = push.pushHooks.spawn
   push.pushHooks.spawn = (cmd, args, opts) => {
     if (args[0] === 'ls-remote') return childOf({ code: 0, out: 'abc123\trefs/heads/master\n' })
@@ -338,7 +338,7 @@ test('P1-5 force 保护：远端已有内容时，pre-receive 拒收后的「重
 })
 test('远端历史分叉时直接覆盖推送（备份仓以本地为准；autoCreate + 空仓场景）', async () => {
   fresh()
-  backup('aurabot-backup-20261103-0330.zip')
+  backup('kith-backup-20261103-0330.zip')
   const realSpawn = push.pushHooks.spawn
   let pushes = 0
   push.pushHooks.spawn = (cmd, args, opts) => {
@@ -361,8 +361,8 @@ test('远端历史分叉时直接覆盖推送（备份仓以本地为准；autoC
 
 test('超过单文件上限自动分卷推送，卷放进日期文件夹，旧文件一起清', async () => {
   fresh()
-  const zipName = 'aurabot-backup-20261103-0330.zip'
-  const base = 'aurabot-backup-20261103-0330'
+  const zipName = 'kith-backup-20261103-0330.zip'
+  const base = 'kith-backup-20261103-0330'
   const zipData = Buffer.alloc(2500, 7) // 2500B / 每卷 1000B = 3 卷
   mkdirSync(join(root, 'backups'), { recursive: true })
   writeFileSync(join(root, 'backups', zipName), zipData)
@@ -391,14 +391,14 @@ test('旧版平铺的 zip/分卷自动迁进日期文件夹', async () => {
   fresh()
   const wd = join(root, 'backups', '.gitee')
   mkdirSync(wd, { recursive: true })
-  writeFileSync(join(wd, 'aurabot-backup-20261102-0330.zip'), 'old-full')
-  writeFileSync(join(wd, 'aurabot-backup-20261101-0330.zip.part01'), 'old-p1')
-  backup('aurabot-backup-20261103-0330.zip')
+  writeFileSync(join(wd, 'kith-backup-20261102-0330.zip'), 'old-full')
+  writeFileSync(join(wd, 'kith-backup-20261101-0330.zip.part01'), 'old-p1')
+  backup('kith-backup-20261103-0330.zip')
   const r = await push.pushBackup({ ...remote, keep: 3 }, { version: 'x' })
   assert.equal(r.ok, true)
   const ar = join(wd, 'backups')
-  assert.equal(existsSync(join(ar, 'aurabot-backup-20261102-0330', 'aurabot-backup-20261102-0330.zip')), true)
-  assert.equal(existsSync(join(ar, 'aurabot-backup-20261101-0330', 'aurabot-backup-20261101-0330.zip.part01')), true)
-  assert.equal(existsSync(join(ar, 'aurabot-backup-20261103-0330', 'aurabot-backup-20261103-0330.zip')), true)
+  assert.equal(existsSync(join(ar, 'kith-backup-20261102-0330', 'kith-backup-20261102-0330.zip')), true)
+  assert.equal(existsSync(join(ar, 'kith-backup-20261101-0330', 'kith-backup-20261101-0330.zip.part01')), true)
+  assert.equal(existsSync(join(ar, 'kith-backup-20261103-0330', 'kith-backup-20261103-0330.zip')), true)
   assert.equal(readdirSync(wd).filter((n) => n.endsWith('.zip') || n.includes('.part')).length, 0, '平铺文件都挪走了')
 })

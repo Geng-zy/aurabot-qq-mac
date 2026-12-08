@@ -44,10 +44,10 @@ export function touchesAge(before, after) {
  * @typedef {{ values: string, hobbies: string, looks: string, ownerCall?: string, goals: Array<{ text: string, trait: string, dir: number, at: number }>, story: SelfStory } & Record<string, unknown>} SelfProfile
  * @typedef {{ id: number, at: number, by: string, reason: string, kind?: string, data: Record<string, unknown> }} SelfVersionRow
  * @param {{
- *   store: import('../../../types/aurabot-mind.d.ts').MindStoreHandle,
+ *   store: import('../../../types/kith-mind.d.ts').MindStoreHandle,
  *   now: () => number,
  *   setting: (k: string) => unknown,
- *   log?: import('../../../types/aurabot-mind.d.ts').MindLog,
+ *   log?: import('../../../types/kith-mind.d.ts').MindLog,
  *   identity: () => { name?: string, nickname?: string, exclusive?: boolean, age?: number | null, birthday?: string | null },
  *   ownerName?: () => string,
  *   onOwnerCall?: (call: string) => void,

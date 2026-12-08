@@ -28,8 +28,8 @@ function webdavSettings(r) {
   let base = raw.replace(/\/+$/, '')
   // 坚果云 WebDAV 的根是 /dav/；填成 https://dav.jianguoyun.com/ 时自动补上，避免 MKCOL 410
   if (u.hostname.toLowerCase() === 'dav.jianguoyun.com' && (u.pathname === '/' || u.pathname === '')) base += '/dav'
-  // 兼容以前填到 aurabot-backups 的写法；否则在服务器根下自动建这个固定文件夹
-  const folder = /\/aurabot-backups$/i.test(new URL(base).pathname) ? base + '/' : base + '/aurabot-backups/'
+  // 兼容以前填到 kith-backups 的写法；否则在服务器根下自动建这个固定文件夹
+  const folder = /\/kith-backups$/i.test(new URL(base).pathname) ? base + '/' : base + '/kith-backups/'
   return { base, folder, username, password, auth: 'Basic ' + Buffer.from(username + ':' + password).toString('base64') }
 }
 
@@ -42,7 +42,7 @@ async function ensureWebdavFolder(r) {
   if (res.status === 401 || res.status === 403) throw new Error('WebDAV 用户名或密码/应用授权码不对（HTTP ' + res.status + '）')
   if (res.status === 409) throw new Error('WebDAV 服务器地址不对：父目录不存在，检查地址是否填到了正确的云盘根目录')
   if (res.status === 410) throw new Error('WebDAV 服务器地址不对（HTTP 410）：坚果云要填 https://dav.jianguoyun.com/dav/，不是只填域名根目录')
-  throw new Error('WebDAV 自动创建 aurabot-backups 文件夹失败（HTTP ' + res.status + '）：检查账号有没有写权限')
+  throw new Error('WebDAV 自动创建 kith-backups 文件夹失败（HTTP ' + res.status + '）：检查账号有没有写权限')
 }
 
 /** 取消用的错误：调用方据此区分「用户取消」和「网络失败」。 */
@@ -82,7 +82,7 @@ async function webdavList(folder, auth, password) {
   })
   if (!res.ok) {
     if (res.status === 401 || res.status === 403) throw new Error('WebDAV 用户名或密码/应用授权码不对（HTTP ' + res.status + '）')
-    if (res.status === 404) throw new Error('WebDAV 上找不到 aurabot-backups 文件夹，检查服务器地址或权限')
+    if (res.status === 404) throw new Error('WebDAV 上找不到 kith-backups 文件夹，检查服务器地址或权限')
     throw new Error('WebDAV 列目录失败（HTTP ' + res.status + '）')
   }
   let text = ''
@@ -131,7 +131,7 @@ export async function pushBackupWebdav(r, { onLog = () => {}, sourceName = '', s
     if (!BACKUP_ZIP_RE.test(name)) throw new Error('要上传的备份文件名不对')
     if (!all.includes(name)) throw new Error('本机 backups 里找不到要上传的备份：' + name)
   } else {
-    const re = r.webdav?.configOnly === true ? /^aurabot-config-/ : /^aurabot-backup-/
+    const re = r.webdav?.configOnly === true ? /^kith-config-/ : /^kith-backup-/
     name = all.find((n) => re.test(n)) || ''
   }
   if (!name) throw new Error('还没有备份文件：先「立即备份」一次，或等每天到点自动打包')
@@ -155,7 +155,7 @@ export async function pushBackupWebdav(r, { onLog = () => {}, sourceName = '', s
   try {
     const remote = await webdavList(folder, auth, password)
     const keep = Math.max(1, Math.round(Number(r.keep) || 10))
-    const prefix = name.startsWith('aurabot-config-') ? 'aurabot-config-' : 'aurabot-backup-'
+    const prefix = name.startsWith('kith-config-') ? 'kith-config-' : 'kith-backup-'
     const sorted = [...new Set([name, ...remote.filter((n) => n.startsWith(prefix))])].sort().reverse()
     // 刚上传的这份一定保留，其余按文件名从新到旧补足 keep，再删不在集合里的。
     const keepSet = new Set([name])

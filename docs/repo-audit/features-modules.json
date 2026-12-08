@@ -147,11 +147,11 @@
     "evidence": "76 行、3 个内部依赖（node:url:4、tools/tools.js:6、chat/access.js:7）。加载方 src/modules/index.js:6；测试 test/video.test.js:3 直接 import video 与 videoFile，覆盖 videoFile 归一（第 8 行）与工具行为；文档 docs/FEATURES-AND-IMPLEMENTATION.md:43。职责单一：调本地 video 脚本、后台生成后投递。跨层依赖：第 7 行 import chat/access.js（ownerOrFree、freeWill）。"
   },
   {
-    "path": "src/modules/aurabot.d.ts",
+    "path": "src/modules/kith.d.ts",
     "area": "modules",
     "owner": "modules-types",
     "verdict": "keepDoc",
-    "evidence": "338 行、0 个内部依赖、102 条成员声明。静态 import 0 处；运行时被 src/core/modules.js:35（const TYPES = 'aurabot.d.ts'）与 src/core/module-registry.js:92 readFileSync 读走，每次启动 installDocs 复制到数据目录。测试：test/ 下 0 处引用本文件（test/module-copy.test.js:26 读的是 src/modules/API.md，不是本文件），类型声明不参与运行时断言。文档：docs/DESIGN.md:17、:31。契约漂移（可逐行核对）：第 298 行声明 core.modules、第 301 行声明 core.setConfig，而 src/core/module-code.js:83 的 hidden 集合（modules、mindFor、setConfig）已把两者从 api.core 上藏掉；模块实际在用的 api.core.tasks 与 api.core.taskRequesters（src/modules/imagegen/index.js、src/modules/song/index.js）、api.core.herVoice（src/modules/song/index.js）在第 284-303 行的 core 声明里没有。→ 保留并同步类型声明与 src/core/module-api.js 的真实面；api.core 是黑名单代理，src/host.js:486 的 core.bridge 与 :501 的 core.dangerGuard 在 createModules 之后加入、对模块自动可见，这一点必须写进说明。"
+    "evidence": "338 行、0 个内部依赖、102 条成员声明。静态 import 0 处；运行时被 src/core/modules.js:35（const TYPES = 'kith.d.ts'）与 src/core/module-registry.js:92 readFileSync 读走，每次启动 installDocs 复制到数据目录。测试：test/ 下 0 处引用本文件（test/module-copy.test.js:26 读的是 src/modules/API.md，不是本文件），类型声明不参与运行时断言。文档：docs/DESIGN.md:17、:31。契约漂移（可逐行核对）：第 298 行声明 core.modules、第 301 行声明 core.setConfig，而 src/core/module-code.js:83 的 hidden 集合（modules、mindFor、setConfig）已把两者从 api.core 上藏掉；模块实际在用的 api.core.tasks 与 api.core.taskRequesters（src/modules/imagegen/index.js、src/modules/song/index.js）、api.core.herVoice（src/modules/song/index.js）在第 284-303 行的 core 声明里没有。→ 保留并同步类型声明与 src/core/module-api.js 的真实面；api.core 是黑名单代理，src/host.js:486 的 core.bridge 与 :501 的 core.dangerGuard 在 createModules 之后加入、对模块自动可见，这一点必须写进说明。"
   },
   {
     "path": "src/features/sticker-library.js",

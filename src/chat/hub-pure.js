@@ -9,8 +9,8 @@ import { homedir } from 'node:os'
 /** 图片块前那条「下一张图的来源」标记的前缀（群聊里用来标明图是谁发的）。 */
 export const IMAGE_SOURCE_PREFIX = '【下一张图的来源】'
 
-export const WORKSPACE_DIR = process.env.AURABOT_WORKSPACE || join(homedir(), 'Aurabot', 'qq-chats')
-export const WORKSPACE_TITLE = 'Aurabot · QQ'
+export const WORKSPACE_DIR = process.env.KITH_WORKSPACE || join(homedir(), 'Kith', 'qq-chats')
+export const WORKSPACE_TITLE = 'Kith · QQ'
 
 /**
  * 现在用的工作区目录：平台单独填了就用平台的，否则用全局 QQ 旧配置，再否则默认。
@@ -23,11 +23,11 @@ export const workspaceDirOf = (cfg, platform = 'qq') => {
   const globalDir = String(cfg?.workspaceDir || '').trim()
   if (perPlatform) return perPlatform
   if (globalDir) return globalDir
-  return platform === 'qq' ? WORKSPACE_DIR : join(homedir(), 'Aurabot', `${platform}-chats`)
+  return platform === 'qq' ? WORKSPACE_DIR : join(homedir(), 'Kith', `${platform}-chats`)
 }
 
 /** @param {string} [platform] */
-export const workspaceTitleOf = (platform = 'qq') => (platform === 'qq' ? WORKSPACE_TITLE : `Aurabot · ${platform}`)
+export const workspaceTitleOf = (platform = 'qq') => (platform === 'qq' ? WORKSPACE_TITLE : `Kith · ${platform}`)
 
 /**
  * 一轮结束时该发到 QQ 的文字：只认「这一轮最后一条 assistant 消息」里的 text 块。

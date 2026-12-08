@@ -10,10 +10,10 @@ const DAY = 86400000
  * @typedef {{ id: string, at: number, gist: string, json?: string, data?: { importance?: number, emotion?: { intensity?: number } } } & Record<string, unknown>} ReviewRow
  * @typedef {{ start: number, end: number }} PeriodRange
  * @param {{
- *   store: import('../../../types/aurabot-mind.d.ts').MindStoreHandle,
+ *   store: import('../../../types/kith-mind.d.ts').MindStoreHandle,
  *   mem: {
  *     ask: (scene: string, system: string, text: string, maxTokens: number) => Promise<string>,
- *     insert: (o: import('../../../types/aurabot-mind.d.ts').MindInsertInput) => unknown,
+ *     insert: (o: import('../../../types/kith-mind.d.ts').MindInsertInput) => unknown,
  *     takeJobs: (kind: string, limit: number) => Array<{ id: number, data: { type?: string, key?: string, range?: PeriodRange } }>,
  *     doneJob: (id: number) => void,
  *   },

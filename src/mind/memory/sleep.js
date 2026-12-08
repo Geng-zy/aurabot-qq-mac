@@ -18,16 +18,16 @@ const NOT_EVIDENCE = new Set(['public-note', 'shared-note', 'dream', 'semantic',
 const KNOWLEDGE = new Set(['semantic', 'fact', 'hearsay', 'belief', 'noted'])
 
 /**
- * @typedef {import('../../../types/aurabot-mind.d.ts').MindEpisode} MindEpisode
+ * @typedef {import('../../../types/kith-mind.d.ts').MindEpisode} MindEpisode
  * @typedef {{ id: number, ref?: string, data: { mood?: number, type?: string, key?: string, range?: { start: number, end: number } } & Record<string, unknown> }} MindJob
  * @param {ReturnType<typeof import('./index.js').createMemory>} mem
  * @param {{
- *   store: import('../../../types/aurabot-mind.d.ts').MindStoreHandle,
+ *   store: import('../../../types/kith-mind.d.ts').MindStoreHandle,
  *   now: () => number,
  *   setting: (k: string) => unknown,
  *   identity: () => { name?: string },
  *   tz: () => string,
- *   log?: import('../../../types/aurabot-mind.d.ts').MindLog,
+ *   log?: import('../../../types/kith-mind.d.ts').MindLog,
  *   random?: () => number,
  *   sleepQuality?: () => number,
  *   nightly?: () => Array<[string, (ctx: { quality: number, since: number }) => Promise<unknown>]>,

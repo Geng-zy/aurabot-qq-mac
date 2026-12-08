@@ -11,7 +11,7 @@ import { similar } from './similar.js'
  * @typedef {import('./index.js').TraitObservation} TraitObservation
  * @typedef {import('./index.js').HabitEntry} HabitEntry
  * @param {{
- *   store: import('../../../types/aurabot-mind.d.ts').MindStoreHandle,
+ *   store: import('../../../types/kith-mind.d.ts').MindStoreHandle,
  *   load: () => PersonalityState,
  *   save: (s: PersonalityState) => void,
  *   now: () => number,

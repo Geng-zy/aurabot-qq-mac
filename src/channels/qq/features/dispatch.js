@@ -10,7 +10,7 @@
  *     noticeOf: (ev: Record<string, unknown>) => Record<string, unknown> | null,
  *   },
  *   isDisposed: () => boolean,
- *   log: import('../../../../types/aurabot-core.d.ts').Logger,
+ *   log: import('../../../../types/kith-core.d.ts').Logger,
  * }} deps
  */
 export function createDispatcher({ emit, inbox, getChannel, isDisposed, log }) {

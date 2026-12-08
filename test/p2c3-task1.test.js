@@ -14,7 +14,7 @@ test('1.1 Schema v1/v2/v3 无损幂等迁移至 v4 并启用 WAL/PRAGMA 与索�
   assert.equal(SCHEMA_VERSION, 4)
 
   // 从 v1 升至 v4
-  const dir = mkdtempSync(join(tmpdir(), 'aurabot-p2c3-schema-'))
+  const dir = mkdtempSync(join(tmpdir(), 'kith-p2c3-schema-'))
   t.after(() => rmSync(dir, { recursive: true, force: true }))
 
   const f1 = join(dir, 'v1.sqlite')

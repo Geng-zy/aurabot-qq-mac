@@ -13,12 +13,12 @@ import { fetchWithMirrorFallback } from '../src/core/github-mirror.js'
 import { checkPluginUpdate } from '../src/core/update.js'
 
 test('2.1 writeJson(mode: 0o600) 与 tightenFileMode 自动收紧 config / breeze-session 权限', (t) => {
-  const dir = mkdtempSync(join(tmpdir(), 'aurabot-p2c2-t2-mode-'))
-  const prevDataDir = process.env.AURABOT_DATA_DIR
-  process.env.AURABOT_DATA_DIR = dir
+  const dir = mkdtempSync(join(tmpdir(), 'kith-p2c2-t2-mode-'))
+  const prevDataDir = process.env.KITH_DATA_DIR
+  process.env.KITH_DATA_DIR = dir
   t.after(() => {
-    if (prevDataDir === undefined) delete process.env.AURABOT_DATA_DIR
-    else process.env.AURABOT_DATA_DIR = prevDataDir
+    if (prevDataDir === undefined) delete process.env.KITH_DATA_DIR
+    else process.env.KITH_DATA_DIR = prevDataDir
     rmSync(dir, { recursive: true, force: true })
   })
 
@@ -103,7 +103,7 @@ test('2.4 http panelBlocked 移除 /asset/ 豁免，同时保留 /ext/ 与 /open
   const kit = createHttpKit({
     getConfig: () => ({ security: { panelRemoteAccess: false } }),
     log: { warn: (m) => logs.push(String(m)) },
-    prefix: '/aurabot/api',
+    prefix: '/kith/api',
   })
 
   /** @type {(url: string, remoteAddress?: string) => Parameters<typeof kit.panelBlocked>[0]} */
@@ -129,20 +129,20 @@ test('2.4 http panelBlocked 移除 /asset/ 豁免，同时保留 /ext/ 与 /open
   }
 
   const assetRes = makeRes()
-  assert.equal(kit.panelBlocked(makeReq('/aurabot/api/asset/logo.png'), assetRes.res), true)
+  assert.equal(kit.panelBlocked(makeReq('/kith/api/asset/logo.png'), assetRes.res), true)
   assert.equal(assetRes.out.statusCode, 403)
 
   const extRes = makeRes()
-  assert.equal(kit.panelBlocked(makeReq('/aurabot/api/ext/ping'), extRes.res), false)
+  assert.equal(kit.panelBlocked(makeReq('/kith/api/ext/ping'), extRes.res), false)
 
   const openRes = makeRes()
-  assert.equal(kit.panelBlocked(makeReq('/aurabot/api/open/status'), openRes.res), false)
+  assert.equal(kit.panelBlocked(makeReq('/kith/api/open/status'), openRes.res), false)
 })
 
 test('2.5 fetchWithMirrorFallback 手动跟随重定向并拦截内网/降级 SSRF；update 拒绝 . 与 .. 仓库段', async () => {
   await assert.rejects(
     () => fetchWithMirrorFallback(
-      'https://github.com/Geng-zy/aurabot-qq-mac/releases/download/v1.7.50/a.tgz',
+      'https://github.com/Geng-zy/kith-mac/releases/download/v1.7.50/a.tgz',
       { mirror: { mode: 'direct' } },
       async () => new Response('', { status: 302, headers: { location: 'http://127.0.0.1:8080/internal' } }),
     ),
@@ -151,7 +151,7 @@ test('2.5 fetchWithMirrorFallback 手动跟随重定向并拦截内网/降级 SS
 
   await assert.rejects(
     () => fetchWithMirrorFallback(
-      'https://github.com/Geng-zy/aurabot-qq-mac/releases/download/v1.7.50/a.tgz',
+      'https://github.com/Geng-zy/kith-mac/releases/download/v1.7.50/a.tgz',
       { mirror: { mode: 'direct' } },
       async () => new Response('', { status: 302, headers: { location: 'https://169.254.169.254/latest/meta-data' } }),
     ),
@@ -160,7 +160,7 @@ test('2.5 fetchWithMirrorFallback 手动跟随重定向并拦截内网/降级 SS
 
   await assert.rejects(
     () => fetchWithMirrorFallback(
-      'https://github.com/Geng-zy/aurabot-qq-mac/releases/download/v1.7.50/a.tgz',
+      'https://github.com/Geng-zy/kith-mac/releases/download/v1.7.50/a.tgz',
       { mirror: { mode: 'direct' }, maxRedirects: 2 },
       async () => new Response('', { status: 302, headers: { location: 'https://1.1.1.1/next' } }),
     ),

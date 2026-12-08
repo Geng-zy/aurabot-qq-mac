@@ -4,7 +4,7 @@ import { createChannels } from './index.js'
 /**
  * @typedef {import('./index.js').Channel & { dispose?: () => void }} ManagedChannel
  * @typedef {import('./index.js').ChannelEvent & { platform: string }} TaggedChannelEvent
- * @param {{ log?: import('../../types/aurabot-core.d.ts').Logger, getMeta?: (platform: string) => (Record<string, unknown> & { defaultL2Caps?: Record<string, boolean> }) | null }} [o]
+ * @param {{ log?: import('../../types/kith-core.d.ts').Logger, getMeta?: (platform: string) => (Record<string, unknown> & { defaultL2Caps?: Record<string, boolean> }) | null }} [o]
  */
 export function createChannelManager({ log, getMeta } = {}) {
   const registry = createChannels({ getMeta })

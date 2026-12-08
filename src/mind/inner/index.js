@@ -33,7 +33,7 @@ const clip = (x, n) => [...String(x || '').toWellFormed()].slice(0, n).join('')
  * @typedef {import('./deep.js').InnerState} InnerState
  * @typedef {{ id: number, at: number, window: string, who: string, dir: string, text: string, addressed?: number }} InnerPerceptionRow
  * @param {{
- *   store: import('../../../types/aurabot-mind.d.ts').MindStoreHandle,
+ *   store: import('../../../types/kith-mind.d.ts').MindStoreHandle,
  *   now: () => number,
  *   setting: (k: string) => unknown,
  *   tz: () => string,
@@ -41,11 +41,11 @@ const clip = (x, n) => [...String(x || '').toWellFormed()].slice(0, n).join('')
  *   isOwner: (id: string) => boolean,
  *   isOwnerWindow?: (w: string) => boolean,
  *   ownerCall?: () => string,
- *   place?: (w: string) => import('../../../types/aurabot-mind.d.ts').MindPlace,
+ *   place?: (w: string) => import('../../../types/kith-mind.d.ts').MindPlace,
  *   person: (id: string) => { name?: string } | null,
  *   memory: {
  *     recall: (q: { cue: string, limit: number, deliberate?: boolean }) => Promise<Array<{ at: number, text: string }>>,
- *     insert: (o: import('../../../types/aurabot-mind.d.ts').MindInsertInput) => unknown,
+ *     insert: (o: import('../../../types/kith-mind.d.ts').MindInsertInput) => unknown,
  *     dueIntentions: (o: { within: number }) => Array<{ gist: string }>,
  *     specialDays?: (o: { within: number }) => Array<{ owner?: boolean, self?: boolean, text: string }>,
  *   },
@@ -53,7 +53,7 @@ const clip = (x, n) => [...String(x || '').toWellFormed()].slice(0, n).join('')
  *   body: ReturnType<typeof import('../body/index.js').createBody>,
  *   motivation: ReturnType<typeof import('../motivation/index.js').createMotivation>,
  *   budget: { allow: (kind: string, tokens: number) => boolean },
- *   log?: import('../../../types/aurabot-mind.d.ts').MindLog,
+ *   log?: import('../../../types/kith-mind.d.ts').MindLog,
  *   random?: () => number,
  * }} deps
  */

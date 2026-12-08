@@ -27,11 +27,11 @@ export function tzOffsetHours(at, tz) {
  * @typedef {{ energy: number, sleepiness: number, pressure: number, hunger: number, asleep: boolean, sleepAt: number, groggy: boolean, lastMeal: BodyRecord['lastMeal'], lastSleep: BodyRecord['lastSleep'], shift: number }} BodyView
  * @typedef {{ kind: 'slept' | 'woke' | 'ate', at: number, [k: string]: unknown }} BodyEvent
  * @param {{
- *   store: import('../../../types/aurabot-mind.d.ts').MindStoreHandle,
+ *   store: import('../../../types/kith-mind.d.ts').MindStoreHandle,
  *   now: () => number,
  *   setting: (k: string) => unknown,
  *   tz: () => string,
- *   log?: import('../../../types/aurabot-mind.d.ts').MindLog,
+ *   log?: import('../../../types/kith-mind.d.ts').MindLog,
  * }} deps
  */
 export function createBody(deps) {

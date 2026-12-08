@@ -1,4 +1,4 @@
-// 心智核心和 Aurabot 的对接层：消息 → 感知记录、发言记录、换新会话、接上之前的聊天、人格卡同步。
+// 心智核心和 Kith 的对接层：消息 → 感知记录、发言记录、换新会话、接上之前的聊天、人格卡同步。
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdtempSync, rmSync, readdirSync } from 'node:fs'
@@ -132,9 +132,9 @@ test('每天一份快照，同一天不重复', () => {
 })
 
 test('hub 的统一出口：真发出去才记成她说的话，被拦下的不记', async (t) => {
-  const dir = mkdtempSync(join(tmpdir(), 'aurabot-mind-hub-'))
-  const previous = process.env.AURABOT_DATA_DIR
-  process.env.AURABOT_DATA_DIR = dir
+  const dir = mkdtempSync(join(tmpdir(), 'kith-mind-hub-'))
+  const previous = process.env.KITH_DATA_DIR
+  process.env.KITH_DATA_DIR = dir
   const said = []
   const cfg = normalize({ enabled: true, dryRun: false, ownerQQ: '1', workspaceDir: dir, stickers: { enabled: false, faces: false } })
   const hub = createHub({
@@ -145,8 +145,8 @@ test('hub 的统一出口：真发出去才记成她说的话，被拦下的不�
   })
   t.after(() => {
     hub.dispose()
-    if (previous === undefined) delete process.env.AURABOT_DATA_DIR
-    else process.env.AURABOT_DATA_DIR = previous
+    if (previous === undefined) delete process.env.KITH_DATA_DIR
+    else process.env.KITH_DATA_DIR = previous
     rmSync(dir, { recursive: true, force: true })
   })
   await hub.sendText('group:9', '你好')
@@ -158,9 +158,9 @@ test('hub 的统一出口：真发出去才记成她说的话，被拦下的不�
 })
 
 test('管理员发来的私聊直接进入回复轮次，精力不足时仍可少回普通好友', async (t) => {
-  const dir = mkdtempSync(join(tmpdir(), 'aurabot-mind-hub-'))
-  const previous = process.env.AURABOT_DATA_DIR
-  process.env.AURABOT_DATA_DIR = dir
+  const dir = mkdtempSync(join(tmpdir(), 'kith-mind-hub-'))
+  const previous = process.env.KITH_DATA_DIR
+  process.env.KITH_DATA_DIR = dir
   const cfg = normalize({
     enabled: true, dryRun: true, setupDone: true, ownerQQ: '1', botQQ: '10', workspaceDir: dir,
     allow: { private: ['2'] }, merge: { enabled: false }, stickers: { autoChance: 0, collect: false },
@@ -179,8 +179,8 @@ test('管理员发来的私聊直接进入回复轮次，精力不足时仍可�
     hub.dispose()
     mind.close()
     fake.dispose()
-    if (previous === undefined) delete process.env.AURABOT_DATA_DIR
-    else process.env.AURABOT_DATA_DIR = previous
+    if (previous === undefined) delete process.env.KITH_DATA_DIR
+    else process.env.KITH_DATA_DIR = previous
     rmSync(dir, { recursive: true, force: true })
   })
 
@@ -395,7 +395,7 @@ test('群聊按原文核对评价对象，一轮结束清除表达计划', async
 
 test('迁移的群印象仍用于群聊，私人相处经验不会流入群聊或其他人私聊', async () => {
   const { a } = memAdapter()
-  a.mind.importBatch('aurabot-legacy-v1', {
+  a.mind.importBatch('kith-legacy-v1', {
     people: [{ id: 'qq:2', name: '甲', data: { profile: '爱开玩笑', style: '短句' } }],
     notes: { insights: { 'group:9': [{ text: '互怼是亲近' }], 'qq:2': [{ text: '别提他前任' }] }, styles: { 'group:9': ['消息短'], self: ['hhh'] }, chats: { 'group:9': { vibe: '热闹' } } },
   })

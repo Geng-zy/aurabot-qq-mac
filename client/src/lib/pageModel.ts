@@ -1,5 +1,5 @@
 import type React from 'react'
-import type { AurabotConfig, ModuleDescriptor, TabPageProps } from '../types'
+import type { KithConfig, ModuleDescriptor, TabPageProps } from '../types'
 import { getPath } from './format'
 import { NAV_GROUPS, TABS, moduleSearchText, type NavPage } from './navData'
 import { resolvePlatformMeta } from './platforms'
@@ -11,8 +11,8 @@ export interface BuildPageModelInput {
   mods?: ModuleDescriptor[]
   tabs: NavPage[]
   tab: string
-  draft: AurabotConfig
-  cfg: AurabotConfig
+  draft: KithConfig
+  cfg: KithConfig
   dirty: boolean
   tabContent?: Record<string, TabComponent>
   tabKeys?: Record<string, string[]>

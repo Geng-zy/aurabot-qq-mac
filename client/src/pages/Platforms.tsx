@@ -10,7 +10,7 @@ import {
   unaddedPlatformItems, type PlatformCatalogItem,
 } from '../lib/platforms'
 import type {
-  AurabotConfig, ChannelFeatureCategory, ChannelStatus, DraftSetter,
+  KithConfig, ChannelFeatureCategory, ChannelStatus, DraftSetter,
   GoFn, OnebotDiagnoseResponse, PanelState, TabPageProps,
 } from '../types'
 import { notify, useField } from '../components/FormKit'
@@ -22,7 +22,7 @@ import { Diary } from './Diary'
 
 export { QrLoginCard }
 
-export function OneBotFields({ draft: _draft, f }: { draft?: AurabotConfig; f: ReturnType<typeof useField> }) {
+export function OneBotFields({ draft: _draft, f }: { draft?: KithConfig; f: ReturnType<typeof useField> }) {
   return (
     <Fragment>
       <Row label="WebSocket 地址" hint="正向 WebSocket（OneBot v11），收消息靠它，必填。DSH 在 Docker 里的话，要填 DSH 容器能访问到的地址">
@@ -72,7 +72,7 @@ function enabledCapChips(p: ChannelStatus | undefined, meta: PlatformCatalogItem
 export function Platforms({ st, go, setDraft }: {
   st: PanelState
   go: GoFn
-  draft: AurabotConfig
+  draft: KithConfig
   setDraft: DraftSetter
   toast?: ToastFn
   reload?: () => void
@@ -180,7 +180,7 @@ export function Platforms({ st, go, setDraft }: {
 
 export function Connect({ st, draft, setDraft, toast, reload, openWizard }: {
   st: PanelState
-  draft: AurabotConfig
+  draft: KithConfig
   setDraft: DraftSetter
   toast: ToastFn
   reload: () => void
@@ -310,12 +310,12 @@ export function Connect({ st, draft, setDraft, toast, reload, openWizard }: {
         <Row label="HTTPS Webhook 地址" hint="只接受 https:// 地址，走严格 SSRF 校验">
           {f.text('alerts.disconnect.webhookUrl', { size: 'wide', placeholder: 'https://hooks.example.com/qq-alert' })}
         </Row>
-        <Row label="Webhook 签名密钥" hint="可选，填了会在请求头附带 HMAC-SHA256 x-aurabot-signature">
+        <Row label="Webhook 签名密钥" hint="可选，填了会在请求头附带 HMAC-SHA256 x-kith-signature">
           {f.secret('alerts.disconnect.webhookSecret', { savedText: '已保存' })}
         </Row>
       </Card>
-      <Card fold="qq-workspace" title="工作区与会话维护" desc="每个 QQ 私聊 / 群都是 DSH 里「Aurabot · QQ」工作区下的一个会话，ta在会话里读写文件也在这个文件夹。改了以后新开的会话放到新位置；已有的会话还在原来的地方，想全部换成新会话，可在下方点「重新开始所有 QQ 会话」。">
-        <Row label="工作区文件夹" hint={'填完整路径（比如 ' + exPath('Aurabot/qq-chats') + '）；留空 = 使用全局/默认位置'}>
+      <Card fold="qq-workspace" title="工作区与会话维护" desc="每个 QQ 私聊 / 群都是 DSH 里「Kith · QQ」工作区下的一个会话，ta在会话里读写文件也在这个文件夹。改了以后新开的会话放到新位置；已有的会话还在原来的地方，想全部换成新会话，可在下方点「重新开始所有 QQ 会话」。">
+        <Row label="工作区文件夹" hint={'填完整路径（比如 ' + exPath('Kith/qq-chats') + '）；留空 = 使用全局/默认位置'}>
           {f.text('platforms.qq.workspaceDir', { size: 'wide', placeholder: st.config.platforms?.qq?.workspaceDir || st.workspaceDir || '' })}
         </Row>
         <div className="ab-muted ab-small">
@@ -323,7 +323,7 @@ export function Connect({ st, draft, setDraft, toast, reload, openWizard }: {
         </div>
         <Row label="把现有文件搬过去" hint="填一个空文件夹的完整路径。已有会话照常接着聊，原路径留一个联接指过去；聊天记录和记忆在用户目录的 .dsh 里，不跟着搬。她正在跑命令时搬不了">
           <div className="ab-flex">
-            <input className="ab-input" value={moveTo} placeholder={exPath('Aurabot/qq-chats')} onChange={(e) => setMoveTo(e.target.value)} />
+            <input className="ab-input" value={moveTo} placeholder={exPath('Kith/qq-chats')} onChange={(e) => setMoveTo(e.target.value)} />
             <Btn small={true} disabled={!moveTo.trim()} onClick={async () => {
               const r = await post('/workspace/move', { to: moveTo.trim() })
               notify(toast, r)

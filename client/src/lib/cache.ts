@@ -1,6 +1,6 @@
 import type { PanelState } from '../types'
 
-const STATE_KEY = 'aurabot.recent-state.v1'
+const STATE_KEY = 'kith.recent-state.v1'
 const STATE_TTL_MS = 15_000
 const SECONDARY_TTL_MS = 30_000
 

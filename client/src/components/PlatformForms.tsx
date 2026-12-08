@@ -6,7 +6,7 @@ import {
   type PlatformCatalogItem,
 } from '../lib/platforms'
 import { primitives } from '../lib/primitives'
-import type { AurabotConfig, ChannelStatus, GoFn, OnebotDiagnoseResponse } from '../types'
+import type { KithConfig, ChannelStatus, GoFn, OnebotDiagnoseResponse } from '../types'
 import { useField } from './FormKit'
 import { Btn, Card, Row } from './Primitives'
 import { QrLoginCard } from './QrLoginCard'
@@ -215,7 +215,7 @@ export function PlatformCredentialCard({
   platformId: string
   meta: PlatformCatalogItem
   channel?: ChannelStatus
-  draft: AurabotConfig
+  draft: KithConfig
   f: ReturnType<typeof useField>
   go: GoFn
   toast: ToastFn
@@ -399,13 +399,13 @@ export function PlatformCredentialCard({
         ], { defaultValue: 'ws' })}
       </Row>
       {mode === 'ws' ? (
-        <Row label="WebSocket 地址" hint="AuraBot 作为客户端主动连接的外部网关地址">
+        <Row label="WebSocket 地址" hint="Kith 作为客户端主动连接的外部网关地址">
           {f.text('platforms.bridge.wsUrl', { size: 'wide', placeholder: 'ws://127.0.0.1:8787/ws' })}
         </Row>
       ) : (
         <Fragment>
           <WebhookCopyRow platformId="bridge" hint="入站事件需带 X-Bridge-Timestamp 与 X-Bridge-Signature: sha256=..." toast={toast} />
-          <Row label="出站 HTTP POST 地址" hint="AuraBot 回复消息时主动投递的外部网关 URL">
+          <Row label="出站 HTTP POST 地址" hint="Kith 回复消息时主动投递的外部网关 URL">
             {f.text('platforms.bridge.httpPostUrl', { size: 'wide', placeholder: 'http://127.0.0.1:8787/send' })}
           </Row>
           <Row label="Webhook 签名密钥" hint="用于校验 X-Bridge-Signature HMAC-SHA256（±5 分钟防重放）">

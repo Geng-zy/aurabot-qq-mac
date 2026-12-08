@@ -1,8 +1,8 @@
-# 为 AuraBot for macOS 编写模块
+# 为 Kith for macOS 编写模块
 
 下面以一个本地模块为例。写好后自己用也可以；愿意分享，再提交到 macOS 分支的模块库。例子是「今日运势」：有人发「运势」，她回一句。
 
-你需要：装好 Aurabot 插件，Node.js 24 或更高版本；想提交到模块库才需要 GitHub 账号。
+你需要：装好 Kith 插件，Node.js 24 或更高版本；想提交到模块库才需要 GitHub 账号。
 
 ## 1. 先在自己电脑上写好
 
@@ -55,7 +55,7 @@ setup(api) {
 
 ## 2. 放进仓库
 
-在 GitHub 上 Fork [macOS 分支模块库](https://github.com/Geng-zy/aurabot-qq-mac-mods)，克隆到本地，然后把模块文件夹复制到 `modules/fortune/`。本分支模块库只收按当前 `api: 1` 写的模块；上游模块只读参考，不要直接搬进来。一个模块至少要这四个文件：
+在 GitHub 上 Fork [macOS 分支模块库](https://github.com/Geng-zy/kith-mac-mods)，克隆到本地，然后把模块文件夹复制到 `modules/fortune/`。本分支模块库只收按当前 `api: 1` 写的模块；上游模块只读参考，不要直接搬进来。一个模块至少要这四个文件：
 
 ```
 modules/fortune/
@@ -95,11 +95,11 @@ modules/fortune/
 
 ## 3. 本地检查
 
-在模块库根目录运行 `node scripts/pack.mjs --check`，检查模块清单和入口。这个命令不会生成 ZIP，也不会改索引。运行 `node scripts/pack.mjs` 可在 `dist/` 试生成 ZIP 和索引。还要在 AuraBot 的模块管理页确认能加载并试用。
+在模块库根目录运行 `node scripts/pack.mjs --check`，检查模块清单和入口。这个命令不会生成 ZIP，也不会改索引。运行 `node scripts/pack.mjs` 可在 `dist/` 试生成 ZIP 和索引。还要在 Kith 的模块管理页确认能加载并试用。
 
 ## 4. 提交给模块库（可选）
 
-在 [macOS 分支模块库](https://github.com/Geng-zy/aurabot-qq-mac-mods/pulls) 向 `main` 发起 PR。每个 PR 处理一个模块，写清功能、能力声明和测试方式。如果改自现有模块，请保留原许可证和作者署名，并注明版本或提交来源。
+在 [macOS 分支模块库](https://github.com/Geng-zy/kith-mac-mods/pulls) 向 `main` 发起 PR。每个 PR 处理一个模块，写清功能、能力声明和测试方式。如果改自现有模块，请保留原许可证和作者署名，并注明版本或提交来源。
 
 ### 子智能体委派红线（声明了 `plugin-internals` 的模块必读）
 

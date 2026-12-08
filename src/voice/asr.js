@@ -66,7 +66,7 @@ function timeoutSignal(ms) {
 /**
  * @param {Buffer} buffer 16kHz 单声道 PCM16 WAV
  * @param {{ asrApi?: Record<string, unknown> }} voice 整份 voice 配置
- * @param {import('../../types/aurabot-core.d.ts').Logger} [log]
+ * @param {import('../../types/kith-core.d.ts').Logger} [log]
  * @param {{ fetchImpl?: typeof fetch, timeoutMs?: number }} [opts]
  * @returns {Promise<string>} 文字（可能为空）
  */

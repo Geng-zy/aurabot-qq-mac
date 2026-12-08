@@ -23,7 +23,7 @@ test('parseSubtitleText：剥离 SRT / VTT 时间轴与 HTML 标签', () => {
 })
 
 test('三级渐进管线（1 字幕直读）命中同名外挂字幕并写入内容哈希缓存', async () => {
-  const dir = mkdtempSync(join(tmpdir(), 'aurabot-vu-sub-'))
+  const dir = mkdtempSync(join(tmpdir(), 'kith-vu-sub-'))
   try {
     const mp4 = join(dir, 'clip.mp4')
     writeFileSync(mp4, Buffer.from('fake-mp4-binary-payload-1'))
@@ -63,7 +63,7 @@ test('三级渐进管线（1 字幕直读）命中同名外挂字幕并写入内
 })
 
 test('资源与成本护栏：拦截超大文件，不会触发 ASR 或 VLM', async () => {
-  const dir = mkdtempSync(join(tmpdir(), 'aurabot-vu-guard-'))
+  const dir = mkdtempSync(join(tmpdir(), 'kith-vu-guard-'))
   try {
     const big = join(dir, 'huge.mp4')
     writeFileSync(big, Buffer.alloc(1024 * 128, 1))
@@ -84,7 +84,7 @@ test('资源与成本护栏：拦截超大文件，不会触发 ASR 或 VLM', as
 })
 
 test('三级渐进管线（2 音轨 ASR）：无字幕时抽取音频并复用 transcribeAudio', async () => {
-  const dir = mkdtempSync(join(tmpdir(), 'aurabot-vu-asr-'))
+  const dir = mkdtempSync(join(tmpdir(), 'kith-vu-asr-'))
   try {
     const mp4 = join(dir, 'speech.mp4')
     writeFileSync(mp4, Buffer.from('fake-mp4-audio-only'))
@@ -121,7 +121,7 @@ test('三级渐进管线（2 音轨 ASR）：无字幕时抽取音频并复用 t
 })
 
 test('三级渐进管线（3 抽帧 VLM）复用 visionModel 并在不可用时优雅降级', async () => {
-  const dir = mkdtempSync(join(tmpdir(), 'aurabot-vu-vlm-'))
+  const dir = mkdtempSync(join(tmpdir(), 'kith-vu-vlm-'))
   try {
     const mp4 = join(dir, 'silent.mp4')
     writeFileSync(mp4, Buffer.from('fake-mp4-silent-visual'))
@@ -175,7 +175,7 @@ test('三级渐进管线（3 抽帧 VLM）复用 visionModel 并在不可用时�
 })
 
 test('extractFrames 限制最大帧数（上限 12）与缺失 ffmpeg 处理', async () => {
-  const dir = mkdtempSync(join(tmpdir(), 'aurabot-vu-frames-'))
+  const dir = mkdtempSync(join(tmpdir(), 'kith-vu-frames-'))
   try {
     const mp4 = join(dir, 'a.mp4')
     writeFileSync(mp4, Buffer.from('fake-mp4'))
@@ -202,7 +202,7 @@ test('extractFrames 限制最大帧数（上限 12）与缺失 ffmpeg 处理', a
 })
 
 test('模块注册通过 api.use("video-understand") 暴露可复用接口', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'aurabot-vu-mod-'))
+  const dir = mkdtempSync(join(tmpdir(), 'kith-vu-mod-'))
   try {
     const routes = new Map()
     /** @type {Parameters<typeof videoUnderstandMod.setup>[0]} */

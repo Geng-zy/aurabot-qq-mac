@@ -1,5 +1,5 @@
 import React from 'react'
-import type { AurabotConfig, ModuleDescriptor, PanelState } from '../types'
+import type { KithConfig, ModuleDescriptor, PanelState } from '../types'
 import { addedPlatformItems, platformNavId } from './platforms'
 import { primitives } from './primitives'
 
@@ -155,8 +155,8 @@ export const ICON_COMPONENTS: Record<string, string> = {
 export const modOn = (st: Pick<PanelState, 'modules'> | null | undefined, id: string): boolean =>
   (st?.modules || []).some((m) => m.id === id && Boolean(m.running))
 export const visibleTabs = (
-  st: (Pick<PanelState, 'modules'> & { config?: Partial<AurabotConfig>; channels?: PanelState['channels']; onebot?: PanelState['onebot'] }) | null | undefined,
-  cfg?: Partial<AurabotConfig> | null,
+  st: (Pick<PanelState, 'modules'> & { config?: Partial<KithConfig>; channels?: PanelState['channels']; onebot?: PanelState['onebot'] }) | null | undefined,
+  cfg?: Partial<KithConfig> | null,
 ): NavPage[] => {
   const base = TABS.filter((tab) => !tab.modules || tab.modules.some((id) => modOn(st, id)))
   const added = addedPlatformItems(cfg ?? st?.config, st).map((p): NavPage => ({

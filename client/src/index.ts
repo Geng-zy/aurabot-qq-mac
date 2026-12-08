@@ -26,7 +26,7 @@ import { PLATFORM_CATALOG, addedPlatformItems, buildClearedPlatformSavePatch, is
 import { AB_TOAST } from './lib/toastBus'
 import { About } from './pages/About'
 import { DrawChatPermissions } from './pages/Access'
-import { AurabotPage, TAB_CONTENT, apply } from './pages/AurabotPage'
+import { KithPage, TAB_CONTENT, apply } from './pages/KithPage'
 import { Backup } from './pages/Backup'
 import { Identity, MindSelf } from './pages/Identity'
 import { PaintGallery } from './pages/ImageGen'
@@ -39,7 +39,7 @@ import { Overview } from './pages/Overview'
 import { Platforms } from './pages/Platforms'
 import { Security } from './pages/Security'
 
-export { inject, apply, AurabotPage, WhaleIcon }
+export { inject, apply, KithPage, WhaleIcon }
 
 export const __panelTest = {
   visibleTabs,
@@ -81,7 +81,7 @@ export const __panelTest = {
   AB_CONFIRM,
   GlobalConfirmHost,
   StarMap,
-  AurabotPage,
+  KithPage,
   PANEL_CACHE,
   About,
   Backup,

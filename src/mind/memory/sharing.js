@@ -1,14 +1,14 @@
 // 分享、撤回和隐私候选。
 /**
- * @typedef {import('../../../types/aurabot-mind.d.ts').MindEpisode} MindEpisode
+ * @typedef {import('../../../types/kith-mind.d.ts').MindEpisode} MindEpisode
  * @param {{
- *   store: import('../../../types/aurabot-mind.d.ts').MindStoreHandle,
+ *   store: import('../../../types/kith-mind.d.ts').MindStoreHandle,
  *   now: () => number,
  *   deps: { recordShareRevoked?: (id: string) => void },
  *   place: (w: string) => { kind: string },
  *   ownerPrivate: (w: unknown) => boolean,
  *   shareSourceAllowed: (e: MindEpisode | null) => boolean,
- *   insert: (o: import('../../../types/aurabot-mind.d.ts').MindInsertInput) => string,
+ *   insert: (o: import('../../../types/kith-mind.d.ts').MindInsertInput) => string,
  *   save: (e: MindEpisode) => void,
  *   touchAudience: () => void,
  *   randomUUID: () => string,

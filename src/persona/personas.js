@@ -1,6 +1,6 @@
-// 人格卡：Markdown 文件（可带 --- 头），放在 ~/.dsh/plugins-data/aurabot/personas/。
+// 人格卡：Markdown 文件（可带 --- 头），放在 ~/.dsh/plugins-data/kith/personas/。
 // 首次运行时把插件自带的人格（personas/*.md）复制过去，之后以数据目录里的为准（面板可编辑）。
-// 当前人格通过 DSH 的提示词变量 {{aurabot_persona}} 注入到 Aurabot 两个 preset 的系统提示词最前面。
+// 当前人格通过 DSH 的提示词变量 {{kith_persona}} 注入到 Kith 两个 preset 的系统提示词最前面。
 
 import { readdirSync, readFileSync, writeFileSync, existsSync, mkdirSync, copyFileSync, unlinkSync } from 'node:fs'
 import { join } from 'node:path'
@@ -100,9 +100,9 @@ export function currentPersonaText(currentId) {
 }
 
 /**
- * Aurabot 自己的规则（输出格式、安全边界），拼在人格后面。
+ * Kith 自己的规则（输出格式、安全边界），拼在人格后面。
  * @param {string} kind
- * @param {import('../../types/aurabot-core.d.ts').ConfigObject} cfg
+ * @param {import('../../types/kith-core.d.ts').ConfigObject} cfg
  * @param {{ off?: Set<string>, extra?: string[], ownerCall?: string }} [opts]
  */
 export function rulesText(kind, cfg, { off = new Set(), extra = [], ownerCall = '' } = {}) {
@@ -140,7 +140,7 @@ export function rulesText(kind, cfg, { off = new Set(), extra = [], ownerCall = 
   /** @param {unknown} ownerOnly */
   const who = (ownerOnly) => (ownerOnly ? `只给${owner}` : '')
   const g = cfg.imageGen || {}
-  if (!off.has('imagegen') && ((g.enabled && g.baseUrl && g.model) || cfg.local?.image)) common.push(`- 你会画画：在已开放生图的会话里用 draw_image 画图，可以用 image 参考最近的图、当前引用或自己的画作。有人问画完了吗，用 aurabot_task_status 核对进度。`)
+  if (!off.has('imagegen') && ((g.enabled && g.baseUrl && g.model) || cfg.local?.image)) common.push(`- 你会画画：在已开放生图的会话里用 draw_image 画图，可以用 image 参考最近的图、当前引用或自己的画作。有人问画完了吗，用 kith_task_status 核对进度。`)
   const s = cfg.song || {}
   if (!off.has('song') && s.enabled) common.push(`- 你会唱歌：${who(s.ownerOnly)}唱，别人点歌时用 song_cover 工具，用你自己的声音翻唱，做好会自动发语音条，别说自己不会唱。`)
   for (const line of extra) if (line) common.push(String(line).startsWith('-') ? String(line) : '- ' + line)

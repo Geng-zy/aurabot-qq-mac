@@ -5,9 +5,9 @@ import { join } from 'node:path'
 import { dataDir, ensureDir } from './store.js'
 import { redact } from './redact.js'
 
-/** @typedef {import('../../types/aurabot-core.d.ts').LogLevel} LogLevel */
-/** @typedef {import('../../types/aurabot-core.d.ts').LogEntry} LogEntry */
-/** @typedef {import('../../types/aurabot-core.d.ts').DshPluginHost} DshPluginHost */
+/** @typedef {import('../../types/kith-core.d.ts').LogLevel} LogLevel */
+/** @typedef {import('../../types/kith-core.d.ts').LogEntry} LogEntry */
+/** @typedef {import('../../types/kith-core.d.ts').DshPluginHost} DshPluginHost */
 
 const RING = 500
 /** @type {readonly LogLevel[]} */
@@ -77,7 +77,7 @@ export function createLogger({ dsh, retainDays = 14, maxFileBytes = 20 * 1024 * 
     const entry = { t: d.getTime(), time, level, area, text }
     ring.push(entry)
     if (ring.length > RING) ring.shift()
-    const fileName = `aurabot-${day}.log`
+    const fileName = `kith-${day}.log`
     const filePath = join(dir(), fileName)
     const line = `${day} ${time} [${level}] [${area}] ${text}\n`
     let rotated = false
@@ -98,7 +98,7 @@ export function createLogger({ dsh, retainDays = 14, maxFileBytes = 20 * 1024 * 
     } catch {}
     try {
       const fn = level === 'error' ? dsh?.logger?.error : level === 'warn' ? dsh?.logger?.warn : dsh?.logger?.info
-      if (level !== 'debug' && dsh?.logger) fn?.call(dsh.logger, `aurabot[${area}]: ${text}`)
+      if (level !== 'debug' && dsh?.logger) fn?.call(dsh.logger, `kith[${area}]: ${text}`)
     } catch {}
     for (const l of listeners) {
       try { l(entry) } catch {}

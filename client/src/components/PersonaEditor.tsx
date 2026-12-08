@@ -120,16 +120,16 @@ interface PersonaDraftRestore {
 export function Persona({ st, toast, reload }: { st: PanelState; toast: ToastFn; reload: () => void }) {
   const [list, setList] = useState<PersonaItem[]>(st.personas || [])
   const [current, setCurrent] = useState<string>(st.config.persona.current)
-  const [sel, setSel] = useState<string>(() => { try { return localStorage.getItem('aurabot.persona.sel') || st.config.persona.current } catch { return st.config.persona.current } })
+  const [sel, setSel] = useState<string>(() => { try { return localStorage.getItem('kith.persona.sel') || st.config.persona.current } catch { return st.config.persona.current } })
   const [edit, setEdit] = useState<{ id: string; name: string; nickname: string; tags: string; secs: PersonaSec[] } | null>(null)
   const [dirty, setDirty] = useState(false)
   const [pending, setPending] = useState<Record<number, { text: string; view: 'new' | 'old' }>>({})
-  const [whole, setWhole] = useState<boolean>(() => { try { return localStorage.getItem('aurabot.persona.whole') === '1' } catch { return false } })
+  const [whole, setWhole] = useState<boolean>(() => { try { return localStorage.getItem('kith.persona.whole') === '1' } catch { return false } })
   const [restore, setRestore] = useState<PersonaDraftRestore | null>(null)
   const [loadErr, setLoadErr] = useState('')
   const confirm = useConfirm()
 
-  useEffect(() => { try { localStorage.setItem('aurabot.persona.sel', sel) } catch {} }, [sel])
+  useEffect(() => { try { localStorage.setItem('kith.persona.sel', sel) } catch {} }, [sel])
   const load = async (id: string) => {
     try {
       const r = await get<PersonaGetResponse>('/persona/get?id=' + encodeURIComponent(id))
@@ -239,7 +239,7 @@ export function Persona({ st, toast, reload }: { st: PanelState; toast: ToastFn;
     if (!curPending) return
     setPending({ ...pending, [s.k]: { ...curPending, view: curPending.view === 'new' ? 'old' : 'new' } })
   }
-  const setMode = (w: boolean) => { if (w && waiting) { toast('先把 AI 润色的那几节选定一版', 'err'); return } setWhole(w); try { localStorage.setItem('aurabot.persona.whole', w ? '1' : '0') } catch {} }
+  const setMode = (w: boolean) => { if (w && waiting) { toast('先把 AI 润色的那几节选定一版', 'err'); return } setWhole(w); try { localStorage.setItem('kith.persona.whole', w ? '1' : '0') } catch {} }
   const titles = edit ? edit.secs.map((s) => s.title) : []
   const suggest = PSEC_SUGGEST.filter((t) => !titles.includes(t))
 

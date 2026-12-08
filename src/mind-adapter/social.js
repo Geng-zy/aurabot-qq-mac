@@ -10,7 +10,7 @@
  *   dayKey: (t: number, tz: string) => string,
  *   shortTime: (t: number, tz: string) => string,
  *   LEGACY_TAG: string,
- *   log: import('../../types/aurabot-mind.d.ts').MindLog,
+ *   log: import('../../types/kith-mind.d.ts').MindLog,
  * }} deps
  */
 export function createSocial({ mind, mem, opts, now, windowOf, refOfChat, dayKey, shortTime, LEGACY_TAG, log }) {
@@ -25,7 +25,7 @@ export function createSocial({ mind, mem, opts, now, windowOf, refOfChat, dayKey
     /** @type {Map<string, Array<{ at: number, gist: string }>>} */
     const byWindow = new Map()
     for (const r of rows) {
-      const entry = /** @type {import('../../types/aurabot-mind.d.ts').MindEpisode} */ ({ ...r, data: JSON.parse(String(r.json || '{}')) })
+      const entry = /** @type {import('../../types/kith-mind.d.ts').MindEpisode} */ ({ ...r, data: JSON.parse(String(r.json || '{}')) })
       if (!(mem.visibleForAudience ? mem.visibleForAudience(entry, here) : mem.visibleIn(entry, here))) continue
       const win = String(r.window || '')
       if (!byWindow.has(win)) { if (byWindow.size >= 4) continue; byWindow.set(win, []) }

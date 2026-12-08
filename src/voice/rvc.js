@@ -7,7 +7,7 @@
  *   getConfig: () => { voice?: { songVoice?: string, songPitch?: number | string } },
  *   getSong: () => ({ convertSpeech?: (file: string, opts: { voice: string, pitch: number, outDir: string }) => Promise<string> } | null),
  *   dataDir: (sub: string) => string,
- *   log?: import('../../types/aurabot-core.d.ts').Logger,
+ *   log?: import('../../types/kith-core.d.ts').Logger,
  * }} deps
  * @returns {(file: string) => Promise<string>} TTS 后处理：输入音频文件，返回（可能变声后的）文件
  */

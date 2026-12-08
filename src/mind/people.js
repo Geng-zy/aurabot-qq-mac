@@ -2,9 +2,9 @@
 // 从 mind/index.js 抽出来：那边是心智各层的装配，这一支只碰 people 表与 id 归一表。
 
 /**
- * @typedef {import('../../types/aurabot-mind.d.ts').MindStoreHandle} MindStoreHandle
- * @typedef {import('../../types/aurabot-mind.d.ts').MindPerson} MindPerson
- * @typedef {import('../../types/aurabot-mind.d.ts').MindLog} MindLog
+ * @typedef {import('../../types/kith-mind.d.ts').MindStoreHandle} MindStoreHandle
+ * @typedef {import('../../types/kith-mind.d.ts').MindPerson} MindPerson
+ * @typedef {import('../../types/kith-mind.d.ts').MindLog} MindLog
  * @param {{
  *   store: MindStoreHandle,
  *   canon: (id: unknown) => string,

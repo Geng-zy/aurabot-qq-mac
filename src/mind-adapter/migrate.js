@@ -1,4 +1,4 @@
-// 把 Aurabot 旧模块的数据搬进心智核心（只做一次）。
+// 把 Kith 旧模块的数据搬进心智核心（只做一次）。
 // 来源：记忆模块（memory.sqlite：记忆条目、人物档案、相处经验、说话方式、关系、短期印象；memory-vectors.json：向量）、
 // 心情（mood.json）、空间日记（diary.json）、聊天记录（chatlog/*.jsonl）、history-vault（vault.sqlite）。
 // 旧文件只读，一个字节都不改；搬完以后旧模块删掉时它们跟着进废纸篓。
@@ -9,7 +9,7 @@ import { createHash } from 'node:crypto'
 import { sanitizeMemoryGist } from '../mind/index.js'
 import { normChat as windowOf, normPerson as personOf } from '../channels/ids.js'
 
-export const LEGACY_TAG = 'aurabot-legacy-v1'
+export const LEGACY_TAG = 'kith-legacy-v1'
 
 /** @param {unknown} s */
 const hash = (s) => createHash('sha1').update(String(s)).digest('hex').slice(0, 10)
@@ -40,7 +40,7 @@ export function memoryItemToEpisode(j) {
   const kind = j.kind === 'seen' ? 'experience' : j.status === 'hearsay' ? 'hearsay' : 'fact'
   const related = Array.isArray(j.related) ? j.related : []
   return {
-    id: 'aurabot:mem:' + j.id,
+    id: 'kith:mem:' + j.id,
     at: Number(j.saidAt || j.at) || 0,
     window: j.chatId ? windowOf(String(j.chatId)) : undefined,
     gist: sanitizeMemoryGist(j.text),
@@ -63,8 +63,8 @@ export function memoryItemToEpisode(j) {
       validFrom: j.validFrom ?? null,
       validUntil: j.validUntil ?? null,
       invalidAt: j.invalidAt ?? null,
-      supersededBy: j.supersededBy ? 'aurabot:mem:' + j.supersededBy : null,
-      related: related.map((/** @type {unknown} */ x) => 'aurabot:mem:' + (x && typeof x === 'object' && 'id' in x ? x.id : x)),
+      supersededBy: j.supersededBy ? 'kith:mem:' + j.supersededBy : null,
+      related: related.map((/** @type {unknown} */ x) => 'kith:mem:' + (x && typeof x === 'object' && 'id' in x ? x.id : x)),
       history: j.history || null,
       meta: j.meta || null,
       legacyId: j.id,
@@ -87,13 +87,13 @@ export function chatlogLineToPerception(j) {
     name: self || system ? '' : String(j.who || ''),
     text,
     at: Number(j.t) || 0,
-    msgId: 'aurabot:log:' + j.t + ':' + hash(text),
+    msgId: 'kith:log:' + j.t + ':' + hash(text),
   }
 }
 
 /**
  * 读出全部旧数据，整理成心智核心的导入包。
- * @param {string} dir Aurabot 数据目录（~/.dsh/plugins-data/aurabot）
+ * @param {string} dir Kith 数据目录（~/.dsh/plugins-data/kith）
  */
 export async function collectLegacy(dir) {
   const bundle = {
@@ -139,7 +139,7 @@ export async function collectLegacy(dir) {
   if (vec && vec.items && typeof vec.items === 'object') {
     found.push('memory-vectors.json')
     for (const [id, v] of Object.entries(vec.items)) {
-      if (Array.isArray(v) && v.length) bundle.vectors.push({ id: 'aurabot:mem:' + id, model: vec.model || vmeta.model || '', vec: v, textHash: vmeta.items?.[id] })
+      if (Array.isArray(v) && v.length) bundle.vectors.push({ id: 'kith:mem:' + id, model: vec.model || vmeta.model || '', vec: v, textHash: vmeta.items?.[id] })
     }
   }
 
@@ -156,7 +156,7 @@ export async function collectLegacy(dir) {
       if (!text) continue
       const mediaList = Array.isArray(d.media) ? d.media : []
       bundle.episodes.push({
-        id: 'aurabot:diary:' + (d.tid || d.at || hash(text)),
+        id: 'kith:diary:' + (d.tid || d.at || hash(text)),
         at: Number(d.at) || 0,
         gist: text,
         strength: 0.5,
@@ -201,14 +201,14 @@ export async function collectLegacy(dir) {
         const t = Number(r.t) || 0
         if (n && (seen.get(window) || []).some((x) => Math.abs(x.at - t) <= 60000 && x.text.includes(n))) continue
         const out = r.dir === 'out'
-        bundle.perception.push({ window, who: out ? 'self' : r.uid ? personOf(String(r.uid)) : '', dir: out ? 'out' : 'in', name: out ? '' : String(r.who || ''), text, at: t, msgId: 'aurabot:vault:' + r.id })
+        bundle.perception.push({ window, who: out ? 'self' : r.uid ? personOf(String(r.uid)) : '', dir: out ? 'out' : 'in', name: out ? '' : String(r.who || ''), text, at: t, msgId: 'kith:vault:' + r.id })
       }
       const firstAt = new Map(vault.prepare('SELECT chatId, day, MIN(t) AS t FROM vault_lines GROUP BY chatId, day').all().map((x) => [String(x.chatId) + '|' + String(x.day), x.t]))
       for (const d of vault.prepare('SELECT chatId, day, abstract FROM vault_days').all()) {
         const gist = String(d.abstract || '')
         if (!gist.trim()) continue
         bundle.episodes.push({
-          id: `aurabot:day:${d.chatId}:${d.day}`,
+          id: `kith:day:${d.chatId}:${d.day}`,
           at: Number(firstAt.get(String(d.chatId) + '|' + String(d.day))) || 0,
           window: windowOf(String(d.chatId || '')),
           gist,
@@ -228,7 +228,7 @@ export async function collectLegacy(dir) {
 /** 没导过就导一次。出错不标记完成，下次启动再试。
  * @param {ReturnType<typeof import('../mind/index.js').createMind>} mind
  * @param {string} dir
- * @param {import('../../types/aurabot-mind.d.ts').MindLog} log
+ * @param {import('../../types/kith-mind.d.ts').MindLog} log
  */
 export async function migrateLegacy(mind, dir, log) {
   if (mind.importDone(LEGACY_TAG)) return null

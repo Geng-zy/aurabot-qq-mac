@@ -4,8 +4,8 @@ import { mkdtempSync, mkdirSync, readFileSync, existsSync, readdirSync, rmSync, 
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-const root = mkdtempSync(join(tmpdir(), 'aurabot-diary-archive-'))
-process.env.AURABOT_DATA_DIR = root
+const root = mkdtempSync(join(tmpdir(), 'kith-diary-archive-'))
+process.env.KITH_DATA_DIR = root
 after(() => rmSync(root, { recursive: true, force: true }))
 const { normalize } = await import('../src/core/config.js')
 const { createDiaryArchive, archiveDate } = await import('../src/channels/qq/features/diary/archive.js')

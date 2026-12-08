@@ -2,7 +2,7 @@
 
 /**
  * @param {{
- *   store: import('../../types/aurabot-mind.d.ts').MindStoreHandle,
+ *   store: import('../../types/kith-mind.d.ts').MindStoreHandle,
  *   today: () => string,
  *   setting: (key: string) => unknown,
  * }} deps

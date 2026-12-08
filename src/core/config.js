@@ -1,6 +1,6 @@
 // 插件配置的对外门面：读数、存数、对外公开、面板合并。
 // 默认值在 config-defaults.js，归一化在 config-normalize.js —— 这里只保留「和磁盘打交道」的部分。
-// 配置文件 ~/.dsh/plugins-data/aurabot/config.json
+// 配置文件 ~/.dsh/plugins-data/kith/config.json
 
 import { randomUUID } from 'node:crypto'
 import { dataDir, readJsonStrict, tightenFileMode, writeJson } from './store.js'

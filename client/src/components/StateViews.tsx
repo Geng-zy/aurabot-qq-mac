@@ -109,7 +109,7 @@ export class ErrorBoundary extends React.Component<{
     return { error }
   }
   componentDidCatch() {
-    try { localStorage.setItem('aurabot.tab', 'overview') } catch {}
+    try { localStorage.setItem('kith.tab', 'overview') } catch {}
   }
   render() {
     if (!this.state.error) return this.props.children
@@ -134,7 +134,7 @@ export function MissingPrimitivesPage({ error }: { error?: unknown }) {
   const err = error as { message?: string } | null
   return (
     <div className="ab-missing-page">
-      <h1>AuraBot 界面需要 DSH UI primitives</h1>
+      <h1>Kith 界面需要 DSH UI primitives</h1>
       <p>当前 DSH 没有提供 <code>client-ui-primitives</code>，所以面板不能加载。</p>
       <p>请把 DeepSeek Harness 升级到 <b>0.2.2-rc.3 或更新版本</b>，然后重启 DSH。</p>
       <p className="ab-missing-page-err">{String(err?.message || err || '')}</p>

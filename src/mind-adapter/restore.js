@@ -7,7 +7,7 @@ import { join } from 'node:path'
  *   opts: { legacyDir?: string },
  *   mind: ReturnType<typeof import('../mind/index.js').createMind>,
  *   mem: { applyDeletions: (rows: Array<{ id: string, kind: string, at?: number }>) => number },
- *   log: import('../../types/aurabot-mind.d.ts').MindLog,
+ *   log: import('../../types/kith-mind.d.ts').MindLog,
  * }} deps
  */
 export function createRestore({ opts, mind, mem, log }) {

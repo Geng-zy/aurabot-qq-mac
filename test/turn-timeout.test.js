@@ -12,9 +12,9 @@ import { createFakeDsh } from './helpers/fake-dsh.js'
 const settle = async () => { for (let i = 0; i < 20; i++) await new Promise(setImmediate) }
 
 function setup(t, minutes, { brain, replyMarker = false, withMind = false, buildTools, ask } = {}) {
-  const root = mkdtempSync(join(tmpdir(), 'aurabot-turn-timeout-'))
-  const oldDir = process.env.AURABOT_DATA_DIR
-  process.env.AURABOT_DATA_DIR = join(root, 'data')
+  const root = mkdtempSync(join(tmpdir(), 'kith-turn-timeout-'))
+  const oldDir = process.env.KITH_DATA_DIR
+  process.env.KITH_DATA_DIR = join(root, 'data')
   let unstick
   const stuck = new Promise((resolve) => { unstick = resolve })
   const fake = createFakeDsh({ brain: brain || (async () => { await stuck; return '终于回了' }) })
@@ -31,8 +31,8 @@ function setup(t, minutes, { brain, replyMarker = false, withMind = false, build
     hub.dispose()
     mind?.close()
     fake.dispose()
-    if (oldDir === undefined) delete process.env.AURABOT_DATA_DIR
-    else process.env.AURABOT_DATA_DIR = oldDir
+    if (oldDir === undefined) delete process.env.KITH_DATA_DIR
+    else process.env.KITH_DATA_DIR = oldDir
     rmSync(root, { recursive: true, force: true })
   })
   return { hub, fake, mind, warnings, logs, chat: { kind: 'private', chatId: 'private:8', userId: '8', nickname: '管理员' } }

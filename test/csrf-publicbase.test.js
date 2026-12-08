@@ -21,9 +21,9 @@ let api
 let dataDir
 
 before(async () => {
-  dataDir = mkdtempSync(join(tmpdir(), 'aurabot-csrf-'))
-  process.env.AURABOT_DATA_DIR = dataDir
-  process.env.AURABOT_WORKSPACE = join(dataDir, 'ws')
+  dataDir = mkdtempSync(join(tmpdir(), 'kith-csrf-'))
+  process.env.KITH_DATA_DIR = dataDir
+  process.env.KITH_WORKSPACE = join(dataDir, 'ws')
   mkdirSync(join(dataDir, 'ws'), { recursive: true })
   writeFileSync(join(dataDir, 'config.json'), JSON.stringify({
     enabled: true,
@@ -164,7 +164,7 @@ test('Host 允许名单：反代场景缺 XFF 从 fail-open 兜成 fail-closed�
 
 test('模块 prefix 路由也过 CSRF（复审 2·P1-2 回归）', async () => {
   // 旧实现 mods.handle 完全绕过 CSRF：本机 socket + 恶意 Origin 能跨站打
-  // POST /aurabot/api/<模块>/run 这类无 token 的模块路由（真实触发逛/ADB）。
+  // POST /kith/api/<模块>/run 这类无 token 的模块路由（真实触发逛/ADB）。
   // 现在走 prefix handler 的 csrfBlocked。用一个不存在的模块路由断言「CSRF 先于 404」即可：
   // 若 CSRF 生效 → 403（跨站拒绝）；若绕过 → 404（no route）。
   const r = await fake.call('/nonexistent-module/run', {}, {

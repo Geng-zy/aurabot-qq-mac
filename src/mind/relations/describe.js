@@ -20,7 +20,7 @@ const clip = (x, n) => [...String(x || '').toWellFormed()].slice(0, n).join('')
  * @param {{
  *   get: (id: string) => RelEntry,
  *   REL_TYPES: Record<string, string>,
- *   place: (window: string) => import('../../../types/aurabot-mind.d.ts').MindPlace,
+ *   place: (window: string) => import('../../../types/kith-mind.d.ts').MindPlace,
  *   groupOf: (gid: string) => { style: string[], rules: string[], note: string },
  *   now?: () => number,
  * }} deps

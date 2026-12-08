@@ -9,13 +9,13 @@ export default {
   version: '1.0.0',
   api: 1,
   description: '聊天连续被网关拒绝时提醒管理员，不删除历史或自动重试',
-  /** @param {import('../aurabot.d.ts').Api} api */
+  /** @param {import('../kith.d.ts').Api} api */
   setup(api) {
-    /** @type {WeakMap<import('../aurabot.d.ts').DshSessionHandle, { count: number, alerted: boolean, event?: Record<string, unknown>, seq?: unknown }>} */
+    /** @type {WeakMap<import('../kith.d.ts').DshSessionHandle, { count: number, alerted: boolean, event?: Record<string, unknown>, seq?: unknown }>} */
     const states = new WeakMap()
     let stopped = false
     let notified = 0
-    const off = api.dsh.on('session/event', (/** @type {import('../aurabot.d.ts').DshSessionHandle} */ session, /** @type {Record<string, unknown>} */ event) => {
+    const off = api.dsh.on('session/event', (/** @type {import('../kith.d.ts').DshSessionHandle} */ session, /** @type {Record<string, unknown>} */ event) => {
       if (stopped || event?.type !== 'turn/end') return
       const chatId = api.core.hub.chatOfSession?.(session.id) || ''
       const parsed = parseChat(chatId)
@@ -39,7 +39,7 @@ export default {
         if (!cfg.enabled || !owner) return
         const ownerTarget = parsed.platform === 'qq' ? `private:${owner}` : `${parsed.platform}:private:${owner}`
         const label = parsed.kind === 'group' ? '群 ' : '私聊 '
-        await api.sendText(ownerTarget, `${label}${parsed.id} 连续两轮被网关拒绝（SensitiveContentDetected），后续消息也可能受旧历史影响。可在 Aurabot 中重开这个聊天，旧对话仍可查看；如果新对话也被拒，需要检查当前输入或网关规则。没有自动重试或删除消息。`)
+        await api.sendText(ownerTarget, `${label}${parsed.id} 连续两轮被网关拒绝（SensitiveContentDetected），后续消息也可能受旧历史影响。可在 Kith 中重开这个聊天，旧对话仍可查看；如果新对话也被拒，需要检查当前输入或网关规则。没有自动重试或删除消息。`)
         notified++
       }).catch(() => { if (!stopped) api.log.warn('连续输入拒绝提醒未送达，请在日志中检查故障聊天。') })
     })

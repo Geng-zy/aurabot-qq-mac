@@ -1,4 +1,4 @@
-// /aurabot/api/host/tools 与 /aurabot/api/host/mount-plan：只读取证接口，不改任何宿主状态。
+// /kith/api/host/tools 与 /kith/api/host/mount-plan：只读取证接口，不改任何宿主状态。
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { registerHostRoutes } from '../src/features/host-routes.js'

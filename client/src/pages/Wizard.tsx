@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import type { AurabotConfig, DraftSetter, PanelState, SaveConfigFn } from '../types'
+import type { KithConfig, DraftSetter, PanelState, SaveConfigFn } from '../types'
 import { notify, useField } from '../components/FormKit'
 import { Btn, Choices, Row } from '../components/Primitives'
 import { exPath, get, post } from '../lib/api'
@@ -11,7 +11,7 @@ const WIZ_STEPS = ['你们的 QQ 号', '接 QQ 网关', '连上机器人号', '�
 
 export function Wizard({ st, draft, setDraft, save, toast, reload, onClose }: {
   st: PanelState
-  draft: AurabotConfig
+  draft: KithConfig
   setDraft: DraftSetter
   save: SaveConfigFn
   toast: ToastFn
@@ -19,11 +19,11 @@ export function Wizard({ st, draft, setDraft, save, toast, reload, onClose }: {
   onClose?: () => void
 }) {
   const [step, setStep] = useState(() => {
-    try { return Number(localStorage.getItem('aurabot.wiz') || 0) } catch { return 0 }
+    try { return Number(localStorage.getItem('kith.wiz') || 0) } catch { return 0 }
   })
   const go = (i: number) => {
     setStep(i)
-    try { localStorage.setItem('aurabot.wiz', String(i)) } catch {}
+    try { localStorage.setItem('kith.wiz', String(i)) } catch {}
   }
   const f = useField(draft, setDraft)
   const conn = st.onebot.state === 'connected'
@@ -48,7 +48,7 @@ export function Wizard({ st, draft, setDraft, save, toast, reload, onClose }: {
     const r = await post('/setup/done', { existingConnection: true })
     notify(toast, r)
     if (r.ok) {
-      try { localStorage.removeItem('aurabot.wiz') } catch {}
+      try { localStorage.removeItem('kith.wiz') } catch {}
       reload()
       onClose?.()
     }
@@ -65,7 +65,7 @@ export function Wizard({ st, draft, setDraft, save, toast, reload, onClose }: {
       <Row label="ta怎么称呼你">{f.text('ownerName', { placeholder: '管理员' })}</Row>
       <Row
         label="工作区文件夹"
-        hint={'ta在 QQ 会话里读写文件的地方，想放在别处就填完整路径，比如 ' + exPath('Aurabot/qq-chats') + '。填完整路径，留空用默认位置。以后想换，在「连接」页能搬。聊天记录和记忆在用户目录的 .dsh 里，不在这个文件夹'}
+        hint={'ta在 QQ 会话里读写文件的地方，想放在别处就填完整路径，比如 ' + exPath('Kith/qq-chats') + '。填完整路径，留空用默认位置。以后想换，在「连接」页能搬。聊天记录和记忆在用户目录的 .dsh 里，不在这个文件夹'}
       >
         {f.text('platforms.qq.workspaceDir', { size: 'wide', placeholder: st.config.platforms?.qq?.workspaceDir || st.workspaceDir || '' })}
       </Row>
@@ -169,7 +169,7 @@ export function Wizard({ st, draft, setDraft, save, toast, reload, onClose }: {
               const r = await post('/setup/done')
               notify(toast, r)
               if (r.ok) {
-                try { localStorage.removeItem('aurabot.wiz') } catch {}
+                try { localStorage.removeItem('kith.wiz') } catch {}
                 reload()
                 onClose?.()
               }

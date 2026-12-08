@@ -57,7 +57,7 @@ export function createOwnerIntake({
       assertAuthorized()
       const cfg = getConfig()
       if (!cfg.enabled || !owner || String(cfg.ownerQQ || '') !== owner) {
-        throw Object.assign(new Error('请先启用 Aurabot 并配置管理员身份'), { status: 503, code: 'not_ready' })
+        throw Object.assign(new Error('请先启用 Kith 并配置管理员身份'), { status: 503, code: 'not_ready' })
       }
       const match = /^(private|group):(\d+)$/.exec(String(chatId))
       if (!map().chats[chatId]?.sessionId || !match) {

@@ -47,7 +47,7 @@ test('默认不写仓库基线，必须显式 --write-baseline', async () => {
   const { readFileSync } = await import('node:fs')
   const src = readFileSync(SHOT, 'utf8')
   assert.match(src, /--write-baseline/, '要保留显式开关')
-  assert.match(src, /mkdtempSync\(join\(tmpdir\(\), 'aurabot-ui-shot-'\)\)/, '默认要落到临时目录')
+  assert.match(src, /mkdtempSync\(join\(tmpdir\(\), 'kith-ui-shot-'\)\)/, '默认要落到临时目录')
   const defaultOut = src.match(/const OUT = OUT_ARG \|\| \(WRITE_BASELINE \? join\(ROOT, 'docs\/ui-baseline'\)/)
   assert.ok(defaultOut, '只有 --write-baseline 时才指向仓库里的基线目录')
 })

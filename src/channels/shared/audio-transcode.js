@@ -131,7 +131,7 @@ export async function transcodeAudio({
   const safeCh = Math.max(1, Math.min(2, Math.floor(Number(channels) || 1)))
   const safeBitrate = /^\d{1,4}k$/i.test(String(bitrate || '')) ? String(bitrate) : '24k'
 
-  const sandboxDir = join(baseTempDir, `aurabot-audio-${randomUUID().slice(0, 8)}`)
+  const sandboxDir = join(baseTempDir, `kith-audio-${randomUUID().slice(0, 8)}`)
   mkdirSync(sandboxDir, { recursive: true })
   const srcFile = join(sandboxDir, `in.${sourceFormat === 'ogg-opus' ? 'ogg' : sourceFormat === 'unknown' ? 'bin' : sourceFormat}`)
   const outFile = join(sandboxDir, `out.${safeTarget}`)

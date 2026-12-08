@@ -137,7 +137,7 @@
     "area": "channels/qq-features",
     "owner": "channels-qq-features",
     "verdict": "keep",
-    "evidence": "105 行、2 个内部依赖（diary/assets.js、diary/sources.js）、3 处 import 含 2 个测试（test/diary-media.test.js、test/diary-archive.test.js）。compose() 55-94 行做「取候选→一次模型调用→只认编号选图→canPublish 快照对比」，parseDraft/reselectPictures/withCredits 是导出纯函数；view() 96-100 行把图换成 /aurabot/api/diary/image?id= 的 URL。"
+    "evidence": "105 行、2 个内部依赖（diary/assets.js、diary/sources.js）、3 处 import 含 2 个测试（test/diary-media.test.js、test/diary-archive.test.js）。compose() 55-94 行做「取候选→一次模型调用→只认编号选图→canPublish 快照对比」，parseDraft/reselectPictures/withCredits 是导出纯函数；view() 96-100 行把图换成 /kith/api/diary/image?id= 的 URL。"
   },
   {
     "path": "src/channels/qq/features/diary/qzone-audience.js",

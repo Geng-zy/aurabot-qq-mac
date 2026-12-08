@@ -70,9 +70,9 @@ async function brain({ text }) {
 }
 
 before(async () => {
-  dataDir = mkdtempSync(join(tmpdir(), 'aurabot-mod-'))
-  process.env.AURABOT_DATA_DIR = dataDir
-  process.env.AURABOT_WORKSPACE = join(dataDir, 'ws')
+  dataDir = mkdtempSync(join(tmpdir(), 'kith-mod-'))
+  process.env.KITH_DATA_DIR = dataDir
+  process.env.KITH_WORKSPACE = join(dataDir, 'ws')
   mock = await startMockOneBot({ selfId: BOT })
   writeFileSync(join(dataDir, 'config.json'), JSON.stringify({
     enabled: true, dryRun: false, setupDone: true, botQQ: BOT, ownerQQ: OWNER,
@@ -141,10 +141,10 @@ test('模块接管消息、改写回复、加命令；她的规则里有模块�
   mock.push(priv('/diary'))
   await until(() => globalThis.__wrote === 1)
 
-  const rules = fake.variables.get('aurabot_rules_private')()
+  const rules = fake.variables.get('kith_rules_private')()
   assert.match(rules, /你会说回声/)
   // 管理员私聊会话同时带扩展工具和心智工具
-  const agent = [...fake.agents.values()].find((a) => String(a.preset).startsWith('aurabot-private'))
+  const agent = [...fake.agents.values()].find((a) => String(a.preset).startsWith('kith-private'))
   assert.ok(agent.tools.has('echo_tool'))
   assert.ok(agent.tools.has('mind_remember'), '心智核心的记忆工具一直在')
 })
@@ -185,14 +185,14 @@ test('复制内置模块来改：复制出来的能直接跑（连翻唱这种�
     const r = (await fake.call('/modules/fork', { id })).json()
     assert.equal(r.ok, true, r.message)
     const code = readdirSync(modDir(id), { withFileTypes: true }).filter((e) => e.isFile()).map((e) => readFileSync(join(modDir(id), e.name), 'utf8')).join('\n')
-    assert.match(code, /globalThis\.aurabot\.lib/)
+    assert.match(code, /globalThis\.kith\.lib/)
     assert.doesNotMatch(code, /from '\.\.\//, '没有指回插件目录的相对路径')
     assert.equal((await mod(id)).running, 'user', (await mod(id)).error)
   }
   assert.ok(existsSync(join(modDir('qq-api'), 'actions.js')))
   assert.equal((await fake.call('/qzone/social/state')).json().ok, true)
   assert.ok(existsSync(join(modDir('song'), 'studio.js')))
-  assert.match(readFileSync(join(modDir('song'), 'separator-env.js'), 'utf8'), /new URL\('song\/separator_run\.py', globalThis\.aurabot\.src\)/)
+  assert.match(readFileSync(join(modDir('song'), 'separator-env.js'), 'utf8'), /new URL\('song\/separator_run\.py', globalThis\.kith\.src\)/)
   assert.equal((await fake.call('/song/status')).json().ok, true)
   // 说明文档放进了 modules/
   assert.match(readFileSync(join(dataDir, 'modules', 'API.md'), 'utf8'), /api\.on\('message'/)
@@ -251,27 +251,27 @@ test('联动接口和 DSH 服务遇到网关拒绝时，不返回已发出的回
     const http = (await fake.call('/open/send', { text: '联动失败回执' }, h)).json()
     assert.equal(http.ok, false)
     assert.equal(http.delivered, false)
-    const service = await fake.ctx.get('aurabot').send({ text: '联动服务失败回执' })
+    const service = await fake.ctx.get('kith').send({ text: '联动服务失败回执' })
     assert.equal(service.ok, false)
     assert.match(service.message, /未确认送达/)
   } finally { mock.state.failMessage = false }
 })
 
-test('联动：别的 DSH 插件能 ctx.get(aurabot)；打开后 DSH 会话有全局工具，她自己的 QQ 会话屏蔽掉', async () => {
-  const svc = fake.ctx.get('aurabot')
+test('联动：别的 DSH 插件能 ctx.get(kith)；打开后 DSH 会话有全局工具，她自己的 QQ 会话屏蔽掉', async () => {
+  const svc = fake.ctx.get('kith')
   assert.ok(svc && typeof svc.send === 'function')
   assert.equal(svc.use('echo').shout('a'), 'A')
   assert.equal(fake.ctx.globalTools.size, 0, '默认不挂全局工具')
   await fake.call('/save', { bridge: { dshTools: true } })
-  assert.ok(fake.ctx.globalTools.has('aurabot_qq_send'))
+  assert.ok(fake.ctx.globalTools.has('kith_qq_send'))
   assert.ok(fake.ctx.globalTools.has('echo_dsh'), '模块加的联动工具也挂上了')
-  const r = await fake.ctx.globalTools.get('aurabot_qq_send').execute({ text: '从 DSH 发的' })
+  const r = await fake.ctx.globalTools.get('kith_qq_send').execute({ text: '从 DSH 发的' })
   assert.equal(r.ok, true)
   await until(() => sentTo(OWNER).includes('从 DSH 发的'))
   // 她的 QQ 会话下一轮重挂工具时屏蔽联动工具
   mock.push(priv('在吗'))
-  const agent = [...fake.agents.values()].find((a) => String(a.preset).startsWith('aurabot-private'))
-  await until(() => agent.denied.has('aurabot_qq_send'))
+  const agent = [...fake.agents.values()].find((a) => String(a.preset).startsWith('kith-private'))
+  await until(() => agent.denied.has('kith_qq_send'))
   await fake.call('/save', { bridge: { dshTools: false } })
   assert.equal(fake.ctx.globalTools.size, 0)
 })
@@ -288,13 +288,13 @@ test('改她怎么想、怎么说：群聊决定、提示词、拆条、最终�
     api.on('poke', async (ev) => { await api.sendText('private:' + ev.user_id, '别戳'); return true })
   } }`)
   await until(async () => (await mod('hooks-demo'))?.running === 'user')
-  assert.match(fake.variables.get('aurabot_persona')(), /【模块人格】/)
-  assert.match(fake.variables.get('aurabot_rules_social')(), /【模块规则 social】/)
+  assert.match(fake.variables.get('kith_persona')(), /【模块人格】/)
+  assert.match(fake.variables.get('kith_rules_social')(), /【模块规则 social】/)
 
   mock.push(priv('钩子测试'))
   await until(() => sentTo(OWNER).includes('尾巴'))
   assert.ok(sentTo(OWNER).includes('第二条!'), '最终发送被改写')
-  const agent = [...fake.agents.values()].find((a) => String(a.preset).startsWith('aurabot-private'))
+  const agent = [...fake.agents.values()].find((a) => String(a.preset).startsWith('kith-private'))
   assert.ok(agent.events.some((e) => e.type === 'model/selection' && e.data.model === 'hooked'), '私聊换成了模块指定的模型')
 
   mock.push({ message_type: 'group', sub_type: 'normal', group_id: 777, user_id: 123456, message_id: 99, sender: { user_id: 123456, nickname: '群友', card: '群友', role: 'member' }, message: [{ type: 'text', data: { text: '强制回一下' } }] })
@@ -304,7 +304,7 @@ test('改她怎么想、怎么说：群聊决定、提示词、拆条、最终�
   await until(() => sentTo(OWNER).includes('别戳'))
   rmSync(modDir('hooks-demo'), { recursive: true, force: true })
   await until(async () => !(await mod('hooks-demo')))
-  assert.doesNotMatch(fake.variables.get('aurabot_persona')(), /【模块人格】/, '模块删掉后改写也撤掉了')
+  assert.doesNotMatch(fake.variables.get('kith_persona')(), /【模块人格】/, '模块删掉后改写也撤掉了')
 })
 
 test('多文件模块：改了哪个文件都重新加载；模块自己装的 npm 包找得到', async () => {
@@ -326,7 +326,7 @@ export default { id: 'multi', api: 1, setup(api) {
   await sleep(1100) // 文件修改时间按毫秒取整，隔开一点
   writeFileSync(join(d, 'lib', 'val.mjs'), "export const v = 'v2'")
   await until(async () => (await fake.call('/ext/multi/val')).json().v === 'v2-pkg-d1', 15000)
-  assert.ok(!existsSync(join(d, '.aurabot-cache', 'node_modules')), '依赖不拍进快照')
+  assert.ok(!existsSync(join(d, '.kith-cache', 'node_modules')), '依赖不拍进快照')
 })
 
 test('模拟测试：消息、命令、她的回复都走一遍模块，但不真发到 QQ；工具能直接调', async () => {
@@ -346,7 +346,7 @@ test('模拟测试：消息、命令、她的回复都走一遍模块，但不�
   const t = (await fake.call('/modules/tool', { as: 'owner', kind: 'private', name: 'echo_tool', args: {} })).json()
   assert.equal(t.result.ok, true)
   assert.equal(mock.calls.filter((x) => /^send_/.test(x.action)).length, mock.calls.slice(0, before).filter((x) => /^send_/.test(x.action)).length, '没有真的发消息')
-  assert.ok(existsSync(join(dataDir, 'modules', 'aurabot.d.ts')), '类型提示放好了')
+  assert.ok(existsSync(join(dataDir, 'modules', 'kith.d.ts')), '类型提示放好了')
 })
 
 test('只看 API.md 从零写出来的模块（查天气）能直接加载：命令、工具、设置都挂上了', async () => {
@@ -357,7 +357,7 @@ test('只看 API.md 从零写出来的模块（查天气）能直接加载：命
   assert.deepEqual(m.tools, ['weather_now'])
   assert.equal(m.settings.length, 3)
   assert.equal(api.getConfig().ext.weather.city, '北京', '默认值写进了配置')
-  assert.match(fake.variables.get('aurabot_rules_private')(), /你会查天气/)
+  assert.match(fake.variables.get('kith_rules_private')(), /你会查天气/)
 })
 
 test('api.reply 在群里以引用回复发出；api.isOwner 认得管理员', async () => {

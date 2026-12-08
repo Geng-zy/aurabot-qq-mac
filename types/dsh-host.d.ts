@@ -77,7 +77,7 @@ declare global {
     __ModuleLoader__?: {
       load(payload: DshModulePayload): void
     }
-    __aurabotStyleVersion?: string
+    __kithStyleVersion?: string
     [key: string]: unknown
   }
 }

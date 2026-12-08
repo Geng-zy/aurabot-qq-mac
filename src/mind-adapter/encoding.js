@@ -2,7 +2,7 @@
 /**
  * @param {{
  *   mem: ReturnType<typeof import('../mind/index.js').createMind>['memory'],
- *   log: import('../../types/aurabot-mind.d.ts').MindLog,
+ *   log: import('../../types/kith-mind.d.ts').MindLog,
  *   opts: { ask?: unknown },
  *   windowOf: (chatId: string) => string,
  *   isClosed: () => boolean,

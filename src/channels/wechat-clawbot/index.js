@@ -506,7 +506,7 @@ export function createWeChatClawBotChannel(deps = {}) {
         if (m) itemList.push({ type: 4, file_item: { file_name: m.filename, data: m.buffer.toString('base64') } })
       }
       if (!itemList.length) return { messageId: '' }
-      const clientId = `aurabot-${randomUUID().slice(0, 12)}`
+      const clientId = `kith-${randomUUID().slice(0, 12)}`
       const ctxTok = contextTokens.get(chatId) || ''
       const res = await ilinkPost('/ilink/bot/sendmessage', {
         msg: {

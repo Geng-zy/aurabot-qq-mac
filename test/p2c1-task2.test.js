@@ -96,7 +96,7 @@ test('工具 Schema 去重（无 qq_* 重复定义）且 /modules/tool 兼容 qq
     route: (path, fn) => routes.set(path, fn),
     readBody: async () => ({ name: 'qq_draw_image', args: { prompt: 'sea' } }),
     query: () => ({}),
-    getConfig: () => /** @type {import('../types/aurabot-core.d.ts').ConfigObject} */ (normalize({ ownerQQ: '10001', allow: { private: ['10001'], groups: [] } })),
+    getConfig: () => /** @type {import('../types/kith-core.d.ts').ConfigObject} */ (normalize({ ownerQQ: '10001', allow: { private: ['10001'], groups: [] } })),
     mods: {
       dir: () => '/tmp',
       status: () => [],
@@ -175,8 +175,8 @@ test('UI 收口：Browser 已合并到 Security、FormKit secret 含防自动填
   assert.doesNotMatch(security, /取联动密钥、取联动密钥/)
   assert.match(security, /browser\.useDshSidebar/)
 
-  const aurabotPage = readFileSync(new URL('../client/src/pages/AurabotPage.tsx', import.meta.url), 'utf8')
-  assert.doesNotMatch(aurabotPage, /isPlatformAdded\(cfg,\s*st,\s*'qq'\)/)
+  const kithPage = readFileSync(new URL('../client/src/pages/KithPage.tsx', import.meta.url), 'utf8')
+  assert.doesNotMatch(kithPage, /isPlatformAdded\(cfg,\s*st,\s*'qq'\)/)
 
   const overview = readFileSync(new URL('../client/src/pages/Overview.tsx', import.meta.url), 'utf8')
   assert.doesNotMatch(overview, /QQ 网关未就绪/)

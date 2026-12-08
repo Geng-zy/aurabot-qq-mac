@@ -1,5 +1,5 @@
 /**
- * @typedef {import('../../types/aurabot-chat.d.ts').GroupContextEntry & { fed?: boolean, inputRejected?: boolean, quote?: { ok?: boolean, isBot?: boolean, uid?: unknown, who?: unknown, text?: unknown, images: unknown[], stickers: unknown[], records?: unknown, time?: number } | null }} CtxGroupRow
+ * @typedef {import('../../types/kith-chat.d.ts').GroupContextEntry & { fed?: boolean, inputRejected?: boolean, quote?: { ok?: boolean, isBot?: boolean, uid?: unknown, who?: unknown, text?: unknown, images: unknown[], stickers: unknown[], records?: unknown, time?: number } | null }} CtxGroupRow
  * @typedef {{ type: string, data?: unknown, mediaType?: string, name?: string, text?: string, groupEntry?: CtxGroupRow | null, imageSource?: string }} PendingImageBlock
  * @param {{
  *   IMAGE_SOURCE_PREFIX: string,

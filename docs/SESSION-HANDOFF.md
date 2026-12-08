@@ -1,10 +1,10 @@
-# AuraBot macOS 新会话交接
+# Kith macOS 新会话交接
 
 ```text
 最后更新   2026-12-07
 适用版本   v2.0.0
-仓库目录   /Users/gengzhiyu/Desktop/antigravity/aurabot-qq-mac
-维护仓库   https://github.com/Geng-zy/aurabot-qq-mac
+仓库目录   /Users/gengzhiyu/Desktop/antigravity/kith-mac
+维护仓库   https://github.com/Geng-zy/kith-mac
 默认分支   main（发布只用 main + 版本 tag + GitHub Release）
 ```
 
@@ -38,8 +38,8 @@ oxlint                 0 errors / 0 warnings（oxlint src client/src scripts，4
   - `wecom`（`src/channels/wecom/index.js`，`GET echostr` + AES-256-CBC 加密 Webhook、线性防 ReDoS XML 解析、可选 WS 中继）；
   - `wechat-clawbot`（`src/channels/wechat-clawbot/index.js`，`core.qr` 扫码、`0o600` 凭据隔离、`https` baseurl 校验、SILK 降级、失效暂停）；
   - `bridge`（`src/channels/bridge/index.js`，出站 WS 与 `HMAC-SHA256` Webhook + 禁重定向出站 POST）。
-  - 宿主在 `src/host/web-routes.js` 与 `src/host/channel-wiring.js` 提供隔离 Fail-Closed `/aurabot/api/webhook/<platform>`、面板 POST-only `/aurabot/api/platforms/<id>/qr/*` 与非 QQ 私聊审批文本分发，并在 `config-reactions.js` 与 `config.js` 完成全 8 平台统一配置归一化、脱敏与启停联动。
-- **按需动态「+ 添加平台」工作台 UI**：`client/src/lib/{platforms,navData,tabContent,pageModel}.ts(x)`、`client/src/components/PlatformForms.tsx` 与 `client/src/pages/{Platforms,AurabotPage,Overview}.tsx` 实现左侧栏「平台总览」+ 按需动态平台子项、原生 `<dialog>` `+ 添加平台` 选择器、统一 `QQ` 页（`OneBot 连接` / `QQ 空间` 分段切换并兼容 `connect`/`diary` 路由）、原 `QQ 会话` 改名「会话」、以及发送 `null` + `qr/logout` 彻底清零秘密凭据的「移除平台」动作。
+  - 宿主在 `src/host/web-routes.js` 与 `src/host/channel-wiring.js` 提供隔离 Fail-Closed `/kith/api/webhook/<platform>`、面板 POST-only `/kith/api/platforms/<id>/qr/*` 与非 QQ 私聊审批文本分发，并在 `config-reactions.js` 与 `config.js` 完成全 8 平台统一配置归一化、脱敏与启停联动。
+- **按需动态「+ 添加平台」工作台 UI**：`client/src/lib/{platforms,navData,tabContent,pageModel}.ts(x)`、`client/src/components/PlatformForms.tsx` 与 `client/src/pages/{Platforms,KithPage,Overview}.tsx` 实现左侧栏「平台总览」+ 按需动态平台子项、原生 `<dialog>` `+ 添加平台` 选择器、统一 `QQ` 页（`OneBot 连接` / `QQ 空间` 分段切换并兼容 `connect`/`diary` 路由）、原 `QQ 会话` 改名「会话」、以及发送 `null` + `qr/logout` 彻底清零秘密凭据的「移除平台」动作。
 
 ### 0.1.3 Phase 2-B1 L2 能力矩阵与 Clean-Room Bilibili 模块
 
@@ -55,9 +55,9 @@ oxlint                 0 errors / 0 warnings（oxlint src client/src scripts，4
 
 ### 0.1.1 Phase 1-C1 / 1-C2 结构与类型指标（相对于 `5185aa0`）
 
-- **全仓严格 TypeScript 零逃逸**：前端 `client/src/`（`tsconfig.client.json`）与后端 `src/` + `types/aurabot-{core,mind,channels,chat}.d.ts`（`tsconfig.json` 已开启 `checkJs: true`、`strict: true`、`noImplicitAny: true`）全部通过 `0 errors` 检查；全仓零 `@ts-ignore` / `@ts-nocheck` / `@ts-expect-error` / `any`。
+- **全仓严格 TypeScript 零逃逸**：前端 `client/src/`（`tsconfig.client.json`）与后端 `src/` + `types/kith-{core,mind,channels,chat}.d.ts`（`tsconfig.json` 已开启 `checkJs: true`、`strict: true`、`noImplicitAny: true`）全部通过 `0 errors` 检查；全仓零 `@ts-ignore` / `@ts-nocheck` / `@ts-expect-error` / `any`。
 - **全仓依赖拓扑**：`dependency-cruiser`（仅 `devDependencies`）与 `.dependency-cruiser.cjs`，消除跨层违例，`npm run arch:check` 463 模块 / 1307 条边零违例。
-- **Node 24 原生迁移与清理**：`src/song/fetch_file.py` 迁移为 Node 24 原生 `fetch` 下载器 `src/song/fetch-file.js`（断点续传、SHA-256 校验、备源切换、停滞超时、环境变量代理）；同步采用 `import.meta.dirname`、`URL.parse`、`Promise.withResolvers`、`AbortSignal.timeout`，并修复严格 TS 暴露的真实缺陷（`src/song/session.js` `failNoticed` Map 初始化、`src/features/imagegen-providers.js` detached JSDoc、`src/chat/agent-resolve.js` `running` Map、`src/modules/aurabot.d.ts` `herVoice.tell`/`stickers` 契约）；保留其余 7 个音频 DSP Python 脚本（`separator_run.py` + `src/song/pipeline/*.py`）与 `src/mind/` 内部事务边界。
+- **Node 24 原生迁移与清理**：`src/song/fetch_file.py` 迁移为 Node 24 原生 `fetch` 下载器 `src/song/fetch-file.js`（断点续传、SHA-256 校验、备源切换、停滞超时、环境变量代理）；同步采用 `import.meta.dirname`、`URL.parse`、`Promise.withResolvers`、`AbortSignal.timeout`，并修复严格 TS 暴露的真实缺陷（`src/song/session.js` `failNoticed` Map 初始化、`src/features/imagegen-providers.js` detached JSDoc、`src/chat/agent-resolve.js` `running` Map、`src/modules/kith.d.ts` `herVoice.tell`/`stickers` 契约）；保留其余 7 个音频 DSP Python 脚本（`separator_run.py` + `src/song/pipeline/*.py`）与 `src/mind/` 内部事务边界。
 - **巨石文件深模块重构**（均通过严格 `checkJs` 与对应测试）：
   - `src/core/backup.js`（688 → 30 行：`backup-{policy,pack,restore}.js`）、`src/core/config-normalize.js`（`config-normalize-{chat,media}.js`）
   - `src/channels/qq/qzone-web.js`（723 → 106 行：`qzone-{parse,session,ops}.js`）
@@ -71,7 +71,7 @@ oxlint                 0 errors / 0 warnings（oxlint src client/src scripts，4
 ### 0.2 新会话第一步
 
 ```bash
-cd /Users/geng/Desktop/Project/dsh/aurabot-qq-mac
+cd /Users/geng/Desktop/Project/dsh/kith-mac
 git status --short
 git log --oneline -5
 python3 -c 'import json;print(json.load(open("package.json"))["version"])'
@@ -119,7 +119,7 @@ inventory              0 待审
 
 - 不要在未确认前把工作区零散变动混进发版提交；始终保持 `0 errors / 0 warnings` 与 `0 typecheck errors`。
 - 不要为了消 lint 去删 `mentions/tags/reply` 的必要正则转义。已经踩过一次 60 秒正则回溯卡死。
-- 不要只替换 `node_modules/dsh-aurabot-qq` 目录就以为 Mac mini 升级完成。profile 依赖的是 `/tmp/dsh-aurabot-qq-final21.tgz`。
+- 不要只替换 `node_modules/dsh-kith` 目录就以为 Mac mini 升级完成。profile 依赖的是 `/tmp/dsh-kith-final21.tgz`。
 - 不要在没有跑全量的情况下发布。
 - 不要把 `~/.ssh` 私钥、Bot Token、API Key、聊天记录、备份 ZIP 提交到仓库。
 - 新写的 `.md` 里不能出现旧角色称呼（`test/wording.test.js` 会扫全仓），角色一律叫「管理员」。
@@ -210,14 +210,14 @@ ssh gengzhiyu@gengmac-mini
 本机使用：
 
 ```text
-~/.ssh/aurabot_macmini_ed25519
-~/.ssh/aurabot_macmini_ed25519.pub
+~/.ssh/kith_macmini_ed25519
+~/.ssh/kith_macmini_ed25519.pub
 ```
 
 私钥权限应为 `600`：
 
 ```bash
-chmod 600 ~/.ssh/aurabot_macmini_ed25519
+chmod 600 ~/.ssh/kith_macmini_ed25519
 ```
 
 公钥需要出现在 mini 的：
@@ -231,7 +231,7 @@ chmod 600 ~/.ssh/aurabot_macmini_ed25519
 ### 1.4 直接 SSH
 
 ```bash
-ssh -i ~/.ssh/aurabot_macmini_ed25519 \
+ssh -i ~/.ssh/kith_macmini_ed25519 \
   -o IdentitiesOnly=yes \
   -o BatchMode=yes \
   -o StrictHostKeyChecking=no \
@@ -241,7 +241,7 @@ ssh -i ~/.ssh/aurabot_macmini_ed25519 \
 建议日常加超时和保活：
 
 ```bash
-ssh -i ~/.ssh/aurabot_macmini_ed25519 \
+ssh -i ~/.ssh/kith_macmini_ed25519 \
   -o IdentitiesOnly=yes \
   -o ConnectTimeout=10 \
   -o ServerAliveInterval=30 \
@@ -251,10 +251,10 @@ ssh -i ~/.ssh/aurabot_macmini_ed25519 \
 ### 1.5 建议写进 `~/.ssh/config`
 
 ```sshconfig
-Host aurabot-mini
+Host kith-mini
   HostName 100.89.128.72
   User gengzhiyu
-  IdentityFile ~/.ssh/aurabot_macmini_ed25519
+  IdentityFile ~/.ssh/kith_macmini_ed25519
   IdentitiesOnly yes
   ConnectTimeout 10
   ServerAliveInterval 30
@@ -263,7 +263,7 @@ Host aurabot-mini
 之后可以直接：
 
 ```bash
-ssh aurabot-mini
+ssh kith-mini
 ```
 
 ### 1.6 第一次连接与主机指纹
@@ -279,16 +279,16 @@ ssh aurabot-mini
 ### 1.7 传文件
 
 ```bash
-scp -i ~/.ssh/aurabot_macmini_ed25519 \
+scp -i ~/.ssh/kith_macmini_ed25519 \
   -o IdentitiesOnly=yes \
-  /tmp/dsh-aurabot-qq-1.6.49.tgz \
+  /tmp/dsh-kith-1.6.49.tgz \
   gengzhiyu@100.89.128.72:/tmp/
 ```
 
 大目录可以用：
 
 ```bash
-rsync -avz -e "ssh -i ~/.ssh/aurabot_macmini_ed25519 -o IdentitiesOnly=yes" \
+rsync -avz -e "ssh -i ~/.ssh/kith_macmini_ed25519 -o IdentitiesOnly=yes" \
   ./dist/ gengzhiyu@100.89.128.72:/tmp/dist/
 ```
 
@@ -363,22 +363,22 @@ git remote -v
 应指向：
 
 ```text
-https://github.com/Geng-zy/aurabot-qq-mac.git
+https://github.com/Geng-zy/kith-mac.git
 ```
 
 ### 2.3 版本规则
 
 - `package.json`、`CHANGELOG.md`、README 安装示例、tag 必须一致。
-- 发布包名：`dsh-aurabot-qq-<version>.tgz`。
+- 发布包名：`dsh-kith-<version>.tgz`。
 - `private: true`，不发布 npm，只走 GitHub Release。
 - 包必须是 npm 布局：顶层目录为 `package/`。
 
 ### 2.4 包内容审计
 
 ```bash
-tar -tzf /tmp/dsh-aurabot-qq-1.6.49.tgz | head
-tar -tzf /tmp/dsh-aurabot-qq-1.6.49.tgz | grep -v '^package/' | head
-tar -tzf /tmp/dsh-aurabot-qq-1.6.49.tgz | wc -l
+tar -tzf /tmp/dsh-kith-1.6.49.tgz | head
+tar -tzf /tmp/dsh-kith-1.6.49.tgz | grep -v '^package/' | head
+tar -tzf /tmp/dsh-kith-1.6.49.tgz | wc -l
 ```
 
 期望：
@@ -399,7 +399,7 @@ tar -tzf /tmp/dsh-aurabot-qq-1.6.49.tgz | wc -l
 npm run build:client && npm run typecheck && npm run lint && npm run arch:check && npm run check && npm run inventory && npm test
 ```
 
-单测跑在各测试文件自己的临时目录，不碰 `~/.dsh/plugins-data/aurabot`。只有真实联调才连外部进程。
+单测跑在各测试文件自己的临时目录，不碰 `~/.dsh/plugins-data/kith`。只有真实联调才连外部进程。
 
 ---
 
@@ -471,7 +471,7 @@ client/client.js
 但源码是严格 TypeScript + React TSX 模块化源码，由 `esbuild` 打包为单文件：
 
 ```text
-client/src/index.ts         面板入口（inject / apply / AurabotPage / __panelTest）
+client/src/index.ts         面板入口（inject / apply / KithPage / __panelTest）
 client/src/{lib,components,pages,styles,types}/   严格 TS/TSX 与现代 CSS 令牌
 scripts/build-client.mjs    esbuild 编译内联 CSS 并外部化 react / primitives
 test/client-build.test.js   构建回归
@@ -499,7 +499,7 @@ npm run build:client
 
 ```text
 插件代码
-  ~/.dsh/profiles/desktop/node_modules/dsh-aurabot-qq
+  ~/.dsh/profiles/desktop/node_modules/dsh-kith
 
 DSH profile
   ~/.dsh/profiles/desktop
@@ -507,7 +507,7 @@ DSH profile
   ~/.dsh/profiles/desktop/pnpm-lock.yaml
 
 插件数据
-  ~/.dsh/plugins-data/aurabot/
+  ~/.dsh/plugins-data/kith/
     config.json
     sessions.json
     mind/
@@ -524,24 +524,24 @@ DSH profile
     appearance/
 
 QQ 工作区
-  ~/Aurabot/qq-chats
+  ~/Kith/qq-chats
 ```
 
 ### 5.2 本机
 
-本机仓库只用于开发/测试/打包。真实运行数据以 mini 的 `~/.dsh/plugins-data/aurabot` 为准。
+本机仓库只用于开发/测试/打包。真实运行数据以 mini 的 `~/.dsh/plugins-data/kith` 为准。
 
 ### 5.3 日志
 
 ```text
 mini 插件日志
-  ~/.dsh/plugins-data/aurabot/logs/aurabot-YYYY-MM-DD.log
+  ~/.dsh/plugins-data/kith/logs/kith-YYYY-MM-DD.log
 ```
 
 查版本：
 
 ```bash
-grep "Aurabot v" ~/.dsh/plugins-data/aurabot/logs/aurabot-$(date +%F).log | tail -1
+grep "Kith v" ~/.dsh/plugins-data/kith/logs/kith-$(date +%F).log | tail -1
 ```
 
 ### 5.4 不要把数据提交
@@ -568,34 +568,34 @@ personas/（如果包含私人内容）
 Mac mini 的 profile `package.json` 依赖：
 
 ```text
-dsh-aurabot-qq: file:/tmp/dsh-aurabot-qq-final21.tgz
+dsh-kith: file:/tmp/dsh-kith-final21.tgz
 ```
 
-DSH/pnpm 在启动/安装时会按这个 tarball 解析。只替换 `node_modules/dsh-aurabot-qq` 目录，下一次启动可能又回到旧版本，或者插件直接不加载。
+DSH/pnpm 在启动/安装时会按这个 tarball 解析。只替换 `node_modules/dsh-kith` 目录，下一次启动可能又回到旧版本，或者插件直接不加载。
 
 ### 6.2 正确部署流程
 
 本机打包：
 
 ```bash
-cd /Users/geng/Desktop/Project/dsh/aurabot-qq-mac
-/Users/geng/.bun/bin/bun pm pack --ignore-scripts --filename /tmp/dsh-aurabot-qq-1.6.49.tgz
-shasum -a 256 /tmp/dsh-aurabot-qq-1.6.49.tgz
+cd /Users/geng/Desktop/Project/dsh/kith-mac
+/Users/geng/.bun/bin/bun pm pack --ignore-scripts --filename /tmp/dsh-kith-1.6.49.tgz
+shasum -a 256 /tmp/dsh-kith-1.6.49.tgz
 ```
 
 传到 mini：
 
 ```bash
-scp -i ~/.ssh/aurabot_macmini_ed25519 \
+scp -i ~/.ssh/kith_macmini_ed25519 \
   -o IdentitiesOnly=yes \
-  /tmp/dsh-aurabot-qq-1.6.49.tgz \
-  gengzhiyu@100.89.128.72:/tmp/dsh-aurabot-qq-1.6.49.tgz
+  /tmp/dsh-kith-1.6.49.tgz \
+  gengzhiyu@100.89.128.72:/tmp/dsh-kith-1.6.49.tgz
 ```
 
 在 mini 上执行：
 
 ```bash
-cp /tmp/dsh-aurabot-qq-1.6.49.tgz /tmp/dsh-aurabot-qq-final21.tgz
+cp /tmp/dsh-kith-1.6.49.tgz /tmp/dsh-kith-final21.tgz
 
 cd ~/.dsh/profiles/desktop
 
@@ -609,13 +609,13 @@ sleep 3
 open -a "DeepSeek Harness"
 sleep 25
 
-grep "Aurabot v" ~/.dsh/plugins-data/aurabot/logs/aurabot-$(date +%F).log | tail -1
+grep "Kith v" ~/.dsh/plugins-data/kith/logs/kith-$(date +%F).log | tail -1
 ```
 
 期望：
 
 ```text
-Aurabot v1.6.49 已加载
+Kith v1.6.49 已加载
 ```
 
 ### 6.3 为什么用 `pkill -9`
@@ -627,18 +627,18 @@ Aurabot v1.6.49 已加载
 按顺序：
 
 ```bash
-python3 -c "import json;print(json.load(open('/Users/gengzhiyu/.dsh/profiles/desktop/node_modules/dsh-aurabot-qq/package.json'))['version'])"
-ls -l /tmp/dsh-aurabot-qq-final21.tgz
-grep -R "dsh-aurabot-qq" -n ~/.dsh/profiles/desktop/package.json ~/.dsh/profiles/desktop/pnpm-lock.yaml | head
-grep "Aurabot v" ~/.dsh/plugins-data/aurabot/logs/aurabot-$(date +%F).log | tail -3
+python3 -c "import json;print(json.load(open('/Users/gengzhiyu/.dsh/profiles/desktop/node_modules/dsh-kith/package.json'))['version'])"
+ls -l /tmp/dsh-kith-final21.tgz
+grep -R "dsh-kith" -n ~/.dsh/profiles/desktop/package.json ~/.dsh/profiles/desktop/pnpm-lock.yaml | head
+grep "Kith v" ~/.dsh/plugins-data/kith/logs/kith-$(date +%F).log | tail -3
 ```
 
 常见原因：
 
-- 忘了复制到 `/tmp/dsh-aurabot-qq-final21.tgz`；
+- 忘了复制到 `/tmp/dsh-kith-final21.tgz`；
 - 没有 `pnpm install`；
 - app 没真正重启；
-- profile 安装失败，日志在 DSH 侧，不一定写到 aurabot 日志；
+- profile 安装失败，日志在 DSH 侧，不一定写到 kith 日志；
 - `/tmp` 被清理，tarball 不存在。
 
 ### 6.5 离线 pnpm 报错
@@ -656,7 +656,7 @@ ERR_PNPM_NO_OFFLINE_TARBALL
 最简单：重新安装上一个版本的 tgz，走同一套流程。
 
 ```bash
-cp /tmp/dsh-aurabot-qq-<old>.tgz /tmp/dsh-aurabot-qq-final21.tgz
+cp /tmp/dsh-kith-<old>.tgz /tmp/dsh-kith-final21.tgz
 cd ~/.dsh/profiles/desktop
 
 NODE=/Applications/DeepSeek\ Harness.app/Contents/Resources/runtime/primary-runtime/dependencies/node/bin/node
@@ -670,7 +670,7 @@ open -a "DeepSeek Harness"
 
 注意 `/tmp` 可能被清理；重要版本 tgz 应另存到稳定目录。
 
-`node_modules` 里的 `dsh-aurabot-qq.pre-*` 旧目录可能被 pnpm 移到 `.ignored`，不要把它们当成可靠回滚源。
+`node_modules` 里的 `dsh-kith.pre-*` 旧目录可能被 pnpm 移到 `.ignored`，不要把它们当成可靠回滚源。
 
 ---
 
@@ -790,8 +790,8 @@ npm run arch:check
 ### 9.2 打包
 
 ```bash
-/Users/geng/.bun/bin/bun pm pack --ignore-scripts --filename /tmp/dsh-aurabot-qq-<ver>.tgz
-shasum -a 256 /tmp/dsh-aurabot-qq-<ver>.tgz
+/Users/geng/.bun/bin/bun pm pack --ignore-scripts --filename /tmp/dsh-kith-<ver>.tgz
+shasum -a 256 /tmp/dsh-kith-<ver>.tgz
 ```
 
 ### 9.3 提交、推送、tag
@@ -799,7 +799,7 @@ shasum -a 256 /tmp/dsh-aurabot-qq-<ver>.tgz
 ```bash
 git add -A
 git commit -m "..."
-git tag -a v<ver> -m "AuraBot v<ver>"
+git tag -a v<ver> -m "Kith v<ver>"
 git push origin main refs/tags/v<ver>
 ```
 
@@ -815,7 +815,7 @@ token=$(printf '%s\n' "$cred" | sed -n 's/^password=//p')
 创建 release 后拿 `id`，再上传 asset：
 
 ```text
-POST https://uploads.github.com/repos/Geng-zy/aurabot-qq-mac/releases/<id>/assets?name=dsh-aurabot-qq-<ver>.tgz
+POST https://uploads.github.com/repos/Geng-zy/kith-mac/releases/<id>/assets?name=dsh-kith-<ver>.tgz
 Content-Type: application/gzip
 ```
 
@@ -833,7 +833,7 @@ timeout
 都通过重试恢复。上传命令必须写成重试循环，不能一次失败就断言发布失败。上传成功后核对：
 
 ```json
-{"name":"dsh-aurabot-qq-...tgz","size":20043672,"state":"uploaded"}
+{"name":"dsh-kith-...tgz","size":20043672,"state":"uploaded"}
 ```
 
 ### 9.6 Release 正文
@@ -863,7 +863,7 @@ workflow_dispatch ref=main
 本会话 1.6.30 的 run：
 
 ```text
-https://github.com/Geng-zy/aurabot-qq-mac/actions/runs/45635963413
+https://github.com/Geng-zy/kith-mac/actions/runs/45635963413
 状态：queued
 ```
 
@@ -876,13 +876,13 @@ CI queued 不等于通过；最终要以实际 run 结果为准。macOS runner �
 ### 10.1 插件没加载 / 版本仍旧
 
 ```text
-Aurabot v1.6.x 已加载 没有出现
+Kith v1.6.x 已加载 没有出现
 ```
 
 检查：
 
-1. `/tmp/dsh-aurabot-qq-final21.tgz` 是否存在，是否是目标版本。
-2. `~/.dsh/profiles/desktop/node_modules/dsh-aurabot-qq/package.json` 版本。
+1. `/tmp/dsh-kith-final21.tgz` 是否存在，是否是目标版本。
+2. `~/.dsh/profiles/desktop/node_modules/dsh-kith/package.json` 版本。
 3. profile `package.json` 依赖路径。
 4. `pnpm install --ignore-scripts` 输出。
 5. 强杀 app 后重开。
@@ -1251,7 +1251,7 @@ client/src/**: 全量 TypeScript + TSX + 现代 CSS，由 esbuild 打包为 clie
 
 - SSH 私钥只在 `~/.ssh`，权限 600。
 - Bot Token、API Key、WebDAV/Gitee 凭据只在 mini 的配置里。
-- 不要把 `~/.dsh/plugins-data/aurabot` 打包进 Release。
+- 不要把 `~/.dsh/plugins-data/kith` 打包进 Release。
 - 不要在日志/issue 里贴未脱敏 Token。
 - 测试账号与正式账号分开。
 
@@ -1260,11 +1260,11 @@ client/src/**: 全量 TypeScript + TSX + 现代 CSS，由 esbuild 打包为 clie
 ## 16. 新会话开场提示词（可直接复制）
 
 ```text
-你在 /Users/gengzhiyu/Desktop/antigravity/aurabot-qq-mac 继续维护 AuraBot macOS 插件（ag-optimize 分支）。
+你在 /Users/gengzhiyu/Desktop/antigravity/kith-mac 继续维护 Kith macOS 插件（ag-optimize 分支）。
 先读 docs/SESSION-HANDOFF.md 和 docs/EXTERNAL-ACCEPTANCE.md。
 当前基线：v2.0.0，1949 tests passed (1839 unit + 110 e2e)，0 lint errors / 0 warnings，0 typecheck errors，0 arch violations。
 先跑 caffeinate -dimsu npm test 确认基线，不要假设上次状态。
-Mac mini：gengzhiyu@100.89.128.72，SSH key ~/.ssh/aurabot_macmini_ed25519，Tailscale 名称 gengmac-mini。
+Mac mini：gengzhiyu@100.89.128.72，SSH key ~/.ssh/kith_macmini_ed25519，Tailscale 名称 gengmac-mini。
 发布前核对：build:client → typecheck → lint → arch:check → check → inventory (0 待审) → npm test → npm pack --dry-run。
 ```
 
@@ -1301,7 +1301,7 @@ CHANGELOG.md                     版本变更
 - [ ] sha256 已计算
 - [ ] tag 与 commit 对应
 - [ ] GitHub Release 资产上传成功
-- [ ] mini `/tmp/dsh-aurabot-qq-final21.tgz` 已更新
+- [ ] mini `/tmp/dsh-kith-final21.tgz` 已更新
 - [ ] mini `pnpm install` 成功
 - [ ] mini 日志显示目标版本
 - [ ] 外部验收清单中本轮涉及项已实机验证/明确未验证

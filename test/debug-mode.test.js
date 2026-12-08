@@ -5,7 +5,7 @@ import { existsSync, mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-process.env.AURABOT_DATA_DIR = mkdtempSync(join(tmpdir(), 'aurabot-debug-'))
+process.env.KITH_DATA_DIR = mkdtempSync(join(tmpdir(), 'kith-debug-'))
 
 const { normalize, publicConfig } = await import('../src/core/config.js')
 const { createStickerStore } = await import('../src/features/stickers.js')
@@ -49,5 +49,5 @@ test('调试模式：不收表情（不往表情库里添东西）', async () =>
   assert.match(r.reason, /调试/)
   assert.equal(store.library().items.length, 0)
   assert.equal(calls.length, 0, '不该去下载/收藏')
-  assert.equal(existsSync(join(process.env.AURABOT_DATA_DIR, 'stickers', 'index.json')), false)
+  assert.equal(existsSync(join(process.env.KITH_DATA_DIR, 'stickers', 'index.json')), false)
 })

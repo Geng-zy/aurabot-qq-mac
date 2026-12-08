@@ -4,7 +4,7 @@ import { usePolling } from '../lib/usePolling'
 import { useConfirm } from '../lib/confirmBus'
 import { cx, fmtBytes, fmtDur, isEnterSubmit, setPath, timeAgo, type ToastFn } from '../lib/format'
 import type {
-  AurabotConfig, DraftSetter, PanelState, SongAccountResponse,
+  KithConfig, DraftSetter, PanelState, SongAccountResponse,
   SongInstallState, SongSearchItem, SongSearchResponse, SongStatus,
 } from '../types'
 import { Btn, Card, Row, Select } from '../components/Primitives'
@@ -20,7 +20,7 @@ const SONG_PARTS: Array<[string, string]> = [
   ['separatorModel', '人声分离模型'],
 ]
 
-function RootPicker({ draft, setDraft, s }: { draft: AurabotConfig; setDraft: DraftSetter; s: SongStatus }) {
+function RootPicker({ draft, setDraft, s }: { draft: KithConfig; setDraft: DraftSetter; s: SongStatus }) {
   const val = draft.song.root || ''
   const cur = val || s.defaultRoot
   const [chk, setChk] = useState<SongStatus['rootCheck'] | null>(null)
@@ -191,7 +191,7 @@ function VoiceImport({ s, toast, onChange }: { s: SongStatus; toast: ToastFn; on
   )
 }
 
-export function Song({ st, draft, setDraft, toast }: { st: PanelState; draft: AurabotConfig; setDraft: DraftSetter; toast: ToastFn }) {
+export function Song({ st, draft, setDraft, toast }: { st: PanelState; draft: KithConfig; setDraft: DraftSetter; toast: ToastFn }) {
   const f = useField(draft, setDraft)
   const [s, setS] = useState<SongStatus | undefined>(st.song)
   const [q, setQ] = useState('')
@@ -265,7 +265,7 @@ export function Song({ st, draft, setDraft, toast }: { st: PanelState; draft: Au
             <div>{s.install.message}</div>
             <div className="ab-flex ab-mt-2">
               <Btn small={true} kind="primary" onClick={async () => { const r = await post('/song/install'); toast(r.message); setTimeout(load, 800) }}>再试一次</Btn>
-              <Btn small={true} onClick={() => { void clipboard(['Aurabot ' + st.version + ' 翻唱安装失败', s.install.message, '', s.install.error || '', '', ...(s.install.log || []).slice(-30)].join('\n')).then(() => toast('报错复制好了，发给作者就行', 'ok'), () => toast('复制失败，展开「详细日志」手动复制吧', 'err')) }}>复制报错</Btn>
+              <Btn small={true} onClick={() => { void clipboard(['Kith ' + st.version + ' 翻唱安装失败', s.install.message, '', s.install.error || '', '', ...(s.install.log || []).slice(-30)].join('\n')).then(() => toast('报错复制好了，发给作者就行', 'ok'), () => toast('复制失败，展开「详细日志」手动复制吧', 'err')) }}>复制报错</Btn>
               <span className="ab-muted ab-small">已经下好的部分不会重下</span>
             </div>
           </div>

@@ -38,7 +38,7 @@ export function createRunSubagentTurn({ assertActive, capabilitiesOf, disposeAct
     // rc.2 的具名子智能体服务同时采用扁平参数。rc.1 的服务需要 request 包装。
     const namedService = typeof subagents.namesOf === 'function'
     const parent = await subagentParent()
-    // 调度父会话没有模型请求记录。DSH 会从创建参数继承选模，因此每次委派显式传入 AuraBot 的模型。
+    // 调度父会话没有模型请求记录。DSH 会从创建参数继承选模，因此每次委派显式传入 Kith 的模型。
     const agentOptions = namedService ? await resolveTarget(subagentParentChat) : null
     assertActive()
     const ac = new AbortController()
@@ -55,7 +55,7 @@ export function createRunSubagentTurn({ assertActive, capabilitiesOf, disposeAct
     let activation = null
     try {
       const task = {
-        prompt: [{ type: 'text', text: String(prompt) }], parent, agentPreset: 'aurabot-subagent',
+        prompt: [{ type: 'text', text: String(prompt) }], parent, agentPreset: 'kith-subagent',
         ...(agentOptions ? { agentOptions } : {}),
       }
       const starting = Promise.resolve().then(() => {

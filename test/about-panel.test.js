@@ -45,14 +45,14 @@ test('关于页的手册与版本指向本分支，上游链接用于署名', ()
     for (const child of node.children || []) visit(child)
   }
   visit(tree)
-  const repo = 'https://github.com/Geng-zy/aurabot-qq-mac'
+  const repo = 'https://github.com/Geng-zy/kith-mac'
   assert.equal(links.get('项目仓库'), repo)
   assert.equal(links.get('用户手册'), `${repo}/blob/main/docs/USER-MANUAL.md`)
   assert.equal(links.get('发布记录'), `${repo}/releases`)
   assert.equal(links.get('提交改动'), `${repo}/pulls`)
-  assert.equal(links.get('上游贡献者'), 'https://github.com/aureth-labs/dsh-aurabot-qq/graphs/contributors')
-  assert.equal(links.get('Geng-zy/aurabot-qq-mac-mods'), 'https://github.com/Geng-zy/aurabot-qq-mac-mods')
-  assert.equal(links.get('aureth-labs/dsh-aurabot-qq-mods'), 'https://github.com/aureth-labs/dsh-aurabot-qq-mods')
+  assert.equal(links.get('上游贡献者'), 'https://github.com/aureth-labs/dsh-kith/graphs/contributors')
+  assert.equal(links.get('Geng-zy/kith-mac-mods'), 'https://github.com/Geng-zy/kith-mac-mods')
+  assert.equal(links.get('aureth-labs/dsh-kith-mods'), 'https://github.com/aureth-labs/dsh-kith-mods')
   const rendered = JSON.stringify(tree)
   assert.doesNotMatch(rendered, /1130575035|核心开发者|contrib\.rocks|\/issues/)
 })

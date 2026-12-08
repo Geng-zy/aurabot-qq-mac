@@ -16,9 +16,9 @@ const deferred = () => {
 const settle = async () => { for (let i = 0; i < 20; i++) await new Promise(setImmediate) }
 
 function setup(t) {
-  const root = mkdtempSync(join(tmpdir(), 'aurabot-system-recovery-'))
-  const oldDir = process.env.AURABOT_DATA_DIR
-  process.env.AURABOT_DATA_DIR = join(root, 'data')
+  const root = mkdtempSync(join(tmpdir(), 'kith-system-recovery-'))
+  const oldDir = process.env.KITH_DATA_DIR
+  process.env.KITH_DATA_DIR = join(root, 'data')
   const fake = createFakeDsh({ brain: async () => '' })
   const cfg = normalize({ enabled: true, dryRun: true, workspaceDir: join(root, 'workspace') })
   const log = Object.fromEntries(['info', 'warn', 'error', 'debug'].map((k) => [k, (...v) => fake.logs.push(v.join(' '))]))
@@ -37,8 +37,8 @@ function setup(t) {
   t.after(() => {
     hub.dispose()
     fake.dispose()
-    if (oldDir === undefined) delete process.env.AURABOT_DATA_DIR
-    else process.env.AURABOT_DATA_DIR = oldDir
+    if (oldDir === undefined) delete process.env.KITH_DATA_DIR
+    else process.env.KITH_DATA_DIR = oldDir
     rmSync(root, { recursive: true, force: true })
   })
   const run = (opts = {}) => hub.runSystemTurn('probe', '测试后台', '想一想', { timeoutMs: 10, ...opts })

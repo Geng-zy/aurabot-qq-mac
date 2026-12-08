@@ -1,4 +1,4 @@
-// AuraBot 管理的 MLX 生图。旧 Qwen Studio 留下的模型和 Python 可分别复用。
+// Kith 管理的 MLX 生图。旧 Qwen Studio 留下的模型和 Python 可分别复用。
 import { execFile } from 'node:child_process'
 import { existsSync, statSync } from 'node:fs'
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
@@ -6,7 +6,7 @@ import { homedir, release, tmpdir, totalmem } from 'node:os'
 import { join } from 'node:path'
 import { randomInt } from 'node:crypto'
 // 注：mflux==0.22.0 强制要求 huggingface-hub<2.0,>=1.1.6，而心智小模型 local-requirements.txt 锁定 huggingface-hub==2.4.0，
-// 两者存在真实 PyPI 版本冲突故保持 venv 隔离，但共用 ~/Aurabot/cache/uv 与 ~/Aurabot/cache/hf 消除重复缓存。
+// 两者存在真实 PyPI 版本冲突故保持 venv 隔离，但共用 ~/Kith/cache/uv 与 ~/Kith/cache/hf 消除重复缓存。
 import { CN_PYPI, PY_VERSION, sharedHfHome, sharedUv, sharedUvCacheDir, shouldUseCnMirror, uvBaseEnv } from '../core/python.js'
 import { mimeOf } from '../core/image-info.js'
 
@@ -74,7 +74,7 @@ function run(command, args, { env, signal, timeout = 20 * 60_000 } = {}) {
  * }} [opts]
  */
 export function createLocalImage({
-  root = join(homedir(), 'Aurabot', 'imagegen'), legacy = join(homedir(), '.dsh', 'qwen-studio'),
+  root = join(homedir(), 'Kith', 'imagegen'), legacy = join(homedir(), '.dsh', 'qwen-studio'),
   supported = supportedMac, log, runImpl = run, uv = sharedUv, mirror = () => 'auto',
 } = {}) {
   const envDir = join(root, 'env')
@@ -187,7 +187,7 @@ export function createLocalImage({
       const factor = 1024 / Math.max(1024, w, h)
       /** @param {number} n */
       const fit = (n) => Math.max(256, Math.round(n * factor / 32) * 32)
-      const dir = await mkdtemp(join(tmpdir(), 'aurabot-local-image-'))
+      const dir = await mkdtemp(join(tmpdir(), 'kith-local-image-'))
       try {
         const output = join(dir, 'result.png')
         const args = ['-c', ENTRY, '--model', model, `--prompt=${prompt}`, '--width', String(fit(w)), '--height', String(fit(h)),

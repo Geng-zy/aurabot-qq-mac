@@ -19,7 +19,7 @@ async function withHttpServer(t, handler) {
 }
 
 test('断点续传：HEAD 探测 + Range / If-Range + 206 拼接并通过 sha256 校验', async (t) => {
-  const dir = mkdtempSync(join(tmpdir(), 'aurabot-fetch-resume-'))
+  const dir = mkdtempSync(join(tmpdir(), 'kith-fetch-resume-'))
   t.after(() => rmSync(dir, { recursive: true, force: true }))
   const payload = Buffer.from('A'.repeat(64 * 1024) + 'B'.repeat(64 * 1024))
   const expectHash = sha256Of(payload)
@@ -79,7 +79,7 @@ test('断点续传：HEAD 探测 + Range / If-Range + 206 拼接并通过 sha256
 })
 
 test('ETag 变更重置：206 返回新 ETag 时清理旧分片并从头重下', async (t) => {
-  const dir = mkdtempSync(join(tmpdir(), 'aurabot-fetch-etag-'))
+  const dir = mkdtempSync(join(tmpdir(), 'kith-fetch-etag-'))
   t.after(() => rmSync(dir, { recursive: true, force: true }))
   const fresh = Buffer.from('NEW-FULL-CONTENT-1234567890')
   const urlPath = '/file.bin'
@@ -127,7 +127,7 @@ test('ETag 变更重置：206 返回新 ETag 时清理旧分片并从头重下',
 })
 
 test('慢源与 SHA-256 校验失败均会自动切换备源完成下载', async (t) => {
-  const dir = mkdtempSync(join(tmpdir(), 'aurabot-fetch-switch-'))
+  const dir = mkdtempSync(join(tmpdir(), 'kith-fetch-switch-'))
   t.after(() => rmSync(dir, { recursive: true, force: true }))
   const good = Buffer.from('GOOD-MIRROR-PAYLOAD-'.repeat(200))
   const corrupt = Buffer.from('BAD--MIRROR-PAYLOAD-'.repeat(200))
@@ -170,7 +170,7 @@ test('慢源与 SHA-256 校验失败均会自动切换备源完成下载', async
 })
 
 test('停滞超时触发中止并在无可用源时抛出明确错误', async (t) => {
-  const dir = mkdtempSync(join(tmpdir(), 'aurabot-fetch-stall-'))
+  const dir = mkdtempSync(join(tmpdir(), 'kith-fetch-stall-'))
   t.after(() => rmSync(dir, { recursive: true, force: true }))
   const stallBase = await withHttpServer(t, (req, res) => {
     if (req.method === 'HEAD') { res.writeHead(501); res.end(); return }
@@ -194,7 +194,7 @@ test('停滞超时触发中止并在无可用源时抛出明确错误', async (t
 })
 
 test('兼容 HTTP_PROXY / NO_PROXY 环境变量代理下载', async (t) => {
-  const dir = mkdtempSync(join(tmpdir(), 'aurabot-fetch-proxy-'))
+  const dir = mkdtempSync(join(tmpdir(), 'kith-fetch-proxy-'))
   t.after(() => rmSync(dir, { recursive: true, force: true }))
   const expected = Buffer.from('VIA-PROXY-DATA-12345')
   let proxiedHits = 0

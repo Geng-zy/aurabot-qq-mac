@@ -1,9 +1,9 @@
-// 社区模块：从 dsh-aurabot-qq-mods 仓库的索引下载、校验、安装、更新、卸载模块。
+// 社区模块：从 dsh-kith-mods 仓库的索引下载、校验、安装、更新、卸载模块。
 //
 // 规则见 mods 仓库的 docs/MODULE_SPEC.md「插件端要遵守的约定」：
 // - 下载后先核对 sha256，zip 里的路径不合法就整包拒绝
 // - 解压到 modules/.<id>.installing/（. 开头不会被扫描），校验通过才改名落位
-// - 写 .aurabot-source.json 记来源；没有这个文件的同名文件夹是用户自己写的，绝不覆盖
+// - 写 .kith-source.json 记来源；没有这个文件的同名文件夹是用户自己写的，绝不覆盖
 // - 能力声明不是沙箱：安装前面板要把来源和能力给用户看
 //
 // 从内置搬到社区库的模块（MOVED）；目前群管已回归内置，表为空，保留接口给以后搬家用。
@@ -16,10 +16,10 @@ import { API_VERSION, builtinDir, userDir } from './modules.js'
 import { readZipStrict, safeRelativePath } from './zip.js'
 import { fetchWithMirrorFallback } from './github-mirror.js'
 
-export const REGISTRY_URL = 'https://raw.githubusercontent.com/aureth-labs/dsh-aurabot-qq-mods/registry/index.json'
+export const REGISTRY_URL = 'https://raw.githubusercontent.com/aureth-labs/dsh-kith-mods/registry/index.json'
 // 这个 macOS 分叉自己的模块库：只有装了分叉的人看得到。和原项目同 id 的模块以这里为准（已经配合心智核心）
-export const MAC_REGISTRY_URL = 'https://raw.githubusercontent.com/Geng-zy/aurabot-qq-mac-mods/main/registry/index.json'
-export const SOURCE_FILE = '.aurabot-source.json'
+export const MAC_REGISTRY_URL = 'https://raw.githubusercontent.com/Geng-zy/kith-mac-mods/main/registry/index.json'
+export const SOURCE_FILE = '.kith-source.json'
 const MAX_ZIP_BYTES = 25 * 1024 * 1024
 const MAX_FILE_BYTES = 64 * 1024 * 1024
 const ID_RE = /^[a-z][a-z0-9-]{1,39}$/
@@ -103,7 +103,7 @@ export function readZip(buf) {
  *   mods: { sync: () => Promise<unknown>, stop: (id: string) => unknown, status: () => Array<{ id: string, name?: string, description?: string, error?: string }> },
  *   getConfig: () => CommRec & { modules?: Record<string, { enabled?: boolean }>, ext?: CommRec, communityMigrated?: Record<string, string> },
  *   setConfig: (c: unknown) => void,
- *   log: import('../../types/aurabot-core.d.ts').Logger,
+ *   log: import('../../types/kith-core.d.ts').Logger,
  *   version: string,
  *   alive?: () => boolean,
  *   registryUrl?: string,
@@ -112,7 +112,7 @@ export function readZip(buf) {
  *   retryMs?: number,
  * }} deps
  */
-export function createCommunity({ mods, getConfig, setConfig, log, version, alive = () => true, registryUrl = process.env.AURABOT_REGISTRY_URL || REGISTRY_URL, macRegistryUrl = process.env.AURABOT_MAC_REGISTRY_URL ?? MAC_REGISTRY_URL, fetcher = fetch, retryMs = RETRY_MS }) {
+export function createCommunity({ mods, getConfig, setConfig, log, version, alive = () => true, registryUrl = process.env.KITH_REGISTRY_URL || REGISTRY_URL, macRegistryUrl = process.env.KITH_MAC_REGISTRY_URL ?? MAC_REGISTRY_URL, fetcher = fetch, retryMs = RETRY_MS }) {
   const dirOf = (/** @type {string} */ id) => join(userDir(), id)
   /** @type {{ at: number, index: ModuleIndex } | null} */
   let cache = null // { at, index }

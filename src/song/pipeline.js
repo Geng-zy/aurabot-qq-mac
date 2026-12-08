@@ -80,7 +80,7 @@ export async function runPipeline({ input, output, pitch, duet = false, env, set
   const notes = []
   const hasProfile = Boolean(env.profile && existsSync(env.profile))
   /** @type {Record<string, string>} */
-  const pyEnv = { AURABOT_APPLIO: env.applio, ...(hasProfile && env.profile ? { AURABOT_VOICE_PROFILE: env.profile } : {}) }
+  const pyEnv = { KITH_APPLIO: env.applio, ...(hasProfile && env.profile ? { KITH_VOICE_PROFILE: env.profile } : {}) }
   /** @param {string} script @param {string[]} args @param {string} label @param {Record<string, string>} [extra] */
   const py = (script, args, label, extra = {}) => run(env.python, [script, ...args], { cwd: env.applio, env: { ...pyEnv, ...extra }, label })
   /** @param {string[]} args @param {string} label @param {string} cwd */
@@ -175,7 +175,7 @@ export async function runPipeline({ input, output, pitch, duet = false, env, set
   if (en.enabled && en.autoKey && hasProfile) {
     try {
       // 伴奏没法变调时只挪八度，整首不挪
-      plan = lastJson(await py(SCRIPT.key, parts ? [parts.lead, String(base), parts.back] : [vocals, String(base)], '定调', env.rubberband ? {} : { AURABOT_KEY_SHIFT: '0' }))
+      plan = lastJson(await py(SCRIPT.key, parts ? [parts.lead, String(base), parts.back] : [vocals, String(base)], '定调', env.rubberband ? {} : { KITH_KEY_SHIFT: '0' }))
       const k = Math.round(Number(plan?.shift) || 0)
       if (k !== 0 && env.rubberband) {
         // 插件把伴奏放在人声旁边（文件名带 (Instrumental) 或 (other)），混音时直接读它，所以原地变调；伴奏变调成功，人声才跟着挪

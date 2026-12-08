@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
-import type { AurabotConfig, GoFn, MindParamSpec, MindSettingsResponse, ModuleDescriptor, PanelState } from '../types'
+import type { KithConfig, GoFn, MindParamSpec, MindSettingsResponse, ModuleDescriptor, PanelState } from '../types'
 import { get } from '../lib/api'
 import { cx, isEnterSubmit, runMode } from '../lib/format'
 import { isMacLike } from '../lib/primitives'
@@ -44,15 +44,15 @@ export function WorkspaceNav({ groups, current, go, dirtyOf, version, collapsedG
 }) {
   return (
     <aside className="ab-rail">
-      <button type="button" className="ab-wordmark" onClick={() => go('overview')} aria-label="AuraBot 概览">
+      <button type="button" className="ab-wordmark" onClick={() => go('overview')} aria-label="Kith 概览">
         <span className="ab-brand-mark"><WhaleIcon size={20} /></span>
         <span className="ab-wordmark-text">
-          <b>AuraBot</b>
+          <b>Kith</b>
           <small className="ab-wordmark-sub">工作台</small>
         </span>
       </button>
       <div className="ab-rail-caption">工作区</div>
-      <nav className="ab-work-nav" aria-label="AuraBot 功能">
+      <nav className="ab-work-nav" aria-label="Kith 功能">
         {groups.map((g) => {
           const active = current.group === g.id
           const hasPages = g.pages.length > 1
@@ -301,7 +301,7 @@ export function FeatureFinder({ groups, go, st, embeddedModules }: {
 }
 
 export function RunControls({ cfg, busy, onToggle, onMode }: {
-  cfg: Pick<AurabotConfig, 'enabled' | 'debug' | 'dryRun'>
+  cfg: Pick<KithConfig, 'enabled' | 'debug' | 'dryRun'>
   busy?: boolean
   onToggle: (enabled: boolean) => void
   onMode: (mode: string) => void
@@ -338,7 +338,7 @@ export function RunControls({ cfg, busy, onToggle, onMode }: {
       {open ? (
         <div className="ab-run-pop">
           <div className="ab-run-power">
-            <b>启用 AuraBot</b>
+            <b>启用 Kith</b>
             <Switch label="总开关" on={cfg.enabled} disabled={busy} onChange={onToggle} />
           </div>
           <div role="group" aria-label="运行模式">

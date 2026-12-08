@@ -5,7 +5,7 @@
 ## 0. 离线验证边界与历史实机记录
 
 仓库中保留了过往版本（v1.6.31 → v1.6.50 等）在 Mac mini 跑通的实机记录（见 `docs/ACCEPTANCE-LOG.md`）：
-- DSH 宿主加载、面板 HTTP 路由（`/aurabot/api/*`）、本地流式备份与损坏 CRC 校验、本地脚本信任链、`verify-release.mjs` 资产哈希比对与无头 Chrome UI 四视口实拍验收均已建立自动化验证。
+- DSH 宿主加载、面板 HTTP 路由（`/kith/api/*`）、本地流式备份与损坏 CRC 校验、本地脚本信任链、`verify-release.mjs` 资产哈希比对与无头 Chrome UI 四视口实拍验收均已建立自动化验证。
 
 **仍需真实账号 / 外部密钥手工验收**：下文第 1–8 节覆盖真实平台消息收发、Bilibili/微信 ClawBot 扫码、付费模型/音视频接口及实机长时间运行表现。
 

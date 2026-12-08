@@ -14,7 +14,7 @@ import { createOutboxFlush } from './outbox-flush.js'
  * @param {(item: Record<string, unknown>) => boolean} [o.canReplayDelivery]
  * @param {() => ((chatId: string) => Promise<void> | void) | null | undefined} [o.getBarrier] 宿主注入：补发前等当前聊天的多气泡发送结束
  * @param {(e: Record<string, unknown>) => void} o.emit
- * @param {import('../../../../types/aurabot-core.d.ts').Logger} o.log
+ * @param {import('../../../../types/kith-core.d.ts').Logger} o.log
  * @param {number} [o.flushEveryMs] 定时重试间隔（<=0 关闭）
  */
 export function createOutboxWiring({ box, call, getConfig, isConnected, isDisposed, getRevision, canReplayDelivery, getBarrier, emit, log, flushEveryMs = 10_000 }) {

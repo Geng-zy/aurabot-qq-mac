@@ -12,7 +12,7 @@ const errMsg = (error) => (error instanceof Error ? error.message : String(error
  *   route: (path: string, fn: (req: unknown, res: unknown) => Promise<unknown>) => void,
  *   readBody: (req: unknown) => Promise<Record<string, unknown>>,
  *   query: (req: unknown) => Record<string, string | undefined>,
- *   getConfig: () => import('../../types/aurabot-core.d.ts').ConfigObject,
+ *   getConfig: () => import('../../types/kith-core.d.ts').ConfigObject,
  *   mods: {
  *     dir: () => string, status: () => unknown[], promptFor: (id: string) => string, sync: () => Promise<unknown>,
  *     reload: (id: string) => Promise<{ error?: string } | null | undefined>,

@@ -44,7 +44,7 @@ function rejectGetOnly(res, send) {
 }
 
 /**
- * 装配 HTTP 面板套件并按宿主环境挂载精确路由与 `/aurabot/api` 模块前缀路由。
+ * 装配 HTTP 面板套件并按宿主环境挂载精确路由与 `/kith/api` 模块前缀路由。
  * @param {object} deps
  * @param {DynamicRecord} deps.ctx
  * @param {string} deps.prefix
@@ -136,7 +136,7 @@ export function createWebMount({ ctx, prefix, getConfig, log, getMods, getRouteD
         if ((WRITE_LIKE_PATH.test(path) || POST_ONLY.has(path)) && !isWriteMethod(req.method)) return rejectGetOnly(res, send)
         return handler(/** @type {DynamicRecord} */ (/** @type {unknown} */ (req)), /** @type {DynamicRecord} */ (/** @type {unknown} */ (res)))
       }),
-    }), `aurabot: 路由 ${path}`)
+    }), `kith: 路由 ${path}`)
 
     effectFn(() => webServer.register({
       kind: 'prefix',
@@ -167,7 +167,7 @@ export function createWebMount({ ctx, prefix, getConfig, log, getMods, getRouteD
         }
         return getMods().handle(path, req, res)
       }),
-    }), 'aurabot: 模块接口')
+    }), 'kith: 模块接口')
 
     const registerRoutes = /** @type {(deps: DynamicRecord) => void} */ (registerAllRoutes)
     registerRoutes({

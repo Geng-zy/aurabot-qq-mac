@@ -89,7 +89,7 @@ function RemoteBackup({ toast }: { toast: ToastFn }) {
   const running = Boolean(s && s.job && s.job.running)
   usePolling((signal) => load(false, signal), 1000, [running], { enabled: running, immediate: false })
   const call = (p: string, body?: unknown): Promise<BackupApiResult> =>
-    fetch(API + p, { method: 'POST', headers: { 'x-aurabot-backup': '1', 'content-type': 'application/json' }, body: JSON.stringify(body || {}) })
+    fetch(API + p, { method: 'POST', headers: { 'x-kith-backup': '1', 'content-type': 'application/json' }, body: JSON.stringify(body || {}) })
       .then((r) => r.json() as Promise<BackupApiResult>)
       .catch((error: unknown) => ({ ok: false, message: '备份请求失败：' + errMsg(error) }))
   const after = (r2: BackupApiResult, refreshForm = false) => { toast(r2.ok ? (r2.message || '好了') : r2.message, r2.ok ? 'ok' : 'err'); void load(Boolean(r2.ok && refreshForm)) }
@@ -116,7 +116,7 @@ function RemoteBackup({ toast }: { toast: ToastFn }) {
     <Card fold="backup-cloud" title="云备份（Gitee / WebDAV）" desc="每天到点自动打包一份备份，推到你的私有仓库或 WebDAV，换电脑或坏盘时也能找回来。">
       <Seg value={form.provider} onChange={(v) => setForm({ ...form, provider: v })} options={[{ value: 'gitee', label: 'Gitee 私有仓库' }, { value: 'webdav', label: 'WebDAV' }]} />
       {webdav
-        ? <div className="ab-note warn ab-mt-3 ab-mb-3">⚠️ 备份里有全部聊天记录、记忆和账号凭证。WebDAV 请用自己可控的私有网盘，并尽量走 HTTPS；插件会自动创建 aurabot-backups 文件夹，只把 zip 上传到你的服务器，不会传给第三方。</div>
+        ? <div className="ab-note warn ab-mt-3 ab-mb-3">⚠️ 备份里有全部聊天记录、记忆和账号凭证。WebDAV 请用自己可控的私有网盘，并尽量走 HTTPS；插件会自动创建 kith-backups 文件夹，只把 zip 上传到你的服务器，不会传给第三方。</div>
         : <div className="ab-note warn ab-mt-3 ab-mb-3">⚠️ 仓库必须是「私有」的！备份里有你全部的聊天记录、记忆和账号凭证，推到公开仓库等于把它们挂到网上。推送前会先向 Gitee 核实仓库确实是私有的，公开仓库一律拒绝推。</div>}
       <div className="ab-flex">
         <label className="ab-small ab-checkline">
@@ -131,7 +131,7 @@ function RemoteBackup({ toast }: { toast: ToastFn }) {
             {FieldBox('用户名', 'webdavUsername', '坚果云账号邮箱 / WebDAV 用户名')}
             {FieldBox('密码/应用授权码', 'webdavPassword', s && s.remote && s.remote.webdav && s.remote.webdav.hasPassword ? '已保存，留空就不改' : '坚果云：账户信息 → 安全选项 → 添加应用密码', 'password')}
           </div>
-          <div className="ab-small ab-muted ab-mt-2">会自动在服务器根目录创建 aurabot-backups 文件夹；填到已有文件夹也可以。</div>
+          <div className="ab-small ab-muted ab-mt-2">会自动在服务器根目录创建 kith-backups 文件夹；填到已有文件夹也可以。</div>
           <label className="ab-small ab-checkline ab-mt-3">
             <input type="checkbox" checked={form.webdavConfigOnly} onChange={set('webdavConfigOnly')} /> 仅备份配置文件（不含画作、表情、截图等媒体）
           </label>
@@ -143,7 +143,7 @@ function RemoteBackup({ toast }: { toast: ToastFn }) {
         <div>
           <div className="ab-flex ab-wrap ab-mt-3">
             {FieldBox('Gitee 用户名', 'owner', '如 gitee.com/小鱼 里的「小鱼」')}
-            {FieldBox('仓库名（私有）', 'repo', '如 aurabot-backup，没有会自动建')}
+            {FieldBox('仓库名（私有）', 'repo', '如 kith-backup，没有会自动建')}
             {FieldBox('分支（一般不用改）', 'branch', 'master')}
           </div>
           <div className="ab-flex ab-mt-2">{FieldBox('Gitee 私人令牌', 'token', s && s.remote && s.remote.hasToken ? '已保存，留空就不改' : '下面第 2 步生成的那串', 'password')}</div>
@@ -179,15 +179,15 @@ function RemoteBackup({ toast }: { toast: ToastFn }) {
             <div><b>第 1 步 · 服务器地址：</b>坚果云填 https://dav.jianguoyun.com/dav/（带 /dav/，只填域名根目录会 HTTP 410）；其他网盘填 WebDAV 根地址。</div>
             <div><b>第 2 步 · 用户名和密码/应用授权码：</b>坚果云用户名就是账号邮箱；密码不是登录密码，去网页端「账户信息 → 安全选项 → 添加应用密码」生成一个，填到第二栏。</div>
             <div><b>第 3 步 · 保存并试推：</b>点「保存设置」，再点「立即推送」。成功后每天按设置时间自动上传，远端按「留几份」清理旧 zip。</div>
-            <div className="ab-mt-2">插件会自动创建 aurabot-backups 文件夹；如果服务器不允许根目录建目录，可以先手动建好再把地址填到该文件夹。</div>
+            <div className="ab-mt-2">插件会自动创建 kith-backups 文件夹；如果服务器不允许根目录建目录，可以先手动建好再把地址填到该文件夹。</div>
           </div>
         ) : (
           <div className="ab-small ab-muted ab-mt-2 ab-prose-hint">
             <div><b>第 1 步 · 注册 Gitee：</b>打开 <a href="https://gitee.com/signup" target="_blank" rel="noreferrer">gitee.com</a> 注册一个账号（手机号或邮箱都行，免费的）。</div>
             <div><b>第 2 步 · 生成令牌：</b>登录后点右上角头像 →「设置」→ 左侧「安全设置」→「私人令牌」→「+ 生成新令牌」，勾选 <b>projects</b> 权限后提交，把显示出来的那串字符复制粘贴到上面的「Gitee 私人令牌」里（只显示一次，丢了就重新生成一个）。</div>
             <div><b>第 3 步 · 准备 git：</b>Mac 上 git 跟着苹果的「命令行开发者工具」一起装：打开「终端」输入 <code>git --version</code> 回车，没装的话系统会弹窗问要不要安装，点「安装」等它装完，然后重启 DSH。能显示版本号就说明装过了，跳过这步。</div>
-            <div><b>第 4 步 · 填上面的表格：</b>「Gitee 用户名」填你个人主页地址 gitee.com/ 后面那串；「仓库名」自己起一个，比如 aurabot-backup；「私人令牌」粘第 2 步的；勾上「每天自动备份并推送」，点「保存设置」。仓库让插件自动建就行（建出来就是私有的）。如果自己在 Gitee 网页上建，右上角「+」→ 新建仓库时务必选 <b>「私有」</b>，不要勾「设置初始化 README」。</div>
-            <div className="ab-mt-2">弄完点一次「立即推送」试试，提示「已推送」就成功了，之后每天都会自动备份。备份超过 95MB 会自动分成若干卷推送（文件名带 .part01、.part02…）；恢复时把各卷按顺序合并回一个 zip 再导入——Windows 命令示例：copy /b aurabot-backup-xxx.zip.part01+aurabot-backup-xxx.zip.part02+… 完整的.zip</div>
+            <div><b>第 4 步 · 填上面的表格：</b>「Gitee 用户名」填你个人主页地址 gitee.com/ 后面那串；「仓库名」自己起一个，比如 kith-backup；「私人令牌」粘第 2 步的；勾上「每天自动备份并推送」，点「保存设置」。仓库让插件自动建就行（建出来就是私有的）。如果自己在 Gitee 网页上建，右上角「+」→ 新建仓库时务必选 <b>「私有」</b>，不要勾「设置初始化 README」。</div>
+            <div className="ab-mt-2">弄完点一次「立即推送」试试，提示「已推送」就成功了，之后每天都会自动备份。备份超过 95MB 会自动分成若干卷推送（文件名带 .part01、.part02…）；恢复时把各卷按顺序合并回一个 zip 再导入——Windows 命令示例：copy /b kith-backup-xxx.zip.part01+kith-backup-xxx.zip.part02+… 完整的.zip</div>
           </div>
         )}
       </details>
@@ -229,7 +229,7 @@ export function Backup({ toast }: { toast: ToastFn }) {
   const running = Boolean(s && s.job && s.job.running)
   usePolling(load, 1000, [running], { enabled: running, immediate: false })
   const call = (p: string, body?: unknown): Promise<BackupApiResult> =>
-    fetch(API + p, { method: 'POST', headers: { 'x-aurabot-backup': '1', 'content-type': 'application/json' }, body: JSON.stringify(body || {}) })
+    fetch(API + p, { method: 'POST', headers: { 'x-kith-backup': '1', 'content-type': 'application/json' }, body: JSON.stringify(body || {}) })
       .then((r) => r.json() as Promise<BackupApiResult>)
       .catch((error: unknown) => ({ ok: false, message: '备份请求失败：' + errMsg(error) }))
   const after = (r: BackupApiResult) => { toast(r.ok ? (r.message || ('备份已导入（' + String(r.files ?? 0) + ' 个文件），重启 DSH 后换上')) : r.message, r.ok ? 'ok' : 'err'); void load() }
@@ -239,7 +239,7 @@ export function Backup({ toast }: { toast: ToastFn }) {
     setPendingFile(null)
     if (!file) return
     setBusy(true)
-    try { after(await fetch(API + '/backup/upload', { method: 'POST', headers: { 'x-aurabot-backup': '1' }, body: file }).then((r) => r.json() as Promise<BackupApiResult>)) } catch (e: unknown) { toast(errMsg(e), 'err') } finally { setBusy(false) }
+    try { after(await fetch(API + '/backup/upload', { method: 'POST', headers: { 'x-kith-backup': '1' }, body: file }).then((r) => r.json() as Promise<BackupApiResult>)) } catch (e: unknown) { toast(errMsg(e), 'err') } finally { setBusy(false) }
   }
   const loadRemote = async () => {
     setRemoteBusy(true)
@@ -299,7 +299,7 @@ export function Backup({ toast }: { toast: ToastFn }) {
         {backupRows}
       </Card>
       <RemoteBackup toast={toast} />
-      <Card fold="backup-restore" title="从备份恢复" desc="在新电脑上先装好 DSH 和 Aurabot，再把备份拖进来。重启 DSH 后自动换上设置和数据、重新安装模块库里的模块、放回 QQ 会话，原来的文件留在 backups 文件夹。">
+      <Card fold="backup-restore" title="从备份恢复" desc="在新电脑上先装好 DSH 和 Kith，再把备份拖进来。重启 DSH 后自动换上设置和数据、重新安装模块库里的模块、放回 QQ 会话，原来的文件留在 backups 文件夹。">
         {s && s.modules && s.modules.length ? <div className="ab-small ab-muted ab-mb-2">{'还没装回来的模块：' + s.modules.join('、') + '（下次启动再试）'}</div> : null}
         {s && s.deferredSessions ? (
           <div className="ab-note warn ab-mb-3">
@@ -340,7 +340,7 @@ export function Backup({ toast }: { toast: ToastFn }) {
             >确认导入</ConfirmInline>
           ) : null,
           <div key="p" className="ab-flex ab-mt-3">
-            <input className="ab-input" placeholder={'文件很大时填完整路径，如 ' + exPath('Desktop/aurabot-backup.zip')} value={path} onChange={(e) => setPath(e.target.value)} />
+            <input className="ab-input" placeholder={'文件很大时填完整路径，如 ' + exPath('Desktop/kith-backup.zip')} value={path} onChange={(e) => setPath(e.target.value)} />
             {path.trim() ? (
               <ConfirmInline
                 question={'导入「' + path.trim() + '」并替换本机数据？'}
@@ -354,12 +354,12 @@ export function Backup({ toast }: { toast: ToastFn }) {
             <div className="ab-section-title">从 WebDAV 恢复</div>
             <div className="ab-flex"><Btn small={true} disabled={remoteBusy} onClick={loadRemote}>{remoteBusy ? '读取中…' : '拉取备份列表'}</Btn></div>
             {remoteFiles === null ? <div className="ab-muted ab-small ab-mt-2">先在「云备份」里切到 WebDAV 并保存设置。</div>
-              : remoteFiles.length === 0 ? <div className="ab-muted ab-small ab-mt-2">远端 aurabot-backups 里还没有备份。</div>
+              : remoteFiles.length === 0 ? <div className="ab-muted ab-small ab-mt-2">远端 kith-backups 里还没有备份。</div>
               : (
                 <div className="ab-mt-2">
                   {remoteFiles.map((name) => (
                     <div key={name} className="ab-remote-row">
-                      <span className="ab-small ab-code-path">{(name.startsWith('aurabot-config-') ? '仅配置 · ' : '') + name}</span>
+                      <span className="ab-small ab-code-path">{(name.startsWith('kith-config-') ? '仅配置 · ' : '') + name}</span>
                       {pendingRemote === name
                         ? <ConfirmInline question={'从 WebDAV 拉回「' + name + '」并恢复？'} hint="重启 DSH 后替换本机数据。" confirmLabel="拉回并恢复" onConfirm={restoreRemoteConfirmed} onCancel={() => setPendingRemote('')}>拉回并恢复</ConfirmInline>
                         : <Btn small={true} disabled={busy} onClick={() => restoreRemote(name)}>拉回并恢复</Btn>}

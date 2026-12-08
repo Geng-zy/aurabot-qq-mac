@@ -92,25 +92,25 @@ function makeStrictProfileContext({ baseFake, injectList, hasWebServer = false, 
 }
 
 function withTempEnv(t) {
-  const dir = mkdtempSync(join(tmpdir(), 'aurabot-profile-'))
-  const origData = process.env.AURABOT_DATA_DIR
-  const origTrash = process.env.AURABOT_TRASH_DIR
-  const origWs = process.env.AURABOT_WORKSPACE
-  process.env.AURABOT_DATA_DIR = dir
-  process.env.AURABOT_TRASH_DIR = join(dir, 'trash')
-  process.env.AURABOT_WORKSPACE = join(dir, 'ws')
+  const dir = mkdtempSync(join(tmpdir(), 'kith-profile-'))
+  const origData = process.env.KITH_DATA_DIR
+  const origTrash = process.env.KITH_TRASH_DIR
+  const origWs = process.env.KITH_WORKSPACE
+  process.env.KITH_DATA_DIR = dir
+  process.env.KITH_TRASH_DIR = join(dir, 'trash')
+  process.env.KITH_WORKSPACE = join(dir, 'ws')
   mkdirSync(join(dir, 'ws'), { recursive: true })
   writeFileSync(join(dir, 'config.json'), JSON.stringify({
     enabled: false, dryRun: true, setupDone: true, botQQ: '2', ownerQQ: '1',
     snowluma: { autoStart: false, autoAttach: false },
   }))
   t.after(() => {
-    if (origData === undefined) delete process.env.AURABOT_DATA_DIR
-    else process.env.AURABOT_DATA_DIR = origData
-    if (origTrash === undefined) delete process.env.AURABOT_TRASH_DIR
-    else process.env.AURABOT_TRASH_DIR = origTrash
-    if (origWs === undefined) delete process.env.AURABOT_WORKSPACE
-    else process.env.AURABOT_WORKSPACE = origWs
+    if (origData === undefined) delete process.env.KITH_DATA_DIR
+    else process.env.KITH_DATA_DIR = origData
+    if (origTrash === undefined) delete process.env.KITH_TRASH_DIR
+    else process.env.KITH_TRASH_DIR = origTrash
+    if (origWs === undefined) delete process.env.KITH_WORKSPACE
+    else process.env.KITH_WORKSPACE = origWs
     rmSync(dir, { recursive: true, force: true })
   })
   return dir
@@ -138,8 +138,8 @@ test('headless profile（无 webServer / workspaceRegistry）：干净启动、�
   const api = host.apply(harness.ctx)
   try {
     assert.equal(baseFake.routes.size, 0, 'headless 下不应注册 webServer 路由')
-    assert.ok(baseFake.variables.has('aurabot_persona'), '提示词变量应正常注册')
-    assert.ok(harness.localProvided.has('aurabot'), 'bridge 对外 aurabot 服务应正常提供')
+    assert.ok(baseFake.variables.has('kith_persona'), '提示词变量应正常注册')
+    assert.ok(harness.localProvided.has('kith'), 'bridge 对外 kith 服务应正常提供')
     assert.ok(api?.hub && api?.modules && api?.getConfig, '核心返回对象完整')
     await api.ready
   } finally {
@@ -160,7 +160,7 @@ test('desktop / web profile（含 webServer / workspaceRegistry）：路由完�
   const api = host.apply(harness.ctx)
   try {
     assert.ok(baseFake.routes.size > 100, `desktop/web 应注册完整路由，实际 ${baseFake.routes.size}`)
-    assert.ok(baseFake.routes.has('/aurabot/api/state'), '/aurabot/api/state 路由应存在')
+    assert.ok(baseFake.routes.has('/kith/api/state'), '/kith/api/state 路由应存在')
     const stateRes = await baseFake.call('/state')
     assert.equal(stateRes.status, 200)
     assert.equal(stateRes.json().ok, true)
@@ -185,7 +185,7 @@ test('延迟挂载 webServer：先 headless 启动、后提供 webServer 时自�
   try {
     assert.equal(baseFake.routes.size, 0)
     harness.provideService('webServer', baseFake.ctx.webServer)
-    assert.ok(baseFake.routes.has('/aurabot/api/state'), 'webServer 就绪后应自动注册面板路由')
+    assert.ok(baseFake.routes.has('/kith/api/state'), 'webServer 就绪后应自动注册面板路由')
     await api.ready
   } finally {
     harness.dispose()
@@ -214,8 +214,8 @@ test('headless 下调用 ensureWorkspace 不触发 without inject，而是抛出
       mkdirSync,
       ownerLabel: () => '管理员',
       parseChat: () => ({ platform: 'qq', kind: 'private', id: '1' }),
-      workspaceDirOf: () => '/tmp/aurabot-p0-ws-unused',
-      workspaceTitleOf: () => 'Aurabot · QQ',
+      workspaceDirOf: () => '/tmp/kith-p0-ws-unused',
+      workspaceTitleOf: () => 'Kith · QQ',
     })
     await assert.rejects(() => ws.ensureWorkspace('qq'), /宿主没有 workspaceRegistry/)
   } finally {
@@ -242,11 +242,11 @@ test('真实 @deepseek-ai/cordis 运行时：headless 激活不阻塞，补供 w
   try {
     await fiber
     assert.equal(baseFake.routes.size, 0, '真实 Cordis headless 模式下不应阻塞启动且不注册路由')
-    assert.ok(root.get('aurabot'), '真实 Cordis headless 下 bridge 服务应已提供')
+    assert.ok(root.get('kith'), '真实 Cordis headless 下 bridge 服务应已提供')
 
     root.provide('webServer', baseFake.ctx.webServer)
     await new Promise((r) => setTimeout(r, 30))
-    assert.ok(baseFake.routes.has('/aurabot/api/state'), '真实 Cordis 提供 webServer 后面板路由自动激活')
+    assert.ok(baseFake.routes.has('/kith/api/state'), '真实 Cordis 提供 webServer 后面板路由自动激活')
   } finally {
     await fiber.dispose()
     baseFake.dispose()

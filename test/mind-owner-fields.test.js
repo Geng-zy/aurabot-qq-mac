@@ -12,7 +12,7 @@ const OTHER = 'qq:60000006'
 const WIN = 'qq:private:50000005'
 
 function makeMind(t) {
-  const dir = mkdtempSync(join(tmpdir(), 'aurabot-p0-ownerfields-'))
+  const dir = mkdtempSync(join(tmpdir(), 'kith-p0-ownerfields-'))
   let nowAt = 1_700_000_000_000
   const m = createMind({
     dir,

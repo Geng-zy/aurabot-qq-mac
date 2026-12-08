@@ -91,14 +91,14 @@ test('认不出的字节返回 0，不抛', () => {
 })
 
 test('durationFromFile 能从磁盘读出来', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'aurabot-dur-'))
+  const dir = mkdtempSync(join(tmpdir(), 'kith-dur-'))
   const file = join(dir, 'a.wav')
   writeFileSync(file, wavBuf(2))
   assert.ok(near(durationFromFile(file), 2, 0.02))
 })
 
 test('audioDurationSec：没装 ffmpeg 也能给出秒数（语音条不再被网关拒收）', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'aurabot-dur-'))
+  const dir = mkdtempSync(join(tmpdir(), 'kith-dur-'))
   const file = join(dir, 'b.mp3')
   writeFileSync(file, mp3Buf(100))
   // 配置里没有 ffmpegPath，机器上也没有 ffmpeg：以前这里一定是 0
@@ -107,7 +107,7 @@ test('audioDurationSec：没装 ffmpeg 也能给出秒数（语音条不再被�
 
 test('say 失败时会给 0 采样的 WAV：ensureAudible 必须判失败，不能当成功', async () => {
   const { ensureAudible } = await import('../src/voice/tts.js')
-  const dir = mkdtempSync(join(tmpdir(), 'aurabot-dur-'))
+  const dir = mkdtempSync(join(tmpdir(), 'kith-dur-'))
   const empty = join(dir, 'empty.wav')
   writeFileSync(empty, buildWav(new Int16Array(0), 24000)) // 44 字节，0 采样
   assert.throws(() => ensureAudible(empty), /合成的语音是空的/)
@@ -118,7 +118,7 @@ test('say 失败时会给 0 采样的 WAV：ensureAudible 必须判失败，不�
 
 test('认不出的容器不拦：别的引擎/假数据不能因为解析失败就被判空', async () => {
   const { ensureAudible } = await import('../src/voice/tts.js')
-  const dir = mkdtempSync(join(tmpdir(), 'aurabot-dur-'))
+  const dir = mkdtempSync(join(tmpdir(), 'kith-dur-'))
   const fake = join(dir, 'fake.wav')
   writeFileSync(fake, Buffer.concat([Buffer.from('RIFF'), Buffer.alloc(1000, 1)]))
   assert.equal(ensureAudible(fake), fake, 'RIFF 但没有 fmt/data 的也放过，交给网关')

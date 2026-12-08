@@ -9,9 +9,9 @@ import { createFakeDsh } from './helpers/fake-dsh.js'
 
 const BOT = '20000002'
 const OWNER = '10000001'
-const dataDir = mkdtempSync(join(tmpdir(), 'aurabot-setup-'))
-process.env.AURABOT_DATA_DIR = dataDir
-process.env.AURABOT_WORKSPACE = join(dataDir, 'ws')
+const dataDir = mkdtempSync(join(tmpdir(), 'kith-setup-'))
+process.env.KITH_DATA_DIR = dataDir
+process.env.KITH_WORKSPACE = join(dataDir, 'ws')
 
 test('未核对不能跳过；已有连接核对机器人号后可以完成并持久化', async (t) => {
   const mock = await startMockOneBot({ selfId: BOT })

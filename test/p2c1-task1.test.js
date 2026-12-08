@@ -58,7 +58,7 @@ test('1C: parseStrictMemoryJson 严格校验 + sanitizeMemoryGist 清洗脏外�
 
   const asks = []
   let tickTime = Date.UTC(2026, 10, 10, 2, 0, 0)
-  const dir = mkdtempSync(join(tmpdir(), 'aurabot-p2c1-mem-'))
+  const dir = mkdtempSync(join(tmpdir(), 'kith-p2c1-mem-'))
   t.after(() => rmSync(dir, { recursive: true, force: true }))
   let liveCfg = normalize({
     ownerQQ: '1',
@@ -88,7 +88,7 @@ test('1D: 送达四态回执、fsync 原子挂起标记、weekdayMaxShiftHours �
   assert.equal(classifyDeliveryReceipt(false).status, 'not-sent')
   assert.equal(classifyDeliveryReceipt(null).status, 'unknown')
 
-  const dir = mkdtempSync(join(tmpdir(), 'aurabot-p2c1-marker-'))
+  const dir = mkdtempSync(join(tmpdir(), 'kith-p2c1-marker-'))
   t.after(() => rmSync(dir, { recursive: true, force: true }))
   const markerPath = join(dir, 'pending.json')
   writeAtomicPendingMarker(markerPath, { chatId: 'private:1', queuedAt: 12345 })
@@ -162,7 +162,7 @@ test('1E.1: QQ 断线多渠道告警防抖（秒重连取消）+ 多渠道投递
   assert.equal(sentTg.length, 1)
   assert.equal(sentQb.length, 1)
   assert.equal(sentHooks.length, 1)
-  assert.match(String(sentHooks[0].init.headers['x-aurabot-signature']), /^sha256=[a-f0-9]{64}$/)
+  assert.match(String(sentHooks[0].init.headers['x-kith-signature']), /^sha256=[a-f0-9]{64}$/)
 
   // 冷却期内再次断线 -> 不重复发送
   alerts.handleStateEvent({ platform: 'qq', state: 'connected' })
@@ -264,8 +264,8 @@ test('1E.4: 日记跨午夜日界线（04:00 默认 vs 00:00 自然日）与 dia
   assert.equal(shiftedDayKey(preBoundary, 'Asia/Shanghai', '00:00'), '2026-11-11')
   assert.equal(dayStartEpoch(preBoundary, 'Asia/Shanghai', '04:00'), Date.UTC(2026, 10, 9, 20, 0, 0))
 
-  const dir = mkdtempSync(join(tmpdir(), 'aurabot-p2c1-diary-'))
-  process.env.AURABOT_DATA_DIR = dir
+  const dir = mkdtempSync(join(tmpdir(), 'kith-p2c1-diary-'))
+  process.env.KITH_DATA_DIR = dir
   t.after(() => rmSync(dir, { recursive: true, force: true }))
   // 旧格式数组 + time 字段兼容
   const prevAt = Date.UTC(2026, 10, 10, 14, 0, 0) // 上海 22:00
@@ -309,20 +309,20 @@ test('1E.6: Gitee 推送凭据助手链环境变量（防 macOS 401 且不写入
   assert.equal(env.GIT_CONFIG_VALUE_0, '')
   assert.equal(env.GIT_CONFIG_VALUE_1, 'AUTHORIZATION: basic ' + Buffer.from('oauth2:TOKEN_XYZ').toString('base64'))
   assert.equal(env.GIT_CONFIG_KEY_2, 'credential.helper')
-  assert.match(String(env.GIT_CONFIG_VALUE_2), /AURABOT_GIT_TOKEN/)
-  assert.equal(env.AURABOT_GIT_TOKEN, 'TOKEN_XYZ')
+  assert.match(String(env.GIT_CONFIG_VALUE_2), /KITH_GIT_TOKEN/)
+  assert.equal(env.KITH_GIT_TOKEN, 'TOKEN_XYZ')
 })
 
 test('1E.7: GitHub 镜像加速回退直连与 link 软链接安装保护不覆盖', async (t) => {
-  const candidates = await mirrorCandidates('https://github.com/Geng-zy/aurabot-qq-mac/releases/download/v1.7.50/a.tgz', { mode: 'gh-proxy' })
+  const candidates = await mirrorCandidates('https://github.com/Geng-zy/kith-mac/releases/download/v1.7.50/a.tgz', { mode: 'gh-proxy' })
   assert.deepEqual(candidates, [
-    'https://gh-proxy.com/https://github.com/Geng-zy/aurabot-qq-mac/releases/download/v1.7.50/a.tgz',
-    'https://github.com/Geng-zy/aurabot-qq-mac/releases/download/v1.7.50/a.tgz',
+    'https://gh-proxy.com/https://github.com/Geng-zy/kith-mac/releases/download/v1.7.50/a.tgz',
+    'https://github.com/Geng-zy/kith-mac/releases/download/v1.7.50/a.tgz',
   ])
 
   const tried = []
   const { response, url, viaMirror } = await fetchWithMirrorFallback(
-    'https://raw.githubusercontent.com/Geng-zy/aurabot-qq-mac-mods/main/registry/index.json',
+    'https://raw.githubusercontent.com/Geng-zy/kith-mac-mods/main/registry/index.json',
     { mirror: { mode: 'ghfast' } },
     async (u) => {
       tried.push(u)
@@ -335,12 +335,12 @@ test('1E.7: GitHub 镜像加速回退直连与 link 软链接安装保护不覆�
   assert.match(url, /^https:\/\/raw\.githubusercontent\.com\//)
   assert.equal((await response.json()).schema, 1)
 
-  const dir = mkdtempSync(join(tmpdir(), 'aurabot-p2c1-link-'))
+  const dir = mkdtempSync(join(tmpdir(), 'kith-p2c1-link-'))
   t.after(() => rmSync(dir, { recursive: true, force: true }))
   const realTarget = join(dir, 'repo-src')
-  const linkedRoot = join(dir, 'aurabot-linked')
+  const linkedRoot = join(dir, 'kith-linked')
   mkdirSync(realTarget, { recursive: true })
-  writeFileSync(join(realTarget, 'package.json'), JSON.stringify({ name: 'dsh-aurabot-qq', version: '1.7.50' }))
+  writeFileSync(join(realTarget, 'package.json'), JSON.stringify({ name: 'dsh-kith', version: '1.7.50' }))
   symlinkSync(realTarget, linkedRoot)
   assert.equal(detectInstallKind(linkedRoot), 'link')
 
@@ -350,7 +350,7 @@ test('1E.7: GitHub 镜像加速回退直连与 link 软链接安装保护不覆�
     mirror: { mode: 'gh-proxy' },
     fetchImpl: async () => new Response(JSON.stringify({
       tag_name: 'v1.8.0',
-      assets: [{ name: 'dsh-aurabot-qq-1.8.0.tgz', browser_download_url: 'https://github.com/Geng-zy/aurabot-qq-mac/releases/download/v1.8.0/pkg.tgz' }],
+      assets: [{ name: 'dsh-kith-1.8.0.tgz', browser_download_url: 'https://github.com/Geng-zy/kith-mac/releases/download/v1.8.0/pkg.tgz' }],
     }), { status: 200 }),
   })
   assert.equal(checkRes.hasUpdate, true)

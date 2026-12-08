@@ -7,16 +7,16 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 test('logger：单文件超限轮转、目录总上限淘汰旧文件，且损坏/目录条目不中断 cleanup', async () => {
-  const dir = mkdtempSync(join(tmpdir(), 'aurabot-p2c2-log-'))
-  const prev = process.env.AURABOT_DATA_DIR
-  process.env.AURABOT_DATA_DIR = dir
+  const dir = mkdtempSync(join(tmpdir(), 'kith-p2c2-log-'))
+  const prev = process.env.KITH_DATA_DIR
+  process.env.KITH_DATA_DIR = dir
   try {
     const { createLogger } = await import('../src/core/logger.js')
     const logDir = join(dir, 'logs')
     mkdirSync(logDir, { recursive: true })
     // 放入一个子目录和一个超期旧文件
     mkdirSync(join(logDir, 'sub-dir'))
-    const oldFile = join(logDir, 'aurabot-2020-01-01.log')
+    const oldFile = join(logDir, 'kith-2020-01-01.log')
     writeFileSync(oldFile, 'old-line\n')
     utimesSync(oldFile, new Date('2020-01-01T00:00:00Z'), new Date('2020-01-01T00:00:00Z'))
 
@@ -35,12 +35,12 @@ test('logger：单文件超限轮转、目录总上限淘汰旧文件，且损�
     }
     assert.equal(existsSync(oldFile), false, '超期文件应被清理')
     assert.equal(existsSync(join(logDir, 'sub-dir')), true, '子目录容错保留且未阻断清理')
-    const files = readdirSync(logDir).filter((n) => n.startsWith('aurabot-'))
+    const files = readdirSync(logDir).filter((n) => n.startsWith('kith-'))
     assert.ok(files.some((n) => n.endsWith('.log')), '活跃日志仍保留')
     const total = files.reduce((sum, n) => sum + readFileSync(join(logDir, n)).length, 0)
     assert.ok(total <= 220, `目录总大小应受控 <= 220，实际 ${total}`)
   } finally {
-    process.env.AURABOT_DATA_DIR = prev
+    process.env.KITH_DATA_DIR = prev
   }
 })
 
@@ -201,7 +201,7 @@ test('terminateChild 与 local-runner：超时与 stop 时按 SIGTERM → SIGKIL
   assert.deepEqual(signals2, ['SIGTERM'])
 
   // local-runner stop() 应升级杀死残留服务进程
-  const dir = mkdtempSync(join(tmpdir(), 'aurabot-mlx-'))
+  const dir = mkdtempSync(join(tmpdir(), 'kith-mlx-'))
   const py = join(dir, 'python')
   writeFileSync(py, '')
   writeFileSync(join(dir, 'config.json'), '{}')
@@ -235,7 +235,7 @@ test('terminateChild 与 local-runner：超时与 stop 时按 SIGTERM → SIGKIL
 
 test('local-embedding：单次推理超时中断 + Worker 崩溃退避自愈及上限熔断', async () => {
   const { createEmbedder } = await import('../src/mind-adapter/local-embedding.js')
-  const assets = mkdtempSync(join(tmpdir(), 'aurabot-emb-'))
+  const assets = mkdtempSync(join(tmpdir(), 'kith-emb-'))
   mkdirSync(join(assets, 'onnxruntime'), { recursive: true })
   for (const f of ['model_int8.onnx', 'vocab.txt', 'onnxruntime/ort.wasm.bundle.min.mjs', 'onnxruntime/ort-wasm-simd-threaded.wasm']) {
     writeFileSync(join(assets, f), 'ok')
@@ -326,7 +326,7 @@ test('hub-runtime / noticeRelay dispose 与 BoundedMap/Set 上限 + moveToTrashS
   assert.equal(relay.announce('approval', { id: 'a2', sessionId: 's1' }), false)
 
   // moveToTrashSafe：即使 trashDir 不可写（EACCES）也不抛出，并清理源文件
-  const root = mkdtempSync(join(tmpdir(), 'aurabot-trash-'))
+  const root = mkdtempSync(join(tmpdir(), 'kith-trash-'))
   const srcFile = join(root, 'sample.txt')
   writeFileSync(srcFile, 'data')
   const roTrash = join(root, 'locked-trash')

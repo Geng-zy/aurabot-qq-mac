@@ -82,9 +82,9 @@ export function levelFor(cfg, chat) {
 
 /** 档位 → agent preset id。 @param {string} level @param {AccessConfig | null | undefined} [cfg] */
 export function presetFor(level, cfg) {
-  if (level === 'group-full') return 'aurabot-group-owner'
-  if (level !== 'full') return 'aurabot-social'
-  return cfg && cfg.longTasks ? 'aurabot-private-long' : 'aurabot-private'
+  if (level === 'group-full') return 'kith-group-owner'
+  if (level !== 'full') return 'kith-social'
+  return cfg && cfg.longTasks ? 'kith-private-long' : 'kith-private'
 }
 
 /** 只有管理员能做的事（群管、点歌、写文件……）。 @param {AccessConfig | null | undefined} cfg @param {unknown} userId @param {unknown} [chatId] */

@@ -147,7 +147,7 @@ test('企业微信适配器：GET echostr 核验、AES 解密、POST XML 收发�
 })
 
 test('微信 ClawBot 适配器：core.qr 扫码、0o600 凭据隔离、无 FFmpeg 语音降级、失效暂停与登出清理', async () => {
-  const dir = mkdtempSync(join(tmpdir(), 'aurabot-wx-test-'))
+  const dir = mkdtempSync(join(tmpdir(), 'kith-wx-test-'))
   try {
     const cfg = normalize({
       enabled: true,

@@ -9,8 +9,8 @@ import { normalize, ownerAuthorizationRevision, saveConfig } from '../src/core/c
 import { OneBotError } from '../src/channels/qq/transport.js'
 import { qqIn } from './helpers/qq-in.js'
 
-const root = mkdtempSync(join(tmpdir(), 'aurabot-lifecycle-'))
-process.env.AURABOT_WORKSPACE = join(root, 'workspace')
+const root = mkdtempSync(join(tmpdir(), 'kith-lifecycle-'))
+process.env.KITH_WORKSPACE = join(root, 'workspace')
 const { createHub } = await import('../src/chat/hub.js')
 const { apply } = await import('../src/host.js')
 const OWNER = '10000001'
@@ -107,7 +107,7 @@ function config(patch = {}) {
 }
 
 function setup(t, { cfg = config(), brain = async () => '', hooks, buildTools, onebot, outbox, onCommand, onActivity } = {}) {
-  process.env.AURABOT_DATA_DIR = mkdtempSync(join(root, 'data-'))
+  process.env.KITH_DATA_DIR = mkdtempSync(join(root, 'data-'))
   const fake = createFakeDsh({ brain })
   const calls = []
   const hub = createHub({ dsh: fake.ctx, getConfig: () => cfg, outbox,
@@ -121,7 +121,7 @@ function setup(t, { cfg = config(), brain = async () => '', hooks, buildTools, o
 
 test('同一会话连续重载两轮：旧工具、上下文、限制全部清理，重新挂新工具', { timeout: 5000 }, async (t) => {
   const data = mkdtempSync(join(root, 'host-'))
-  process.env.AURABOT_DATA_DIR = data
+  process.env.KITH_DATA_DIR = data
   writeFileSync(join(data, 'config.json'), JSON.stringify(config({ bridge: { dshTools: true } })))
   const fake = createFakeDsh({ brain: async ({ callTool }) => {
     await callTool('qq_set_nickname', { name: '大肥鱼' })
@@ -142,8 +142,8 @@ test('同一会话连续重载两轮：旧工具、上下文、限制全部清�
       agent.ctx.tools.restrict({ deny: ['external-restriction'] })
     }
     assert.equal(agent, originalAgent, '重载应复用原来的 agent')
-    assert.ok(agent.contexts.has('aurabot-context'))
-    assert.ok(agent.denied.has('aurabot_qq_send'), '联动全局工具应在 QQ 会话中被屏蔽')
+    assert.ok(agent.contexts.has('kith-context'))
+    assert.ok(agent.denied.has('kith_qq_send'), '联动全局工具应在 QQ 会话中被屏蔽')
     assert.notEqual(agent.tools.get('qq_set_nickname'), previousTool, '每次加载应绑定新工具')
     previousTool = agent.tools.get('qq_set_nickname')
     for (const call of fake.turns.at(-1).toolCalls) assert.equal(call.result.ok, true, `${call.name}: ${call.result.message || ''}`)
@@ -154,7 +154,7 @@ test('同一会话连续重载两轮：旧工具、上下文、限制全部清�
     assert.equal(fake.ctx.globalTools.size, 0, '插件的全局联动工具也应撤销')
     assert.doesNotThrow(() => api.hub.dispose(), '重复卸载应安全')
   }
-  assert.equal(fake.logs.filter((line) => /already registered|dup aurabot_/.test(line)).length, 0)
+  assert.equal(fake.logs.filter((line) => /already registered|dup kith_/.test(line)).length, 0)
 })
 test('会话恢复等待中卸载，恢复结果不能重新挂载工具或启动轮次', { timeout: 5000 }, async (t) => {
   const { hub, fake } = setup(t, { buildTools: () => [{ name: 'test-tool' }] })
@@ -169,7 +169,7 @@ test('会话恢复等待中卸载，恢复结果不能重新挂载工具或启�
   await entered.promise
   hub.dispose()
   gate.resolve()
-  assert.equal((await work).code, 'AURABOT_DISPOSED')
+  assert.equal((await work).code, 'KITH_DISPOSED')
   assert.equal(agent.tools.size, 0)
   assert.equal(agent.contexts.size, 0)
   assert.equal(fake.turns.length, 1)
@@ -195,11 +195,11 @@ test('旧实例建会话或改名期间卸载，不能覆盖新实例的会话�
       onebot: { async call() { return {} } } })
     t.after(() => newHub.dispose())
     await newHub.pushToSession(ownerChat, [{ type: 'text', text: '新会话' }], OWNER)
-    const file = join(process.env.AURABOT_DATA_DIR, 'sessions.json')
+    const file = join(process.env.KITH_DATA_DIR, 'sessions.json')
     const before = JSON.parse(readFileSync(file, 'utf8'))
     assert.ok(before.chats[CHAT]?.sessionId)
     gate.resolve()
-    assert.equal((await oldWork).code, 'AURABOT_DISPOSED')
+    assert.equal((await oldWork).code, 'KITH_DISPOSED')
     assert.deepEqual(JSON.parse(readFileSync(file, 'utf8')), before)
     assert.equal(fake.turns.length, 1)
     assert.match(fake.turns[0].userText, /新会话/)
@@ -212,7 +212,7 @@ test('后台轮次取得 agent 后卸载，不登记超时或启动 followup', {
   const s = setup(t, { buildTools: () => { queueMicrotask(() => hub.dispose()); return [] } })
   hub = s.hub
   const result = await hub.runSystemTurn('between', '后台', '不应执行', { timeoutMs: 123456 }).catch((error) => error)
-  assert.equal(result.code, 'AURABOT_DISPOSED')
+  assert.equal(result.code, 'KITH_DISPOSED')
   await settle()
   assert.equal(timers.mock.calls.some((call) => call.arguments[1] === 123456), false)
   assert.equal(s.fake.turns.length, 0)
@@ -228,7 +228,7 @@ test('图片准入等待中卸载，随后完成的准入不能提交旧消息',
   await entered.promise
   hub.dispose()
   gate.resolve()
-  assert.equal((await work).code, 'AURABOT_DISPOSED')
+  assert.equal((await work).code, 'KITH_DISPOSED')
   assert.equal(fake.turns.length, 0)
 })
 
@@ -318,7 +318,7 @@ test('回复拆条发送中卸载，已开始的请求结束后不再发送下�
   const gate = deferred()
   t.after(() => gate.resolve())
   const sends = []
-  process.env.AURABOT_DATA_DIR = mkdtempSync(join(root, 'deliver-'))
+  process.env.KITH_DATA_DIR = mkdtempSync(join(root, 'deliver-'))
   const fake = createFakeDsh({ brain: async () => '' })
   const hub = createHub({ dsh: fake.ctx, getConfig: () => config({ dryRun: false }),
     log: { info() {}, debug() {}, warn() {}, error() {} },
@@ -367,7 +367,7 @@ test('卸载会结束后台回复等待，而不用等模型或超时', { timeou
   await entered.promise
   hub.dispose()
   const result = await withDeadline(work)
-  assert.equal(result.code, 'AURABOT_DISPOSED')
+  assert.equal(result.code, 'KITH_DISPOSED')
 })
 
 test('网关明确没连上时，发送失败的消息进补发队列', { timeout: 5000 }, async (t) => {

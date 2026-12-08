@@ -255,10 +255,10 @@ test('权限档位：管理员私聊完整，群聊永远受限', () => {
   assert.equal(levelFor(cfg, { kind: 'private', userId: '10000001' }), 'full')
   assert.equal(levelFor({ ...cfg, ownerLevel: 'chat' }, { kind: 'private', userId: '10000001' }), 'chat')
   assert.equal(levelFor(cfg, { kind: 'group', userId: '10000001' }), 'social')
-  assert.equal(presetFor('full'), 'aurabot-private')
-  assert.equal(presetFor('full', { longTasks: true }), 'aurabot-private-long')
-  assert.equal(presetFor('social', { longTasks: true }), 'aurabot-social')
-  assert.equal(presetFor('social'), 'aurabot-social')
+  assert.equal(presetFor('full'), 'kith-private')
+  assert.equal(presetFor('full', { longTasks: true }), 'kith-private-long')
+  assert.equal(presetFor('social', { longTasks: true }), 'kith-social')
+  assert.equal(presetFor('social'), 'kith-social')
 })
 
 test('群管发起人校验：只认管理员', () => {
@@ -344,9 +344,9 @@ test('更新后：会公开发东西的新功能，老用户先关着，新安�
   const { mkdtempSync, writeFileSync } = await import('node:fs')
   const { tmpdir } = await import('node:os')
   const { join } = await import('node:path')
-  const dir = mkdtempSync(join(tmpdir(), 'aurabot-upd-'))
-  const prev = process.env.AURABOT_DATA_DIR
-  process.env.AURABOT_DATA_DIR = dir
+  const dir = mkdtempSync(join(tmpdir(), 'kith-upd-'))
+  const prev = process.env.KITH_DATA_DIR
+  process.env.KITH_DATA_DIR = dir
   try {
     const { loadConfig } = await import('../src/core/config.js')
     assert.equal(loadConfig().qzoneSocial.enabled, false, '新安装默认关闭公开社交，需手动打开')
@@ -355,7 +355,7 @@ test('更新后：会公开发东西的新功能，老用户先关着，新安�
     writeFileSync(join(dir, 'config.json'), JSON.stringify({ setupDone: true, qzoneSocial: { enabled: true } }))
     assert.equal(loadConfig().qzoneSocial.enabled, true, '自己打开过的保持打开')
   } finally {
-    process.env.AURABOT_DATA_DIR = prev
+    process.env.KITH_DATA_DIR = prev
   }
 })
 
@@ -458,9 +458,9 @@ test('#32 工作区位置：面板填的绝对路径优先，相对路径 / 乱�
   const { workspaceDirOf, WORKSPACE_DIR } = await import('../src/chat/hub.js')
   assert.equal(normalize({}).workspaceDir, '')
   assert.equal(workspaceDirOf(normalize({})), WORKSPACE_DIR)
-  assert.equal(workspaceDirOf(normalize({ workspaceDir: ' /Users/x/Aurabot/qq-chats ' })), '/Users/x/Aurabot/qq-chats')
+  assert.equal(workspaceDirOf(normalize({ workspaceDir: ' /Users/x/Kith/qq-chats ' })), '/Users/x/Kith/qq-chats')
   assert.equal(normalize({ workspaceDir: 'chats' }).workspaceDir, '')
-  assert.equal(normalize({ workspaceDir: 'D:\\Aurabot\\qq-chats' }).workspaceDir, '')
+  assert.equal(normalize({ workspaceDir: 'D:\\Kith\\qq-chats' }).workspaceDir, '')
 })
 
 test('群聊：没人叫她时接话有上限，叫她就重新开始', () => {

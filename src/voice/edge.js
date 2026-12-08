@@ -2,7 +2,7 @@
 // 从 voice/tts.js 抽出来：那边是「六后端 + 兜底 + 后处理」的编排，这边是 edge 这一个后端的环境与调用，
 // 两者寿命不同（环境一次装好、调用天天用），混在一个文件里时改环境要读整份合成器。
 //
-// 完全解耦 ~/Aurabot/rvc/：优先检测并复用已有 Applio/.venv 或轻量 ~/Aurabot/pyenv，统一下载缓存至 ~/Aurabot/cache/uv。
+// 完全解耦 ~/Kith/rvc/：优先检测并复用已有 Applio/.venv 或轻量 ~/Kith/pyenv，统一下载缓存至 ~/Kith/cache/uv。
 
 import { existsSync, readdirSync, rmSync, statSync, unlinkSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
@@ -10,9 +10,9 @@ import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
 
 // edge-tts 的轻量独立 Python 环境，「安装语音组件」且未在 Applio/.venv 找到 edge_tts 时创建
-export const PYENV_DIR = process.env.AURABOT_PYENV || join(homedir(), 'Aurabot', 'pyenv')
-const activePyenvDir = () => process.env.AURABOT_PYENV || PYENV_DIR
-const defaultRvcRoot = () => process.env.AURABOT_RVC_ROOT || join(homedir(), 'Aurabot', 'rvc')
+export const PYENV_DIR = process.env.KITH_PYENV || join(homedir(), 'Kith', 'pyenv')
+const activePyenvDir = () => process.env.KITH_PYENV || PYENV_DIR
+const defaultRvcRoot = () => process.env.KITH_RVC_ROOT || join(homedir(), 'Kith', 'rvc')
 
 /**
  * 检查某个 Python 虚拟环境目录中是否已安装 `edge_tts` 包。
@@ -29,7 +29,7 @@ export function hasEdgeTtsIn(envDir) {
 }
 
 /**
- * 按顺序探测可用的 edge-tts Python：轻量 `~/Aurabot/pyenv` 优先，其次已有 `Applio/.venv`。
+ * 按顺序探测可用的 edge-tts Python：轻量 `~/Kith/pyenv` 优先，其次已有 `Applio/.venv`。
  * @param {{ pyenvDir?: string, rvcRoot?: string }} [opts]
  * @returns {{ python: string, source: 'pyenv' | 'applio' } | null}
  */
@@ -46,7 +46,7 @@ export function edgeInstalled(opts = {}) {
 }
 
 /**
- * 「安装语音组件」：若现有 Applio/.venv 已含 edge-tts 则直接复用；否则在轻量 ~/Aurabot/pyenv 安装固定版本 edge-tts。
+ * 「安装语音组件」：若现有 Applio/.venv 已含 edge-tts 则直接复用；否则在轻量 ~/Kith/pyenv 安装固定版本 edge-tts。
  * @typedef {{ code: number | null, out: string, err: string }} EdgeRunResult
  * @typedef {(cmd: string, args: string[], opts?: { timeoutMs?: number, env?: Record<string, string | undefined> }) => Promise<EdgeRunResult>} EdgeRunner
  * @param {{ info?: (msg: string) => void, warn?: (...a: unknown[]) => void, debug?: (...a: unknown[]) => void }} [log]
@@ -85,7 +85,7 @@ export async function installEdge(log, { root = '', pyenvDir = activePyenvDir(),
   let r = await pip(cn)
   if (r.code !== 0 && !cn) r = await pip(true) // 官方源不行再试一次国内镜像
   if (r.code !== 0) return { ok: false, message: '安装 edge-tts 失败：' + r.err.slice(-300) }
-  // 清理历史孤立缓存目录（旧版放 ~/Aurabot/rvc/uv-cache-voice）
+  // 清理历史孤立缓存目录（旧版放 ~/Kith/rvc/uv-cache-voice）
   if (rvcRoot) try { rmSync(join(rvcRoot, 'uv-cache-voice'), { recursive: true, force: true }) } catch {}
   return { ok: true, message: '语音组件装好了' }
 }

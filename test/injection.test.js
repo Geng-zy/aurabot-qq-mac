@@ -5,7 +5,7 @@ import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-process.env.AURABOT_DATA_DIR = mkdtempSync(join(tmpdir(), 'aurabot-injection-'))
+process.env.KITH_DATA_DIR = mkdtempSync(join(tmpdir(), 'kith-injection-'))
 
 const { normalize } = await import('../src/core/config.js')
 const { rulesText } = await import('../src/persona/personas.js')

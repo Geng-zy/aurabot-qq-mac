@@ -32,7 +32,7 @@ export const builtinDir = () => BUILTIN_DIR
 const ID_RE = /^[a-z][a-z0-9-]{1,39}$/
 const ENTRY = ['index.mjs', 'index.js']
 const DOC = 'API.md'
-const TYPES = 'aurabot.d.ts'
+const TYPES = 'kith.d.ts'
 export const userDir = () => dataDir('modules')
 
 /** 内部源码全部按「相对 src 的路径」开放出来：lib('features/memory.js') → 那个文件导出的全部东西。 */
@@ -66,8 +66,8 @@ export function lib(key) {
 export const libKeys = () => [...libCache.keys()].sort()
 
 // 加载自己写的模块时跳过的目录：依赖、加载快照、版本库
-const SKIP_DIRS = new Set(['node_modules', '.aurabot-cache', '.git'])
-const SNAP = '.aurabot-cache'
+const SKIP_DIRS = new Set(['node_modules', '.kith-cache', '.git'])
+const SNAP = '.kith-cache'
 
 /** 模块文件夹里所有文件（含子目录，不含依赖和快照）。 @param {string} dir @param {string} [base] @param {string[]} [out] */
 function filesOf(dir, base = dir, out = []) {
@@ -132,7 +132,7 @@ export function checkDef(def, id) {
  * @param {ModDynRec & { channels?: { of?: (ref: string) => unknown, get?: (p: string) => unknown, features?: (ref: string) => ModDynRec | null, can?: (ref: string, cap: string) => boolean, require?: (ref: string, cap: string, reason?: string) => unknown }, bridge?: { refresh?: () => void }, mindFor?: (id: string, source: string) => (ModDynRec & { offer: (a: unknown) => () => void }) | null, hub: { deliver: (chatId: string, text: string) => Promise<unknown>, sendBackground?: (chatId: string, segs: unknown[], note?: string) => Promise<unknown>, sendText: (chatId: string, text: string, replyTo?: unknown) => Promise<unknown>, sendImage: (chatId: string, src: unknown) => Promise<unknown>, sendSegments: (chatId: string, segs: unknown[], note?: string) => Promise<unknown>, sendFile: (chatId: string, file: unknown, name?: unknown) => Promise<unknown>, sendVoiceFile: (chatId: string, file: unknown, note?: string) => Promise<unknown>, runSystemTurn: (id: string, title: string, prompt: string, opts?: ModDynRec) => Promise<unknown> }, ask: (opts: ModDynRec) => Promise<unknown>, onebot: { call: (action: string, params?: unknown, opts?: unknown) => Promise<unknown> } }} o.core
  * @param {() => ModDynRec} o.getConfig
  * @param {(cfg: ModDynRec) => void} o.setConfig
- * @param {import('../../types/aurabot-core.d.ts').LoggerFactory} o.logger
+ * @param {import('../../types/kith-core.d.ts').LoggerFactory} o.logger
  * @param {string} o.version     插件版本
  * @param {ModuleDef[]} o.builtins  内置模块定义（按启动顺序）
  */

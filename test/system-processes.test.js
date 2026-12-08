@@ -8,9 +8,9 @@ import { createFakeDsh } from './helpers/fake-dsh.js'
 import { createGroupRoles } from '../src/chat/group-roles.js'
 
 async function setup(t, brain = async () => '') {
-  const root = mkdtempSync(join(tmpdir(), 'aurabot-processes-'))
-  const previous = Object.fromEntries(['AURABOT_DATA_DIR', 'AURABOT_WORKSPACE', 'AURABOT_TRASH_DIR', 'DSH_HOME'].map((key) => [key, process.env[key]]))
-  Object.assign(process.env, { AURABOT_DATA_DIR: root, AURABOT_WORKSPACE: join(root, 'work'), AURABOT_TRASH_DIR: join(root, 'trash'), DSH_HOME: join(root, 'dsh') })
+  const root = mkdtempSync(join(tmpdir(), 'kith-processes-'))
+  const previous = Object.fromEntries(['KITH_DATA_DIR', 'KITH_WORKSPACE', 'KITH_TRASH_DIR', 'DSH_HOME'].map((key) => [key, process.env[key]]))
+  Object.assign(process.env, { KITH_DATA_DIR: root, KITH_WORKSPACE: join(root, 'work'), KITH_TRASH_DIR: join(root, 'trash'), DSH_HOME: join(root, 'dsh') })
   writeFileSync(join(root, 'config.json'), JSON.stringify({
     ownerQQ: '10000001', botQQ: '20000002', enabled: false, setupDone: true,
     snowluma: { autoStart: false, autoAttach: false, dir: join(root, 'no-snowluma') },
@@ -138,7 +138,7 @@ test('定时云备份遇到本地打包后，空闲时完成 WebDAV 推送并重
     sent.push(init.method)
     return { ok: true, status: 200, text: async () => '<d:multistatus />' }
   }
-  const headers = { 'x-aurabot-backup': '1' }
+  const headers = { 'x-kith-backup': '1' }
   await fake.call('/backup/remote/config', {
     enabled: true, time: '03:00', provider: 'webdav',
     webdav: { url: 'https://dav.example.com', username: 'u', password: 'fixture-password' },

@@ -5,13 +5,13 @@ import { mkdtempSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-process.env.AURABOT_DATA_DIR = mkdtempSync(join(tmpdir(), 'aurabot-outbox-'))
+process.env.KITH_DATA_DIR = mkdtempSync(join(tmpdir(), 'kith-outbox-'))
 
 const { createOutbox } = await import('../src/channels/qq/outbox.js')
 const log = { info () {}, warn () {}, debug () {} }
 
 function make (o = {}) {
-  const dir = mkdtempSync(join(tmpdir(), 'aurabot-outbox-case-'))
+  const dir = mkdtempSync(join(tmpdir(), 'kith-outbox-case-'))
   return createOutbox({ log, now: () => 1_000_000, file: join(dir, 'outbox', 'queue.json'), ...o })
 }
 
@@ -53,7 +53,7 @@ test('过期消息不补发', async () => {
 })
 
 test('队列落盘可恢复，且只接受消息类 action', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'aurabot-outbox-file-'))
+  const dir = mkdtempSync(join(tmpdir(), 'kith-outbox-file-'))
   const file = join(dir, 'outbox', 'queue.json')
   const q = createOutbox({ log, file })
   assert.equal(q.add({ action: 'get_group_info', params: {} }).ok, false)
@@ -65,7 +65,7 @@ test('队列落盘可恢复，且只接受消息类 action', () => {
 })
 
 test('补发在途时重开队列不会重复发送，连接失效后暂停后续发送', async () => {
-  const file = join(mkdtempSync(join(tmpdir(), 'aurabot-outbox-flight-')), 'queue.json')
+  const file = join(mkdtempSync(join(tmpdir(), 'kith-outbox-flight-')), 'queue.json')
   const q = createOutbox({ log, file })
   const a = q.add({ action: 'send_private_msg', params: { user_id: 1 } })
   const b = q.add({ action: 'send_private_msg', params: { user_id: 2 } })
@@ -81,7 +81,7 @@ test('补发在途时重开队列不会重复发送，连接失效后暂停后�
 })
 
 test('队列落盘失败时不会报告已排队', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'aurabot-outbox-unwritable-'))
+  const dir = mkdtempSync(join(tmpdir(), 'kith-outbox-unwritable-'))
   const q = createOutbox({ log, file: dir })
   assert.equal(q.add({ action: 'send_group_msg', params: { group_id: 1 } }).ok, false)
   assert.equal(q.status().count, 0)

@@ -5,7 +5,7 @@ import { useConfirm } from '../lib/confirmBus'
 import { AUDIENCE_LABEL, AUDIENCE_OPTIONS, SOCIAL_KIND, setPath, timeAgo, type ToastFn } from '../lib/format'
 import { modOn } from '../lib/navData'
 import type {
-  AurabotConfig, DiaryArchiveResponse, DiaryFriendItem, DiaryFriendsResponse,
+  KithConfig, DiaryArchiveResponse, DiaryFriendItem, DiaryFriendsResponse,
   DiaryHistoryResponse, DiaryPreviewResponse, DraftSetter, GoFn, PanelState,
   QzoneSocialStateResponse,
 } from '../types'
@@ -13,7 +13,7 @@ import { Btn, Card, Row, Select } from '../components/Primitives'
 import { Empty, ErrorBlock, ModOff, Skeleton } from '../components/StateViews'
 import { notify, useField } from '../components/FormKit'
 
-function QzoneSocial({ draft, setDraft, toast }: { draft: AurabotConfig; setDraft: DraftSetter; toast: ToastFn }) {
+function QzoneSocial({ draft, setDraft, toast }: { draft: KithConfig; setDraft: DraftSetter; toast: ToastFn }) {
   const f = useField(draft, setDraft)
   const [s, setS] = useState<QzoneSocialStateResponse | null>(null)
   const load = () => get<QzoneSocialStateResponse>('/qzone/social/state').then(setS)
@@ -47,7 +47,7 @@ function QzoneSocial({ draft, setDraft, toast }: { draft: AurabotConfig; setDraf
   )
 }
 
-function DiaryAudience({ draft, setDraft, toast }: { draft: AurabotConfig; setDraft: DraftSetter; toast: ToastFn }) {
+function DiaryAudience({ draft, setDraft, toast }: { draft: KithConfig; setDraft: DraftSetter; toast: ToastFn }) {
   const mode = draft.diary.visibility
   const partial = mode === 'selected' || mode === 'excluded'
   const [friends, setFriends] = useState<DiaryFriendItem[] | null>(null)
@@ -90,7 +90,7 @@ function DiaryAudience({ draft, setDraft, toast }: { draft: AurabotConfig; setDr
   )
 }
 
-function DiaryMedia({ st, draft, setDraft, toast }: { st: PanelState; draft: AurabotConfig; setDraft: DraftSetter; toast: ToastFn }) {
+function DiaryMedia({ st, draft, setDraft, toast }: { st: PanelState; draft: KithConfig; setDraft: DraftSetter; toast: ToastFn }) {
   const f = useField(draft, setDraft)
   const [preview, setPreview] = useState<DiaryPreviewResponse | null>(null)
   const [busy, setBusy] = useState(false)
@@ -144,7 +144,7 @@ function DiaryMedia({ st, draft, setDraft, toast }: { st: PanelState; draft: Aur
   )
 }
 
-function DiaryArchive({ st, draft, setDraft, toast }: { st: PanelState; draft: AurabotConfig; setDraft: DraftSetter; toast: ToastFn }) {
+function DiaryArchive({ st, draft, setDraft, toast }: { st: PanelState; draft: KithConfig; setDraft: DraftSetter; toast: ToastFn }) {
   const f = useField(draft, setDraft)
   const [status, setStatus] = useState<DiaryArchiveResponse | null>(null)
   const [busy, setBusy] = useState(false)
@@ -169,7 +169,7 @@ function DiaryArchive({ st, draft, setDraft, toast }: { st: PanelState; draft: A
   )
 }
 
-export function Diary({ st, draft, setDraft, toast, go }: { st: PanelState; draft: AurabotConfig; setDraft: DraftSetter; toast: ToastFn; go?: GoFn }) {
+export function Diary({ st, draft, setDraft, toast, go }: { st: PanelState; draft: KithConfig; setDraft: DraftSetter; toast: ToastFn; go?: GoFn }) {
   const f = useField(draft, setDraft)
   const [data, setData] = useState<(DiaryHistoryResponse & { ok?: boolean }) | null>(null)
   const [loadErr, setLoadErr] = useState('')

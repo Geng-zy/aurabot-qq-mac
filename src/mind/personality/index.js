@@ -34,11 +34,11 @@ import { createNightly } from './nightly.js'
  * @typedef {{ id: string, at: number, cur: number, base: number, next: number, shadow: boolean, observations: TraitObservation[], rules: { need: number, cap: number, pull: number, stepSize: number, goal: number } }} TraitStep
  * @typedef {{ base: Record<string, number>, cur: Record<string, number>, shadow: Record<string, number> | null, shadowProgress?: { lastStep: Record<string, number>, consumed: Record<string, number>, run: Record<string, { dir: number, n: number }>, peak: Record<string, number> }, confirmed: boolean, inferred: { at: number, values: Record<string, number>, why: Record<string, string> } | null, lastStep: Record<string, number>, consumed: Record<string, number>, run: Record<string, { dir: number, n: number }>, peak: Record<string, number>, alerts: Array<{ at: number, trait: string, text: string, read: boolean }>, obs: TraitObservation[], habitObs: HabitObservation[], habits: HabitEntry[], pending: unknown[], traitSteps?: TraitStep[] }} PersonalityState
  * @param {{
- *   store: import('../../../types/aurabot-mind.d.ts').MindStoreHandle,
+ *   store: import('../../../types/kith-mind.d.ts').MindStoreHandle,
  *   now: () => number,
  *   setting: (k: string) => unknown,
  *   tz: () => string,
- *   log?: import('../../../types/aurabot-mind.d.ts').MindLog,
+ *   log?: import('../../../types/kith-mind.d.ts').MindLog,
  *   isOwner: (id: string) => boolean,
  *   addVersion: (kind: string, data: Record<string, unknown>, meta: { by?: string, reason?: string }) => number,
  *   listVersions?: unknown,

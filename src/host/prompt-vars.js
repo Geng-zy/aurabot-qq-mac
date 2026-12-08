@@ -1,6 +1,6 @@
 // 人格与规则提示词变量。
 //
-// preset 里写的是 {{aurabot_persona}}、{{aurabot_rules_private}} 这样的变量；
+// preset 里写的是 {{kith_persona}}、{{kith_rules_private}} 这样的变量；
 // 这里把它们接到当前人格卡、心智核心、扩展模块和配置上。每次组装提示词时求值，
 // 所以面板改人格、模块热重载、心智状态变化都会在下一轮生效。
 import { captureSystemPrompt } from '../security/leak-guard.js'
@@ -13,7 +13,7 @@ import { currentPersonaText, rulesText } from '../persona/personas.js'
  * @typedef {{ builtinOff: () => Set<string>, rules: (kind: string) => string[], filterSync: (ev: string, val: unknown, ...a: unknown[]) => unknown }} PromptMods
  * @param {{ effect: (fn: () => unknown, desc: string) => unknown, systemPrompt: { variable: (name: string, fn: (...a: unknown[]) => string) => unknown } }} ctx DSH 插件上下文
  * @param {{
- *   getConfig: () => import('../../types/aurabot-core.d.ts').ConfigObject,
+ *   getConfig: () => import('../../types/kith-core.d.ts').ConfigObject,
  *   getMind: () => PromptMind | null,
  *   getMods: () => PromptMods | null,
  * }} deps
@@ -23,7 +23,7 @@ export function installPromptVariables(ctx, { getConfig, getMind, getMods }) {
   /** @param {string} name @param {(...args: unknown[]) => string} fn */
   const variable = (name, fn) => ctx.effect(
     () => ctx.systemPrompt.variable(name, (...args) => captureSystemPrompt(name, cleanText(fn(...args)))),
-    `aurabot: 变量 ${name}`,
+    `kith: 变量 ${name}`,
   )
 
   /** 她现在怎么叫管理员：心智核心里她自己改过就用她的，没改过用管理员设定的。 */
@@ -59,7 +59,7 @@ export function installPromptVariables(ctx, { getConfig, getMind, getMods }) {
 
   // 她是谁：心智核心里当前版本的人格卡 + 她自己写的价值观等 + 自我故事摘要 + 不知不觉的变化
   // （心智核心没起来时用面板里的人格卡）
-  variable('aurabot_persona', () => {
+  variable('kith_persona', () => {
     const cfg = getConfig()
     const mind = getMind()
     let core = ''
@@ -69,11 +69,11 @@ export function installPromptVariables(ctx, { getConfig, getMind, getMods }) {
     return rewrite('persona', core || currentPersonaText(cfg.persona.current))
   })
 
-  variable('aurabot_persona_public', () => {
+  variable('kith_persona_public', () => {
     try { return getMind()?.selfPrompt({ publicOnly: true }) || '你是大肥鱼。' } catch { return '你是大肥鱼。' }
   })
 
-  variable('aurabot_rules_private', () => {
+  variable('kith_rules_private', () => {
     const cfg = getConfig()
     const base = rewrite('rules', rulesText('private', cfg, rulesOpts('private')), 'private')
     // 危险命令确认开着时补一句：被拦下要如实告诉管理员，别绕着写
@@ -82,11 +82,11 @@ export function installPromptVariables(ctx, { getConfig, getMind, getMods }) {
       : '')
   })
 
-  variable('aurabot_rules_social', () => {
+  variable('kith_rules_social', () => {
     return rewrite('rules', rulesText('social', getConfig(), rulesOpts('social')), 'social')
   })
 
-  variable('aurabot_rules_group_owner', () => {
+  variable('kith_rules_group_owner', () => {
     return rewrite('rules', rulesText('group-owner', getConfig(), rulesOpts('group-owner')), 'group-owner')
       + '\n【危险命令】只能在管理员私聊里处理，群里不执行。'
   })

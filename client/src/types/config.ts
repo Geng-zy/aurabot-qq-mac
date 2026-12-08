@@ -418,7 +418,7 @@ export interface ChatSecretaryConfig {
   groups: Record<string, ChatSecretaryGroupConfig>
 }
 
-export interface AurabotConfig {
+export interface KithConfig {
   enabled: boolean
   dryRun: boolean
   debug: boolean

@@ -7,7 +7,7 @@ const errMsg = (error) => (error instanceof Error ? error.message : String(error
  * @param {{
  *   route: (path: string, fn: (req: { url?: string }) => Promise<unknown>) => void,
  *   readBody: (req: unknown) => Promise<Record<string, unknown>>,
- *   getConfig: () => import('../../types/aurabot-core.d.ts').ConfigObject,
+ *   getConfig: () => import('../../types/kith-core.d.ts').ConfigObject,
  *   getMind: () => { mind: { setting: (k: string) => unknown } } | null | undefined,
  *   listProviderModels: (o: { baseUrl: string, apiKey: string, kind: string }) => Promise<unknown>,
  *   listModels: () => Promise<unknown[]>,

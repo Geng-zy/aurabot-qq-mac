@@ -1,5 +1,5 @@
 // @ts-check
-// 会话归档与重置：只管理 Aurabot 自己映射的 DSH 会话；归档前检查工作树标记以免误删用户自行创建的 worktree。
+// 会话归档与重置：只管理 Kith 自己映射的 DSH 会话；归档前检查工作树标记以免误删用户自行创建的 worktree。
 
 /**
  * 构建会话归档与重置工具。
@@ -91,7 +91,7 @@ export function createSessionArchive({
     return true
   }
 
-  /** 只断开 AuraBot 自己映射的聊天会话。共享工作区的其它 DSH 会话由用户管理。 */
+  /** 只断开 Kith 自己映射的聊天会话。共享工作区的其它 DSH 会话由用户管理。 */
   async function resetSessions() {
     const m = map()
     const chats = Object.entries(m.chats)

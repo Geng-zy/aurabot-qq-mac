@@ -26,8 +26,8 @@ import { PLATFORM, QQ_CAPS, qqTarget } from './contract.js'
 export { PLATFORM, QQ_CAPS, qqTarget, qqChat } from './contract.js'
 
 /**
- * @typedef {import('../../../types/aurabot-core.d.ts').ConfigObject} ConfigObject
- * @typedef {import('../../../types/aurabot-core.d.ts').Logger} QqChannelLog
+ * @typedef {import('../../../types/kith-core.d.ts').ConfigObject} ConfigObject
+ * @typedef {import('../../../types/kith-core.d.ts').Logger} QqChannelLog
  * @typedef {{ call: (action: string, params?: Record<string, unknown>, opts?: Record<string, unknown>) => Promise<unknown>, start: () => void, stop: () => void, restart: () => void, state: string }} QqGatewayLike
  * @param {object} o
  * @param {() => ConfigObject} o.getConfig 插件配置（snowluma 连接、botQQ、enabled）

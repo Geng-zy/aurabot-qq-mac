@@ -12,7 +12,7 @@ const PENDING_MAX = 50
 const ID_RE = /^\d{5,12}$/
 
 /**
- * @typedef {import('../../../../../types/aurabot-core.d.ts').ConfigObject} ConfigObject
+ * @typedef {import('../../../../../types/kith-core.d.ts').ConfigObject} ConfigObject
  * @typedef {{ flag: string, userId: string, comment: string, at: number }} FriendPendingItem
  * @typedef {{ flag: string, subType: string, userId: string, groupId: string, invitedId: string, comment: string, at: number }} GroupPendingItem
  * @typedef {{ kind: 'private' | 'group' | 'system', chatId: string, userId?: string, groupId?: string }} ContactsChat

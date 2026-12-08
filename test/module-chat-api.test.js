@@ -14,9 +14,9 @@ const ownerChat = { chatId: CHAT, kind: 'private', userId: OWNER, groupId: '', n
 const groupChat = { chatId: GROUP, kind: 'group', userId: OWNER, groupId: '555', nickname: '管理员' }
 const deferred = () => { let resolve; const promise = new Promise((r) => { resolve = r }); return { promise, resolve } }
 function setup(t, options = {}) {
-  const dir = mkdtempSync(join(tmpdir(), 'aurabot-module-chat-'))
-  const before = { data: process.env.AURABOT_DATA_DIR, workspace: process.env.AURABOT_WORKSPACE }
-  process.env.AURABOT_DATA_DIR = dir; process.env.AURABOT_WORKSPACE = join(dir, 'workspace')
+  const dir = mkdtempSync(join(tmpdir(), 'kith-module-chat-'))
+  const before = { data: process.env.KITH_DATA_DIR, workspace: process.env.KITH_WORKSPACE }
+  process.env.KITH_DATA_DIR = dir; process.env.KITH_WORKSPACE = join(dir, 'workspace')
   const cfg = normalize({ enabled: true, dryRun: false, setupDone: true, ownerQQ: OWNER, botQQ: '20002',
     allow: { private: ['10002'], groups: ['555'] }, voice: { enabled: false },
     stickers: { enabled: false }, conversationContext: { enabled: true }, model: { vision: 'on' }, merge: { enabled: false } })
@@ -30,7 +30,7 @@ function setup(t, options = {}) {
   const off = fake.ctx.on('session/event', hub.onSessionEvent)
   t.after(() => {
     hub.dispose(); off(); fake.dispose()
-    for (const [key, value] of [['AURABOT_DATA_DIR', before.data], ['AURABOT_WORKSPACE', before.workspace]]) { if (value === undefined) delete process.env[key]; else process.env[key] = value }
+    for (const [key, value] of [['KITH_DATA_DIR', before.data], ['KITH_WORKSPACE', before.workspace]]) { if (value === undefined) delete process.env[key]; else process.env[key] = value }
     rmSync(dir, { recursive: true, force: true })
   })
   return { hub, cfg, fake, rows, calls, memory, activity, mute: (value) => { muted = value } }
@@ -113,7 +113,7 @@ test('外部管理员输入复用已有会话、心智核心的感知和来源�
   await s.hub.pushToSession(groupChat, [{ type: 'text', text: '群准备' }], OWNER)
   const groupSid = s.hub.sessions()[GROUP].sessionId
   await s.hub.receiveOwnerMessage(GROUP, { text: '来自外部的群消息', via: 'companion' })
-  assert.equal(s.fake.turns.at(-1).sessionId, groupSid); assert.equal(s.fake.turns.at(-1).preset, 'aurabot-social')
+  assert.equal(s.fake.turns.at(-1).sessionId, groupSid); assert.equal(s.fake.turns.at(-1).preset, 'kith-social')
   assert.equal(s.fake.turns.at(-1).source.speaker.chat, 'group')
   assert.equal(s.fake.turns.at(-1).source.speaker.role, 'owner'); assert.equal(Object.keys(s.hub.sessions()).length, 2)
   await assert.rejects(s.hub.receiveOwnerMessage('private:999', { text: '不创建会话' }), { status: 404 })

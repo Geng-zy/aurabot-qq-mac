@@ -134,7 +134,7 @@ export async function breezeVoices(c = {}) {
     return { ok: false, message: `连不上 Breeze：${error instanceof Error ? error.message : String(error)}` }
   }
 }
-/** 登录：邮箱密码换会话 Cookie，存盘。 @param {BreezeCfg} [c] @param {{ log?: import('../../types/aurabot-core.d.ts').Logger }} [opts] */
+/** 登录：邮箱密码换会话 Cookie，存盘。 @param {BreezeCfg} [c] @param {{ log?: import('../../types/kith-core.d.ts').Logger }} [opts] */
 export async function breezeLogin(c = {}, { log } = {}) {
   const email = String(c.email || '').trim()
   const password = String(c.password || '')
@@ -161,7 +161,7 @@ export async function breezeLogin(c = {}, { log } = {}) {
 /**
  * 领今天的额度。Cookie 失效会重登一次；discord 档被拒自动降级 standard。
  * @param {BreezeCfg} [c]
- * @param {{ log?: import('../../types/aurabot-core.d.ts').Logger, tier?: string }} [opts]
+ * @param {{ log?: import('../../types/kith-core.d.ts').Logger, tier?: string }} [opts]
  * @returns {Promise<{ok:boolean, already?: boolean, tier:string, reward:number|null, balance?: number|null, message:string}>}
  */
 export async function breezeClaim(c = {}, { log, tier = 'discord' } = {}) {
@@ -226,7 +226,7 @@ export function shouldAutoClaim(c = {}, now = Date.now()) {
   return now - last >= CLAIM_GAP_MS
 }
 
-/** 一次自动领取：失败只记日志，不抛（定时任务里用）。 @param {{ voice?: { breeze?: BreezeCfg, engine?: string } }} [c] @param {{ log?: import('../../types/aurabot-core.d.ts').Logger }} [opts] */
+/** 一次自动领取：失败只记日志，不抛（定时任务里用）。 @param {{ voice?: { breeze?: BreezeCfg, engine?: string } }} [c] @param {{ log?: import('../../types/kith-core.d.ts').Logger }} [opts] */
 export async function autoClaimOnce(c = {}, { log } = {}) {
   if (!shouldAutoClaim(c)) return { ok: false, skipped: true }
   try {

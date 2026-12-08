@@ -77,7 +77,7 @@ export function createSession({ getConfig, log, local, say, sendText, onSung, se
     profileJob = { id, folder: dir, running: true, ok: null, message: '正在生成（几分钟）…', at: Date.now() }
     const out = join(p.models, id + '.profile.json')
     run(applioPython(p), [fileURLToPath(new URL('./pipeline/voice_profile.py', import.meta.url)), dir, out],
-      { cwd: p.applio, log, env: { ...ops.pyEnv(), AURABOT_APPLIO: p.applio }, timeoutMs: 60 * 60_000 })
+      { cwd: p.applio, log, env: { ...ops.pyEnv(), KITH_APPLIO: p.applio }, timeoutMs: 60 * 60_000 })
       .then((tail) => {
         if (profileJob) profileJob = { ...profileJob, running: false, ok: true, message: '音色档案生成好了 ' + (tail.trim().split('\n').pop() || '') }
         log.info(`音色「${id}」的档案生成好了：${out}`)

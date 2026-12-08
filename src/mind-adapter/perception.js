@@ -2,7 +2,7 @@
 /**
  * @param {{
  *   mind: ReturnType<typeof import('../mind/index.js').createMind>,
- *   log: import('../../types/aurabot-mind.d.ts').MindLog,
+ *   log: import('../../types/kith-mind.d.ts').MindLog,
  *   now: () => number,
  *   debug: () => boolean,
  *   syncOwner: () => void,

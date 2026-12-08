@@ -47,7 +47,7 @@ test('isImageRejection 与 imageTargets：精确识别图片审核拒收并生�
       seq: 2,
       type: 'user/message',
       data: {
-        source: { kind: 'aurabot' },
+        source: { kind: 'kith' },
         content: [{ type: 'text', text: '看图' }, { type: 'image', data: 'a' }, { type: 'image', data: 'b', offloaded: true }],
       },
     },
@@ -88,7 +88,7 @@ test('rejectedInputPlan 与 withdrawRejectedInput：只撤回未回答的整轮�
 
   const eventsWithAnswer = [
     { seq: 1, type: 'turn/start', data: { turn: 1 } },
-    { seq: 2, type: 'user/message', data: { source: { kind: 'aurabot' } } },
+    { seq: 2, type: 'user/message', data: { source: { kind: 'kith' } } },
     { seq: 3, type: 'assistant/message', data: { turn: 1 } },
     inputError(4, 1),
   ]
@@ -96,7 +96,7 @@ test('rejectedInputPlan 与 withdrawRejectedInput：只撤回未回答的整轮�
 
   const eventsUnanswered = [
     { seq: 1, type: 'turn/start', data: { turn: 1 } },
-    { seq: 2, type: 'user/message', data: { id: 'm1', source: { kind: 'aurabot', contextEntryIds: ['c1'] } } },
+    { seq: 2, type: 'user/message', data: { id: 'm1', source: { kind: 'kith', contextEntryIds: ['c1'] } } },
     { seq: 3, type: 'user/message', data: { id: 'm2', source: { kind: 'user', contextEntryIds: [] } } },
     inputError(4, 1),
   ]
@@ -121,11 +121,11 @@ test('rejectedInputPlan 与 withdrawRejectedInput：只撤回未回答的整轮�
 })
 
 test('hub.discardRejectedInputs：被拒批消息不再进入后续 groupPrompt，后续新消息正常保留', async (t) => {
-  const dir = mkdtempSync(join(tmpdir(), 'aurabot-p0-deadlock-'))
-  const prevData = process.env.AURABOT_DATA_DIR
-  const prevWs = process.env.AURABOT_WORKSPACE
-  process.env.AURABOT_DATA_DIR = dir
-  process.env.AURABOT_WORKSPACE = join(dir, 'ws')
+  const dir = mkdtempSync(join(tmpdir(), 'kith-p0-deadlock-'))
+  const prevData = process.env.KITH_DATA_DIR
+  const prevWs = process.env.KITH_WORKSPACE
+  process.env.KITH_DATA_DIR = dir
+  process.env.KITH_WORKSPACE = join(dir, 'ws')
   const cfg = normalize({
     enabled: true, dryRun: false, ownerQQ: OWNER, botQQ: BOT,
     allow: { groups: [G], private: [] },
@@ -142,10 +142,10 @@ test('hub.discardRejectedInputs：被拒批消息不再进入后续 groupPrompt�
   fake.ctx.effect(() => fake.ctx.on('session/event', hub.onSessionEvent))
   t.after(() => {
     hub.dispose(); fake.dispose()
-    if (prevData === undefined) delete process.env.AURABOT_DATA_DIR
-    else process.env.AURABOT_DATA_DIR = prevData
-    if (prevWs === undefined) delete process.env.AURABOT_WORKSPACE
-    else process.env.AURABOT_WORKSPACE = prevWs
+    if (prevData === undefined) delete process.env.KITH_DATA_DIR
+    else process.env.KITH_DATA_DIR = prevData
+    if (prevWs === undefined) delete process.env.KITH_WORKSPACE
+    else process.env.KITH_WORKSPACE = prevWs
     rmSync(dir, { recursive: true, force: true })
   })
 

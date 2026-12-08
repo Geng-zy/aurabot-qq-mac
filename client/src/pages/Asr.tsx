@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import type { ApiResponse, AurabotConfig, DraftSetter } from '../types'
+import type { ApiResponse, KithConfig, DraftSetter } from '../types'
 import { get, post } from '../lib/api'
 import { usePolling } from '../lib/usePolling'
 import { cx, setPath, type ToastFn } from '../lib/format'
@@ -49,7 +49,7 @@ function AsrStatus({ toast }: { toast: ToastFn }) {
   )
 }
 
-export function Asr({ draft, setDraft, toast }: { draft: AurabotConfig; setDraft: DraftSetter; toast: ToastFn }) {
+export function Asr({ draft, setDraft, toast }: { draft: KithConfig; setDraft: DraftSetter; toast: ToastFn }) {
   const f = useField(draft, setDraft)
   const a = draft.voice.asrApi
   const ph = (sf: string, oa: string, other: string) => (a.provider === 'siliconflow' ? sf : a.provider === 'openai' ? oa : other)

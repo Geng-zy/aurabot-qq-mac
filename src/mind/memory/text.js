@@ -14,7 +14,7 @@ export function anchorDates(text, day) {
     new Date(midnight + relativeDays[word] * DAY).toISOString().slice(0, 10) + (/[晚夜]$/.test(word) ? '晚' : ''))).join('')
 }
 
-/** @param {import('../../../types/aurabot-mind.d.ts').MindEpisode} e */
+/** @param {import('../../../types/kith-mind.d.ts').MindEpisode} e */
 export const pendingLabel = (e) => e.data.followup?.done ? '（已停止跟进，结果以原话为准）' : '（当时提到，结果待确认）'
 
 /** 清洗遗留记忆大意中的注入外壳（提示词括注、内部提醒头、消息编号等），防脏壳带入读写/迁移/继承/导入。

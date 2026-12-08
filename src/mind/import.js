@@ -4,20 +4,20 @@
 import { sanitizeMemoryGist } from './memory/text.js'
 
 /**
- * @typedef {import('../../types/aurabot-mind.d.ts').MindPerson & { imported?: Record<string, unknown> }} ImportPersonRecord
+ * @typedef {import('../../types/kith-mind.d.ts').MindPerson & { imported?: Record<string, unknown> }} ImportPersonRecord
  * @param {{
- *   store: import('../../types/aurabot-mind.d.ts').MindStoreHandle,
+ *   store: import('../../types/kith-mind.d.ts').MindStoreHandle,
  *   person: (id: string) => ImportPersonRecord | null,
  *   savePerson?: (p: ImportPersonRecord) => void,
  *   now: () => number,
- *   log?: import('../../types/aurabot-mind.d.ts').MindLog,
+ *   log?: import('../../types/kith-mind.d.ts').MindLog,
  * }} deps
  */
 export function createImport({ store, person, savePerson: _savePerson, now, log = { debug() {}, info() {}, warn() {}, error() {} } }) {
   /**
    * 一次性导入一批数据，整批在一个事务里，失败整体回滚。
    * 同一个 tag 只导一次（再调直接返回上次的结果）；每条都有稳定 id，重复的自动跳过。
-   * @param {string} tag 这批数据的名字，例如 'aurabot-legacy-v1'
+   * @param {string} tag 这批数据的名字，例如 'kith-legacy-v1'
    * @param {{
    *   perception?: Array<{ window: string, who: string, dir?: 'in'|'out', name?: string, text: string, at: number, msgId: string }>,
    *   episodes?: Array<{ id: string, at: number, window?: string, gist: string, detail?: string, strength?: number, stability?: number, lastRecall?: number, status?: string, data?: Record<string, unknown> }>,

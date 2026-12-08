@@ -35,7 +35,7 @@ const OUT_ARG = arg('out')
 // 默认不写仓库：截图哪怕只差几个抗锯齿像素也会变字节，天天刷新只会让 git 一直脏。
 // 要更新仓库里的基线，显式加 --write-baseline（或 --out=某个目录）。
 const WRITE_BASELINE = process.argv.includes('--write-baseline')
-const OUT = OUT_ARG || (WRITE_BASELINE ? join(ROOT, 'docs/ui-baseline') : mkdtempSync(join(tmpdir(), 'aurabot-ui-shot-')))
+const OUT = OUT_ARG || (WRITE_BASELINE ? join(ROOT, 'docs/ui-baseline') : mkdtempSync(join(tmpdir(), 'kith-ui-shot-')))
 const PAGE_DIR = join(OUT, 'pages')
 const STATE_DIR = join(OUT, 'states')
 if (WRITE_BASELINE && !ONLY) {
@@ -102,7 +102,7 @@ const STATES = [
   { page: 'backup', empty: /备份|恢复|读不到备份状态/ },
   { page: 'security', empty: /危险命令|SSRF|防护/ },
   { page: 'local', empty: /本地接口|还没有本地脚本/ },
-  { page: 'about', empty: /AuraBot|许可|来源/ },
+  { page: 'about', empty: /Kith|许可|来源/ },
 ]
 
 const { chromium } = await loadPlaywright()
@@ -434,29 +434,29 @@ try {
     // 同步更新 README / 手册使用的 docs/screenshots/
     const shotsDir = join(ROOT, 'docs/screenshots')
     mkdirSync(shotsDir, { recursive: true })
-    rmSync(join(shotsDir, 'aurabot-connect.png'), { force: true })
+    rmSync(join(shotsDir, 'kith-connect.png'), { force: true })
     const copyShots = [
-      ['pages/overview.png', 'aurabot-workbench-overview.png'],
-      ['theme-dark.png', 'aurabot-theme-dark.png'],
-      ['pages/platforms.png', 'aurabot-platforms.png'],
-      ['pages/platforms-picker.png', 'aurabot-platforms-picker.png'],
-      ['pages/qq.png', 'aurabot-qq.png'],
-      ['pages/bili.png', 'aurabot-bili.png'],
-      ['pages/persona.png', 'aurabot-relationships.png'],
-      ['pages/access.png', 'aurabot-section-nav.png'],
-      ['pages/access.png', 'aurabot-whitelist.png'],
-      ['pages/now.png', 'aurabot-mind-now.png'],
-      ['states/persona-empty.png', 'aurabot-mind-empty.png'],
-      ['pages/mindsettings.png', 'aurabot-mind-settings.png'],
-      ['states/mindsettings-error.png', 'aurabot-mind-settings-error.png'],
-      ['pages/stickers.png', 'aurabot-stickers.png'],
-      ['pages/song.png', 'aurabot-song.png'],
-      ['pages/backup.png', 'aurabot-backup.png'],
-      ['pages/security.png', 'aurabot-security.png'],
-      ['pages/modules.png', 'aurabot-modules.png'],
-      ['states/logs-error.png', 'aurabot-error-state.png'],
-      ['states/modules-empty.png', 'aurabot-empty-state.png'],
-      ['narrow.png', 'aurabot-narrow.png'],
+      ['pages/overview.png', 'kith-workbench-overview.png'],
+      ['theme-dark.png', 'kith-theme-dark.png'],
+      ['pages/platforms.png', 'kith-platforms.png'],
+      ['pages/platforms-picker.png', 'kith-platforms-picker.png'],
+      ['pages/qq.png', 'kith-qq.png'],
+      ['pages/bili.png', 'kith-bili.png'],
+      ['pages/persona.png', 'kith-relationships.png'],
+      ['pages/access.png', 'kith-section-nav.png'],
+      ['pages/access.png', 'kith-whitelist.png'],
+      ['pages/now.png', 'kith-mind-now.png'],
+      ['states/persona-empty.png', 'kith-mind-empty.png'],
+      ['pages/mindsettings.png', 'kith-mind-settings.png'],
+      ['states/mindsettings-error.png', 'kith-mind-settings-error.png'],
+      ['pages/stickers.png', 'kith-stickers.png'],
+      ['pages/song.png', 'kith-song.png'],
+      ['pages/backup.png', 'kith-backup.png'],
+      ['pages/security.png', 'kith-security.png'],
+      ['pages/modules.png', 'kith-modules.png'],
+      ['states/logs-error.png', 'kith-error-state.png'],
+      ['states/modules-empty.png', 'kith-empty-state.png'],
+      ['narrow.png', 'kith-narrow.png'],
     ]
     for (const [srcRel, destName] of copyShots) {
       copyFileSync(join(OUT, srcRel), join(shotsDir, destName))
@@ -472,7 +472,7 @@ try {
       const findInput = page.locator('.ab-finder input').first()
       if ((await findInput.count()) > 0) await findInput.fill('记忆')
       await wait(250)
-      await page.screenshot({ path: join(shotsDir, 'aurabot-search.png'), animations: 'disabled', caret: 'hide' })
+      await page.screenshot({ path: join(shotsDir, 'kith-search.png'), animations: 'disabled', caret: 'hide' })
     }
   }
 

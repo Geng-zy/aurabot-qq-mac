@@ -8,8 +8,8 @@ import test from 'node:test'
 // logger：所有出站文案与调试信息都从这里过，脱敏、按天落盘、环形缓冲、保留天数清理都不能错。
 // module-code：模块源码改写 + 作用域隔离是「模块拿不到内核控制面」的唯一保证（三审 #177）。
 
-const dataDir = mkdtempSync(join(tmpdir(), 'aurabot-core-'))
-process.env.AURABOT_DATA_DIR = dataDir
+const dataDir = mkdtempSync(join(tmpdir(), 'kith-core-'))
+process.env.KITH_DATA_DIR = dataDir
 
 const { createLogger } = await import('../src/core/logger.js')
 const { rewriteImports, scopeCoreForModule, lazyProxy, deepMerge } = await import('../src/core/module-code.js')
@@ -32,7 +32,7 @@ test('logger：按天落盘、环形缓冲只留最近 500 条、监听器能收
   assert.equal(recent[0].text, '第一句 {"a":1}', '非字符串参数按 JSON 拼进来')
   assert.equal(seen.length, 3, '监听器每条都收到')
 
-  const files = readdirSync(join(dataDir, 'logs')).filter((n) => n.startsWith('aurabot-'))
+  const files = readdirSync(join(dataDir, 'logs')).filter((n) => n.startsWith('kith-'))
   assert.equal(files.length, 1, '同一天只写一个文件')
   const line = readFileSync(join(dataDir, 'logs', files[0]), 'utf8').trim().split('\n').at(-1)
   assert.match(line, /\[debug\] \[测试区\] 第三句$/, '落盘格式：日期 时间 [级别] [区域] 正文')
@@ -72,14 +72,14 @@ test('logger：文本先脱敏，密钥不会落盘', () => {
 test('logger：超过保留天数的日志文件会被清掉', () => {
   const dir = join(dataDir, 'logs')
   mkdirSync(dir, { recursive: true })
-  const old = join(dir, 'aurabot-2000-01-01.log')
+  const old = join(dir, 'kith-2000-01-01.log')
   writeFileSync(old, 'old', 'utf8')
   const past = new Date('2000-01-02T00:00:00Z')
   utimesSync(old, past, past)
 
   const log = createLogger({ dsh: null, retainDays: 14 })
   log.child('清理').info('触发一次写入，顺带清理')
-  assert.ok(!readdirSync(dir).includes('aurabot-2000-01-01.log'), '过期文件应被删除')
+  assert.ok(!readdirSync(dir).includes('kith-2000-01-01.log'), '过期文件应被删除')
 })
 
 test('logger：同时转发给 DSH 的 logger，但 debug 不转', () => {
@@ -91,7 +91,7 @@ test('logger：同时转发给 DSH 的 logger，但 debug 不转', () => {
   log.child('转发').error('e')
   log.child('转发').debug('d')
   assert.deepEqual(sent.map((x) => x[0]), ['info', 'warn', 'error'])
-  assert.equal(sent[0][1], 'aurabot[转发]: i')
+  assert.equal(sent[0][1], 'kith[转发]: i')
 })
 
 // ---------------- module-code：rewriteImports ----------------
@@ -105,7 +105,7 @@ test('rewriteImports：插件内部的相对 import 改成走 __lib，外部包�
     "import { keepMe } from 'node:fs'",
   ].join('\n')
   const out = rewriteImports(code, 'modules/m1/index.js')
-  assert.match(out, /^const __lib = globalThis\.aurabot\.lib/)
+  assert.match(out, /^const __lib = globalThis\.kith\.lib/)
   assert.match(out, /const \{ a, b \} = __lib\('modules\/m1\/helper\.js'\)/)
   assert.match(out, /const def = __lib\('modules\/core\/x\.js'\)\.default/)
   assert.match(out, /const \{ c \} = __lib\('modules\/core\/x\.js'\)/)
@@ -123,7 +123,7 @@ test('rewriteImports：保留名单里的键不改写（模块之间互相引用
 test('rewriteImports：动态 import 与 new URL 指回插件目录', () => {
   const out = rewriteImports("const m = await import('./dyn.js')\nconst u = new URL('./data/x.py', import.meta.url)", 'modules/m1/index.js')
   assert.match(out, /Promise\.resolve\(__lib\('modules\/m1\/dyn\.js'\)\)/)
-  assert.match(out, /new URL\('modules\/m1\/data\/x\.py', globalThis\.aurabot\.src\)/)
+  assert.match(out, /new URL\('modules\/m1\/data\/x\.py', globalThis\.kith\.src\)/)
 })
 
 test('rewriteImports：没有需要改的地方时不插入 __lib 前缀', () => {

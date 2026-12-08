@@ -459,6 +459,6 @@
     "area": "mind",
     "owner": "mind",
     "verdict": "keep",
-    "evidence": "33 行；0 个内部依赖（store/now/tz/dayKey/describeNow/identity/getMemory/getRecovered 注入）；1 处 import（mind/index.js）；被 mind 相关测试与 /aurabot/api/state 覆盖。职责：给她看的「此刻」（现在几点、今天哪天、各表条数、完整性问题、是否从快照恢复），只读不写。B56 从 mind/index.js 抽出。"
+    "evidence": "33 行；0 个内部依赖（store/now/tz/dayKey/describeNow/identity/getMemory/getRecovered 注入）；1 处 import（mind/index.js）；被 mind 相关测试与 /kith/api/state 覆盖。职责：给她看的「此刻」（现在几点、今天哪天、各表条数、完整性问题、是否从快照恢复），只读不写。B56 从 mind/index.js 抽出。"
   }
 ]

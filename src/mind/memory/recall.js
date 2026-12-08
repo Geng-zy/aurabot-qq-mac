@@ -2,9 +2,9 @@
 const DAY = 86400000
 
 /**
- * @typedef {import('../../../types/aurabot-mind.d.ts').MindEpisode} MindEpisode
+ * @typedef {import('../../../types/kith-mind.d.ts').MindEpisode} MindEpisode
  * @param {{
- *   store: import('../../../types/aurabot-mind.d.ts').MindStoreHandle,
+ *   store: import('../../../types/kith-mind.d.ts').MindStoreHandle,
  *   now: () => number,
  *   S: (k: string) => unknown,
  *   getState: () => ({ valence?: number } | null | undefined),
@@ -21,7 +21,7 @@ const DAY = 86400000
  *   levelOf: (r: number, cueSim: number, levels: Record<string, number>) => 'clear' | 'vague' | 'tip' | null,
  *   levels: () => Record<string, number>,
  *   getRerank: () => ((query: string, docs: string[], opts?: { timeoutMs?: number }) => Promise<number[]>) | null | undefined,
- *   log: import('../../../types/aurabot-mind.d.ts').MindLog,
+ *   log: import('../../../types/kith-mind.d.ts').MindLog,
  *   deps: { isPrivateHistoryWindow: (w: unknown) => boolean },
  *   render: (e: MindEpisode, level: 'clear' | 'vague' | 'tip', compact?: boolean) => string,
  *   hasSecretScope: (e: MindEpisode) => boolean,

@@ -6,7 +6,7 @@ import { join } from 'node:path'
  * @param {{
  *   opts: { memoryDb?: boolean, dir?: string },
  *   mind: ReturnType<typeof import('../mind/index.js').createMind>,
- *   log: import('../../types/aurabot-mind.d.ts').MindLog,
+ *   log: import('../../types/kith-mind.d.ts').MindLog,
  *   trashDir?: unknown,
  * }} deps
  */

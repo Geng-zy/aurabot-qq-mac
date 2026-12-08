@@ -43,13 +43,13 @@ export default {
   tab: 'video',
   description: '多后端视频生成（local / MiniMax / 自定义 HTTP），支持生成前确认与 4 帧质量自检',
   files: ['modules/video/confirm.js', 'modules/video/providers.js'],
-  /** @param {import('../aurabot.d.ts').Api} api */
+  /** @param {import('../kith.d.ts').Api} api */
   setup(api) {
     const { hub, local } = api.core
     let running = false
     const lifetime = new AbortController()
     const isCurrent = () => !lifetime.signal.aborted
-    const outDir = api.dataDir?.('generated') || join(tmpdir(), 'aurabot-video-out')
+    const outDir = api.dataDir?.('generated') || join(tmpdir(), 'kith-video-out')
     const providers = createVideoProviders({ outDir })
     const confirmGate = createVideoConfirmGate()
     /** @type {{ provider: string, prompt: string, file?: string, ok?: boolean, error?: string, at: number, selfCheck?: VideoSelfCheckSummary | null } | null} */
@@ -79,7 +79,7 @@ export default {
     const requiresConfirm = (vc, p) => p !== 'local' && vc.confirmBeforeGenerate !== false
 
     // 平台发不了文件/视频时不接任务：避免生成十几分钟后才发现发不出去。
-    /** @param {import('../aurabot.d.ts').Chat} [chat] */
+    /** @param {import('../kith.d.ts').Chat} [chat] */
     const canDeliver = (chat) => {
       try { return !chat?.chatId || api.core.channels?.of?.(chat.chatId)?.caps?.files !== false } catch { return true }
     }
@@ -247,9 +247,9 @@ export default {
         ]
       : []))
 
-    /** @param {string} name @param {import('../aurabot.d.ts').Chat} chat @param {string} sessionId */
+    /** @param {string} name @param {import('../kith.d.ts').Chat} chat @param {string} sessionId */
     const buildTool = (name, chat, sessionId) => (backendActive() && chat.kind !== 'system' && canDeliver(chat)
-      ? /** @type {import('../aurabot.d.ts').Tool} */ (defineTool({
+      ? /** @type {import('../kith.d.ts').Tool} */ (defineTool({
         name,
         description: '生成一段视频，做好后自动发到当前聊天。开始前先告诉对方要等。' + (freeWill(api.config()) ? '做不做你自己定。' : '只有管理员让你做时才用。'),
         properties: {

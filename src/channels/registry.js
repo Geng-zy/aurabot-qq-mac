@@ -12,8 +12,8 @@ import { createBridgeAdapter } from './bridge/index.js'
 /**
  * @typedef {import('./index.js').Channel} Channel
  * @typedef {{
- *   getConfig: () => import('../../types/aurabot-core.d.ts').ConfigObject,
- *   log: import('../../types/aurabot-core.d.ts').LoggerFactory,
+ *   getConfig: () => import('../../types/kith-core.d.ts').ConfigObject,
+ *   log: import('../../types/kith-core.d.ts').LoggerFactory,
  *   canReplayDelivery?: (...a: unknown[]) => boolean,
  *   dataDir?: (platform: string, ...parts: string[]) => string,
  *   qrFor?: (platform: string) => {

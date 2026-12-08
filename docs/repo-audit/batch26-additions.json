@@ -4,7 +4,7 @@
     "area": "features",
     "owner": "features-host",
     "verdict": "keep",
-    "evidence": "28 行；只读取证接口 GET /aurabot/api/host/tools：返回最近一次会话挂载命中的发现路径（last）与当场对宿主全局视图的探测（probe + probeMaintenance）。不注册工具、不改配置；被 src/host/routes.js 注册（路由快照 134 条）；test/host-tools-route.test.js 3 个用例覆盖含「宿主没有 tools 服务」的降级。"
+    "evidence": "28 行；只读取证接口 GET /kith/api/host/tools：返回最近一次会话挂载命中的发现路径（last）与当场对宿主全局视图的探测（probe + probeMaintenance）。不注册工具、不改配置；被 src/host/routes.js 注册（路由快照 134 条）；test/host-tools-route.test.js 3 个用例覆盖含「宿主没有 tools 服务」的降级。"
   },
   {
     "path": "test/host-tools-runtime.test.js",

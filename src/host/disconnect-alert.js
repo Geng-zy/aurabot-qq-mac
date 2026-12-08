@@ -36,7 +36,7 @@ async function postWebhookAlert(url, secret, payload, fetchImpl) {
   const headers = { 'content-type': 'application/json' }
   if (secret) {
     const sig = createHmac('sha256', secret).update(body).digest('hex')
-    headers['x-aurabot-signature'] = `sha256=${sig}`
+    headers['x-kith-signature'] = `sha256=${sig}`
   }
   const res = await fetchImpl(url, {
     method: 'POST',

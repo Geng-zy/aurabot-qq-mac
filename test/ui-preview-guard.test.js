@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url'
 // 浏览器端只看到「React is not defined」白页；CHANGELOG 却写着「直接报错退出」。这里把 fail-fast 钉住。
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const PREVIEW = join(ROOT, 'scripts/ui-preview.mjs')
-const MISSING = '/tmp/aurabot-preview-guard-missing'
+const MISSING = '/tmp/kith-preview-guard-missing'
 
 const run = (...args) => spawnSync(process.execPath, [PREVIEW, ...args], { cwd: ROOT, encoding: 'utf8', timeout: 30_000 })
 

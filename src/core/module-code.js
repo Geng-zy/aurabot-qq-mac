@@ -37,9 +37,9 @@ export function rewriteImports(code, fromKey, keep = new Set()) {
   // 插件里带的数据文件（new URL('./x.py', import.meta.url)）：指回插件目录
   out = out.replace(/new URL\(\s*['"](\.\.?\/[^'"]*)['"]\s*,\s*import\.meta\.url\s*\)/g, (m, spec) => {
     const key = target(spec)
-    return key ? `new URL('${key}', globalThis.aurabot.src)` : m
+    return key ? `new URL('${key}', globalThis.kith.src)` : m
   })
-  if (out !== code) out = "const __lib = globalThis.aurabot.lib // 插件内部源码（复制出来后靠它找到插件里的文件）\n" + out
+  if (out !== code) out = "const __lib = globalThis.kith.lib // 插件内部源码（复制出来后靠它找到插件里的文件）\n" + out
   return out
 }
 

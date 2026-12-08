@@ -15,7 +15,7 @@
  *   deliver: (chatId: string, text: string, opts?: Record<string, unknown>) => Promise<unknown>,
  *   dsh: import('../core/llm.js').DshLlmCtx,
  *   encodeForHandoff: (chatId: string) => void,
- *   getConfig: () => import('../../types/aurabot-chat.d.ts').HubConfig,
+ *   getConfig: () => import('../../types/kith-chat.d.ts').HubConfig,
  *   getMind: () => { contextFor?: (opts: { chat: { chatId: string }, userText: string }) => unknown } | null | undefined,
  *   guardReply: (text: unknown) => string,
  *   isMuted?: (chatId: string) => boolean,

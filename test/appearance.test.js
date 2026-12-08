@@ -9,7 +9,7 @@ import { createAppearance, MAX_APPEARANCE } from '../src/features/appearance.js'
 const png = (n) => Buffer.concat([Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex'), Buffer.from([n, n + 1, n + 2])])
 
 test('导入、去重、上限、主图、移到废纸篓、描述', async (t) => {
-  const root = mkdtempSync(join(tmpdir(), 'aurabot-look-'))
+  const root = mkdtempSync(join(tmpdir(), 'kith-look-'))
   t.after(() => rmSync(root, { recursive: true, force: true }))
   let now = 1000
   const a = createAppearance({ dir: join(root, 'looks'), trashDir: join(root, 'trash'), now: () => ++now })

@@ -1,8 +1,8 @@
 // @ts-check
-// Aurabot · 宿主半边（DSH 插件组合根）
+// Kith · 宿主半边（DSH 插件组合根）
 //
 // 让 DSH 里的 AI 以独立 QQ 号「大肥鱼」住在 QQ 里：
-//   SnowLuma（OneBot v11）⇄ 本插件 ⇄ DSH 会话（Aurabot 自带的 preset + 人格）
+//   SnowLuma（OneBot v11）⇄ 本插件 ⇄ DSH 会话（Kith 自带的 preset + 人格）
 // ⚠ 安全默认：总开关关、试运行开。不手动打开，一句都不会真的发到 QQ。
 
 import { readFileSync } from 'node:fs'
@@ -47,7 +47,7 @@ import { createHostChannels, createHubHooks, createMediaProxies } from './host/c
 import { createWebMount } from './host/web-routes.js'
 import { createSafetyAndLifecycle } from './host/safety-lifecycle.js'
 
-export const name = 'aurabot'
+export const name = 'kith'
 // Cordis 的 ctx 对未声明的服务属性会直接抛 cannot get property … without inject（rc.3 实测）。
 // 仅声明 desktop / web / headless 三套 profile 都提供的核心基础服务；
 // webServer 与 workspaceRegistry 仅存在于 desktop / web，通过 ctx.inject / ctx.get 按需挂载，避免阻塞 headless。
@@ -55,18 +55,18 @@ export const inject = ['agents', 'sessions', 'timer', 'attachments', 'systemProm
 
 const ROOT = join(import.meta.dirname, '..')
 const VERSION = (() => { try { return String(JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')).version || '?') } catch { return '?' } })()
-const PREFIX = '/aurabot/api'
+const PREFIX = '/kith/api'
 
 /** @typedef {Record<string, unknown>} DynamicRecord */
 /** @typedef {import('./core/llm.js').DshLlmCtx & import('./chat/hub.js').HubDsh & Parameters<typeof installPromptVariables>[0] & DynamicRecord} HostDshCtx */
-/** @typedef {import('../types/aurabot-core.d.ts').ConfigObject & import('../types/aurabot-chat.d.ts').HubConfig & import('./host/overview.js').OverviewConfig & { cost?: { offPeakHolidays?: string[] }, bridge: { dshTools?: boolean, http?: boolean, token?: string, allowTargets?: string } & DynamicRecord } & DynamicRecord} HostConfig */
+/** @typedef {import('../types/kith-core.d.ts').ConfigObject & import('../types/kith-chat.d.ts').HubConfig & import('./host/overview.js').OverviewConfig & { cost?: { offPeakHolidays?: string[] }, bridge: { dshTools?: boolean, http?: boolean, token?: string, allowTargets?: string } & DynamicRecord } & DynamicRecord} HostConfig */
 
 /**
  * Cordis 插件入口：装配配置、渠道、心智核心、聊天中枢、内置/社区模块及按需面板接口。
  * @param {HostDshCtx} ctx
  */
 export function apply(ctx) {
-  const logger = createLogger({ dsh: /** @type {import('../types/aurabot-core.d.ts').DshPluginHost} */ (/** @type {unknown} */ (ctx)) })
+  const logger = createLogger({ dsh: /** @type {import('../types/kith-core.d.ts').DshPluginHost} */ (/** @type {unknown} */ (ctx)) })
   const log = logger.child('core')
 
   restorePendingOnBoot(backupApi, log)
@@ -141,7 +141,7 @@ export function apply(ctx) {
   ).then((res) => /** @type {{ queued?: boolean } | null | undefined} */ (res && typeof res === 'object' ? res : null))
 
   const use = (/** @type {string} */ id) => /** @type {Record<string, (...a: unknown[]) => unknown> | null} */ (mods?.use(id) || null)
-  const trashDir = process.env.AURABOT_TRASH_DIR || join(homedir(), '.Trash')
+  const trashDir = process.env.KITH_TRASH_DIR || join(homedir(), '.Trash')
   const groupRoles = createGroupRoles({ onebot, getConfig, log: logger.child('chat') })
   const local = createLocal({ getConfig, log: logger })
   const { stickers, tts } = createMediaProxies(use)
@@ -172,7 +172,7 @@ export function apply(ctx) {
     ],
     onActivity: (a) => mods?.emit('activity', a),
     memoryScore: (text) => mind?.mind?.memory?.topicScore?.(text) ?? 0,
-    onCommand: async (/** @type {import('../types/aurabot-chat.d.ts').InboundMessage} */ msg, /** @type {(n: string) => boolean} */ markSensitive) => {
+    onCommand: async (/** @type {import('../types/kith-chat.d.ts').InboundMessage} */ msg, /** @type {(n: string) => boolean} */ markSensitive) => {
       const extraCommands = /** @type {import('./chat/commands.js').ExtraCommand[]} */ (mods?.commands() || [])
       const cmd = parseCommand(msg.text, extraCommands)
       if (!cmd) return null
@@ -207,7 +207,7 @@ export function apply(ctx) {
       getPushJob: backupScheduler?.getPushJob, nextPushAt: backupScheduler?.nextAt, doPush: backupScheduler?.doPush, cancelPush: backupScheduler?.cancelPush,
       hub, ctx, onebot, qq, channels, mods, bridge, local, knowledge, log, logger,
       overview, usageReport, applyPanelSave,
-      mergeFromPanel: (/** @type {import('../types/aurabot-core.d.ts').ConfigObject} */ cur, /** @type {DynamicRecord} */ inc) => /** @type {import('../types/aurabot-core.d.ts').ConfigObject} */ (mergeFromPanel(cur, inc)),
+      mergeFromPanel: (/** @type {import('../types/kith-core.d.ts').ConfigObject} */ cur, /** @type {DynamicRecord} */ inc) => /** @type {import('../types/kith-core.d.ts').ConfigObject} */ (mergeFromPanel(cur, inc)),
       clearReasoningCache, clearVisionCache,
       startWatchdog: safety?.startWatchdog, commandList, root: ROOT, version: VERSION, changelogSection, moveWorkspace, workspaceDirOf,
       backgroundText, listProviderModels, listModels, askModel, shortRef, parsePerson, legacyPlatform: LEGACY_PLATFORM,
@@ -268,7 +268,7 @@ export function apply(ctx) {
 
   webMount.mount()
   backupScheduler.schedule()
-  log.info(`Aurabot v${VERSION} 已加载｜总开关 ${cfg.enabled ? '开' : '关'}｜试运行 ${cfg.dryRun ? '开' : '关'}｜工作区 ${workspaceDirOf(cfg)}`)
+  log.info(`Kith v${VERSION} 已加载｜总开关 ${cfg.enabled ? '开' : '关'}｜试运行 ${cfg.dryRun ? '开' : '关'}｜工作区 ${workspaceDirOf(cfg)}`)
 
   return {
     hub, onebot, getConfig, setConfig, logger, modules: mods, bridge, ready: safety.booted,

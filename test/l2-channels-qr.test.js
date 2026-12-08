@@ -164,7 +164,7 @@ test('createModuleApi 向扩展暴露 api.features / api.can / api.require 且�
 })
 
 test('跨平台标准化工具别名（draw_image / song_cover / group_admin）与能力降级', async (t) => {
-  const dir = mkdtempSync(join(tmpdir(), 'aurabot-l2-tools-'))
+  const dir = mkdtempSync(join(tmpdir(), 'kith-l2-tools-'))
   t.after(() => rmSync(dir, { recursive: true, force: true }))
 
   assert.equal(isPrivilegedQqTool('group_admin'), true)

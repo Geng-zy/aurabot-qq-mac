@@ -106,5 +106,5 @@ export function needStrengths(trait) {
 }
 
 /**
- * @param {{ store: import('../../../types/aurabot-mind.d.ts').MindStoreHandle, now: () => number, setting: (k: string) => unknown, log?: import('../../../types/aurabot-mind.d.ts').MindLog, budget?: unknown }} deps
+ * @param {{ store: import('../../../types/kith-mind.d.ts').MindStoreHandle, now: () => number, setting: (k: string) => unknown, log?: import('../../../types/kith-mind.d.ts').MindLog, budget?: unknown }} deps
  */

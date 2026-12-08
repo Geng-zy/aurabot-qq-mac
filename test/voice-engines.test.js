@@ -60,7 +60,7 @@ test('豆包 TTS：1.0/2.0 模型自动匹配、NDJSON 流式音频拼装与 App
   assert.equal(resolveDoubaoResource('zh_female_tianmeiyuexuan_moon_bigtts', 'auto'), 'seed-tts-1.0')
   assert.ok(DOUBAO_PRESET_VOICES.length >= 6)
 
-  const dir = mkdtempSync(join(tmpdir(), 'aurabot-doubao-'))
+  const dir = mkdtempSync(join(tmpdir(), 'kith-doubao-'))
   try {
     /** @type {Array<{ url: string, headers: Record<string, string>, body: Record<string, unknown> }>} */
     const reqs = []
@@ -101,7 +101,7 @@ test('豆包 TTS：1.0/2.0 模型自动匹配、NDJSON 流式音频拼装与 App
 })
 
 test('Fish Audio TTS：多 Key 池失败切换、model 请求头与余额查询', async () => {
-  const dir = mkdtempSync(join(tmpdir(), 'aurabot-fish-'))
+  const dir = mkdtempSync(join(tmpdir(), 'kith-fish-'))
   try {
     /** @type {string[]} */
     const seenKeys = []

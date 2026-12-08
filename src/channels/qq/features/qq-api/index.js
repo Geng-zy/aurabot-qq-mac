@@ -18,7 +18,7 @@ const OUT_GROUP_TARGET = new Set(['forward_group_single_msg', 'send_group_forwar
 const FORWARD_ACTIONS = new Set(['forward_friend_single_msg', 'forward_group_single_msg', 'send_forward_msg', 'send_group_forward_msg', 'send_private_forward_msg'])
 
 /**
- * @typedef {import('../../../../../types/aurabot-core.d.ts').ConfigObject} ConfigObject
+ * @typedef {import('../../../../../types/kith-core.d.ts').ConfigObject} ConfigObject
  * @typedef {{ kind: string, chatId: string, userId?: string, groupId?: string }} QqApiChat
  * @typedef {{
  *   config: () => ConfigObject & { qqApi?: { enabled?: boolean } },

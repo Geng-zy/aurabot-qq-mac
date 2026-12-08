@@ -23,7 +23,7 @@ const asTime = (value) => (typeof value === 'number' ? value : Date.parse(value)
  * @param {{
  *   ownerId?: string,
  *   settings?: Record<string, unknown>,
- *   model?: import('../../types/aurabot-mind.d.ts').MindCreateOptions['model'],
+ *   model?: import('../../types/kith-mind.d.ts').MindCreateOptions['model'],
  *   costPerMillion?: number | null,
  * }} [opts]
  */

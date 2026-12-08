@@ -88,7 +88,7 @@ function emptyState() {
 }
 
 const PAGE_HTML = `<!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><title>Aurabot 面板预览</title>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>Kith 面板预览</title>
 <style>
 html,body{margin:0;height:100%;background:var(--ab-bg,#fff)}#root{height:100%}
 .ab-root button[data-variant]{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:32px;padding:0 12px;border-radius:9px;border:1px solid var(--ab-line-2);background:var(--ab-card-2);color:var(--ab-text);font:600 12.5px/1 inherit;cursor:pointer;white-space:nowrap;transition:background .12s,border-color .12s,transform .1s}
@@ -140,7 +140,7 @@ if ((q.get('theme') || 'light') === 'dark') document.body.setAttribute('data-ds-
 const JSON_OK = (v) => ({ ok: true, status: 200, json: async () => v, text: async () => JSON.stringify(v) })
 window.__realFetch = window.fetch.bind(window)
 window.fetch = async (url, init) => {
-  const path = String(url).replace(/^.*\\/aurabot\\/api/, '')
+  const path = String(url).replace(/^.*\\/kith\\/api/, '')
   if (mode === 'loading') { await new Promise((r) => setTimeout(r, 3600000)); return JSON_OK({ ok: true }) }
   if (mode === 'error') return { ok: false, status: 500, json: async () => ({ ok: false, message: '预览：这一块故意失败（用来看错误态）' }), text: async () => '' }
   const live = window.__PREVIEW_STATE__ || {}
@@ -208,7 +208,7 @@ window.fetch = async (url, init) => {
         name: '示例社区模块',
         registry: 'mac',
         version: '1.0.0',
-        author: 'AuraBot',
+        author: 'Kith',
         category: 'tool',
         description: '用于面板预览与安装确认弹窗校验的示例模块',
         capabilities: ['network'],
@@ -251,17 +251,17 @@ const renderPanel = () => {
   const mod = window.__PANEL__
   const { TABS } = mod.__panelTest
   const meta = TABS.find((t) => t.id === page) || (page.startsWith('platform:') || page === 'connect' || page === 'diary' ? { id: page, label: page } : TABS[0])
-  document.title = 'Aurabot · ' + meta.label
+  document.title = 'Kith · ' + meta.label
   // 工作台按 localStorage 记住的页签打开；预览用它直接落到指定页
-  try { localStorage.setItem('aurabot.tab', meta.id); localStorage.setItem('aurabot.persona-tab-v2', '1') } catch (e) {}
-  const App = mod.AurabotPage || mod.default
+  try { localStorage.setItem('kith.tab', meta.id); localStorage.setItem('kith.persona-tab-v2', '1') } catch (e) {}
+  const App = mod.KithPage || mod.default
   ReactDOM.createRoot(document.getElementById('root')).render(React.createElement(App))
   // 模拟宿主的 shell.overlay 座位：Toast 由它渲染，面板自己那份就不再画
   const Toaster = mod.__panelTest.Toaster
   if (Toaster) ReactDOM.createRoot(document.getElementById('overlay')).render(React.createElement(Toaster))
 }
 const boot = async () => {
-  if (mode === 'loading') { try { sessionStorage.removeItem('aurabot.recent-state.v1') } catch (e) {} }
+  if (mode === 'loading') { try { sessionStorage.removeItem('kith.recent-state.v1') } catch (e) {} }
   window.__PREVIEW_STATE__ = await (await window.__realFetch('/state.json?state=' + state)).json()
   window.__PREVIEW_FIXTURES__ = await (await window.__realFetch('/fixtures.json')).json()
   // 空态：这几个接口给「同样的键、空的值」，页面才会落进教学空态而不是报错
@@ -299,11 +299,11 @@ const server = createServer((req, res) => {
     const live = url.searchParams.get('state') === 'empty' ? emptyState() : (snapshot() || emptyState())
     return send(JSON.stringify(live), 'application/json; charset=utf-8')
   }
-  if (url.pathname === '/aurabot/api/avatar') {
+  if (url.pathname === '/kith/api/avatar') {
     const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#2a6856"/><stop offset="100%" stop-color="#14322b"/></linearGradient></defs><rect width="128" height="128" rx="64" fill="url(#g)"/><ellipse cx="64" cy="70" rx="34" ry="24" fill="#d9efe6"/><circle cx="76" cy="64" r="4" fill="#14322b"/><path d="M24 70 L36 60 L36 80 Z" fill="#b7dfd0"/><path d="M58 46 Q66 34 74 46" stroke="#d9efe6" stroke-width="5" stroke-linecap="round" fill="none"/></svg>'
     return send(svg, 'image/svg+xml; charset=utf-8')
   }
-  if (url.pathname.startsWith('/aurabot/api/sticker/image') || url.pathname.startsWith('/aurabot/api/image/') || url.pathname.startsWith('/aurabot/api/bili/shot')) {
+  if (url.pathname.startsWith('/kith/api/sticker/image') || url.pathname.startsWith('/kith/api/image/') || url.pathname.startsWith('/kith/api/bili/shot')) {
     const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96"><rect width="96" height="96" rx="16" fill="#edf4f0"/><circle cx="48" cy="48" r="24" fill="#327260" opacity=".2"/><circle cx="40" cy="44" r="3" fill="#234e41"/><circle cx="56" cy="44" r="3" fill="#234e41"/><path d="M40 55 Q48 63 56 55" stroke="#234e41" stroke-width="3" stroke-linecap="round" fill="none"/></svg>'
     return send(svg, 'image/svg+xml; charset=utf-8')
   }
@@ -312,5 +312,5 @@ const server = createServer((req, res) => {
 
 const portArg = process.argv.includes('--port') ? Number(process.argv[process.argv.indexOf('--port') + 1]) : 0
 server.listen(portArg, '127.0.0.1', () => {
-  console.log(`Aurabot 面板预览：http://127.0.0.1:${server.address().port}/?page=overview`)
+  console.log(`Kith 面板预览：http://127.0.0.1:${server.address().port}/?page=overview`)
 })

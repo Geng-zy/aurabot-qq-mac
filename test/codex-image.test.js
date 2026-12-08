@@ -7,8 +7,8 @@ import { mkdtempSync, writeFileSync, mkdirSync, existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-const dataDir = mkdtempSync(join(tmpdir(), 'aurabot-codex-'))
-process.env.AURABOT_DATA_DIR = dataDir
+const dataDir = mkdtempSync(join(tmpdir(), 'kith-codex-'))
+process.env.KITH_DATA_DIR = dataDir
 mkdirSync(dataDir, { recursive: true })
 
 const { createCodexAuth, createPkce, buildAuthUrl, parseAuthInput, accountIdOf, emailOf, decodeJwt, openInBrowser } = await import('../src/features/codex-auth.js')
@@ -263,12 +263,12 @@ test('配置：codex 型号/质量越界会回落', () => {
 })
 
 test('干净环境：没有令牌文件时 status 是未登录', async () => {
-  const dir = mkdtempSync(join(tmpdir(), 'aurabot-codex-clean-'))
-  process.env.AURABOT_DATA_DIR = dir
+  const dir = mkdtempSync(join(tmpdir(), 'kith-codex-clean-'))
+  process.env.KITH_DATA_DIR = dir
   const auth = createCodexAuth({ log: silent, fetchImpl: async () => new Response('{}') })
   assert.deepEqual(auth.status(), { loggedIn: false })
   assert.ok(!existsSync(join(dir, 'codex-auth.json')))
-  process.env.AURABOT_DATA_DIR = dataDir
+  process.env.KITH_DATA_DIR = dataDir
 })
 
 test('打开浏览器用 open，链接原样交过去（不经过 shell，& 不会被截断）', () => {

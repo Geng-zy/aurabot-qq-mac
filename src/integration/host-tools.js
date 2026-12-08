@@ -1,7 +1,7 @@
 // 宿主全局工具的发现与探测。
 //
 // 用于查出宿主根作用域上注册的全局工具清单（供 chat/tool-scope 按会话做白名单收窄，
-// 以及面板只读探测接口 /aurabot/api/host/tools 使用）。
+// 以及面板只读探测接口 /kith/api/host/tools 使用）。
 //
 // 四种发现方式按可靠性排序：
 //   1. tools.view(agent).restrictableNames  —— 会话实际可限制的全局工具名（rc.3 有）；
@@ -10,7 +10,7 @@
 // 全失败时返回 null（未知），由调用方按最小权限（allow 为空）处理。
 
 /** 会话可见的全局工具名探针（故意使用不存在的工具名触发宿主报错回显已知名单）。 */
-const PROBE_TOOL = 'aurabot__probe__'
+const PROBE_TOOL = 'kith__probe__'
 
 /** 从宿主的报错文案里抠出已知工具名。格式会随宿主版本变，所以这里单独一个函数、单独测。 @param {unknown} message */
 export function parseKnownToolNames(message) {

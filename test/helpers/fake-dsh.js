@@ -1,11 +1,11 @@
-// 测试用的假 DSH 宿主：只实现 Aurabot 用到的那几样服务。
+// 测试用的假 DSH 宿主：只实现 Kith 用到的那几样服务。
 // 「模型」是个脚本：按用户消息内容决定回什么、调不调工具，用来验证插件的整条链路。
 
 import { randomUUID } from 'node:crypto'
 import { resolveToolName } from '../../src/core/tools.js'
 
-process.env.AURABOT_REGISTRY_URL ||= 'http://127.0.0.1:9/index.json' // 测试不碰真的社区库
-process.env.AURABOT_MAC_REGISTRY_URL ??= 'http://127.0.0.1:9/mac-index.json' // 分叉自己的模块库也不碰
+process.env.KITH_REGISTRY_URL ||= 'http://127.0.0.1:9/index.json' // 测试不碰真的社区库
+process.env.KITH_MAC_REGISTRY_URL ??= 'http://127.0.0.1:9/mac-index.json' // 分叉自己的模块库也不碰
 
 export function createFakeDsh({ brain }) {
   const disposers = []
@@ -70,7 +70,7 @@ export function createFakeDsh({ brain }) {
           const text = carried ? full.replace(carried, '') : full
           const images = msg.content.filter((c) => c.type === 'image')
           const ctxText = [...contexts.values()].map((c) => c.text()).filter(Boolean).join('\n')
-          const persona = variables.get('aurabot_persona')?.() || ''
+          const persona = variables.get('kith_persona')?.() || ''
           const calls = []
           const callTool = async (name, args) => {
             const t = tools.get(name) || tools.get(resolveToolName(name))
@@ -161,14 +161,14 @@ export function createFakeDsh({ brain }) {
   }
 
   async function call(path, body, headers = {}, socket, method) {
-    const full = '/aurabot/api' + path.split('?')[0]
+    const full = '/kith/api' + path.split('?')[0]
     // 先精确匹配，再找最长的前缀路由（和 DSH 的网页服务一样）
     const r = routes.get(full) || [...routes.values()].filter((x) => x.kind === 'prefix' && (full === x.path || full.startsWith(x.path + '/'))).sort((a, b) => b.path.length - a.path.length)[0]
     if (!r) throw new Error('no route ' + path)
     let out = ''
     let status = 200
     const req = {
-      url: '/aurabot/api' + path,
+      url: '/kith/api' + path,
       // 默认带本机 Host：真实场景里本机面板/测试直调都带 127.0.0.1 的 Host，
       // 而管理面的 Host 允许名单（DNS rebinding 防护）会拒绝没有 Host 的请求。
       // 测试要模拟异常 Host（rebinding / 反代域名）时在 headers 里显式覆盖。

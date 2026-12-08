@@ -9,8 +9,8 @@ import { createDangerGuard } from '../src/security/danger.js'
 test('新安装默认打开长任务模式，老用户存过的不变', () => {
   assert.equal(normalize({}).longTasks, true)
   assert.equal(normalize({ longTasks: false }).longTasks, false)
-  assert.equal(presetFor('full', normalize({})), 'aurabot-private-long')
-  assert.equal(presetFor('social', normalize({})), 'aurabot-social')
+  assert.equal(presetFor('full', normalize({})), 'kith-private-long')
+  assert.equal(presetFor('social', normalize({})), 'kith-social')
 })
 
 test('规则跟着开关走，只进管理员私聊', () => {

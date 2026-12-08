@@ -123,7 +123,7 @@
     "area": "mind-adapter",
     "owner": "mind-adapter-install",
     "verdict": "keep",
-    "evidence": "145 行；被 src/host.js 直接 import（绕过 facade）与 test/mind-local-install.test.js 覆盖（createLocalInstaller、LOCAL_STACK 直接断言）；内部依赖 3 个（mind-adapter/index.js 取 LOCAL_DEFAULT、mind/local/runner.js 的 hasLocalModel、core/python.js 的 PY_VERSION/ensurePinnedUv/uvBaseEnv），注入依赖 6 个。数据契约（改动需迁移+回滚）：磁盘布局 ~/Aurabot/mind/{env,models,downloads,uv-cache,hf-home} + 共享 bin/python（core/python.js sharedUvDir/sharedPythonDir，54-64 行 paths()）；版本号 python=3.13.18 来自 core/python.js:15 PY_VERSION、包版本由同目录 local-requirements.txt 钉死（22 行 LOCAL_STACK.requirements、144 行 pinned() 返回原文）；步骤名 LOCAL_STEPS 5 项（24 行）与面板进度绑定；官方 18GB 权重经 renameSync 进 trashDir 不删除（129-133 行）；幂等判据 = checkPython('import mlx_lm') + hasLocalModel，两者同时成立即跳过下载与转换（96-100 行）。"
+    "evidence": "145 行；被 src/host.js 直接 import（绕过 facade）与 test/mind-local-install.test.js 覆盖（createLocalInstaller、LOCAL_STACK 直接断言）；内部依赖 3 个（mind-adapter/index.js 取 LOCAL_DEFAULT、mind/local/runner.js 的 hasLocalModel、core/python.js 的 PY_VERSION/ensurePinnedUv/uvBaseEnv），注入依赖 6 个。数据契约（改动需迁移+回滚）：磁盘布局 ~/Kith/mind/{env,models,downloads,uv-cache,hf-home} + 共享 bin/python（core/python.js sharedUvDir/sharedPythonDir，54-64 行 paths()）；版本号 python=3.13.18 来自 core/python.js:15 PY_VERSION、包版本由同目录 local-requirements.txt 钉死（22 行 LOCAL_STACK.requirements、144 行 pinned() 返回原文）；步骤名 LOCAL_STEPS 5 项（24 行）与面板进度绑定；官方 18GB 权重经 renameSync 进 trashDir 不删除（129-133 行）；幂等判据 = checkPython('import mlx_lm') + hasLocalModel，两者同时成立即跳过下载与转换（96-100 行）。"
   },
   {
     "path": "src/mind-adapter/lifecycle.js",
@@ -158,7 +158,7 @@
     "area": "mind-adapter",
     "owner": "mind-adapter-memory",
     "verdict": "keep",
-    "evidence": "211 行；被 src/mind-adapter/index.js:26 import、test/mind-migrate.test.js 覆盖（memoryItemToEpisode、chatlogLineToPerception、LEGACY_TAG 直接断言）；内部依赖 1 个（./ids.js）。数据契约（改动需迁移+回滚）：旧数据只读——memory.sqlite 与 modules-data/history-vault/vault.sqlite 全部 DatabaseSync readOnly:true（20-24 行）；导入账本 = store 键 'import.' + LEGACY_TAG，标签常量 'aurabot-legacy-v1'（11 行），二次启动由 mind.importDone 跳过、无旧数据也写空批次（205-208 行）；id 前缀 aurabot:mem: / aurabot:diary: / aurabot:day:<chatId>:<day> / aurabot:log:<t>:<sha1前10> / aurabot:vault:<id> 是 INSERT OR IGNORE 去重键（mind/index.js:384-433 消费）；history-vault 与 chatlog 去重规则为同窗口 60 秒且文本包含（176 行）。"
+    "evidence": "211 行；被 src/mind-adapter/index.js:26 import、test/mind-migrate.test.js 覆盖（memoryItemToEpisode、chatlogLineToPerception、LEGACY_TAG 直接断言）；内部依赖 1 个（./ids.js）。数据契约（改动需迁移+回滚）：旧数据只读——memory.sqlite 与 modules-data/history-vault/vault.sqlite 全部 DatabaseSync readOnly:true（20-24 行）；导入账本 = store 键 'import.' + LEGACY_TAG，标签常量 'kith-legacy-v1'（11 行），二次启动由 mind.importDone 跳过、无旧数据也写空批次（205-208 行）；id 前缀 kith:mem: / kith:diary: / kith:day:<chatId>:<day> / kith:log:<t>:<sha1前10> / kith:vault:<id> 是 INSERT OR IGNORE 去重键（mind/index.js:384-433 消费）；history-vault 与 chatlog 去重规则为同窗口 60 秒且文本包含（176 行）。"
   },
   {
     "path": "src/mind-adapter/module-api.js",

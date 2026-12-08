@@ -17,9 +17,9 @@ import { createDisconnectAlerts } from './disconnect-alert.js'
  * 创建并接线多平台渠道管理器、兼容 onebot 表面与模型能力缓存。
  * @param {object} deps
  * @param {import('../core/llm.js').DshLlmCtx & DynamicRecord} deps.ctx
- * @param {() => import('../../types/aurabot-core.d.ts').ConfigObject & DynamicRecord} deps.getConfig
- * @param {import('../../types/aurabot-core.d.ts').LoggerFactory} deps.logger
- * @param {import('../../types/aurabot-core.d.ts').Logger} deps.log
+ * @param {() => import('../../types/kith-core.d.ts').ConfigObject & DynamicRecord} deps.getConfig
+ * @param {import('../../types/kith-core.d.ts').LoggerFactory} deps.logger
+ * @param {import('../../types/kith-core.d.ts').Logger} deps.log
  * @param {() => HostHub | null} deps.getHub
  * @param {() => HostMods | null} deps.getMods
  * @param {() => { handleReply: (chatId: string, userId: string, text: string) => boolean } | null} deps.getDangerGuard

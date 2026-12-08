@@ -10,9 +10,9 @@ import { normalize } from '../src/core/config.js'
 import { OneBotError } from '../src/channels/qq/transport.js'
 
 function setup(t, failure, { ttsFailure = false, files = { enabled: true, imageByPath: true } } = {}) {
-  const dir = mkdtempSync(join(tmpdir(), 'aurabot-send-fallback-'))
-  const old = process.env.AURABOT_DATA_DIR
-  process.env.AURABOT_DATA_DIR = dir
+  const dir = mkdtempSync(join(tmpdir(), 'kith-send-fallback-'))
+  const old = process.env.KITH_DATA_DIR
+  process.env.KITH_DATA_DIR = dir
   const file = join(dir, 'test.txt')
   writeFileSync(file, '音频或文件')
   const calls = [], logs = []
@@ -24,8 +24,8 @@ function setup(t, failure, { ttsFailure = false, files = { enabled: true, imageB
   })
   t.after(() => {
     hub.dispose()
-    if (old === undefined) delete process.env.AURABOT_DATA_DIR
-    else process.env.AURABOT_DATA_DIR = old
+    if (old === undefined) delete process.env.KITH_DATA_DIR
+    else process.env.KITH_DATA_DIR = old
     rmSync(dir, { recursive: true, force: true })
   })
   return { hub, file, calls, logs }
@@ -99,7 +99,7 @@ test('语音传不上去：网关报 highway 失败（带 timeout 字样）也�
 
 test('群里回复写本机图片：允许目录外的不发，数据目录里的照发', async (t) => {
   const s = setup(t, null)
-  const outside = join(tmpdir(), 'aurabot-secret.png')
+  const outside = join(tmpdir(), 'kith-secret.png')
   writeFileSync(outside, '图')
   t.after(() => rmSync(outside, { force: true }))
   await s.hub.deliver('group:9', `![图](${outside})`)

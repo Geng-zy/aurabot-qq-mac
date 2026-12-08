@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react'
 import { errMsg, get, post } from '../lib/api'
 import { pitchLabel, pitchNum, pitchText, setPath, type ToastFn } from '../lib/format'
 import type {
-  ApiResponse, AurabotConfig, BreezeStatusResponse, BreezeVoiceItem, BreezeVoicesResponse,
+  ApiResponse, KithConfig, BreezeStatusResponse, BreezeVoiceItem, BreezeVoicesResponse,
   DoubaoVoicePreset, DoubaoVoicesResponse, DraftSetter, FishBalanceResponse, PanelState,
   VoiceConfig, VoiceSongVoicesResponse, VoiceTestResponse,
 } from '../types'
@@ -10,7 +10,7 @@ import { Btn, Card, Range, Row, Seg, Select } from '../components/Primitives'
 import { Empty } from '../components/StateViews'
 import { notify, secretPlaceholder, useField } from '../components/FormKit'
 
-function BreezeVoices({ b, draft, setDraft }: { b: VoiceConfig['breeze']; draft: AurabotConfig; setDraft: DraftSetter }) {
+function BreezeVoices({ b, draft, setDraft }: { b: VoiceConfig['breeze']; draft: KithConfig; setDraft: DraftSetter }) {
   const [list, setList] = useState<BreezeVoiceItem[] | null>(null)
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
@@ -68,7 +68,7 @@ function BreezeQuota({ b, toast }: { b: VoiceConfig['breeze']; toast: ToastFn })
   )
 }
 
-function DoubaoSection({ draft, setDraft, toast, onPreview }: { draft: AurabotConfig; setDraft: DraftSetter; toast: ToastFn; onPreview: (v?: string) => Promise<void> }) {
+function DoubaoSection({ draft, setDraft, toast, onPreview }: { draft: KithConfig; setDraft: DraftSetter; toast: ToastFn; onPreview: (v?: string) => Promise<void> }) {
   const f = useField(draft, setDraft)
   const [presets, setPresets] = useState<DoubaoVoicePreset[]>([])
   const [query, setQuery] = useState('')
@@ -167,7 +167,7 @@ function DoubaoSection({ draft, setDraft, toast, onPreview }: { draft: AurabotCo
   )
 }
 
-function FishSection({ draft, setDraft, toast }: { draft: AurabotConfig; setDraft: DraftSetter; toast: ToastFn }) {
+function FishSection({ draft, setDraft, toast }: { draft: KithConfig; setDraft: DraftSetter; toast: ToastFn }) {
   const f = useField(draft, setDraft)
   const [bal, setBal] = useState<ApiResponse<FishBalanceResponse> | null>(null)
   const [busy, setBusy] = useState(false)
@@ -269,7 +269,7 @@ function FishSection({ draft, setDraft, toast }: { draft: AurabotConfig; setDraf
   )
 }
 
-function VoiceSongModel({ draft, setDraft }: { draft: AurabotConfig; setDraft: DraftSetter }) {
+function VoiceSongModel({ draft, setDraft }: { draft: KithConfig; setDraft: DraftSetter }) {
   const [s, setS] = useState<ApiResponse<VoiceSongVoicesResponse> | null>(null)
   const f = useField(draft, setDraft)
   useEffect(() => { void get<VoiceSongVoicesResponse>('/voice/song-voices').then(setS).catch(() => setS({ ok: false, voices: [], message: '没查到翻唱音色' })) }, [])
@@ -290,7 +290,7 @@ function VoiceSongModel({ draft, setDraft }: { draft: AurabotConfig; setDraft: D
   )
 }
 
-export function Voice({ st, draft, setDraft, toast, reload }: { st: PanelState; draft: AurabotConfig; setDraft: DraftSetter; toast: ToastFn; reload?: () => void }) {
+export function Voice({ st, draft, setDraft, toast, reload }: { st: PanelState; draft: KithConfig; setDraft: DraftSetter; toast: ToastFn; reload?: () => void }) {
   const f = useField(draft, setDraft)
   const voiceDirty = Boolean(st && st.config) && JSON.stringify(draft.voice) !== JSON.stringify(st.config.voice)
   const [txt, setTxt] = useState('晚安啦，今天也辛苦了，明天见～')
@@ -411,7 +411,7 @@ export function Voice({ st, draft, setDraft, toast, reload }: { st: PanelState; 
           <Row key="h" label="请求头" hint="一行一个。多个头就多写几行">{f.area('voice.http.headers', { size: 'wide', rows: 2, placeholder: 'Authorization: Bearer;你的token' })}</Row>,
           String((draft.voice.http || {}).method || 'GET').toUpperCase() !== 'GET' ? (
             <Row key="b" label="请求体" hint="{text} 换成要念的话（自动转义），{reqid} 换成每次不同的随机串">
-              {f.area('voice.http.body', { size: 'wide', rows: 6, placeholder: '{"app":{"appid":"你的appid","token":"随便填","cluster":"volcano_tts"},"user":{"uid":"aurabot"},"audio":{"voice_type":"zh_female_wanwanxiaohe_moon_bigtts","encoding":"mp3"},"request":{"reqid":"{reqid}","text":"{text}"}}' })}
+              {f.area('voice.http.body', { size: 'wide', rows: 6, placeholder: '{"app":{"appid":"你的appid","token":"随便填","cluster":"volcano_tts"},"user":{"uid":"kith"},"audio":{"voice_type":"zh_female_wanwanxiaohe_moon_bigtts","encoding":"mp3"},"request":{"reqid":"{reqid}","text":"{text}"}}' })}
             </Row>
           ) : null,
         ] : null}

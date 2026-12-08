@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import type { AurabotConfig, DraftSetter, PanelState } from '../types'
+import type { KithConfig, DraftSetter, PanelState } from '../types'
 import { Btn, Card, Row, Seg } from '../components/Primitives'
 import { MODULE_REPOS, PROJECT_REPO, UPSTREAM_REPO, errMsg, post } from '../lib/api'
 import { setPath, type ToastFn } from '../lib/format'
@@ -18,7 +18,7 @@ interface UpdateCheckResult {
 
 export function About({ st, draft, setDraft, toast }: {
   st: PanelState
-  draft?: AurabotConfig
+  draft?: KithConfig
   setDraft?: DraftSetter
   toast?: ToastFn
 }) {
@@ -70,7 +70,7 @@ export function About({ st, draft, setDraft, toast }: {
   )
   return (
     <div className="ab-grid">
-      <Card className="ab-about-project" title="AuraBot for macOS" desc={'v' + st.version + ' · 面板 API v' + (st.apiVersion || '?')}>
+      <Card className="ab-about-project" title="Kith for macOS" desc={'v' + st.version + ' · 面板 API v' + (st.apiVersion || '?')}>
         <p>由 Geng-zy 维护的 DeepSeek Harness 插件。心智核心管理大肥鱼的记忆、情绪和关系。Apple 芯片 Mac 上可通过 OneBot v11 接入 QQ，也可部署本地念头模型和生图模型。</p>
         <div className="ab-note">支持在此通过 GitHub Release 或加速镜像检查与安装更新；若当前以软链接（link）或 Git 仓库方式安装，会自动保护原目录不覆盖。也可继续在 DSH 插件管理器中更新。</div>
         <div className="ab-about-links">
@@ -133,7 +133,7 @@ export function About({ st, draft, setDraft, toast }: {
         </Card>
         <Card title="来源与许可">
           <dl className="ab-about-origin">
-            {entry('上游项目', link('aureth-labs/dsh-aurabot-qq', UPSTREAM_REPO), ' · ', link('上游贡献者', UPSTREAM_REPO + '/graphs/contributors'))}
+            {entry('上游项目', link('aureth-labs/dsh-kith', UPSTREAM_REPO), ' · ', link('上游贡献者', UPSTREAM_REPO + '/graphs/contributors'))}
             {entry('许可证', link('MIT（插件代码）', PROJECT_REPO + '/blob/main/LICENSE'), ' · ', link('素材和第三方署名', PROJECT_REPO + '/blob/main/THIRD-PARTY-NOTICES.md'))}
           </dl>
         </Card>

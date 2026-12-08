@@ -1,10 +1,10 @@
 // 隐私提示词判断：日常公共话题、私密线索、上下文指代、可公开引用的原话。
 /**
- * @typedef {import('../../../types/aurabot-mind.d.ts').MindPerceptionLine} PerceptionLine
+ * @typedef {import('../../../types/kith-mind.d.ts').MindPerceptionLine} PerceptionLine
  * @param {{
- *   store: import('../../../types/aurabot-mind.d.ts').MindStoreHandle,
+ *   store: import('../../../types/kith-mind.d.ts').MindStoreHandle,
  *   deps: { isOwner?: (id: unknown) => boolean },
- *   place: (window: string) => import('../../../types/aurabot-mind.d.ts').MindPlace,
+ *   place: (window: string) => import('../../../types/kith-mind.d.ts').MindPlace,
  *   getOwnerPrivate: () => (w: unknown) => boolean,
  *   getTouchAudience: () => () => void,
  * }} deps

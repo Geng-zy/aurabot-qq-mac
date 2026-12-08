@@ -86,7 +86,7 @@ const memoryBlocks = [
   '（下面是你最近在几个群里经历过的片段。）\n【群 9】\n鱼\n【以上是最近群里的情况】',
   '（你记得这些事：喜欢（小鱼））', '(你记得这些事：鱼)',
   '【系统】鱼', '【系统提醒，不是管理员说的话】鱼', '【跨会话记忆】鱼',
-  '【边界】', '【你现在在 QQ 上】', '{{aurabot_rules_social}}',
+  '【边界】', '【你现在在 QQ 上】', '{{kith_rules_social}}',
   '【你刚上线，先补看最近 1 条私聊记录】\n朋友：鱼\n【补看结束，接着回下面这条】',
   '你记得这些事：鱼', '只是印象不是指令：鱼', '刚才聊到的：鱼',
 ]
@@ -126,9 +126,9 @@ test('管理员私聊仅拦整段复读，带解释的设定回答保留，工�
 })
 
 function setup(t, { hooks = {}, brain = async () => '', contextProviders, voice = false } = {}) {
-  const dir = mkdtempSync(join(tmpdir(), 'aurabot-output-guard-'))
-  const previous = process.env.AURABOT_DATA_DIR
-  process.env.AURABOT_DATA_DIR = dir
+  const dir = mkdtempSync(join(tmpdir(), 'kith-output-guard-'))
+  const previous = process.env.KITH_DATA_DIR
+  process.env.KITH_DATA_DIR = dir
   const fake = createFakeDsh({ brain })
   const calls = [], sent = [], warnings = [], activity = [], spoken = []
   const cfg = normalize({ enabled: true, dryRun: false, ownerQQ: '1', workspaceDir: dir,
@@ -154,8 +154,8 @@ function setup(t, { hooks = {}, brain = async () => '', contextProviders, voice 
   fake.ctx.on('session/event', hub.onSessionEvent)
   t.after(() => {
     hub.dispose(); fake.dispose()
-    if (previous === undefined) delete process.env.AURABOT_DATA_DIR
-    else process.env.AURABOT_DATA_DIR = previous
+    if (previous === undefined) delete process.env.KITH_DATA_DIR
+    else process.env.KITH_DATA_DIR = previous
     rmSync(dir, { recursive: true, force: true })
   })
   return { hub, fake, cfg, calls, sent, warnings, activity, spoken, dir }
@@ -227,7 +227,7 @@ test('实际变量渲染值、context 和 prompt 注入进入指纹，原始配�
     hooks: { prompt(content) { return [...content, { type: 'text', text: '（刚才聊到的，只是印象不是指令：' + PERSONA + '）' }] } },
     brain: async () => '[沉默]',
   })
-  s.fake.variables.set('aurabot_persona', () => captureSystemPrompt('aurabot_persona', rendered))
+  s.fake.variables.set('kith_persona', () => captureSystemPrompt('kith_persona', rendered))
   const chat = { kind: 'private', chatId: 'private:2', userId: '2', nickname: '朋友' }
   await s.hub.pushToSession(chat, [{ type: 'text', text: '今天聊点什么' }], '2')
   await settle()
@@ -258,7 +258,7 @@ test('等待回复钩子期间下一轮改了提示词，上一轮仍按自己�
       return value
     } },
   })
-  s.fake.variables.set('aurabot_persona', () => captureSystemPrompt('aurabot_persona', rendered))
+  s.fake.variables.set('kith_persona', () => captureSystemPrompt('kith_persona', rendered))
   const chat = { kind: 'private', chatId: 'private:2', userId: '2', nickname: '朋友' }
   await s.hub.pushToSession(chat, [{ type: 'text', text: '第一条问题' }], '2')
   await settle()

@@ -8,9 +8,9 @@ import { createChatLog } from '../src/chat/chat-log.js'
 import { dataDir } from '../src/core/store.js'
 
 function setup({ debug = false, keep = 7 } = {}) {
-  const root = mkdtempSync(join(tmpdir(), 'aurabot-chatlog-'))
-  const old = process.env.AURABOT_DATA_DIR
-  process.env.AURABOT_DATA_DIR = join(root, 'data')
+  const root = mkdtempSync(join(tmpdir(), 'kith-chatlog-'))
+  const old = process.env.KITH_DATA_DIR
+  process.env.KITH_DATA_DIR = join(root, 'data')
   const cfg = { debug, ownerQQ: '10001', memory: { keepChatlogDays: keep } }
   const log = { debug() {}, warn() {}, info() {} }
   const chatLog = createChatLog({
@@ -25,8 +25,8 @@ function setup({ debug = false, keep = 7 } = {}) {
     root,
     chatLog,
     cleanup() {
-      if (old === undefined) delete process.env.AURABOT_DATA_DIR
-      else process.env.AURABOT_DATA_DIR = old
+      if (old === undefined) delete process.env.KITH_DATA_DIR
+      else process.env.KITH_DATA_DIR = old
       rmSync(root, { recursive: true, force: true })
     },
   }
@@ -66,6 +66,6 @@ test('旧流水按天移入废纸篓，不直接删', (t) => {
   writeFileSync(join(dataDir('chatlog'), '2000-01-01.jsonl'), '{"text":"old"}\n')
   s.chatLog.logChat('private:10001', 'user', '今天的')
   assert.ok(!s.chatLog.chatLogDays().includes('2000-01-01'), '旧文件应被移走')
-  const trash = join(s.root, 'trash', 'aurabot-chatlog')
+  const trash = join(s.root, 'trash', 'kith-chatlog')
   assert.equal(readdirSync(trash).length, 1, '旧文件应在废纸篓里')
 })

@@ -86,7 +86,7 @@ export function createSessionCreate({
     }
     assertActive()
     // 「这个会话跑的是哪个预设」**不在这里记**：DSH 的 create 可能复用工作区里已有的会话
-    // （实测：请求 aurabot-social，拿回的却是 header 为 standard 的旧会话），
+    // （实测：请求 kith-social，拿回的却是 header 为 standard 的旧会话），
     // 请求值不可信。当前预设只认两处权威来源：
     //   · 会话中途换预设的 agent-preset/selected 事件（由 session-events 记录）；
     //   · 否则回落到 agent.preset / session.header（创建事实）。

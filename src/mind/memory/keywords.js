@@ -2,9 +2,9 @@
 import { keywords } from './words.js'
 
 /**
- * @typedef {import('../../../types/aurabot-mind.d.ts').MindEpisode} MindEpisode
+ * @typedef {import('../../../types/kith-mind.d.ts').MindEpisode} MindEpisode
  * @param {{
- *   store: import('../../../types/aurabot-mind.d.ts').MindStoreHandle,
+ *   store: import('../../../types/kith-mind.d.ts').MindStoreHandle,
  *   visibleIn?: unknown,
  *   visibleForRecall?: unknown,
  *   visibleForAudience: (e: MindEpisode | null | undefined, audienceWindow: string | null | undefined) => boolean,

@@ -1,4 +1,4 @@
-import type { AurabotConfig, ChannelMeta, ChannelStatus, PanelState, PlatformEntryConfig } from '../types'
+import type { KithConfig, ChannelMeta, ChannelStatus, PanelState, PlatformEntryConfig } from '../types'
 import { clone } from './format'
 
 export interface PlatformCatalogItem extends ChannelMeta {
@@ -166,7 +166,7 @@ function nonEmpty(v: unknown): boolean {
 }
 
 /** 检测某平台是否已在保存配置中填过有效凭据或网关地址。 */
-export function hasPlatformCredentials(cfg: Partial<AurabotConfig> | null | undefined, id: string): boolean {
+export function hasPlatformCredentials(cfg: Partial<KithConfig> | null | undefined, id: string): boolean {
   if (!cfg) return false
   const platforms = asMap(cfg.platforms)
   const p = asMap(platforms[id])
@@ -194,7 +194,7 @@ export function hasPlatformCredentials(cfg: Partial<AurabotConfig> | null | unde
  * 规则：已启用、已连接/就绪、或已保存凭据。
  */
 export function isPlatformAdded(
-  cfg: Partial<AurabotConfig> | null | undefined,
+  cfg: Partial<KithConfig> | null | undefined,
   st: Partial<Pick<PanelState, 'channels' | 'onebot'>> | null | undefined,
   id: string,
 ): boolean {
@@ -208,7 +208,7 @@ export function isPlatformAdded(
 }
 
 export function addedPlatformItems(
-  cfg: Partial<AurabotConfig> | null | undefined,
+  cfg: Partial<KithConfig> | null | undefined,
   st: Partial<Pick<PanelState, 'channels' | 'onebot'>> | null | undefined,
 ): PlatformCatalogItem[] {
   const fromCatalog = PLATFORM_CATALOG.filter((p) => isPlatformAdded(cfg, st, p.id))
@@ -219,7 +219,7 @@ export function addedPlatformItems(
 }
 
 export function unaddedPlatformItems(
-  cfg: Partial<AurabotConfig> | null | undefined,
+  cfg: Partial<KithConfig> | null | undefined,
   st: Partial<Pick<PanelState, 'channels' | 'onebot'>> | null | undefined,
 ): PlatformCatalogItem[] {
   return PLATFORM_CATALOG.filter((p) => !isPlatformAdded(cfg, st, p.id))
@@ -247,18 +247,18 @@ const ADDED_DEFAULTS: Record<string, Record<string, unknown>> = {
   bridge: { enabled: true, mode: 'ws' },
 }
 
-export function buildAddedPlatformDraft(draft: AurabotConfig, id: string): AurabotConfig {
+export function buildAddedPlatformDraft(draft: KithConfig, id: string): KithConfig {
   const next = clone(draft)
-  const platforms = next.platforms || ({} as AurabotConfig['platforms'])
+  const platforms = next.platforms || ({} as KithConfig['platforms'])
   const cur = (platforms[id] || {}) as Record<string, unknown>
   platforms[id] = { ...ADDED_DEFAULTS[id], ...cur, enabled: true } as PlatformEntryConfig
   next.platforms = platforms
   return next
 }
 
-export function restorePlatformDraft(draft: AurabotConfig, savedCfg: Partial<AurabotConfig> | null | undefined, id: string): AurabotConfig {
+export function restorePlatformDraft(draft: KithConfig, savedCfg: Partial<KithConfig> | null | undefined, id: string): KithConfig {
   const next = clone(draft)
-  const platforms = next.platforms || ({} as AurabotConfig['platforms'])
+  const platforms = next.platforms || ({} as KithConfig['platforms'])
   const savedEntry = savedCfg?.platforms?.[id]
   if (savedEntry) platforms[id] = clone(savedEntry)
   else delete platforms[id]
@@ -269,7 +269,7 @@ export function restorePlatformDraft(draft: AurabotConfig, savedCfg: Partial<Aur
 /**
  * 构造发送给 /save 的平台移除补丁：将所有密码/密钥显式置为 null（触发 mergeFromPanel 从磁盘真清理，而不是留空保留旧密）。
  */
-export function buildClearedPlatformSavePatch(savedCfg: Partial<AurabotConfig>, id: string): Partial<AurabotConfig> {
+export function buildClearedPlatformSavePatch(savedCfg: Partial<KithConfig>, id: string): Partial<KithConfig> {
   const nextPlatforms = clone(savedCfg.platforms || {}) as Record<string, unknown>
   const cur = (nextPlatforms[id] && typeof nextPlatforms[id] === 'object' ? nextPlatforms[id] : {}) as Record<string, unknown>
   const cleared = CLEARED_SAVE_FIELDS[id] || { enabled: false, allow: { private: [], groups: [] } }
@@ -279,14 +279,14 @@ export function buildClearedPlatformSavePatch(savedCfg: Partial<AurabotConfig>, 
     patch.botQQ = ''
     patch.snowluma = { ...savedCfg.snowluma, wsUrl: '', httpUrl: '', wsToken: null, httpToken: null }
   }
-  return patch as Partial<AurabotConfig>
+  return patch as Partial<KithConfig>
 }
 
 export function webhookEndpointUrl(platformId: string): string {
   const origin = typeof window !== 'undefined' && window.location?.origin
     ? window.location.origin
     : 'http://127.0.0.1'
-  return `${origin}/aurabot/api/webhook/${encodeURIComponent(platformId)}`
+  return `${origin}/kith/api/webhook/${encodeURIComponent(platformId)}`
 }
 
 export function platformNavId(id: string): string {

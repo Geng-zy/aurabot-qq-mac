@@ -2,12 +2,12 @@
 import { dayKey } from '../clock.js'
 import { randomUUID } from 'node:crypto'
 
-/** @typedef {import('../../../types/aurabot-mind.d.ts').MindStoreHandle} MindStoreHandle */
-/** @typedef {import('../../../types/aurabot-mind.d.ts').MindEpisode} MindEpisode */
-/** @typedef {import('../../../types/aurabot-mind.d.ts').MindPlace} MindPlace */
+/** @typedef {import('../../../types/kith-mind.d.ts').MindStoreHandle} MindStoreHandle */
+/** @typedef {import('../../../types/kith-mind.d.ts').MindEpisode} MindEpisode */
+/** @typedef {import('../../../types/kith-mind.d.ts').MindPlace} MindPlace */
 
 /**
- * @typedef {import('../../../types/aurabot-mind.d.ts').MindPerceptionLine} VisibilityPerceptionLine
+ * @typedef {import('../../../types/kith-mind.d.ts').MindPerceptionLine} VisibilityPerceptionLine
  * @typedef {{
  *   store: MindStoreHandle,
  *   deps: { isOwner?: (target: unknown) => boolean, isPrivateHistoryWindow: (w: unknown) => boolean, tz: () => string },

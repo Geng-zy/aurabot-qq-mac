@@ -8,7 +8,7 @@
 // 以前是 19 个平铺参数（host.js 那段依赖清单 36 行），加一个端点就要在两处各加一行。
 // 合并的另一个原因：两套路由共用 backupAction / readBody / getConfig，拆成两个文件时这些要各传一遍。
 
-const BACKUP_ZIP_RE = /^aurabot-(?:backup|config)-\d{8}-\d{4,6}(?:-\d{1,3})?(?:-[a-z0-9]{6,})?\.zip$/u
+const BACKUP_ZIP_RE = /^kith-(?:backup|config)-\d{8}-\d{4,6}(?:-\d{1,3})?(?:-[a-z0-9]{6,})?\.zip$/u
 
 /** @param {unknown} error */
 const errMsg = (error) => (error instanceof Error ? error.message : String(error))
@@ -71,11 +71,11 @@ export function remoteView(r = {}) {
  *   dataDir: (...parts: string[]) => string,
  *   openFolder: (dir: string) => unknown,
  *   log: { info: (...a: unknown[]) => void, error: (...a: unknown[]) => void },
- *   getConfig: () => import('../../types/aurabot-core.d.ts').ConfigObject,
- *   setConfig: (cfg: import('../../types/aurabot-core.d.ts').ConfigObject) => unknown,
- *   mergeFromPanel: (cfg: import('../../types/aurabot-core.d.ts').ConfigObject, patch: Record<string, unknown>) => import('../../types/aurabot-core.d.ts').ConfigObject,
+ *   getConfig: () => import('../../types/kith-core.d.ts').ConfigObject,
+ *   setConfig: (cfg: import('../../types/kith-core.d.ts').ConfigObject) => unknown,
+ *   mergeFromPanel: (cfg: import('../../types/kith-core.d.ts').ConfigObject, patch: Record<string, unknown>) => import('../../types/kith-core.d.ts').ConfigObject,
  *   version: string,
- *   workspaceDirOf: (cfg: import('../../types/aurabot-core.d.ts').ConfigObject) => string,
+ *   workspaceDirOf: (cfg: import('../../types/kith-core.d.ts').ConfigObject) => string,
  *   captureMind: () => unknown,
  *   backup?: BackupRouteGroup,
  *   remote?: RemoteRouteGroup,

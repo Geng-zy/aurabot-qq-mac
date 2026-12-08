@@ -1,12 +1,12 @@
 import React, { useEffect, useState } from 'react'
 import { errMsg, get, post } from '../lib/api'
 import { cx, fmtNextChange, getPath, setPath, type ToastFn } from '../lib/format'
-import type { AurabotConfig, ChatModelsConfig, DraftSetter, HostModelItem, ModelPingResponse, ModelRef, ModelsListResponse, PanelState } from '../types'
+import type { KithConfig, ChatModelsConfig, DraftSetter, HostModelItem, ModelPingResponse, ModelRef, ModelsListResponse, PanelState } from '../types'
 import { Btn, Card, Row, Seg, Select } from '../components/Primitives'
 import { Empty, ErrorBlock, Skeleton } from '../components/StateViews'
 import { useField } from '../components/FormKit'
 
-function ChatModels({ draft, setDraft, list }: { draft: AurabotConfig; setDraft: DraftSetter; list: HostModelItem[] | null }) {
+function ChatModels({ draft, setDraft, list }: { draft: KithConfig; setDraft: DraftSetter; list: HostModelItem[] | null }) {
   const cm: ChatModelsConfig = draft.chatModels || {
     privateDefault: { provider: '', model: '' },
     groupDefault: { provider: '', model: '' },
@@ -66,7 +66,7 @@ function ChatModels({ draft, setDraft, list }: { draft: AurabotConfig; setDraft:
   )
 }
 
-function CostCard({ draft, setDraft, st }: { draft: AurabotConfig; setDraft: DraftSetter; st: PanelState }) {
+function CostCard({ draft, setDraft, st }: { draft: KithConfig; setDraft: DraftSetter; st: PanelState }) {
   const f = useField(draft, setDraft)
   const [now, setNow] = useState(Date.now())
   useEffect(() => {
@@ -100,7 +100,7 @@ function CostCard({ draft, setDraft, st }: { draft: AurabotConfig; setDraft: Dra
   )
 }
 
-function CompactionCard({ draft, setDraft }: { draft: AurabotConfig; setDraft: DraftSetter }) {
+function CompactionCard({ draft, setDraft }: { draft: KithConfig; setDraft: DraftSetter }) {
   const f = useField(draft, setDraft)
   const triggerRatio = Number(getPath(draft, 'chat.compaction.triggerRatio') ?? 0.25)
   const keepRatio = Number(getPath(draft, 'chat.compaction.keepRatio') ?? 0.05)
@@ -122,7 +122,7 @@ function CompactionCard({ draft, setDraft }: { draft: AurabotConfig; setDraft: D
   )
 }
 
-export function Model({ draft, setDraft, toast, st }: { draft: AurabotConfig; setDraft: DraftSetter; toast: ToastFn; st: PanelState }) {
+export function Model({ draft, setDraft, toast, st }: { draft: KithConfig; setDraft: DraftSetter; toast: ToastFn; st: PanelState }) {
   const [list, setList] = useState<HostModelItem[] | null>(null)
   const [ping, setPing] = useState<Record<string, string>>({})
   const [loadErr, setLoadErr] = useState('')

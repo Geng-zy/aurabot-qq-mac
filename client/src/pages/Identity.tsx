@@ -242,9 +242,9 @@ export function MindSelf({ toast }: { toast: ToastFn }) {
 }
 
 export function Identity({ st, toast, reload, jump }: { st: PanelState; toast: ToastFn; reload: () => void; jump?: JumpTarget | null }) {
-  const [mode, setMode] = useState(() => { try { return localStorage.getItem('aurabot.identity.mode') || 'self' } catch { return 'self' } })
+  const [mode, setMode] = useState(() => { try { return localStorage.getItem('kith.identity.mode') || 'self' } catch { return 'self' } })
   useEffect(() => { if (jump?.section === 'self-persona') setMode('persona') }, [jump])
-  const pick = (v: string) => { setMode(v); try { localStorage.setItem('aurabot.identity.mode', v) } catch {} }
+  const pick = (v: string) => { setMode(v); try { localStorage.setItem('kith.identity.mode', v) } catch {} }
   return (
     <div className="ab-grid">
       <Card title="人格与自我" desc="人格卡是叙述底稿；名字、小名、自我描述和故事是她的自我记录。改名字/小名会双向同步。">

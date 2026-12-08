@@ -30,7 +30,7 @@ export function hasLocalModel(dir) {
  *   modelDir: () => string,        // 模型文件夹（MLX 格式）
  *   port?: number,
  *   idleMinutes?: number | (() => unknown), // 闲置多久自动停
- *   log?: import('../../types/aurabot-mind.d.ts').MindLog,
+ *   log?: import('../../types/kith-mind.d.ts').MindLog,
  *   spawn?: typeof nodeSpawn,
  *   fetch?: typeof fetch,
  *   now?: () => number,

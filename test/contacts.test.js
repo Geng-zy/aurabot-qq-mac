@@ -20,7 +20,7 @@ function setup({ cfg = {}, allOwner = true, callImpl } = {}) {
   const sent = []
   const listeners = {}
   let builder
-  const dir = mkdtempSync(join(tmpdir(), 'aurabot-contacts-'))
+  const dir = mkdtempSync(join(tmpdir(), 'kith-contacts-'))
   const api = {
     core: {
       hub: { turnSendersAllOwner: () => allOwner },

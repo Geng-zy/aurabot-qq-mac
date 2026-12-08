@@ -20,10 +20,10 @@ async function bounded(promise) {
 }
 
 function fixture(t, { core = {}, builtins = [], onSetConfig } = {}) {
-  const dir = mkdtempSync(join(tmpdir(), 'aurabot-module-lifecycle-'))
-  const previousDir = process.env.AURABOT_DATA_DIR
-  const previousGlobal = globalThis.aurabot
-  process.env.AURABOT_DATA_DIR = dir
+  const dir = mkdtempSync(join(tmpdir(), 'kith-module-lifecycle-'))
+  const previousDir = process.env.KITH_DATA_DIR
+  const previousGlobal = globalThis.kith
+  process.env.KITH_DATA_DIR = dir
   let cfg = { modules: {}, ext: {}, safeMode: false, debug: false }
   const warnings = []
   const modules = createModules({
@@ -32,10 +32,10 @@ function fixture(t, { core = {}, builtins = [], onSetConfig } = {}) {
   })
   t.after(() => {
     modules.dispose()
-    if (previousDir === undefined) delete process.env.AURABOT_DATA_DIR
-    else process.env.AURABOT_DATA_DIR = previousDir
-    if (previousGlobal === undefined) delete globalThis.aurabot
-    else globalThis.aurabot = previousGlobal
+    if (previousDir === undefined) delete process.env.KITH_DATA_DIR
+    else process.env.KITH_DATA_DIR = previousDir
+    if (previousGlobal === undefined) delete globalThis.kith
+    else globalThis.kith = previousGlobal
   })
   return {
     modules,
@@ -51,7 +51,7 @@ function fixture(t, { core = {}, builtins = [], onSetConfig } = {}) {
 }
 
 function gate(t) {
-  const key = '__aurabot_module_lifecycle_' + randomUUID()
+  const key = '__kith_module_lifecycle_' + randomUUID()
   let enter, release
   const entered = new Promise((resolve) => { enter = resolve })
   const ready = new Promise((resolve) => { release = resolve })
@@ -88,7 +88,7 @@ test('boot 已完成后，在途用户模块 import 不会在卸载后启动', a
   assert.equal(g.state.setups, 0)
   assert.equal(g.state.delayed, 0)
   assert.equal(f.modules.has('slow-import'), false)
-  assert.equal(f.modules.hasRoute('/aurabot/api/ext/slow-import/late'), false)
+  assert.equal(f.modules.hasRoute('/kith/api/ext/slow-import/late'), false)
 })
 
 test('异步 setup 跨过停止或卸载后，迟到资源和 exports 都会被清理', async (t) => {
@@ -126,7 +126,7 @@ test('异步 setup 跨过停止或卸载后，迟到资源和 exports 都会被�
     assert.equal(g.state.ticks, 0)
     assert.equal(g.state.events, 0)
     assert.equal(f.modules.has('slow-setup'), false)
-    assert.equal(f.modules.hasRoute('/aurabot/api/ext/slow-setup/late'), false)
+    assert.equal(f.modules.hasRoute('/kith/api/ext/slow-setup/late'), false)
     assert.equal(interval.mock.calls.length, 1)
     const timer = interval.mock.calls[0].result
     assert.ok(clear.mock.calls.some((call) => call.arguments[0] === timer), '迟到 interval 已撤销')
@@ -283,7 +283,7 @@ test('旧实例清理时启动同名新实例，路由和监听器仍属于新�
   await f.modules.boot()
   f.modules.stop('same-id')
   assert.equal(starts, 2)
-  assert.deepEqual(await f.modules.handle('/aurabot/api/probe'), { instance: 2 })
+  assert.deepEqual(await f.modules.handle('/kith/api/probe'), { instance: 2 })
   f.modules.emit('probe')
   assert.deepEqual(events, [2])
 })
@@ -294,9 +294,9 @@ test('boot 等待 loadLib 时卸载，不覆盖新实例全局对象、不启动
   const booting = f.modules.boot()
   f.modules.dispose()
   const newer = { modules: {}, marker: 'newer-instance' }
-  globalThis.aurabot = newer
+  globalThis.kith = newer
   await bounded(booting)
-  assert.equal(globalThis.aurabot, newer)
+  assert.equal(globalThis.kith, newer)
   assert.equal(interval.mock.calls.length, 0)
 })
 
@@ -315,10 +315,10 @@ test('boot 等待用户 import 时卸载，完成后不启动 watcher、不覆�
   await bounded(g.entered)
   f.modules.dispose()
   const newer = { modules: {}, marker: 'newer-instance' }
-  globalThis.aurabot = newer
+  globalThis.kith = newer
   g.release()
   await bounded(booting)
-  assert.equal(globalThis.aurabot, newer)
+  assert.equal(globalThis.kith, newer)
   assert.equal(g.state.setups, 0)
   assert.equal(interval.mock.calls.length, 0)
   assert.equal(f.modules.has('slow-boot'), false)
@@ -362,7 +362,7 @@ test('异步清理拒绝被处理，正常和迟到清理均不影响其他资�
     assert.equal(g.state.disposed, 1)
     assert.equal(g.state.cleanups, 1, '其他清理函数照常执行')
     assert.equal(g.state.events, 1, '单项失败不影响其余清理')
-    assert.equal(f.modules.hasRoute('/aurabot/api/ext/async-cleanup/cleanup'), false)
+    assert.equal(f.modules.hasRoute('/kith/api/ext/async-cleanup/cleanup'), false)
     assert.equal(f.modules.has('async-cleanup'), false)
     assert.deepEqual(unhandled, [], '异步 dispose 错误不会成为未处理拒绝')
     assert.equal(f.warnings.filter((text) => text.includes('expected async callback rejection')).length, 1)

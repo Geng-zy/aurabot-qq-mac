@@ -7,7 +7,7 @@ import { levelFor } from '../chat/access.js'
  * @param {{
  *   route: (path: string, fn: (req: { url?: string }) => Promise<unknown>) => void,
  *   ctx?: { tools?: unknown },
- *   getConfig?: () => import('../../types/aurabot-core.d.ts').ConfigObject | undefined,
+ *   getConfig?: () => import('../../types/kith-core.d.ts').ConfigObject | undefined,
  * }} deps
  */
 export function registerHostRoutes({ route, ctx, getConfig }) {

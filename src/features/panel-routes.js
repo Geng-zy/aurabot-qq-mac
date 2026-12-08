@@ -13,7 +13,7 @@ import { applyPluginUpdate, checkPluginUpdate } from '../core/update.js'
 const errMsg = (error) => (error instanceof Error ? error.message : String(error))
 
 /**
- * @typedef {import('../../types/aurabot-core.d.ts').ConfigObject} PanelConfig
+ * @typedef {import('../../types/kith-core.d.ts').ConfigObject} PanelConfig
  * @typedef {{
  *   route: (path: string, fn: (req: unknown) => Promise<unknown>) => void,
  *   readBody: (req: unknown) => Promise<Record<string, unknown>>,

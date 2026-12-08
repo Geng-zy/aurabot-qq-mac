@@ -2,9 +2,9 @@
 import { afterRecall } from './curve.js'
 
 /**
- * @typedef {import('../../../types/aurabot-mind.d.ts').MindEpisode} MindEpisode
+ * @typedef {import('../../../types/kith-mind.d.ts').MindEpisode} MindEpisode
  * @param {{
- *   store: import('../../../types/aurabot-mind.d.ts').MindStoreHandle,
+ *   store: import('../../../types/kith-mind.d.ts').MindStoreHandle,
  *   now: () => number,
  *   S: (k: string) => unknown,
  *   row: (id: unknown) => MindEpisode | null,

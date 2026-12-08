@@ -1,7 +1,7 @@
 // 向量：找「意思相近」的记忆。只决定相似，不决定记多久。
 // 向量存在本机数据库里；算向量要调外部接口（默认 SiliconFlow 上免费的 BAAI/bge-m3）。
 
-/** 存在库里的向量 → 内存里的索引（单位化后点积就是余弦）。 @param {import('../../../types/aurabot-mind.d.ts').MindStoreHandle} store */
+/** 存在库里的向量 → 内存里的索引（单位化后点积就是余弦）。 @param {import('../../../types/kith-mind.d.ts').MindStoreHandle} store */
 export function createVectorIndex(store) {
   /** @typedef {{ model: string, dim: number, vec: Float32Array }} VecEntry */
   /** @typedef {{ byId: Map<string, VecEntry>, buckets: Map<string, { model: string, dim: number, entries: Map<string, Float32Array> }> }} VecState */
@@ -139,7 +139,7 @@ export function createVectorIndex(store) {
 // ---------- 向量进度（B35 从 vector-state.js 合并进来） ----------
 /**
  * @param {{
- *   store: import('../../../types/aurabot-mind.d.ts').MindStoreHandle,
+ *   store: import('../../../types/kith-mind.d.ts').MindStoreHandle,
  *   getEmbedModel: () => string,
  *   isEmbedConnected: () => boolean,
  *   isEmbeddingReady?: () => boolean | undefined,

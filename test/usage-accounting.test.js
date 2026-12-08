@@ -16,15 +16,15 @@ let usage
 let askModel
 
 before(async () => {
-  dir = mkdtempSync(join(tmpdir(), 'aurabot-accounting-'))
-  process.env.AURABOT_DATA_DIR = dir
+  dir = mkdtempSync(join(tmpdir(), 'kith-accounting-'))
+  process.env.KITH_DATA_DIR = dir
   usage = await import('../src/core/usage.js')
   usage.initUsage()
   ;({ askModel } = await import('../src/core/llm.js'))
 })
 
 after(() => {
-  delete process.env.AURABOT_DATA_DIR
+  delete process.env.KITH_DATA_DIR
   try { rmSync(dir, { recursive: true, force: true }) } catch (error) {}
 })
 

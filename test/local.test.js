@@ -13,7 +13,7 @@ const log = { info: (...a) => logs.push(a.join(' ')), warn: (...a) => logs.push(
 const approve = (local, slot) => { cfg.local.hashes[slot] = local.status().find((x) => x.slot === slot).hash }
 
 before(async () => {
-  process.env.AURABOT_DATA_DIR = mkdtempSync(join(tmpdir(), 'aurabot-local-'))
+  process.env.KITH_DATA_DIR = mkdtempSync(join(tmpdir(), 'kith-local-'))
   L = await import('../src/local/local.js')
   ;({ normalize } = await import('../src/core/config.js'))
   cfg = normalize({})
@@ -75,7 +75,7 @@ test('生图：脚本返回 Buffer / base64 / 文件都认；接管后不需要�
   const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 1, 2, 3])
   assert.deepEqual(await L.toImageBuffer(png), png)
   assert.deepEqual(await L.toImageBuffer({ base64: 'data:image/png;base64,' + png.toString('base64') }), png)
-  const f = join(tmpdir(), 'aurabot-local-img.png')
+  const f = join(tmpdir(), 'kith-local-img.png')
   writeFileSync(f, png)
   assert.deepEqual(await L.toImageBuffer({ file: f }), png)
   await assert.rejects(L.toImageBuffer({}), /没返回图片/)
@@ -105,8 +105,8 @@ test('翻唱报错翻译成人话；本地换声接管时不需要内置音色',
   assert.match(studio.explainSongError('torch.OutOfMemoryError: CUDA out of memory'), /内存不够/)
   assert.match(studio.explainSongError('RuntimeError: MPS backend out of memory (MPS allocated: 9 GB)'), /内存不够/)
   assert.equal(studio.explainSongError('网易云上没搜到「x」'), '网易云上没搜到「x」')
-  const denied = studio.explainSongError("RuntimeError: Failed to instantiate Roformer model: [Errno 13] Permission denied: '/Users/x/Aurabot/rvc/separator-models/bs_leap_xe_voc.ckpt'.")
-  assert.ok(denied.includes('读不了「/Users/x/Aurabot/rvc/separator-models/bs_leap_xe_voc.ckpt」'), denied)
+  const denied = studio.explainSongError("RuntimeError: Failed to instantiate Roformer model: [Errno 13] Permission denied: '/Users/x/Kith/rvc/separator-models/bs_leap_xe_voc.ckpt'.")
+  assert.ok(denied.includes('读不了「/Users/x/Kith/rvc/separator-models/bs_leap_xe_voc.ckpt」'), denied)
   assert.match(denied, /权限/)
 })
 

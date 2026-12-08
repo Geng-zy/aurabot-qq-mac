@@ -1,5 +1,5 @@
 // 记忆：记住、忘记、想起、被改写、睡觉整理和做梦、删除重算。
-// 规矩同心智核心：不引用 Aurabot；模型（think）、向量（embed）、心情和精力（state）都由外面注入。
+// 规矩同心智核心：不引用 Kith；模型（think）、向量（embed）、心情和精力（state）都由外面注入。
 // 设计见设计文档「记忆」一章。
 
 import { createHash, randomUUID } from 'node:crypto'
@@ -35,15 +35,15 @@ const hash = (s) => createHash('sha1').update(String(s)).digest('hex').slice(0, 
 const clamp01 = (x) => Math.min(1, Math.max(0, Number(x) || 0))
 
 /**
- * @typedef {import('../../../types/aurabot-mind.d.ts').MindEpisode} MindEpisode
+ * @typedef {import('../../../types/kith-mind.d.ts').MindEpisode} MindEpisode
  * @param {{
- *   store: import('../../../types/aurabot-mind.d.ts').MindStoreHandle,
+ *   store: import('../../../types/kith-mind.d.ts').MindStoreHandle,
  *   now: () => number,
  *   setting: (key: string) => unknown,
  *   identity: () => { name: string },
  *   person: (id: unknown) => { name?: string } | null | undefined,
  *   nameOf?: (id: unknown) => string,
- *   place?: (w: string | null | undefined) => import('../../../types/aurabot-mind.d.ts').MindPlace,
+ *   place?: (w: string | null | undefined) => import('../../../types/kith-mind.d.ts').MindPlace,
  *   isOwner?: (id: unknown) => boolean,
  *   isPrivateHistoryWindow: (w: unknown) => boolean,
  *   care?: (about: unknown) => number,
@@ -55,7 +55,7 @@ const clamp01 = (x) => Math.min(1, Math.max(0, Number(x) || 0))
  *   recordShareRevoked?: (id: string) => void,
  *   budget: { reserve: (scene: string, est: number) => ((used?: number) => void) | null },
  *   tz: () => string,
- *   log?: import('../../../types/aurabot-mind.d.ts').MindLog,
+ *   log?: import('../../../types/kith-mind.d.ts').MindLog,
  *   random?: () => number,
  * }} deps
  */
@@ -192,7 +192,7 @@ export function createMemory(deps) {
   }
 
   // ---------- 新增一段经历 ----------
-  /** @param {import('../../../types/aurabot-mind.d.ts').MindInsertInput} o */
+  /** @param {import('../../../types/kith-mind.d.ts').MindInsertInput} o */
   function insert({ id, at, window, gist, detail, kind, importance = 0.5, emotion = null, about = '', speaker = '', who = [], sources = [], due = null, attention = 1, extra = {} }) {
     const st = state() || {}
     const stability = initialStability({

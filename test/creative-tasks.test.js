@@ -7,7 +7,7 @@ import { setImmediate as tick } from 'node:timers/promises'
 import { createTasks } from '../src/core/tasks.js'
 
 test('翻唱重启后区分已经发送、尚未执行和发送未确认，并保留当前聊天范围', async (t) => {
-  const dir = mkdtempSync(join(tmpdir(), 'aurabot-tasks-'))
+  const dir = mkdtempSync(join(tmpdir(), 'kith-tasks-'))
   t.after(() => rmSync(dir, { recursive: true, force: true }))
   const file = join(dir, 'tasks.json')
   const tasks = createTasks({ file })

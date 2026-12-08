@@ -15,7 +15,7 @@ const clip = (x, n) => [...String(x || '').toWellFormed()].slice(0, n).join('')
  * @param {{
  *   getAsk?: () => (((req: { scene: string, system: string, text: string, maxTokens: number }) => Promise<string>) | null),
  *   budgetAllow: (kind: string, tokens: number) => boolean,
- *   memory: { recall: (q: { cue: string, limit: number, deliberate?: boolean }) => Promise<Array<{ at: number, text: string }>>, insert: (o: import('../../../types/aurabot-mind.d.ts').MindInsertInput) => unknown },
+ *   memory: { recall: (q: { cue: string, limit: number, deliberate?: boolean }) => Promise<Array<{ at: number, text: string }>>, insert: (o: import('../../../types/kith-mind.d.ts').MindInsertInput) => unknown },
  *   emotion: { reappraiseThoughts: (times: number[]) => void, feel: (items: Array<{ name: string, intensity: number, reg?: string, why?: string, importance?: number }>, opts?: { source?: string }) => unknown },
  *   motivation: { want: (text: string, opts?: { strength?: number, internal?: boolean }) => unknown },
  *   body: { describe: () => string },
@@ -30,7 +30,7 @@ const clip = (x, n) => [...String(x || '').toWellFormed()].slice(0, n).join('')
  *   factualRules: string,
  *   affectWindow: number,
  *   remoteContext: { owner: number, other: number, line: number },
- *   log: import('../../../types/aurabot-mind.d.ts').MindLog,
+ *   log: import('../../../types/kith-mind.d.ts').MindLog,
  * }} o
  */
 export function createDeepThink({ getAsk, budgetAllow, memory, emotion, motivation, body, identity, now, tz, ownerName, currentContext, parseJson, dayKey, shortTime, factualRules, affectWindow, remoteContext, log }) {

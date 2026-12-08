@@ -5,7 +5,7 @@ import { Empty, ErrorBlock, Skeleton } from '../components/StateViews'
 import { API, errMsg, get, isRecord, post } from '../lib/api'
 import { copy, cx, getPath, setPath, type ToastFn } from '../lib/format'
 import type {
-  AurabotConfig, DraftSetter, GoFn, ModuleDescriptor, ModuleSettingSchema,
+  KithConfig, DraftSetter, GoFn, ModuleDescriptor, ModuleSettingSchema,
   ModulesListResponse, ModulesSentMessage, ModulesSimulateResponse,
   ModulesToolCallResponse, ModulesToolItem, ModulesToolsResponse, PanelState,
 } from '../types'
@@ -177,7 +177,7 @@ function ExtPanel({ m, settings, draftSettings, setSettings, toast, reload }: {
 
 export function ExtPage({ st, draft, setDraft, toast, reload, mod, embedded }: {
   st: PanelState
-  draft: AurabotConfig
+  draft: KithConfig
   setDraft: DraftSetter
   toast: ToastFn
   reload: () => void
@@ -260,7 +260,7 @@ const MOD_STATE = (m: ModuleDescriptor) => {
 
 function ModuleRow({ m, draft, setModules, toast, reload }: {
   m: ModuleDescriptor
-  draft: AurabotConfig
+  draft: KithConfig
   setModules: (list: ModuleDescriptor[]) => void
   toast: ToastFn
   reload: () => void
@@ -464,7 +464,7 @@ function Simulate({ toast }: { toast: ToastFn }) {
 
 export function Modules({ st, draft, toast, reload, go }: {
   st: PanelState
-  draft: AurabotConfig
+  draft: KithConfig
   toast: ToastFn
   reload: () => void
   go: GoFn

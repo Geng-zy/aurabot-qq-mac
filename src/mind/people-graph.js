@@ -69,7 +69,7 @@ export function computeStarLayout(peopleList, edges) {
 }
 
 /** 纯计算入口：根据人物快照和事件 JSON 列表聚合边并可选计算星图布局。
- * @param {{ people?: import('../../types/aurabot-mind.d.ts').MindPerson[], episodeJsons?: string[], limit?: number, includeLayout?: boolean }} [opts]
+ * @param {{ people?: import('../../types/kith-mind.d.ts').MindPerson[], episodeJsons?: string[], limit?: number, includeLayout?: boolean }} [opts]
  * @returns {PeopleGraphResult}
  */
 export function computePeopleGraph({ people = [], episodeJsons = [], limit = 150, includeLayout = true } = {}) {
@@ -108,7 +108,7 @@ export function computePeopleGraph({ people = [], episodeJsons = [], limit = 150
     : { people: mapped, edges }
 }
 
-/** @param {{ people: import('../../types/aurabot-mind.d.ts').MindPerson[], episodeJsons: string[], limit: number, includeLayout: boolean }} workerData @param {(fn: ((err: Error) => void) | null) => void} onCancel @returns {Promise<PeopleGraphResult>} */
+/** @param {{ people: import('../../types/kith-mind.d.ts').MindPerson[], episodeJsons: string[], limit: number, includeLayout: boolean }} workerData @param {(fn: ((err: Error) => void) | null) => void} onCancel @returns {Promise<PeopleGraphResult>} */
 function runGraphWorker(workerData, onCancel) {
   return new Promise((resolve, reject) => {
     const running = new Worker(new URL('./people-graph-worker.js', import.meta.url), {
@@ -159,8 +159,8 @@ function runGraphWorker(workerData, onCancel) {
 
 /**
  * @param {{
- *   store: import('../../types/aurabot-mind.d.ts').MindStoreHandle,
- *   relations: { list: () => import('../../types/aurabot-mind.d.ts').MindPerson[] },
+ *   store: import('../../types/kith-mind.d.ts').MindStoreHandle,
+ *   relations: { list: () => import('../../types/kith-mind.d.ts').MindPerson[] },
  * }} deps
  */
 export function createPeopleGraph({ store, relations }) {

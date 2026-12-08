@@ -5,8 +5,8 @@ import { mkdtempSync, mkdirSync, writeFileSync, readdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 
-const dataDir = mkdtempSync(join(tmpdir(), 'aurabot-paint-'))
-process.env.AURABOT_DATA_DIR = dataDir
+const dataDir = mkdtempSync(join(tmpdir(), 'kith-paint-'))
+process.env.KITH_DATA_DIR = dataDir
 const paintDir = join(dataDir, 'imagegen')
 mkdirSync(paintDir, { recursive: true })
 
@@ -80,20 +80,20 @@ test('打开文件夹：用 open 打开存图目录', () => {
 })
 
 test('目录不存在时返回空列表而不是报错，也不顺手建目录', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'aurabot-paint-empty-'))
-  process.env.AURABOT_DATA_DIR = dir
+  const dir = mkdtempSync(join(tmpdir(), 'kith-paint-empty-'))
+  process.env.KITH_DATA_DIR = dir
   const r = listPaintings({ limit: 10 })
   assert.deepEqual(r.items, [])
   assert.equal(r.total, 0)
   assert.equal(readdirSync(dir).length, 0)
-  process.env.AURABOT_DATA_DIR = dataDir
+  process.env.KITH_DATA_DIR = dataDir
 })
 
 test('画作引用：记住后能按编号 / 别名 / 文件名解析；不认识的编号不行', async () => {
   const { rememberPainting, resolvePainting, recentPaintings } = await import('../src/features/paintings.js')
   const { basename } = await import('node:path')
-  const root = mkdtempSync(join(tmpdir(), 'aurabot-paint-ref-'))
-  process.env.AURABOT_DATA_DIR = root
+  const root = mkdtempSync(join(tmpdir(), 'kith-paint-ref-'))
+  process.env.KITH_DATA_DIR = root
   mkdirSync(join(root, 'imagegen'), { recursive: true })
   try {
     const a = savePainting(PNG, '第一张', { now: new Date(2026, 9, 28, 1, 0, 0) })
@@ -112,7 +112,7 @@ test('画作引用：记住后能按编号 / 别名 / 文件名解析；不认�
     assert.equal(resolvePainting('private:1', '../x.png'), null, '非法文件名不给')
     assert.deepEqual(recentPaintings('private:1', 2).map((x) => x.prompt), ['第二张', '第一张'])
   } finally {
-    process.env.AURABOT_DATA_DIR = dataDir
+    process.env.KITH_DATA_DIR = dataDir
   }
 })
 

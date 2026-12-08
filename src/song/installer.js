@@ -29,7 +29,7 @@ const PREREQS = [
  * @typedef {{ running: boolean, step?: string, stepIndex?: number, steps?: readonly string[], stepHint?: string, stepAt?: number, startedAt?: number, progress?: { kind: string, name?: unknown, done: number, total?: number, speed?: number } | null, log: string[], ok: boolean | null, message: string, error?: string }} InstallState
  * @param {{
  *   getConfig: () => { song?: { root?: string, pypiMirror?: string, separatorModel?: string }, local?: { ffmpegPath?: string } },
- *   log: import('../../types/aurabot-core.d.ts').Logger,
+ *   log: import('../../types/kith-core.d.ts').Logger,
  *   installRef: { value: InstallState },
  *   findFfmpeg: (p?: string) => string,
  *   runImpl?: typeof run,
@@ -65,7 +65,7 @@ export function createInstaller({ getConfig, log, installRef, findFfmpeg, runImp
       log.info('翻唱安装：' + name)
       await fn()
     }
-    // 统一下载缓存目录到 ~/Aurabot/cache/uv，与心智核心 / 语音 / 生图共享 wheel，避免多套重复缓存
+    // 统一下载缓存目录到 ~/Kith/cache/uv，与心智核心 / 语音 / 生图共享 wheel，避免多套重复缓存
     const cacheDir = sharedUvCacheDir()
     const cn = await shouldUseCnMirror(String(cfg().pypiMirror || 'auto'))
     if (cn) note(cfg().pypiMirror === 'cn' ? '用国内镜像下载' : '官方源连得慢，自动改用国内镜像下载')
@@ -264,7 +264,7 @@ export function createInstaller({ getConfig, log, installRef, findFfmpeg, runImp
     rmSync(join(p.root, 'downloads'), { recursive: true, force: true })
   }
 
-  /** 优先复用现有 ffmpeg（config.local.ffmpegPath → ~/Aurabot/bin/ffmpeg → PATH → Homebrew），全缺失时再托管安装或提取 imageio-ffmpeg。 */
+  /** 优先复用现有 ffmpeg（config.local.ffmpegPath → ~/Kith/bin/ffmpeg → PATH → Homebrew），全缺失时再托管安装或提取 imageio-ffmpeg。 */
   async function setupFfmpeg() {
     const p = pathsOf(cfg().root || defaultRoot())
     if (existsSync(p.ffmpeg)) return

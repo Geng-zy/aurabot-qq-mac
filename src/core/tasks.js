@@ -117,7 +117,7 @@ export function createTasks({ file = dataDir('creative-tasks.json'), log, now = 
     }
     return [
       defineTool({
-        name: 'aurabot_task_status', description: '查看当前聊天的后台生图、翻唱任务进度。可填任务编号。',
+        name: 'kith_task_status', description: '查看当前聊天的后台生图、翻唱任务进度。可填任务编号。',
         properties: { id: str('可选任务编号') }, required: [],
         execute: async ({ id }) => {
           const items = (id ? [find(id)].filter((x) => x !== null) : [...records.values()].filter((item) => item.chatId === chatId).sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 5))
@@ -125,7 +125,7 @@ export function createTasks({ file = dataDir('creative-tasks.json'), log, now = 
         },
       }),
       defineTool({
-        name: 'aurabot_task_cancel', description: '当前聊天的请求者明确要求停止生图或翻唱时，按编号取消任务。',
+        name: 'kith_task_cancel', description: '当前聊天的请求者明确要求停止生图或翻唱时，按编号取消任务。',
         properties: { id: str('任务编号') }, required: ['id'],
         execute: async ({ id }) => {
           const item = find(id)

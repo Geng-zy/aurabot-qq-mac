@@ -8,15 +8,15 @@ const DAY = 86400000
  * @typedef {{ id: number, at: number, who: string, dir: string, text: string, json?: string }} PerceptionRow
  * @typedef {{ episodes?: Array<{ gist?: unknown, detail?: unknown, sources?: unknown[], type?: string, yearly?: unknown, about?: unknown, speaker?: unknown, emotion?: { name?: unknown, intensity?: unknown, valence?: unknown } | null, due?: unknown, importance?: number, who?: unknown[], secret?: boolean, publicQuote?: unknown }> } & Record<string, unknown>} EncodedParsed
  * @param {{
- *   store: import('../../../types/aurabot-mind.d.ts').MindStoreHandle,
+ *   store: import('../../../types/kith-mind.d.ts').MindStoreHandle,
  *   now: () => number,
  *   S: (k: string) => unknown,
  *   deps: { tz: () => string, identity: () => { name: string }, person: (id: unknown) => { name?: string } | null | undefined },
- *   log: import('../../../types/aurabot-mind.d.ts').MindLog,
+ *   log: import('../../../types/kith-mind.d.ts').MindLog,
  *   cursorOf: (w: string) => number,
  *   sourceDay: (lines: PerceptionRow[]) => string,
  *   publicQuote: (ep: Record<string, unknown>, src: PerceptionRow[], window: string) => string,
- *   insert: (o: import('../../../types/aurabot-mind.d.ts').MindInsertInput) => string,
+ *   insert: (o: import('../../../types/kith-mind.d.ts').MindInsertInput) => string,
  *   ask: (scene: string, system: string, text: string, maxTokens?: number) => Promise<string>,
  *   parseJson: (text: unknown) => Record<string, unknown> | null,
  *   anchorDates: (text: string, day: string) => string,

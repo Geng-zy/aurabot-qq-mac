@@ -10,7 +10,7 @@ import { normalize } from '../src/core/config.js'
 import { createFakeDsh } from './helpers/fake-dsh.js'
 
 test('hub.sendText 能通过非 QQ 平台发送', async (t) => {
-  const dir = mkdtempSync(join(tmpdir(), 'aurabot-platform-hub-'))
+  const dir = mkdtempSync(join(tmpdir(), 'kith-platform-hub-'))
   const sent = []
   const channel = {
     platform: 'demo', label: 'Demo', caps: { text: true },

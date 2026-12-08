@@ -80,7 +80,7 @@ export function createModuleRegistry({ state, builtinDefs, getConfig, setConfig,
         builtin: Boolean(b),
         builtinVersion: b?.version || '',
         hasUser: Boolean(u),
-        community: Boolean(u && existsSync(join(u.dir, '.aurabot-source.json'))),
+        community: Boolean(u && existsSync(join(u.dir, '.kith-source.json'))),
         userDir: u?.dir || '',
         safeSkipped: Boolean(u?.safe),
         running: rec ? rec.source : null,
@@ -93,7 +93,7 @@ export function createModuleRegistry({ state, builtinDefs, getConfig, setConfig,
         errors: rec ? rec.errors : [],
         tools: rec ? toolNames(rec) : [],
         commands: rec ? rec.commands.map((c) => c.name) : [],
-        routes: [...routes].filter(([, r]) => r.id === id).map(([p]) => p.replace('/aurabot/api', '')),
+        routes: [...routes].filter(([, r]) => r.id === id).map(([p]) => p.replace('/kith/api', '')),
         settings: rec?.source === 'user' || (!rec && u) ? settings : [],
         defaults: def.defaults || {},
         panel: Boolean(rec && def.panel),
@@ -151,7 +151,7 @@ export function createModuleRegistry({ state, builtinDefs, getConfig, setConfig,
         const spec = relFrom.startsWith('.') ? relFrom : './' + relFrom
         code = code.split(`'${spec}'`).join(`'./${n2}'`)
       }
-      writeFileSync(join(dir, name), `// 从 Aurabot v${version} 的内置模块「${b.name}」复制出来的，改了就替换内置的。\n// 原文件：src/${key}\n` + code, 'utf8')
+      writeFileSync(join(dir, name), `// 从 Kith v${version} 的内置模块「${b.name}」复制出来的，改了就替换内置的。\n// 原文件：src/${key}\n` + code, 'utf8')
     }
     const curModules = /** @type {DynRec} */ (getConfig().modules && typeof getConfig().modules === 'object' ? getConfig().modules : {})
     setConfig({ ...getConfig(), modules: { ...curModules, [id]: { ...modCfg(id), useBuiltin: false, forkedFrom: b.version || version } } })
@@ -162,7 +162,7 @@ export function createModuleRegistry({ state, builtinDefs, getConfig, setConfig,
   /** @param {string} [id] */
   function promptFor(id) {
     const dir = id ? join(userDir(), id) : userDir()
-    return `帮我写/改 AuraBot（大肥鱼 QQ 插件）的外部模块。模块目录：${dir}
+    return `帮我写/改 Kith（大肥鱼 QQ 插件）的外部模块。模块目录：${dir}
 当前插件版本：${version}；扩展接口：v${API_VERSION}
 
 开始前请完整读：
@@ -170,8 +170,8 @@ export function createModuleRegistry({ state, builtinDefs, getConfig, setConfig,
 - ${join(userDir(), TYPES)}
 
 要求：
-1. 只改 ${dir}（也就是 modules/）里的文件；不要改插件本身的源码、API.md 或 aurabot.d.ts。
-2. 入口用 index.mjs，id 必须和目录名一致；模块只用 api.* 公开接口，不要 import 插件 src/ 内部路径，也不要依赖 globalThis.aurabot。
+1. 只改 ${dir}（也就是 modules/）里的文件；不要改插件本身的源码、API.md 或 kith.d.ts。
+2. 入口用 index.mjs，id 必须和目录名一致；模块只用 api.* 公开接口，不要 import 插件 src/ 内部路径，也不要依赖 globalThis.kith。
 3. 先判断这个功能该用哪种入口：
    - 用户发消息触发 → api.on('message') 或 api.command
    - 模型需要主动调用 → api.tool，description 必须写清「什么时候用、用来做什么」

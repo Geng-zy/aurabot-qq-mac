@@ -58,7 +58,7 @@ function combinedSignal(timeoutMs, signal) {
  *   getConfig?: () => Record<string, unknown>,
  *   ffmpegPath?: () => string,
  *   ask?: (opts: { system?: string, text: string, maxTokens?: number, images?: Array<{ data: string, mediaType: string }>, model?: { provider: string, model: string } }) => Promise<string>,
- *   log?: import('../../../types/aurabot-core.d.ts').Logger | { debug?: (...a: unknown[]) => void, info?: (...a: unknown[]) => void, warn?: (...a: unknown[]) => void, error?: (...a: unknown[]) => void },
+ *   log?: import('../../../types/kith-core.d.ts').Logger | { debug?: (...a: unknown[]) => void, info?: (...a: unknown[]) => void, warn?: (...a: unknown[]) => void, error?: (...a: unknown[]) => void },
  *   probeDuration?: typeof probeDurationSec,
  *   extractSubtitle?: typeof extractSubtitleText,
  *   extractAudio?: typeof extractAudioWav,
@@ -236,9 +236,9 @@ export function createVideoUnderstandPipeline(deps) {
       if (wav && wav.length) {
         try {
           const runAsr = transcribe || transcribeAudio
-          /** @type {import('../../../types/aurabot-core.d.ts').Logger} */
+          /** @type {import('../../../types/kith-core.d.ts').Logger} */
           const noopLogger = { debug() {}, info() {}, warn() {}, error() {}, child: () => noopLogger }
-          /** @type {import('../../../types/aurabot-core.d.ts').Logger | undefined} */
+          /** @type {import('../../../types/kith-core.d.ts').Logger | undefined} */
           const asrLogger = log ? {
             debug: (...a) => log.debug?.(...a),
             info: (...a) => ('info' in log && typeof log.info === 'function' ? log.info(...a) : undefined),

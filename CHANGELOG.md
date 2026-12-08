@@ -2,9 +2,25 @@
 
 1.2.1 起为 macOS 分支的版本记录。1.2.0 及以前的条目是沿用的上游历史，供查阅来源和旧版本变动。
 
+## 2.1.0
+
+### 2.1.0（Kith 独立品牌正式版）
+- **独立品牌更名（`Kith` / `dsh-kith`）**：项目彻底独立更名为 **Kith**，npm/DSH 插件包名切换为 `dsh-kith`，GitHub 仓库迁至 `Geng-zy/kith-mac`。
+- **路径、路由、配置与类型全面切换**：DSH 插件数据目录切换为 `~/.dsh/plugins-data/kith`，本地运行环境与共享缓存根目录切换为 `~/Kith`；HTTP 路由前缀全面切换为 `/kith/api/...`、`/kith/ext/...`、`/kith/open/...`；环境变量前缀切换为 `KITH_*`，上下文标记切换为 `kith-context`；`cordis.patch.yml`、类型声明文件（`types/kith-*.d.ts`、`src/modules/kith.d.ts`）与前端页面（`KithPage.tsx`、`localStorage` 键 `kith.*`）全面对齐。
+- **双语文档、架构 SVG 与 UI 基线重建**：更新 `README.md`、`README_EN.md`（修正 `dsh plugin --profile desktop add ...` 在线直装与离线安装命令）及全仓现役文档；重绘 `assets/platform-banner.svg` 与 `assets/platform-architecture.svg`；重拍全量 `docs/ui-baseline/` 与 `docs/screenshots/`（26 页 + 25 页 × 3 态 + 深浅色 + 窄屏）。
+- **发布校验升级**：`scripts/verify-release.mjs` 精确匹配 `dsh-kith-${version}.tgz` 并兼容 `dsh-kith-latest.tgz` 固定名别名。
+
 ## 2.0.0
 
-### 2.0.0（正式版）
+### 2.1.0
+
+### 2.1.0（Kith 独立品牌正式版）
+- **独立品牌更名（`Kith` / `dsh-kith`）**：项目彻底独立更名为 **Kith**，npm/DSH 插件包名切换为 `dsh-kith`，GitHub 仓库迁至 `Geng-zy/kith-mac`。
+- **路径、路由、配置与类型全面切换**：DSH 插件数据目录切换为 `~/.dsh/plugins-data/kith`，本地运行环境与共享缓存根目录切换为 `~/Kith`；HTTP 路由前缀全面切换为 `/kith/api/...`、`/kith/ext/...`、`/kith/open/...`；环境变量前缀切换为 `KITH_*`，上下文标记切换为 `kith-context`；`cordis.patch.yml`、类型声明文件（`types/kith-*.d.ts`、`src/modules/kith.d.ts`）与前端页面（`KithPage.tsx`、`localStorage` 键 `kith.*`）全面对齐。
+- **双语文档、架构 SVG 与 UI 基线重建**：更新 `README.md`、`README_EN.md`（修正 `dsh plugin --profile desktop add ...` 在线直装与离线安装命令）及全仓现役文档；重绘 `assets/platform-banner.svg` 与 `assets/platform-architecture.svg`；重拍全量 `docs/ui-baseline/` 与 `docs/screenshots/`（26 页 + 25 页 × 3 态 + 深浅色 + 窄屏）。
+- **发布校验升级**：`scripts/verify-release.mjs` 精确匹配 `dsh-kith-${version}.tgz` 并兼容 `dsh-kith-latest.tgz` 固定名别名。
+
+## 2.0.0（正式版）
 - **多平台 8 渠道按需接入与 L2 能力矩阵**：Node 24 原生 Clean-Room 实现 **QQ（OneBot v11）**、**Telegram**、**飞书 / Lark**、**QQ 官方 Bot**、**钉钉**、**企业微信**、**微信 ClawBot**（`core.qr` 扫码登录与 `0o600` 凭据隔离）与 **通用 Bridge**；在 15 项基础 `caps` 上扩展 L2 能力矩阵（`features`/`can`/`require`）与跨平台标准工具名（`draw_image`/`song_cover`/`generate_video`/`group_admin`），并推出按需「`+ 添加平台`」动态侧边栏导航，支持移除平台同步清零凭据与隐私数据。
 - **React TSX + Porcelain/Obsidian 新工作台**：前端全面迁移至 `client/src/` 严格 TypeScript + React TSX + 现代 CSS（`esbuild` 单文件打包为 `client/client.js`），基于 Porcelain / Obsidian + Deep Sea Teal 视觉规范重设计桌面工作台，支持明/暗双主题、桌面窄窗/宽屏响应式、`⌥ K` 全局检索、合并 OneBot 连接与 QQ 空间的统一 QQ 页，以及所有破坏性操作的页内二次确认。
 - **全仓严格 TypeScript 与零循环 DAG 架构**：后端 `src/` 启用严格 `checkJs` / `strict` / `noImplicitAny`，前端启用严格 `tsconfig.client.json`，全仓保持 `0 any`、`0 @ts-*` 抑制、`oxlint` 0 告警/0 错误、`dependency-cruiser` 0 循环 0 违例；`fetch_file.py` 迁至 Node 24 原生 `fetch-file.js`，完成 `hub.js` 等大文件深模块拆分，`package.json` 维持零运行时 `dependencies`。

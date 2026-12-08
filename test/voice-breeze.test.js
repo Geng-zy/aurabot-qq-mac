@@ -7,8 +7,8 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-const dataDir = mkdtempSync(join(tmpdir(), 'aurabot-breeze-'))
-process.env.AURABOT_DATA_DIR = dataDir
+const dataDir = mkdtempSync(join(tmpdir(), 'kith-breeze-'))
+process.env.KITH_DATA_DIR = dataDir
 
 const hits = []
 let respond = () => {}
@@ -29,7 +29,7 @@ const { DEFAULTS, normalize, publicConfig, mergeFromPanel } = await import('../s
 
 after(() => {
   server.close()
-  delete process.env.AURABOT_DATA_DIR
+  delete process.env.KITH_DATA_DIR
   try { rmSync(dataDir, { recursive: true, force: true }) } catch (error) {}
 })
 

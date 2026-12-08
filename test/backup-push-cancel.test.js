@@ -12,7 +12,7 @@ function makeScheduler(pushImpl) {
     log,
     alive: () => true,
     getBackupJob: () => null,
-    createBackup: async () => ({ name: 'aurabot-backup-20261127-1930.zip', files: 1 }),
+    createBackup: async () => ({ name: 'kith-backup-20261127-1930.zip', files: 1 }),
     pushBackup: pushImpl,
     captureMind: () => null,
     workspaceDirOf: () => '/tmp',

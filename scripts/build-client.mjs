@@ -12,7 +12,7 @@ const cssResult = await build({
   write: false,
   minify: false,
   charset: 'utf8',
-  external: ['/aurabot/*'],
+  external: ['/kith/*'],
   logLevel: 'silent',
 })
 
@@ -46,12 +46,12 @@ const indentedBody = bundledCode
   .map((line) => (line ? `    ${line}` : ''))
   .join('\n')
 
-const out = `// Aurabot · 网页半边：DSH 侧栏入口和 AuraBot 工作台。
-// 只读写宿主半边的 /aurabot/api/* 接口，不直接碰会话和 QQ。
+const out = `// Kith · 网页半边：DSH 侧栏入口和 Kith 工作台。
+// 只读写宿主半边的 /kith/api/* 接口，不直接碰会话和 QQ。
 // 工作台使用独立配色，随 DSH 切换浅色和深色。
 
 window.__ModuleLoader__.load({
-  id: 'dsh-aurabot-qq',
+  id: 'dsh-kith',
   factory: (require) => {
     var module = { exports: {} };
     var exports = module.exports;

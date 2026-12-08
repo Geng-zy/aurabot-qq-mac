@@ -4,7 +4,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-process.env.AURABOT_DATA_DIR = mkdtempSync(join(tmpdir(), 'aurabot-qzone-'))
+process.env.KITH_DATA_DIR = mkdtempSync(join(tmpdir(), 'kith-qzone-'))
 
 const { createQzone } = await import('../src/channels/qq/features/diary/qzone.js')
 const { dataDir, readJson, writeJson } = await import('../src/core/store.js')

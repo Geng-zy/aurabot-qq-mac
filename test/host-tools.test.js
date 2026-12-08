@@ -6,7 +6,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { knownGlobalToolNames, parseKnownToolNames } from '../src/integration/host-tools.js'
 
-const rc3Message = 'tools.restrict() names unknown global tool "aurabot__probe__"; known global tools: bash, read, web_search, (none)'
+const rc3Message = 'tools.restrict() names unknown global tool "kith__probe__"; known global tools: bash, read, web_search, (none)'
 
 const agent = (tools) => ({ ctx: { tools } })
 

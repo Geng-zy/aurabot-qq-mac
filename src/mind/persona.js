@@ -4,8 +4,8 @@
 import { publicPersonaStyle } from './self/public-style.js'
 
 /**
- * @typedef {import('../../types/aurabot-mind.d.ts').MindStoreHandle} MindStoreHandle
- * @typedef {import('../../types/aurabot-mind.d.ts').MindPlace} MindPlace
+ * @typedef {import('../../types/kith-mind.d.ts').MindStoreHandle} MindStoreHandle
+ * @typedef {import('../../types/kith-mind.d.ts').MindPlace} MindPlace
  * @typedef {{ card: string, name: string, nickname: string, published?: boolean }} PersonaVersion
  * @param {{
  *   store: MindStoreHandle,

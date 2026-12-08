@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { moveWorkspace, realWorkspace } from '../src/core/workspace-move.js'
 
 function setup(t) {
-  const root = mkdtempSync(join(tmpdir(), 'aurabot-ws-'))
+  const root = mkdtempSync(join(tmpdir(), 'kith-ws-'))
   t.after(() => rmSync(root, { recursive: true, force: true }))
   const from = join(root, 'old', 'qq-chats')
   mkdirSync(join(from, 'sub'), { recursive: true })

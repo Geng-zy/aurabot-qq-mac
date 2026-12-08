@@ -1,14 +1,14 @@
 <div align="center">
 
-<img src="assets/platform-banner.svg" alt="AuraBot for macOS: 8-Platform AI Companion, Memory, Voice & Creation" width="100%">
+<img src="assets/platform-banner.svg" alt="Kith for macOS: 8-Platform AI Companion, Memory, Voice & Creation" width="100%">
 
-# AuraBot for macOS
+# Kith for macOS
 
 **面向 Apple Silicon macOS 与 DeepSeek Harness（`desktop` / `web` / `headless`）的全功能多平台 AI 伙伴插件。**
 
 8 大通讯平台按需接入 · 跨平台统一心智（SQLite v4 + FTS5）· 豆包 / Fish / Edge 语音 · Bilibili · 视频理解/生成 · MLX / MFLUX · Node 24 零运行时依赖
 
-[![Release](https://img.shields.io/github/v/release/Geng-zy/aurabot-qq-mac?style=flat-square&label=release)](https://github.com/Geng-zy/aurabot-qq-mac/releases/latest)
+[![Release](https://img.shields.io/github/v/release/Geng-zy/kith-mac?style=flat-square&label=release)](https://github.com/Geng-zy/kith-mac/releases/latest)
 [![Tests](https://img.shields.io/badge/tests-1949%20passing-0f766e?style=flat-square)](#开发与测试)
 [![Node](https://img.shields.io/badge/node-%E2%89%A524-339933?style=flat-square&logo=node.js&logoColor=white)](package.json)
 [![Dependencies](https://img.shields.io/badge/runtime%20deps-0-0f766e?style=flat-square)](package.json)
@@ -16,19 +16,19 @@
 [![Architecture](https://img.shields.io/badge/arch-0%20violations%20%7C%20DAG-0f766e?style=flat-square)](#开发与测试)
 [![License](https://img.shields.io/badge/license-MIT-1e293b?style=flat-square)](LICENSE)
 
-[下载最新版](https://github.com/Geng-zy/aurabot-qq-mac/releases/latest) · [安装与升级](#安装与升级) · [核心能力](#核心能力) · [面板导览](#面板导览) · [使用手册](docs/USER-MANUAL.md) · [English](README_EN.md)
+[下载最新版](https://github.com/Geng-zy/kith-mac/releases/latest) · [安装与升级](#安装与升级) · [核心能力](#核心能力) · [面板导览](#面板导览) · [使用手册](docs/USER-MANUAL.md) · [English](README_EN.md)
 
 </div>
 
-<img src="assets/platform-architecture.svg" alt="AuraBot 平台架构：DSH 宿主、8 平台适配器、L2 能力矩阵与心智/创作层" width="100%">
+<img src="assets/platform-architecture.svg" alt="Kith 平台架构：DSH 宿主、8 平台适配器、L2 能力矩阵与心智/创作层" width="100%">
 
 ## 这是什么
 
-**AuraBot** 是 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)（简称 DSH）在 Apple Silicon macOS 上的深度增强分支，完整兼容 `desktop`、`web` 与 `headless` 三种运行形态。它将聊天平台接入、长期记忆与人格演化、主动搭话与提醒、语音合成/识别、表情与生图、RVC 翻唱、视频理解/生成以及 Bilibili 模块整合于同一个 **Porcelain / Obsidian + Deep Sea Teal** 现代桌面工作台之中，并让所有接入平台共享同一套心智核心。
+**Kith** 是 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)（简称 DSH）在 Apple Silicon macOS 上的深度增强分支，完整兼容 `desktop`、`web` 与 `headless` 三种运行形态。它将聊天平台接入、长期记忆与人格演化、主动搭话与提醒、语音合成/识别、表情与生图、RVC 翻唱、视频理解/生成以及 Bilibili 模块整合于同一个 **Porcelain / Obsidian + Deep Sea Teal** 现代桌面工作台之中，并让所有接入平台共享同一套心智核心。
 
 ```text
 DeepSeek Harness (desktop / web / headless)
-   └── AuraBot Host (host.js + host/*, React TSX -> client/client.js)
+   └── Kith Host (host.js + host/*, React TSX -> client/client.js)
           ├── ChannelManager & L2 Capability Matrix (features / can / require)
           │     ├── QQ (OneBot v11 WS/HTTP + QQ 空间)
           │     ├── Telegram (Bot API 长轮询)
@@ -77,9 +77,9 @@ DeepSeek Harness (desktop / web / headless)
 - **多后端生视频（`video`）**：支持 `local` 本地脚本、MiniMax Hailuo 与通用自定义异步 HTTP；远程计费调用默认经过发起人聊天确认或面板放行，支持可选提示词扩写与生成后 4 帧 VLM 自动自检。
 
 ### 4. 多引擎语音、生图、表情库与 RVC 翻唱
-- **语音合成与识别**：内置 **火山引擎 / 豆包 v3**（Seed-TTS 1.0/2.0 自动匹配与预置音色列表）、**Fish Audio**（多 Key 池轮询冷却与余额查询）、**Breeze**、**Edge-TTS**（自动探测复用已有 `Applio/.venv` 或独立轻量 `~/Aurabot/pyenv`，与翻唱解耦）、macOS 系统 `say`、自定义 HTTP TTS 与本地脚本；ASR 支持平台自带转文字、云端 ASR 与本地脚本，支持语音条变声（TTS + RVC）。
+- **语音合成与识别**：内置 **火山引擎 / 豆包 v3**（Seed-TTS 1.0/2.0 自动匹配与预置音色列表）、**Fish Audio**（多 Key 池轮询冷却与余额查询）、**Breeze**、**Edge-TTS**（自动探测复用已有 `Applio/.venv` 或独立轻量 `~/Kith/pyenv`，与翻唱解耦）、macOS 系统 `say`、自定义 HTTP TTS 与本地脚本；ASR 支持平台自带转文字、云端 ASR 与本地脚本，支持语音条变声（TTS + RVC）。
 - **生图与本地推理**：支持 `openai`、`seedream`、`xai`、`gemini`、`sensenova`、`comfyui`（Direct Workflow）、`custom`、`codex` 与 Apple Silicon `local`（MFLUX `Qwen-Image-2.1-mflux-4bit`），配合「她的形象」多图参考与画作库。
-- **本地小模型（MLX）与环境整合**：支持一键在 `~/Aurabot/mind` 部署 `Qwen3.5-9B-mlx4` 用于空闲念头推理；统一下载缓存至 `~/Aurabot/cache/{uv,hf}`、优先复用托管/系统 FFmpeg（`darwin/arm64` SHA-256 校验安装到 `~/Aurabot/bin/ffmpeg`）、精简 `Applio/.venv` 非推理依赖，大幅节省磁盘空间。
+- **本地小模型（MLX）与环境整合**：支持一键在 `~/Kith/mind` 部署 `Qwen3.5-9B-mlx4` 用于空闲念头推理；统一下载缓存至 `~/Kith/cache/{uv,hf}`、优先复用托管/系统 FFmpeg（`darwin/arm64` SHA-256 校验安装到 `~/Kith/bin/ffmpeg`）、精简 `Applio/.venv` 非推理依赖，大幅节省磁盘空间。
 - **翻唱（`song`）**：网易云搜歌下载（Node 24 原生分块断点下载 + 镜像兜底）→ `audio-separator`（默认 Leap Xe Roformer）人声伴奏分离 → `Applio` RVC 变声与混音 → 语音条发送；面板支持六组件自检、音色导入与取消进行中任务。
 - **表情库与知识库**：MD5 + dHash 去重与 WebP 可选转换、按平台 `caps` 自动降级；Markdown / TXT 知识库支持 `(mtimeMs, size)` 内存索引缓存、符号链接防护与会话级 `scope` 隔离。
 
@@ -97,28 +97,33 @@ DeepSeek Harness (desktop / web / headless)
 - **宿主**：[DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)（兼容 `desktop`、`web`、`headless` 三种 profile；目标验证基线 DSH Desktop `0.2.2-rc.3`）
 - **平台网关（按需）**：若需连接 QQ，需准备 OneBot v11 网关（如 [SnowLuma](https://github.com/SnowLuma/SnowLuma.Docker.Framework)、NapCat、LLOneBot）与独立机器人小号；若使用 Telegram / 飞书 / 钉钉 / 企业微信 / QQ 官方 Bot / 微信 ClawBot / Bridge，则在「平台 → + 添加平台」按向导配置即可。
 
-### 方式一：下载 GitHub Release 离线 `.tgz` 安装（推荐）
-1. 在 [Releases](https://github.com/Geng-zy/aurabot-qq-mac/releases/latest) 下载最新版 `dsh-aurabot-qq-<version>.tgz`。
-2. （建议）升级前先在面板「**系统 → 备份与恢复**」导出一份完整备份，或打包保留 `~/.dsh/plugins-data/aurabot/`。
-3. 使用 DSH CLI 离线安装并重启宿主（零外部运行依赖，离线直接完成）：
-   ```bash
-   # 查看已接入的 profile 并安装插件包
-   dsh plugin install /path/to/dsh-aurabot-qq-2.0.0.tgz --offline
-   ```
-   > 若使用 DSH 桌面端图形界面，也可在插件管理器中选择「从本地 `.tgz` 包安装 / 更新」，安装后重启对应 DSH profile 即可加载新版 `v2.0.0`。
+### 方式一：在线直装最新版（免版本号，推荐）
+> 安装桌面端前请先 `⌘ + Q` 完全退出 DeepSeek Harness；Web 版请将 `--profile desktop` 替换为 `--profile web`。若未安装全局 `dsh` 软链，请将 `dsh` 替换为完整路径：`"/Applications/DeepSeek Harness.app/Contents/Resources/runtime/cli/bin/dsh"`。
 
-### 方式二：从 Git 源码构建并本地链接 / 打包安装
 ```bash
-git clone -b ag-optimize https://github.com/Geng-zy/aurabot-qq-mac.git
-cd aurabot-qq-mac
+dsh plugin --profile desktop add https://github.com/Geng-zy/kith-mac/releases/latest/download/dsh-kith-latest.tgz
+```
+
+### 方式二：下载 GitHub Release 离线 `.tgz` 安装
+1. 在 [Releases](https://github.com/Geng-zy/kith-mac/releases/latest) 下载 `dsh-kith-2.1.0.tgz`（或 `dsh-kith-latest.tgz`）。
+2. （建议）升级前先在面板「**系统 → 备份与恢复**」导出一份完整备份，或打包保留 `~/.dsh/plugins-data/kith/`。
+3. 先 `⌘ + Q` 退出 DeepSeek Harness 桌面端，再使用 DSH CLI 离线安装（零外部运行依赖，离线直接完成）：
+   ```bash
+   dsh plugin --profile desktop add ./dsh-kith-*.tgz
+   ```
+
+### 方式三：从 Git 源码构建并本地打包安装
+```bash
+git clone https://github.com/Geng-zy/kith-mac.git
+cd kith-mac
 
 # 安装开发期工具（tsc / oxlint / depcruise / esbuild；运行时依赖始终为 0）
 npm install
 
-# 校验构建与打包测试包（生成 dsh-aurabot-qq-<version>.tgz）
+# 校验构建与打包测试包（生成 dsh-kith-<version>.tgz）
 npm run build:client
-npm pack
-dsh plugin install ./dsh-aurabot-qq-*.tgz --offline
+npm pack --ignore-scripts
+dsh plugin --profile desktop add ./dsh-kith-*.tgz
 ```
 
 ---
@@ -128,45 +133,45 @@ dsh plugin install ./dsh-aurabot-qq-*.tgz --offline
 工作台基于 **Porcelain / Obsidian + Deep Sea Teal** 视觉规范重设计，支持**浅色 / 深色双主题**自动跟随、**桌面窄屏 / Web 宽屏**响应式布局、`⌥ K` 全局功能与设置直达检索、以及所有危险操作的页内二次确认。
 
 <p><strong>概览页（Porcelain 浅色与 Obsidian 深色主题）</strong> · 运行模式、连接状态、今日用量与快捷入口</p>
-<img src="docs/screenshots/aurabot-workbench-overview.png" alt="工作台概览（浅色 Porcelain）" width="100%">
-<img src="docs/screenshots/aurabot-theme-dark.png" alt="工作台概览（深色 Obsidian）" width="100%">
+<img src="docs/screenshots/kith-workbench-overview.png" alt="工作台概览（浅色 Porcelain）" width="100%">
+<img src="docs/screenshots/kith-theme-dark.png" alt="工作台概览（深色 Obsidian）" width="100%">
 
 <details>
 <summary>展开更多页面实拍截图（多平台 / 统一 QQ / Bilibili / ⌥K 搜索 / 心智关系 / 媒体创作 / 系统安全 / 状态反馈）</summary>
 
 <p><strong>多平台总览与按需「+ 添加平台」目录</strong> · 8 大通讯平台与 L2 能力矩阵可视化</p>
-<img src="docs/screenshots/aurabot-platforms.png" alt="平台总览" width="100%">
-<img src="docs/screenshots/aurabot-platforms-picker.png" alt="添加消息平台弹窗" width="100%">
+<img src="docs/screenshots/kith-platforms.png" alt="平台总览" width="100%">
+<img src="docs/screenshots/kith-platforms-picker.png" alt="添加消息平台弹窗" width="100%">
 
 <p><strong>统一 QQ 页面</strong> · 合并原 OneBot 连接诊断与 QQ 空间日记标签</p>
-<img src="docs/screenshots/aurabot-qq.png" alt="合并后的 QQ 统一页" width="100%">
+<img src="docs/screenshots/kith-qq.png" alt="合并后的 QQ 统一页" width="100%">
 
 <p><strong>Bilibili 模块</strong> · 扫码登录态、群分享策略、字幕/弹幕/VLM 开关与相册</p>
-<img src="docs/screenshots/aurabot-bili.png" alt="Bilibili 模块页" width="100%">
+<img src="docs/screenshots/kith-bili.png" alt="Bilibili 模块页" width="100%">
 
 <p><strong>全局功能搜索（⌥K）</strong> · 即时检索面板页面、子分区与心智参数</p>
-<img src="docs/screenshots/aurabot-search.png" alt="⌥K 全局功能搜索" width="100%">
+<img src="docs/screenshots/kith-search.png" alt="⌥K 全局功能搜索" width="100%">
 
 <p><strong>心智与关系</strong> · 此时状态、记忆、星图关系与跨平台身份关联、逐项参数校验</p>
-<img src="docs/screenshots/aurabot-mind-now.png" alt="她现在" width="100%">
-<img src="docs/screenshots/aurabot-relationships.png" alt="关系星图" width="100%">
-<img src="docs/screenshots/aurabot-mind-settings.png" alt="心智设置" width="100%">
-<img src="docs/screenshots/aurabot-mind-settings-error.png" alt="字段级实时校验" width="100%">
+<img src="docs/screenshots/kith-mind-now.png" alt="她现在" width="100%">
+<img src="docs/screenshots/kith-relationships.png" alt="关系星图" width="100%">
+<img src="docs/screenshots/kith-mind-settings.png" alt="心智设置" width="100%">
+<img src="docs/screenshots/kith-mind-settings-error.png" alt="字段级实时校验" width="100%">
 
 <p><strong>会话权限、分区锚点与媒体创作</strong> · 白名单校验、表情库、RVC 翻唱六组件体检</p>
-<img src="docs/screenshots/aurabot-whitelist.png" alt="白名单与权限" width="100%">
-<img src="docs/screenshots/aurabot-stickers.png" alt="表情库" width="100%">
-<img src="docs/screenshots/aurabot-song.png" alt="翻唱六组件与安装进度" width="100%">
+<img src="docs/screenshots/kith-whitelist.png" alt="白名单与权限" width="100%">
+<img src="docs/screenshots/kith-stickers.png" alt="表情库" width="100%">
+<img src="docs/screenshots/kith-song.png" alt="翻唱六组件与安装进度" width="100%">
 
 <p><strong>系统运维、安全护栏与扩展管理</strong> · 备份/云恢复、SSRF/浏览器收口、内置与社区模块管理</p>
-<img src="docs/screenshots/aurabot-backup.png" alt="备份与恢复" width="100%">
-<img src="docs/screenshots/aurabot-security.png" alt="安全防护" width="100%">
-<img src="docs/screenshots/aurabot-modules.png" alt="模块管理" width="100%">
+<img src="docs/screenshots/kith-backup.png" alt="备份与恢复" width="100%">
+<img src="docs/screenshots/kith-security.png" alt="安全防护" width="100%">
+<img src="docs/screenshots/kith-modules.png" alt="模块管理" width="100%">
 
 <p><strong>三态与响应式</strong> · 就地错误块（可重试）、教学式空态与 620px 桌面窄窗布局</p>
-<img src="docs/screenshots/aurabot-error-state.png" alt="错误态" width="100%">
-<img src="docs/screenshots/aurabot-empty-state.png" alt="空态" width="100%">
-<img src="docs/screenshots/aurabot-narrow.png" alt="620px 窄屏布局" width="100%">
+<img src="docs/screenshots/kith-error-state.png" alt="错误态" width="100%">
+<img src="docs/screenshots/kith-empty-state.png" alt="空态" width="100%">
+<img src="docs/screenshots/kith-narrow.png" alt="620px 窄屏布局" width="100%">
 
 </details>
 
@@ -175,7 +180,7 @@ dsh plugin install ./dsh-aurabot-qq-*.tgz --offline
 ## 技术栈与工程结构
 
 ```text
-aurabot-qq-mac/
+kith-mac/
   src/
     host.js & host/           组合根、配置热反应、渠道接线、Web/Webhook 路由、停机收尾
     core/                     配置归一化、原子/durable 存储、logger、qr、tools-managed、python/uv、modules 内核、backup
@@ -230,8 +235,8 @@ node scripts/verify-release.mjs --skip-remote
 
 | 路径 | 内容说明 |
 | --- | --- |
-| `~/.dsh/plugins-data/aurabot/` | 配置文件 `config.json`（含脱敏凭据字段）、心智数据库 `mind/mind.sqlite`、知识库、表情库、模块与日志（含 `0o600` 扫码凭据） |
-| `~/Aurabot/` | 默认聊天工作区（`qq-chats`）、共用缓存目录（`cache/uv`、`cache/hf`）、托管 FFmpeg（`bin/ffmpeg`）、本地 MLX/MFLUX/Edge-TTS/RVC 环境 |
+| `~/.dsh/plugins-data/kith/` | 配置文件 `config.json`（含脱敏凭据字段）、心智数据库 `mind/mind.sqlite`、知识库、表情库、模块与日志（含 `0o600` 扫码凭据） |
+| `~/Kith/` | 默认聊天工作区（`qq-chats`）、共用缓存目录（`cache/uv`、`cache/hf`）、托管 FFmpeg（`bin/ffmpeg`）、本地 MLX/MFLUX/Edge-TTS/RVC 环境 |
 
 - 所有 Bot Token、API Key、Webhook Secret、扫码凭据、WebDAV / Gitee 密码绝不以明文回传前端面板并在日志与报错路径中统一脱敏。
 - 管理端 HTTP 与外部 Webhook 路由分离，默认仅允许本机回环访问，反代部署需显式开启并配合可信代理与鉴权；第三方插件与自写模块同进程运行，安装前请核对其来源与能力声明。
@@ -240,7 +245,7 @@ node scripts/verify-release.mjs --skip-remote
 
 ## 来源、文档与许可
 
-本仓库由 [Geng-zy](https://github.com/Geng-zy) 维护，最初 fork 自 [aureth-labs/dsh-aurabot-qq](https://github.com/aureth-labs/dsh-aurabot-qq) `v1.2.0` 并在 `ag-optimize` 分支完成全栈 TypeScript 架构重构、Porcelain/Obsidian 桌面重设计与 8 平台能力扩展。
+本仓库由 [Geng-zy](https://github.com/Geng-zy) 维护，最初 fork 自 [aureth-labs/dsh-kith](https://github.com/aureth-labs/dsh-kith) `v1.2.0` 并在 `ag-optimize` 分支完成全栈 TypeScript 架构重构、Porcelain/Obsidian 桌面重设计与 8 平台能力扩展。
 
 - 许可证：[MIT](LICENSE) · 第三方素材与组件声明：[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)
 - 文档导航：[使用手册](docs/USER-MANUAL.md) · [功能与实现](docs/FEATURES-AND-IMPLEMENTATION.md) · [设计要点](docs/DESIGN.md) · [外部验收清单](docs/EXTERNAL-ACCEPTANCE.md) · [模块开发教程](docs/MODULE-TUTORIAL.md) · [扩展 API 契约](src/modules/API.md) · [宿主兼容判定](docs/HOST-COMPAT.md) · [更新记录](CHANGELOG.md)

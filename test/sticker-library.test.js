@@ -6,8 +6,8 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-const root = mkdtempSync(join(tmpdir(), 'aurabot-sticker-lib-'))
-process.env.AURABOT_DATA_DIR = root
+const root = mkdtempSync(join(tmpdir(), 'kith-sticker-lib-'))
+process.env.KITH_DATA_DIR = root
 const lib = await import('../src/features/sticker-library.js')
 
 test.after(() => rmSync(root, { recursive: true, force: true }))

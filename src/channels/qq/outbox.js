@@ -22,7 +22,7 @@ const ttlForKind = (/** @type {string} */ kind) => {
  *   privacyRevision?: string, replyJournal?: string, replyFeed?: unknown, createdAt: number, expiresAt: number,
  *   attempts: number, nextAt: number,
  * }} OutboxItem
- * @param {{ file?: string, log?: import('../../../types/aurabot-core.d.ts').Logger, now?: () => number, maxItems?: number, maxBytes?: number }} [opts]
+ * @param {{ file?: string, log?: import('../../../types/kith-core.d.ts').Logger, now?: () => number, maxItems?: number, maxBytes?: number }} [opts]
  */
 export function createOutbox ({ file = dataDir('outbox', 'queue.json'), log, now = Date.now, maxItems = DEFAULT_MAX_ITEMS, maxBytes = DEFAULT_MAX_BYTES } = {}) {
   /** @type {OutboxItem[]} */

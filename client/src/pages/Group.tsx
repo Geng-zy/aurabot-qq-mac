@@ -1,11 +1,11 @@
 import React, { useEffect, useState } from 'react'
 import { get } from '../lib/api'
 import { cx, pct, setPath } from '../lib/format'
-import type { AurabotConfig, DraftSetter, GoFn, GroupsTitlesResponse, MemberFilterRule, SecretaryLogItem, SecretaryResponse, SecretaryStats } from '../types'
+import type { KithConfig, DraftSetter, GoFn, GroupsTitlesResponse, MemberFilterRule, SecretaryLogItem, SecretaryResponse, SecretaryStats } from '../types'
 import { Btn, Card, ListArea, Row, Select, Switch } from '../components/Primitives'
 import { useField } from '../components/FormKit'
 
-function MemberFilter({ draft, setDraft }: { draft: AurabotConfig; setDraft: DraftSetter }) {
+function MemberFilter({ draft, setDraft }: { draft: KithConfig; setDraft: DraftSetter }) {
   const value = draft.memberFilter || { enabled: true, rules: [] }
   const rules: MemberFilterRule[] = Array.isArray(value.rules) ? value.rules : []
   const [input, setInput] = useState('')
@@ -66,11 +66,11 @@ function MemberFilter({ draft, setDraft }: { draft: AurabotConfig; setDraft: Dra
   )
 }
 
-function TitleFilter({ draft, setDraft }: { draft: AurabotConfig; setDraft: DraftSetter }) {
+function TitleFilter({ draft, setDraft }: { draft: KithConfig; setDraft: DraftSetter }) {
   const tf = draft.titleFilter || { enabled: true, groups: [], title: '大肥鱼' }
   const [info, setInfo] = useState<(GroupsTitlesResponse & { message?: string }) | null>(null)
   const [busy, setBusy] = useState(false)
-  const set = (p: Partial<AurabotConfig['titleFilter']>) => setDraft(setPath(draft, 'titleFilter', { ...tf, ...p }))
+  const set = (p: Partial<KithConfig['titleFilter']>) => setDraft(setPath(draft, 'titleFilter', { ...tf, ...p }))
   const pull = async () => {
     setBusy(true)
     const r = await get<GroupsTitlesResponse>('/groups/titles')
@@ -120,7 +120,7 @@ function TitleFilter({ draft, setDraft }: { draft: AurabotConfig; setDraft: Draf
   )
 }
 
-export function Group({ draft, setDraft, go }: { draft: AurabotConfig; setDraft: DraftSetter; go?: GoFn }) {
+export function Group({ draft, setDraft, go }: { draft: KithConfig; setDraft: DraftSetter; go?: GoFn }) {
   const f = useField(draft, setDraft)
   const overrides = draft.group.overrides || {}
   const [newGid, setNewGid] = useState('')

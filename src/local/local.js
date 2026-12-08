@@ -16,9 +16,9 @@ const silentLog = Object.freeze({ debug() {}, info() {}, warn() {}, error() {} }
 
 /** @type {Record<string, { file: string, title: string, timeoutMs: number, example: string }>} */
 export const SLOTS = {
-  tts: { file: 'tts.mjs', title: '语音合成', timeoutMs: 60_000, example: 'GPT-SoVITS（http://127.0.0.1:9880，参考音频在 ~/Aurabot/voices/ref.wav）' },
+  tts: { file: 'tts.mjs', title: '语音合成', timeoutMs: 60_000, example: 'GPT-SoVITS（http://127.0.0.1:9880，参考音频在 ~/Kith/voices/ref.wav）' },
   image: { file: 'image.mjs', title: '生图', timeoutMs: 300_000, example: 'SD WebUI（http://127.0.0.1:7860）或 ComfyUI（http://127.0.0.1:8188）' },
-  song: { file: 'song-convert.mjs', title: '翻唱换声', timeoutMs: 20 * 60_000, example: '我自己训练的 so-vits-svc 模型（项目在 ~/Aurabot/so-vits-svc，模型 logs/44k/G_10000.pth）' },
+  song: { file: 'song-convert.mjs', title: '翻唱换声', timeoutMs: 20 * 60_000, example: '我自己训练的 so-vits-svc 模型（项目在 ~/Kith/so-vits-svc，模型 logs/44k/G_10000.pth）' },
   asr: { file: 'asr.mjs', title: '语音识别', timeoutMs: 60_000, example: 'FunASR / faster-whisper 的本地服务（http://127.0.0.1:8000）' },
   video: { file: 'video.mjs', title: '生视频', timeoutMs: 20 * 60_000, example: 'ComfyUI（http://127.0.0.1:8188）跑的视频工作流' },
 }
@@ -76,7 +76,7 @@ export async function localImageBuffer(result, signal) {
 
 /**
  * @typedef {{ ok: boolean, at: number, message: string }} LocalSlotStatus
- * @param {{ getConfig: () => { local?: Record<string, unknown> & { hashes?: Record<string, string>, videoTimeoutMin?: number } }, log: import('../../types/aurabot-core.d.ts').Logger | import('../../types/aurabot-core.d.ts').LoggerFactory }} deps
+ * @param {{ getConfig: () => { local?: Record<string, unknown> & { hashes?: Record<string, string>, videoTimeoutMin?: number } }, log: import('../../types/kith-core.d.ts').Logger | import('../../types/kith-core.d.ts').LoggerFactory }} deps
  */
 export function createLocal({ getConfig, log }) {
   const dir = () => dataDir('local')
@@ -192,7 +192,7 @@ export function createLocal({ getConfig, log }) {
   /** 复制给 DSH：让它读说明、改脚本。 @param {string} slot */
   function promptFor(slot) {
     const s = SLOTS[slot]
-    return `帮我修改 Aurabot（大肥鱼 QQ 插件）的本地接口脚本：${pathOf(slot)}\n`
+    return `帮我修改 Kith（大肥鱼 QQ 插件）的本地接口脚本：${pathOf(slot)}\n`
       + `先读同一个文件夹里的「${README}」了解参数和返回值的约定，再把这个脚本改成调用我电脑上的${s.title}：\n`
       + `【这里写你用的是什么、地址、模型和关键参数，例如：${s.example}】\n`
       + '只改这一个脚本，不要动插件本身的代码；改完告诉我怎么测试。'

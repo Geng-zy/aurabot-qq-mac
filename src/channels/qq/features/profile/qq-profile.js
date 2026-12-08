@@ -25,7 +25,7 @@ function checkAccount(data, qq) {
  *   dsh?: Parameters<typeof askModel>[0] | null,
  *   fetchAvatar?: typeof fetchImage,
  *   ask?: typeof askModel,
- *   log?: import('../../../../../types/aurabot-core.d.ts').Logger,
+ *   log?: import('../../../../../types/kith-core.d.ts').Logger,
  * }} deps
  */
 export function createQqProfile({ getConfig, onebot, dsh, fetchAvatar = fetchImage, ask = askModel, log }) {

@@ -30,9 +30,9 @@ const TWO_FRAME_GIF = Buffer.from(
 )
 
 test('groupPrompt 引用图片优先取 @ / 直接叫机器人的消息并去重 replyId', async (t) => {
-  const dir = mkdtempSync(join(tmpdir(), 'aurabot-p0-quote-prio-'))
-  process.env.AURABOT_DATA_DIR = dir
-  process.env.AURABOT_WORKSPACE = join(dir, 'ws')
+  const dir = mkdtempSync(join(tmpdir(), 'kith-p0-quote-prio-'))
+  process.env.KITH_DATA_DIR = dir
+  process.env.KITH_WORKSPACE = join(dir, 'ws')
   const cfg = normalize({
     enabled: true, dryRun: false, ownerQQ: OWNER, botQQ: BOT,
     allow: { groups: [G], private: [] },
@@ -102,9 +102,9 @@ test('groupPrompt 引用图片优先取 @ / 直接叫机器人的消息并去重
 })
 
 test('合并转发异步展开结果写回原消息条目，不被同群友后续消息串台', async (t) => {
-  const dir = mkdtempSync(join(tmpdir(), 'aurabot-p0-fwd-'))
-  process.env.AURABOT_DATA_DIR = dir
-  process.env.AURABOT_WORKSPACE = join(dir, 'ws')
+  const dir = mkdtempSync(join(tmpdir(), 'kith-p0-fwd-'))
+  process.env.KITH_DATA_DIR = dir
+  process.env.KITH_WORKSPACE = join(dir, 'ws')
   const cfg = normalize({
     enabled: true, dryRun: false, ownerQQ: OWNER, botQQ: BOT,
     allow: { groups: [G], private: [] },
@@ -190,8 +190,8 @@ test('火山方舟 seedream 参考图走 /images/generations + JSON image 字段
 })
 
 test('GIF 按需生图：allowGif 默认关闭；format=gif 请求专用参数并校验多帧返回与 .gif 落盘', async (t) => {
-  const dir = mkdtempSync(join(tmpdir(), 'aurabot-p0-gif-'))
-  process.env.AURABOT_DATA_DIR = dir
+  const dir = mkdtempSync(join(tmpdir(), 'kith-p0-gif-'))
+  process.env.KITH_DATA_DIR = dir
   t.after(() => rmSync(dir, { recursive: true, force: true }))
 
   assert.equal(normalize({}).imageGen.allowGif, false)

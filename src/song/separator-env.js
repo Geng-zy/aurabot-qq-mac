@@ -118,9 +118,9 @@ export function dirSize(dir) {
   return total
 }
 
-/** 翻唱环境的根目录：~/Aurabot/rvc。 */
+/** 翻唱环境的根目录：~/Kith/rvc。 */
 export function defaultRoot() {
-  return join(homedir(), 'Aurabot', 'rvc')
+  return join(homedir(), 'Kith', 'rvc')
 }
 
 /** 把安装时的报错翻译成人话，并告诉用户接下来怎么办。
@@ -260,7 +260,7 @@ export function importSeparator(dir, filename, buf) {
 export const SEPARATOR_LIST = ['download_checks.json', ['https://raw.githubusercontent.com/TRvlvr/application_data/main/filelists/download_checks.json', 'https://cdn.jsdelivr.net/gh/TRvlvr/application_data@main/filelists/download_checks.json']]
 
 /** 面板里「装到哪里」的示例路径。 */
-export const rootExample = () => join(homedir(), 'Aurabot', 'rvc')
+export const rootExample = () => join(homedir(), 'Kith', 'rvc')
 
 /**
  * 检查安装位置：要绝对路径；中文、空格可能让一些工具出问题，提醒一下；顺便看看那个磁盘还剩多少空间（装完约 5 GB）。

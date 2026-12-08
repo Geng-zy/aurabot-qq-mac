@@ -27,7 +27,7 @@ import { registerSecretField } from './config.js'
  *   installDocs: () => void,
  *   status: () => Array<{ id: string } & LoaderRec>,
  *   publicHandle: unknown,
- *   log: import('../../types/aurabot-core.d.ts').Logger,
+ *   log: import('../../types/kith-core.d.ts').Logger,
  *   modCfg: (id: string) => LoaderRec,
  *   isEnabled: (id: string) => boolean,
  *   isUserOn: () => boolean,
@@ -82,7 +82,7 @@ export function createModuleLoader({ state, builtinDefs, builtins, getConfig, se
         return null
       }
       rec.exports = exports
-      log.info(`模块「${def.name || id}」${source !== 'user' ? '' : existsSync(join(rec.dir || '', '.aurabot-source.json')) ? '（模块库）' : '（自己写的）'}已启动`)
+      log.info(`模块「${def.name || id}」${source !== 'user' ? '' : existsSync(join(rec.dir || '', '.kith-source.json')) ? '（模块库）' : '（自己写的）'}已启动`)
       emit('module/start', id)
     } catch (error) {
       if (disposed || rec.stopped || live.get(id) !== rec) return null
@@ -135,7 +135,7 @@ export function createModuleLoader({ state, builtinDefs, builtins, getConfig, se
 
   /** 加载一个自己写的模块（按修改时间重新 import，改了就是新的）。 */
   /**
-   * 加载自己写的模块：先把整个文件夹拍一份快照（modules/<id>/.aurabot-cache/<版本戳>/）再加载快照。
+   * 加载自己写的模块：先把整个文件夹拍一份快照（modules/<id>/.kith-cache/<版本戳>/）再加载快照。
    * Node 会缓存加载过的文件，快照路径每次不同，所以改了模块里任何一个文件都会重新加载；
    * 快照在模块文件夹里面，模块自己 npm install 的依赖（modules/<id>/node_modules）照样找得到。
    * @param {UserModInfo} u
@@ -230,7 +230,7 @@ export function createModuleLoader({ state, builtinDefs, builtins, getConfig, se
       await loadLib()
       if (disposed) return
       const g = /** @type {Record<string, unknown>} */ (globalThis)
-      g.aurabot = { lib, src: pathToFileURL(SRC).href, version, apiVersion: API_VERSION, modules: publicHandle }
+      g.kith = { lib, src: pathToFileURL(SRC).href, version, apiVersion: API_VERSION, modules: publicHandle }
       installDocs()
       await sync()
       if (disposed) return
@@ -313,8 +313,8 @@ export function createModuleLoader({ state, builtinDefs, builtins, getConfig, se
     for (const id of [...live.keys()].reverse()) stop(id, { quiet: true })
     routes.clear()
     listeners.clear()
-    const g = /** @type {Record<string, unknown> & { aurabot?: { modules?: unknown } }} */ (globalThis)
-    if (g.aurabot?.modules === publicHandle) delete g.aurabot
+    const g = /** @type {Record<string, unknown> & { kith?: { modules?: unknown } }} */ (globalThis)
+    if (g.kith?.modules === publicHandle) delete g.kith
   }
 
 

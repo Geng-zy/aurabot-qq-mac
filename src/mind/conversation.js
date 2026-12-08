@@ -152,8 +152,8 @@ export function speechScene(text, appraisal, owner = false) {
  *   canon: (id: unknown) => string,
  *   now: () => number,
  *   random: () => number,
- *   speak?: import('../../types/aurabot-mind.d.ts').MindCreateOptions['model'],
- *   log: import('../../types/aurabot-mind.d.ts').MindLog,
+ *   speak?: import('../../types/kith-mind.d.ts').MindCreateOptions['model'],
+ *   log: import('../../types/kith-mind.d.ts').MindLog,
  * }} deps
  */
 export function createConversation({ memory, emotion, body, relations, feeling, setting, isOwner, isOwnerWindow, history, perceive, person, selfPrompt, personaCard, publicPersona, goals, canon, now, random, speak, log }) {

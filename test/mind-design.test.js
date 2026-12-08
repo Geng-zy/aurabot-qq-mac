@@ -35,7 +35,7 @@ test('链式回忆按每一跳的会话可见性展开，并在撤回后隐藏�
 })
 
 test('自动跳过坏快照、保留坏库并重放快照之后的删除', (t) => {
-  const dir = mkdtempSync(join(tmpdir(), 'aurabot-mind-recovery-'))
+  const dir = mkdtempSync(join(tmpdir(), 'kith-mind-recovery-'))
   t.after(() => rmSync(dir, { recursive: true, force: true }))
   const opts = { dir, ownerId, now: () => T0 }
   let mind = createMind(opts)
@@ -288,7 +288,7 @@ test('深想额度不足时跨日排队，和管理员的关系优先于普通�
   let now = T0
   let thought = '念头：我想弄懂为什么潮水每天会变化\n深想：是'
   const requests = []
-  const dir = mkdtempSync(join(tmpdir(), 'aurabot-deep-queue-'))
+  const dir = mkdtempSync(join(tmpdir(), 'kith-deep-queue-'))
   const opts = { dir, ownerId, now: () => now, model: async ({ scene, text }) => {
     if (scene === 'think') return thought
     if (scene === 'deep') { requests.push(text); return '{"thought":"想通了一点。"}' }

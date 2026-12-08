@@ -11,9 +11,9 @@ const SID = 'session-test-1'
 const CHAT = 'private:1'
 
 function setup(t, { fails = false } = {}) {
-  const dir = mkdtempSync(join(tmpdir(), 'aurabot-interim-log-'))
-  const old = process.env.AURABOT_DATA_DIR
-  process.env.AURABOT_DATA_DIR = dir
+  const dir = mkdtempSync(join(tmpdir(), 'kith-interim-log-'))
+  const old = process.env.KITH_DATA_DIR
+  process.env.KITH_DATA_DIR = dir
   // 会话 → 聊天 的持久化映射：重启后内存映射为空时靠它兜底（#159）
   writeFileSync(join(dir, 'sessions.json'), JSON.stringify({ chats: { [CHAT]: { sessionId: SID } } }))
   const calls = []
@@ -40,8 +40,8 @@ function setup(t, { fails = false } = {}) {
   })
   t.after(() => {
     hub.dispose()
-    if (old === undefined) delete process.env.AURABOT_DATA_DIR
-    else process.env.AURABOT_DATA_DIR = old
+    if (old === undefined) delete process.env.KITH_DATA_DIR
+    else process.env.KITH_DATA_DIR = old
     rmSync(dir, { recursive: true, force: true })
   })
   return { hub, calls, dir }

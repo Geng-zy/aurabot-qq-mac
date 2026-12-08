@@ -80,11 +80,11 @@ test('askModel：带图后台调用走 visionModel 且用独立的 visionReasoni
 })
 
 function setupVisionHub(t, modelPatch = {}) {
-  const dir = mkdtempSync(join(tmpdir(), 'aurabot-p0-vision-'))
-  const prevData = process.env.AURABOT_DATA_DIR
-  const prevWs = process.env.AURABOT_WORKSPACE
-  process.env.AURABOT_DATA_DIR = dir
-  process.env.AURABOT_WORKSPACE = join(dir, 'ws')
+  const dir = mkdtempSync(join(tmpdir(), 'kith-p0-vision-'))
+  const prevData = process.env.KITH_DATA_DIR
+  const prevWs = process.env.KITH_WORKSPACE
+  process.env.KITH_DATA_DIR = dir
+  process.env.KITH_WORKSPACE = join(dir, 'ws')
   let cfg = normalize({
     enabled: true, dryRun: false, ownerQQ: OWNER, botQQ: BOT,
     allow: { private: [], groups: [G] },
@@ -110,10 +110,10 @@ function setupVisionHub(t, modelPatch = {}) {
   fake.ctx.effect(() => fake.ctx.on('session/event', hub.onSessionEvent))
   t.after(() => {
     hub.dispose(); fake.dispose()
-    if (prevData === undefined) delete process.env.AURABOT_DATA_DIR
-    else process.env.AURABOT_DATA_DIR = prevData
-    if (prevWs === undefined) delete process.env.AURABOT_WORKSPACE
-    else process.env.AURABOT_WORKSPACE = prevWs
+    if (prevData === undefined) delete process.env.KITH_DATA_DIR
+    else process.env.KITH_DATA_DIR = prevData
+    if (prevWs === undefined) delete process.env.KITH_WORKSPACE
+    else process.env.KITH_WORKSPACE = prevWs
     rmSync(dir, { recursive: true, force: true })
   })
   return { hub, fake, llmCalls, setModel: (m) => { cfg = normalize({ ...cfg, model: m }) } }

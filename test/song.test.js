@@ -14,7 +14,7 @@ let commands
 let normalize
 
 before(async () => {
-  process.env.AURABOT_DATA_DIR = mkdtempSync(join(tmpdir(), 'aurabot-song-'))
+  process.env.KITH_DATA_DIR = mkdtempSync(join(tmpdir(), 'kith-song-'))
   studio = await import('../src/song/studio.js')
   py = await import('../src/core/python.js')
   netease = await import('../src/song/netease.js')
@@ -47,7 +47,7 @@ test('清唱：不带伴奏输入，翻唱照常混音', () => {
 })
 
 test('并行语音变声各用自己的输出文件，后完成的任务不会覆盖先完成的音频', async (t) => {
-  const root = mkdtempSync(join(tmpdir(), 'aurabot-rvc-parallel-'))
+  const root = mkdtempSync(join(tmpdir(), 'kith-rvc-parallel-'))
   t.after(() => rmSync(root, { recursive: true, force: true }))
   mkdirSync(join(root, 'models'))
   writeFileSync(join(root, 'models', 'voice.pth'), '')
@@ -98,7 +98,7 @@ test('点歌前置检查：没打开、没装好、没说歌名', () => {
 })
 
 test('取消后台翻唱会停止当前 ffmpeg 进程，排队取消也不会开始处理', { timeout: 15000 }, async (t) => {
-  const root = mkdtempSync(join(tmpdir(), 'aurabot-song-cancel-'))
+  const root = mkdtempSync(join(tmpdir(), 'kith-song-cancel-'))
   const active = new AbortController()
   const waiting = new AbortController()
   const tasks = createTasks({ file: join(root, 'tasks.json') })
@@ -229,7 +229,7 @@ test('安装：报错翻译成人话、安装位置检查、列出各个盘', as
   assert.equal(studio.checkRoot('rvc').ok, false)
   assert.equal(studio.checkRoot('').ok, true)
   assert.match(studio.checkRoot('/Users/x/我的 文件/rvc').warn, /中文或空格/)
-  assert.ok(studio.checkRoot('/Users/x/Aurabot/rvc').freeGB > 0, '能量出所在磁盘的剩余空间')
+  assert.ok(studio.checkRoot('/Users/x/Kith/rvc').freeGB > 0, '能量出所在磁盘的剩余空间')
   assert.equal(studio.INSTALL_STEPS.length, 6)
 })
 
@@ -248,7 +248,7 @@ test('翻唱缓存只留最新的几个', async () => {
 test('人声分离模型：手动导入要核对校验值；下载地址先给国内能下的', async () => {
   const { createHash } = await import('node:crypto')
   const { existsSync } = await import('node:fs')
-  const dir = mkdtempSync(join(tmpdir(), 'aurabot-sep-'))
+  const dir = mkdtempSync(join(tmpdir(), 'kith-sep-'))
   assert.equal(studio.importSeparator(dir, 'x.ckpt', Buffer.from('不是模型')).ok, false)
   const buf = Buffer.from('假的模型内容')
   studio.SEPARATOR_FILES['fake.ckpt'] = [['fake.ckpt', [], createHash('sha256').update(buf).digest('hex')]]
@@ -307,7 +307,7 @@ test('翻唱失败那句话：清洗只留一句口语，[沉默] 和念了内�
 test('翻唱失败提示同一会话 10 分钟内节流（不抛 failNoticed Map 类型错）', async () => {
   const { createSession } = await import('../src/song/session.js')
   const { mkdtempSync, rmSync } = await import('node:fs')
-  const tmp = mkdtempSync('/tmp/aurabot-song-fail-')
+  const tmp = mkdtempSync('/tmp/kith-song-fail-')
   const notices = []
   try {
     const s = createSession({

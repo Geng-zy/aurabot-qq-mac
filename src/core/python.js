@@ -1,5 +1,5 @@
 // 插件里所有用 Python 的功能（心智核心的本地小模型、翻唱、语音组件……）共用同一份 Python 和同一个 uv，
-// 都放在心智核心的目录里：~/Aurabot/mind/python、~/Aurabot/mind/bin/uv。每个功能各自建自己的环境（互不影响）。
+// 都放在心智核心的目录里：~/Kith/mind/python、~/Kith/mind/bin/uv。每个功能各自建自己的环境（互不影响）。
 // 心智核心是核心，别的功能依赖它可以；反过来不行（翻唱卸了、重装了，心智核心照样能用）。
 // 全程用 uv 官方做法：UV_PYTHON_INSTALL_DIR / UV_PYTHON_BIN_DIR 都指进来，只用 uv 自己装的 Python，
 // 不往 ~/.local/share/uv、~/.local/bin、~/.cache/uv 放任何东西。
@@ -13,14 +13,14 @@ import { readZip } from './zip.js'
 
 /** 共用的 Python 版本（2026-11-09 起翻唱、语音、本地小模型都在它上面实测过）。 */
 export const PY_VERSION = '3.13.18'
-/** 共用 Python 和 uv 所在的目录（心智核心的目录）。测试可以用 AURABOT_PYTHON_ROOT 改。 */
-export const sharedRoot = () => process.env.AURABOT_PYTHON_ROOT || join(homedir(), 'Aurabot', 'mind')
+/** 共用 Python 和 uv 所在的目录（心智核心的目录）。测试可以用 KITH_PYTHON_ROOT 改。 */
+export const sharedRoot = () => process.env.KITH_PYTHON_ROOT || join(homedir(), 'Kith', 'mind')
 export const sharedPythonDir = () => join(sharedRoot(), 'python')
 export const sharedUvDir = () => join(sharedRoot(), 'bin')
-/** 共用缓存根目录（uv wheel 缓存 + Hugging Face 模型缓存），默认 ~/Aurabot/cache。 */
-export const sharedCacheRoot = () => process.env.AURABOT_CACHE_ROOT || (process.env.AURABOT_PYTHON_ROOT ? join(process.env.AURABOT_PYTHON_ROOT, 'cache') : join(homedir(), 'Aurabot', 'cache'))
-export const sharedUvCacheDir = () => process.env.AURABOT_UV_CACHE_DIR || join(sharedCacheRoot(), 'uv')
-export const sharedHfHome = () => process.env.AURABOT_HF_HOME || join(sharedCacheRoot(), 'hf')
+/** 共用缓存根目录（uv wheel 缓存 + Hugging Face 模型缓存），默认 ~/Kith/cache。 */
+export const sharedCacheRoot = () => process.env.KITH_CACHE_ROOT || (process.env.KITH_PYTHON_ROOT ? join(process.env.KITH_PYTHON_ROOT, 'cache') : join(homedir(), 'Kith', 'cache'))
+export const sharedUvCacheDir = () => process.env.KITH_UV_CACHE_DIR || join(sharedCacheRoot(), 'uv')
+export const sharedHfHome = () => process.env.KITH_HF_HOME || join(sharedCacheRoot(), 'hf')
 
 /**
  * 先发 SIGTERM 优雅停止子进程（或进程组），超过宽限期仍未退出再发 SIGKILL，杜绝孤儿占端口。
@@ -163,7 +163,7 @@ export async function findSystemUv({ log } = {}) {
  * @param {(url: string, dest: string) => Promise<void>} [o.download] 下载一个文件（默认用系统自带的 curl）
  */
 export async function ensurePinnedUv(binDir, { note = () => {}, log, download } = {}) {
-  if (process.env.AURABOT_UV) return process.env.AURABOT_UV
+  if (process.env.KITH_UV) return process.env.KITH_UV
   const local = join(binDir, 'uv')
   if (existsSync(local)) return local
   const work = join(dirname(binDir), 'downloads-uv')

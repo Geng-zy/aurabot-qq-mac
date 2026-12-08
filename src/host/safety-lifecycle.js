@@ -20,8 +20,8 @@ import { currentPersonaText } from '../persona/personas.js'
  * 装配危险命令/审批护栏、会话事件订阅、看门狗及卸载清理副作用。
  * @param {object} deps
  * @param {DynamicRecord} deps.ctx
- * @param {import('../../types/aurabot-core.d.ts').LoggerFactory} deps.logger
- * @param {import('../../types/aurabot-core.d.ts').Logger} deps.log
+ * @param {import('../../types/kith-core.d.ts').LoggerFactory} deps.logger
+ * @param {import('../../types/kith-core.d.ts').Logger} deps.log
  * @param {() => DynamicRecord} deps.getConfig
  * @param {(next: unknown) => DynamicRecord} deps.setConfig
  * @param {ReturnType<typeof import('../chat/hub.js').createHub>} deps.hub
@@ -123,14 +123,14 @@ export function createSafetyAndLifecycle({
     let off
     try { off = onFn.call(ctx, 'approval/request', (request, next) => approvalRelay.onRequest(/** @type {Parameters<typeof approvalRelay.onRequest>[0]} */ (request), /** @type {Parameters<typeof approvalRelay.onRequest>[1]} */ (next))) } catch (err) { log.debug('挂审批应答失败：', err instanceof Error ? err.message : String(err)) }
     return () => { try { if (typeof off === 'function') off() } catch {} }
-  }, 'aurabot: QQ 审批')
+  }, 'kith: QQ 审批')
 
   effectFn(() => {
     /** @type {(() => void) | undefined} */
     let off
     try { off = onFn.call(ctx, 'tools/pre-execute', (exec, next) => dangerGuard.preExecute(/** @type {Parameters<typeof dangerGuard.preExecute>[0]} */ (exec), /** @type {Parameters<typeof dangerGuard.preExecute>[1]} */ (next))) } catch (err) { log.debug('挂危险命令确认失败：', err instanceof Error ? err.message : String(err)) }
     return () => { try { if (typeof off === 'function') off() } catch {} }
-  }, 'aurabot: 危险命令确认')
+  }, 'kith: 危险命令确认')
 
   let unloaded = false
   const community = createCommunity({ mods, getConfig, setConfig, log, version, alive: () => !unloaded })
@@ -176,7 +176,7 @@ export function createSafetyAndLifecycle({
       if (event && (event.type === 'tool/call' || event.type === 'tool/result')) noticeQuestion(/** @type {import('./notice-handlers.js').NoticeSession | null | undefined} */ (session), event)
     })
     return () => { try { if (typeof off === 'function') off() } catch {} }
-  }, 'aurabot: 盯会话')
+  }, 'kith: 盯会话')
 
   const listChannels = /** @type {() => { platform: string, watch?: () => void, state?: () => string, start: () => unknown, dispose?: () => void, stop: () => void }[]} */ (channels.list)
   async function watchdog() {
@@ -193,7 +193,7 @@ export function createSafetyAndLifecycle({
   /** @param {() => Promise<unknown>} fn @param {string} label */
   const safe = (fn, label) => () => { Promise.resolve().then(fn).catch((err) => log.warn(`${label}出错：`, err instanceof Error ? err.message : String(err))) }
   const intervalFn = /** @type {(fn: () => void, ms: number) => unknown} */ (ctx.interval)
-  effectFn(() => intervalFn.call(ctx, safe(watchdog, '看门狗'), 30_000), 'aurabot: 看门狗')
+  effectFn(() => intervalFn.call(ctx, safe(watchdog, '看门狗'), 30_000), 'kith: 看门狗')
   const firstWatch = setTimeout(safe(watchdog, '看门狗'), 3000)
   firstWatch.unref?.()
 
@@ -224,7 +224,7 @@ export function createSafetyAndLifecycle({
     try { flushUsage() } catch {}
     bridge.dispose()
     mods.dispose()
-  }, 'aurabot: 收尾')
+  }, 'kith: 收尾')
 
   return {
     dangerGuard,

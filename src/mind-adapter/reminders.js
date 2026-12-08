@@ -40,7 +40,7 @@ export function isReminderTargetAllowed({ isClosed, cfg, debug = false, ignoreDr
  *     getConfig: () => ({ enabled?: boolean, dryRun?: boolean } & Record<string, unknown>) | null | undefined,
  *     deliverReminder?: (o: { chatId: string, text: string, isCurrent: () => boolean }) => Promise<boolean | { status?: string, delivered?: boolean, uncertain?: boolean }>,
  *   },
- *   log: import('../../types/aurabot-mind.d.ts').MindLog,
+ *   log: import('../../types/kith-mind.d.ts').MindLog,
  *   now: () => number,
  *   isClosed: () => boolean,
  *   debug: () => boolean,
@@ -65,7 +65,7 @@ export function createReminders({ mind, mem, opts, log, now, isClosed, debug, ow
   let checkingPromises = false
   /** @type {Map<string, { due: number, gist: string, text: string }>} */
   const reminderDrafts = new Map()
-  /** @param {import('../../types/aurabot-mind.d.ts').MindEpisode} e */
+  /** @param {import('../../types/kith-mind.d.ts').MindEpisode} e */
   function reminderTarget(e) {
     const chatId = e.window ? deliveryChat(e.window) : mind.isOwner(e.data.about) ? ownerChat() : ''
     const where = parseChat(chatId)
@@ -84,7 +84,7 @@ export function createReminders({ mind, mem, opts, log, now, isClosed, debug, ow
       target,
     })
   }
-  /** @param {import('../../types/aurabot-mind.d.ts').MindEpisode} e @param {string} chatId */
+  /** @param {import('../../types/kith-mind.d.ts').MindEpisode} e @param {string} chatId */
   async function reminderText(e, chatId) {
     const time = shortTime(Number(e.data.due) || 0, mind.identity().timezone)
     const fallback = `到约定的时间了（${time}）。提醒你一下：${e.gist}`
@@ -112,7 +112,7 @@ export function createReminders({ mind, mem, opts, log, now, isClosed, debug, ow
   async function deliverDuePromises() {
     for (const [id, draft] of reminderDrafts) if (now() - draft.due > 24 * 60 * 60000 || !mem.row(id)) reminderDrafts.delete(id)
     let n = 0
-    /** @param {import('../../types/aurabot-mind.d.ts').MindEpisode} e */
+    /** @param {import('../../types/kith-mind.d.ts').MindEpisode} e */
     const eligible = (e) => {
       const target = reminderTarget(e)
       return canRemind(target) && mem.visibleIn(e, windowOf(target.chatId))

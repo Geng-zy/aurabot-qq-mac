@@ -2,7 +2,7 @@
 /**
  * @param {{
  *   mem: ReturnType<typeof import('../mind/index.js').createMind>['memory'],
- *   log: import('../../types/aurabot-mind.d.ts').MindLog,
+ *   log: import('../../types/kith-mind.d.ts').MindLog,
  *   isOwnerChat: (chatId: string) => boolean,
  *   ownerOf: () => string,
  *   windowOf: (chatId: string) => string,

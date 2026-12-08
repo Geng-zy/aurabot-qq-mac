@@ -10,7 +10,7 @@ import videoMod from '../src/modules/video/index.js'
 import { normalize, publicConfig } from '../src/core/config.js'
 
 test('MiniMax Hailuo 后端：create → 指数退避 poll → retrieve → download_url 安全下载', async () => {
-  const dir = mkdtempSync(join(tmpdir(), 'aurabot-video-mm-'))
+  const dir = mkdtempSync(join(tmpdir(), 'kith-video-mm-'))
   try {
     /** @type {Array<{ url: string, method: string, headers?: Record<string, string> }>} */
     const reqs = []
@@ -59,7 +59,7 @@ test('MiniMax Hailuo 后端：create → 指数退避 poll → retrieve → down
 })
 
 test('通用自定义异步 HTTP 后端：create → poll → download，并拦截 SSRF 内网地址', async () => {
-  const dir = mkdtempSync(join(tmpdir(), 'aurabot-video-custom-'))
+  const dir = mkdtempSync(join(tmpdir(), 'kith-video-custom-'))
   try {
     let polls = 0
     const providers = createVideoProviders({
@@ -150,7 +150,7 @@ test('生成前用户显式确认门控：需确认才能计费生成，支持�
 })
 
 test('video 模块防绕过门控：拒绝 confirmId 自放行、local 默认直跑、提示词扩写与 4 帧 VLM 自检', async () => {
-  const dir = mkdtempSync(join(tmpdir(), 'aurabot-video-mod-'))
+  const dir = mkdtempSync(join(tmpdir(), 'kith-video-mod-'))
   try {
     const outFile = join(dir, 'gen.mp4')
     writeFileSync(outFile, Buffer.from('mp4-ok'))

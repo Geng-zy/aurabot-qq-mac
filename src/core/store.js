@@ -8,9 +8,9 @@ export function dshHome() {
   return process.env.DSH_HOME || join(homedir(), '.dsh')
 }
 
-/** 插件所有数据都放这儿：~/.dsh/plugins-data/aurabot/ @param {...string} parts */
+/** 插件所有数据都放这儿：~/.dsh/plugins-data/kith/ @param {...string} parts */
 export function dataDir(...parts) {
-  const base = process.env.AURABOT_DATA_DIR || join(dshHome(), 'plugins-data', 'aurabot')
+  const base = process.env.KITH_DATA_DIR || join(dshHome(), 'plugins-data', 'kith')
   return join(base, ...parts)
 }
 

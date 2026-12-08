@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 const { createFileRelay } = await import('../src/chat/file-relay.js')
-const dir = mkdtempSync(join(tmpdir(), 'aurabot-relay-'))
+const dir = mkdtempSync(join(tmpdir(), 'kith-relay-'))
 after(() => rmSync(dir, { recursive: true, force: true }))
 
 test('登记的文件能按地址取到，文件名带中文也行；别的口令 404', async () => {

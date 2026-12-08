@@ -9,7 +9,7 @@
  *     notifyOwner?: (text: string) => Promise<unknown>,
  *     persona?: () => { body?: string, name?: string, nickname?: string, id?: string, hasName?: boolean, hasNickname?: boolean } | null | undefined,
  *   },
- *   log: import('../../types/aurabot-mind.d.ts').MindLog,
+ *   log: import('../../types/kith-mind.d.ts').MindLog,
  *   ownerOf: () => string,
  *   outreach: { lastContact: () => number },
  *   now: () => number,

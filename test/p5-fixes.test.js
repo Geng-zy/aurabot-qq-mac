@@ -12,9 +12,9 @@ let api
 let dataDir
 
 before(async () => {
-  dataDir = mkdtempSync(join(tmpdir(), 'aurabot-p5-'))
-  process.env.AURABOT_DATA_DIR = dataDir
-  process.env.AURABOT_WORKSPACE = join(dataDir, 'ws')
+  dataDir = mkdtempSync(join(tmpdir(), 'kith-p5-'))
+  process.env.KITH_DATA_DIR = dataDir
+  process.env.KITH_WORKSPACE = join(dataDir, 'ws')
   mkdirSync(join(dataDir, 'ws'), { recursive: true })
   writeFileSync(join(dataDir, 'config.json'), JSON.stringify({
     enabled: true,
@@ -74,7 +74,7 @@ test('宿主没有 unarchiveSession：还是换一个新的（不硬撑）', asy
 })
 
 test('人格规则：改说「一条消息里可以有两三句」，不再要求一句一行', () => {
-  const rules = fake.variables.get('aurabot_rules_private')()
+  const rules = fake.variables.get('kith_rules_private')()
   assert.match(rules, /一条消息里可以有两三句/)
   assert.doesNotMatch(rules, /一句一行，每一行会单独发成一条消息/)
 })

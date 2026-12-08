@@ -2,7 +2,7 @@
 import { sanitizeMemoryGist } from './text.js'
 
 /**
- * @typedef {import('../../../types/aurabot-mind.d.ts').MindEpisode} MindEpisode
+ * @typedef {import('../../../types/kith-mind.d.ts').MindEpisode} MindEpisode
  * @param {{
  *   memorySummary: (e: MindEpisode, text: string) => string,
  *   pendingLabel: (e: MindEpisode) => string,

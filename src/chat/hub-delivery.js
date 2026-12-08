@@ -33,7 +33,7 @@ import { currentPromptSources } from '../security/leak-guard.js'
 
 /**
  * @typedef {Record<string, unknown>} DynamicRecord
- * @typedef {import('../../types/aurabot-chat.d.ts').HubConfig} DeliveryConfig
+ * @typedef {import('../../types/kith-chat.d.ts').HubConfig} DeliveryConfig
  */
 
 /**

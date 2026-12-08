@@ -9,11 +9,11 @@ import { join } from 'node:path'
  *   getConfig: () => { voice: { asrApi?: { prefer?: string } & Record<string, unknown> } & Record<string, unknown> },
  *   channelOf: (chatId: string) => { voiceWav?: (rec: unknown) => Promise<Buffer>, voiceText?: (msg: unknown) => Promise<string> } | null | undefined,
  *   localApi?: { active: (k: string) => boolean, call: (k: string, payload: Record<string, unknown>) => Promise<unknown> } | null,
- *   log: import('../../types/aurabot-core.d.ts').Logger,
+ *   log: import('../../types/kith-core.d.ts').Logger,
  *   dsh: { get: (k: string) => Record<string, unknown> | null | undefined },
  *   toMono16k: (wav: Buffer) => Buffer,
  *   asrConfigured: (voiceCfg: { asrApi?: Record<string, unknown> }) => boolean,
- *   transcribeAudio: (wav: Buffer, voiceCfg: { asrApi?: Record<string, unknown> }, log: import('../../types/aurabot-core.d.ts').Logger) => Promise<string>,
+ *   transcribeAudio: (wav: Buffer, voiceCfg: { asrApi?: Record<string, unknown> }, log: import('../../types/kith-core.d.ts').Logger) => Promise<string>,
  * }} deps
  */
 export function createTranscriber({
@@ -55,7 +55,7 @@ export function createTranscriber({
       if (localApi?.active('asr')) {
         try {
           const wav = await recordWav(rec, suppliedWav, cid)
-          const dir = mkdtempSync(join(tmpdir(), 'aurabot-asr-'))
+          const dir = mkdtempSync(join(tmpdir(), 'kith-asr-'))
           try {
             const file = join(dir, 'input.wav')
             writeFileSync(file, wav)

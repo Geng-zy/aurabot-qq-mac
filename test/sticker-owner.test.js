@@ -7,9 +7,9 @@ import { join } from 'node:path'
 import { qqIn } from './helpers/qq-in.js'
 
 const REPO = new URL('..', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')
-const dataDir = mkdtempSync(join(tmpdir(), 'aurabot-owner-sticker-'))
-process.env.AURABOT_DATA_DIR = dataDir
-process.env.AURABOT_WORKSPACE = join(dataDir, 'ws')
+const dataDir = mkdtempSync(join(tmpdir(), 'kith-owner-sticker-'))
+process.env.KITH_DATA_DIR = dataDir
+process.env.KITH_WORKSPACE = join(dataDir, 'ws')
 mkdirSync(dataDir, { recursive: true })
 
 const OWNER = '10000001'

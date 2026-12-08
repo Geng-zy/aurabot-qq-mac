@@ -79,7 +79,7 @@ export function parseReminderTime({ at, delayMinutes, nowMs, tz }) {
 
 /**
  * @typedef {{ chatId: string, kind: string, userId?: string }} ReminderChat
- * @typedef {import('../../types/aurabot-mind.d.ts').MindEpisode} MindEpisode
+ * @typedef {import('../../types/kith-mind.d.ts').MindEpisode} MindEpisode
  * @param {{
  *   mind: ReturnType<typeof import('../mind/index.js').createMind>,
  *   mem: ReturnType<typeof import('../mind/index.js').createMind>['memory'],

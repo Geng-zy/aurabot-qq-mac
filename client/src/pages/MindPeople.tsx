@@ -155,8 +155,8 @@ export function MindPeople({ toast, go }: { toast: ToastFn; go?: GoFn }) {
   const [q, setQ] = useState('')
   const [open, setOpen] = useState('')
   const [gone, setGone] = useState<MindForgottenPerson[]>([])
-  const [view, setView] = useState(() => { try { return localStorage.getItem('aurabot.peopleView') || 'list' } catch { return 'list' } })
-  const switchView = (v: string) => { setView(v); try { localStorage.setItem('aurabot.peopleView', v) } catch {} }
+  const [view, setView] = useState(() => { try { return localStorage.getItem('kith.peopleView') || 'list' } catch { return 'list' } })
+  const switchView = (v: string) => { setView(v); try { localStorage.setItem('kith.peopleView', v) } catch {} }
   const pick = (id: string) => {
     switchView('list')
     setOpen(id)

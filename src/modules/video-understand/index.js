@@ -13,7 +13,7 @@ export default {
   tab: 'video',
   description: '三级渐进视频理解管线（字幕 → ASR → 抽帧 VLM），带内容哈希缓存与成本护栏',
   files: ['modules/video-understand/frames.js', 'modules/video-understand/pipeline.js'],
-  /** @param {import('../aurabot.d.ts').Api} api */
+  /** @param {import('../kith.d.ts').Api} api */
   setup(api) {
     const pipeline = createVideoUnderstandPipeline({
       cacheFile: api.dataDir('video-understand-cache.json'),

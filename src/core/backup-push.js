@@ -11,7 +11,7 @@
 //      host.js 全局 secrets() 登记；
 //   ④ owner/repo/branch 白名单校验（字母数字._- 等），防 URL 注入与 git 参数注入；
 //   ⑤ 对远端已有内容的仓库不自动 --force（除非面板勾了「允许覆盖」），并写入
-//      .aurabot-backup-marker 标记，防止误把自己的私有代码仓清空。
+//      .kith-backup-marker 标记，防止误把自己的私有代码仓清空。
 
 import { spawn } from 'node:child_process'
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
@@ -32,7 +32,7 @@ const workDir = () => dataDir('backups', '.gitee')
  * @typedef {{ code: number, out: string, err: string }} GitRunResult
  * @typedef {{ out?: string, err?: string, code?: number }} PushLogEntry
  */
-/** 仓库里的归档根：每份备份一个日期命名文件夹 backups/aurabot-backup-YYYYMMDD-HHMM/。 @param {string} wd */
+/** 仓库里的归档根：每份备份一个日期命名文件夹 backups/kith-backup-YYYYMMDD-HHMM/。 @param {string} wd */
 const archiveRoot = (wd) => join(wd, 'backups')
 /** @param {string} name */
 const baseOf = (name) => name.replace(/\.zip(\.part\d+)?$/, '')
@@ -52,8 +52,8 @@ export function gitEnv(token) {
   env.GIT_CONFIG_KEY_1 = 'http.extraheader'
   env.GIT_CONFIG_VALUE_1 = 'AUTHORIZATION: basic ' + Buffer.from(`oauth2:${token}`).toString('base64')
   env.GIT_CONFIG_KEY_2 = 'credential.helper'
-  env.GIT_CONFIG_VALUE_2 = '!f() { case "$1" in get) printf "username=oauth2\\npassword=%s\\n" "$AURABOT_GIT_TOKEN";; *) :;; esac; }; f'
-  env.AURABOT_GIT_TOKEN = token
+  env.GIT_CONFIG_VALUE_2 = '!f() { case "$1" in get) printf "username=oauth2\\npassword=%s\\n" "$KITH_GIT_TOKEN";; *) :;; esac; }; f'
+  env.KITH_GIT_TOKEN = token
   return env
 }
 
@@ -158,7 +158,7 @@ async function resetHistory(wd, r, name, version, token, onLog) {
   git = await runGit(['remote', 'add', 'origin', cleanUrl(r)], { cwd: wd, token, onLog })
   if (git.code !== 0) throw new Error(human(git, 'git remote'))
   await runGit(['add', '-A'], { cwd: wd, token, onLog })
-  const commit = await runGit(['commit', '-m', `backup ${name}${version ? ' (aurabot v' + version + ')' : ''} (clean history)`], { cwd: wd, token, onLog })
+  const commit = await runGit(['commit', '-m', `backup ${name}${version ? ' (kith v' + version + ')' : ''} (clean history)`], { cwd: wd, token, onLog })
   if (commit.code !== 0 && !/nothing to commit/i.test(commit.err + commit.out)) throw new Error(human(commit, 'git commit'))
 }
 
@@ -193,7 +193,7 @@ async function pushBackupGitee(r, { version = '', sourceName = '', onLog = () =>
   const wanted = String(sourceName || '').trim()
   if (wanted && !zips.includes(wanted)) throw new Error('本机 backups 里找不到要推送的备份：' + wanted)
   if (!wanted && !zips.length) throw new Error('还没有备份文件：先「立即备份」一次，或等每天到点自动打包')
-  const full = zips.filter((n) => n.startsWith('aurabot-backup-')).sort().reverse()
+  const full = zips.filter((n) => n.startsWith('kith-backup-')).sort().reverse()
   const name = wanted || full[0] || zips[0]
   await validateCandidate(name)
   const base = baseOf(name)
@@ -237,7 +237,7 @@ async function pushBackupGitee(r, { version = '', sourceName = '', onLog = () =>
 
   // P1-5：备份仓标记。写进中转目录根（随 add -A 推到远端仓库根），
   // 远端已有内容时只有在「autoCreate 可用 +（空仓库或面板勾了允许覆盖）」才自动 --force
-  if (!existsSync(join(wd, MARKER))) writeFileSync(join(wd, MARKER), `aurabot 云备份推送中转目录\n目标：gitee.com/${r.owner}/${r.repo}\n远端仓库根的同名文件用来识别「这是备份专用仓」。\n`)
+  if (!existsSync(join(wd, MARKER))) writeFileSync(join(wd, MARKER), `kith 云备份推送中转目录\n目标：gitee.com/${r.owner}/${r.repo}\n远端仓库根的同名文件用来识别「这是备份专用仓」。\n`)
   const remoteHasContent = /refs\/heads\//.test(check.out || '')
   const mayAutoForce = r.autoCreate !== false && (r.forceOverwrite === true || !remoteHasContent)
   const refuseAutoForce = (/** @type {string} */ why) => {
@@ -278,7 +278,7 @@ async function pushBackupGitee(r, { version = '', sourceName = '', onLog = () =>
   }
   await runGit(['add', '-A'], { cwd: wd, token, onLog })
 
-  let commit = await runGit(['commit', '-m', `backup ${name}${version ? ' (aurabot v' + version + ')' : ''}`], { cwd: wd, token, onLog })
+  let commit = await runGit(['commit', '-m', `backup ${name}${version ? ' (kith v' + version + ')' : ''}`], { cwd: wd, token, onLog })
   if (commit.code !== 0 && !/nothing to commit/i.test(commit.err + commit.out)) throw new Error(human(commit, 'git commit'))
   const doPush = (/** @type {string[]} */ extra = []) => runGit(['push', '-u', 'origin', 'HEAD:' + branch, ...extra], { cwd: wd, token, onLog })
   const declined = (/** @type {GitRunResult} */ p) => /pre-receive hook declined/i.test(p.err + p.out)

@@ -4,7 +4,7 @@ import { usePolling } from '../lib/usePolling'
 import { AB_CONFIRM } from '../lib/confirmBus'
 import { setPath, timeAgo, type ToastFn } from '../lib/format'
 import type {
-  AurabotConfig, DraftSetter, ImageAppearanceResponse, ImageCodexStatusResponse,
+  KithConfig, DraftSetter, ImageAppearanceResponse, ImageCodexStatusResponse,
   ImageGalleryItem, ImageGalleryResponse, ImageGenFallbackItem, ImageLastError,
   ImageLocalStatusResponse, ImageStatusResponse,
 } from '../types'
@@ -12,7 +12,7 @@ import { Btn, Card, Row, Seg, Select } from '../components/Primitives'
 import { Empty, ErrorBlock } from '../components/StateViews'
 import { ModelPicker, notify, secretPlaceholder, useField } from '../components/FormKit'
 
-function BuiltinLocalImage({ draft, setDraft, toast }: { draft: AurabotConfig; setDraft: DraftSetter; toast: ToastFn }) {
+function BuiltinLocalImage({ draft, setDraft, toast }: { draft: KithConfig; setDraft: DraftSetter; toast: ToastFn }) {
   const f = useField(draft, setDraft)
   const [status, setStatus] = useState<ImageLocalStatusResponse | null>(null)
   const [busy, setBusy] = useState('')
@@ -56,7 +56,7 @@ function BuiltinLocalImage({ draft, setDraft, toast }: { draft: AurabotConfig; s
         {status?.reusedModel || status?.reusedPython ? <span className="ab-muted ab-small">{status.reusedModel && status.reusedPython ? '复用已有模型和环境' : status.reusedModel ? '复用已有模型' : '复用已有环境'}</span> : null}
         {download && !status?.running ? <span className="ab-muted ab-small">{'待下载 ' + download}</span> : null}
       </Row>
-      <Row label="运行环境" hint="已有文件会复用。新环境装在 ~/Aurabot/imagegen，安装后可离线生成。">
+      <Row label="运行环境" hint="已有文件会复用。新环境装在 ~/Kith/imagegen，安装后可离线生成。">
         <Btn
           small={true}
           kind={status?.ready ? undefined : 'primary'}
@@ -80,7 +80,7 @@ function BuiltinLocalImage({ draft, setDraft, toast }: { draft: AurabotConfig; s
   )
 }
 
-function CodexSub({ draft, setDraft, toast }: { draft: AurabotConfig; setDraft: DraftSetter; toast: ToastFn }) {
+function CodexSub({ draft, setDraft, toast }: { draft: KithConfig; setDraft: DraftSetter; toast: ToastFn }) {
   const f = useField(draft, setDraft)
   const [status, setStatus] = useState<ImageCodexStatusResponse | null>(null)
   const [waiting, setWaiting] = useState<{ url: string; needPaste?: boolean } | null>(null)
@@ -135,7 +135,7 @@ function CodexSub({ draft, setDraft, toast }: { draft: AurabotConfig; setDraft: 
   )
 }
 
-function ImageFallbacks({ draft, setDraft }: { draft: AurabotConfig; setDraft: DraftSetter }) {
+function ImageFallbacks({ draft, setDraft }: { draft: KithConfig; setDraft: DraftSetter }) {
   const f = useField(draft, setDraft)
   const rows: ImageGenFallbackItem[] = draft.imageGen.fallbacks || []
   const write = (list: ImageGenFallbackItem[]) => setDraft(setPath(draft, 'imageGen.fallbacks', list))
@@ -196,7 +196,7 @@ function ImageFallbacks({ draft, setDraft }: { draft: AurabotConfig; setDraft: D
   )
 }
 
-function AppearanceCard({ draft, toast }: { draft: AurabotConfig; toast: ToastFn }) {
+function AppearanceCard({ draft, toast }: { draft: KithConfig; toast: ToastFn }) {
   const [d, setD] = useState<(ImageAppearanceResponse & { ok?: boolean }) | null>(null)
   const [busy, setBusy] = useState('')
   const [desc, setDesc] = useState<string | null>(null)
@@ -281,7 +281,7 @@ function PaintCell({ it, onDelete }: { it: ImageGalleryItem; onDelete: () => voi
   )
 }
 
-export function PaintGallery({ draft, setDraft, toast }: { draft: AurabotConfig; setDraft: DraftSetter; toast: ToastFn }) {
+export function PaintGallery({ draft, setDraft, toast }: { draft: KithConfig; setDraft: DraftSetter; toast: ToastFn }) {
   const f = useField(draft, setDraft)
   const shown = Math.min(50, Math.max(1, Number(draft.imageGen && draft.imageGen.galleryShown) || 20))
   const [data, setData] = useState<ImageGalleryResponse | null>(null)
@@ -321,7 +321,7 @@ export function PaintGallery({ draft, setDraft, toast }: { draft: AurabotConfig;
   )
 }
 
-export function ImageGen({ draft, setDraft, toast }: { draft: AurabotConfig; setDraft: DraftSetter; toast: ToastFn }) {
+export function ImageGen({ draft, setDraft, toast }: { draft: KithConfig; setDraft: DraftSetter; toast: ToastFn }) {
   const f = useField(draft, setDraft)
   const [imageTest, setImageTest] = useState<{ ok?: boolean; image?: string; message?: string } | null>(null)
   const [testingImage, setTestingImage] = useState(false)

@@ -41,7 +41,7 @@ export default {
     'modules/bili/gallery.js',
     'modules/bili/share.js',
   ],
-  /** @param {import('../aurabot.d.ts').Api} api */
+  /** @param {import('../kith.d.ts').Api} api */
   setup(api) {
     const { hub, http } = api.core
     const clipsDir = api.dataDir('clips')

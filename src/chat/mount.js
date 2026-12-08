@@ -151,7 +151,7 @@ export function createMount({ CHAT_STYLE_INSTRUCTION, CODE_INSTRUCTION, DIRECT_R
     }
     try {
       offs.push(agent.ctx.systemPrompt.context({
-        name: 'aurabot-context',
+        name: 'kith-context',
         order: 905,
         text: () => {
           /** @type {string[]} */

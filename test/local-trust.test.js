@@ -14,8 +14,8 @@ const { createLocal } = await import('../src/local/local.js')
 // 每个用例一个独立数据目录：.trusted.json 和 config 都是按 slot 记的，共用目录会互相污染
 let seq = 0
 function setup(scriptBody) {
-  const DATA = mkdtempSync(join(tmpdir(), `aurabot-local-${++seq}-`))
-  process.env.AURABOT_DATA_DIR = DATA
+  const DATA = mkdtempSync(join(tmpdir(), `kith-local-${++seq}-`))
+  process.env.KITH_DATA_DIR = DATA
   const dir = join(DATA, 'local')
   mkdirSync(dir, { recursive: true })
   writeFileSync(join(dir, 'tts.mjs'), scriptBody)

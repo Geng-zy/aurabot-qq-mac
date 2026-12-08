@@ -3,7 +3,7 @@ import { API, clipboard, errMsg, get, post } from '../lib/api'
 import { usePolling } from '../lib/usePolling'
 import { useConfirm } from '../lib/confirmBus'
 import { REACT_MOOD_BANDS, cx, pct, setPath, type ToastFn } from '../lib/format'
-import type { AurabotConfig, DraftSetter, FacesResponse, HostModelItem, ModelsListResponse, StickerCaptionJob, StickerItem, StickersResponse } from '../types'
+import type { KithConfig, DraftSetter, FacesResponse, HostModelItem, ModelsListResponse, StickerCaptionJob, StickerItem, StickersResponse } from '../types'
 import { Btn, Card, Range, Row, Seg, Select } from '../components/Primitives'
 import { Empty, ErrorBlock, Skeleton } from '../components/StateViews'
 import { notify, useField } from '../components/FormKit'
@@ -155,7 +155,7 @@ function StickerCell({ it, onChanged, toast, picking, selected, onToggle }: {
   )
 }
 
-export function Stickers({ draft, setDraft, toast }: { draft: AurabotConfig; setDraft: DraftSetter; toast: ToastFn }) {
+export function Stickers({ draft, setDraft, toast }: { draft: KithConfig; setDraft: DraftSetter; toast: ToastFn }) {
   const f = useField(draft, setDraft)
   const [items, setItems] = useState<StickerItem[] | null>(null)
   const fileRef = useRef<HTMLInputElement | null>(null)

@@ -10,8 +10,8 @@ let dir
 let backup
 
 before(async () => {
-  dir = mkdtempSync(join(tmpdir(), 'aurabot-stage-'))
-  process.env.AURABOT_DATA_DIR = dir
+  dir = mkdtempSync(join(tmpdir(), 'kith-stage-'))
+  process.env.KITH_DATA_DIR = dir
   mkdirSync(join(dir, 'ws'), { recursive: true })
   writeFileSync(join(dir, 'config.json'), JSON.stringify({ enabled: false, dryRun: true, ownerQQ: '1' }))
   writeFileSync(join(dir, 'keep.txt'), 'hello')
@@ -26,7 +26,7 @@ after(async () => {
 test('拿一个不是 zip 的文件去恢复：报错，且不留下待恢复项', async () => {
   const txt = join(dir, 'not-a-backup.zip')
   writeFileSync(txt, '这只是一段文本，不是 zip')
-  await assert.rejects(() => backup.stageRestore(txt), /不是有效的备份文件|不是 Aurabot 的备份文件/)
+  await assert.rejects(() => backup.stageRestore(txt), /不是有效的备份文件|不是 Kith 的备份文件/)
   assert.equal(backup.pendingRestore(), null)
 })
 

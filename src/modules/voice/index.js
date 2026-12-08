@@ -27,7 +27,7 @@ import { segmentsOf } from '../../channels/qq/convert.js'
  *   config: () => VoiceModRec & { voice: VoiceCfg, song?: { root?: string }, platforms?: { qq?: { ownerQQ?: string } }, ownerQQ?: string },
  *   use: (id: string) => ({ status?: () => { ready?: boolean, voices?: unknown[], message?: string }, convertSpeech?: (file: string, opts: { voice: string, pitch: number, outDir: string }) => Promise<string> } | null),
  *   dataDir: (sub: string) => string,
- *   log: import('../../../types/aurabot-core.d.ts').Logger,
+ *   log: import('../../../types/kith-core.d.ts').Logger,
  *   dsh: { get: (k: string) => (VoiceModRec & { snapshot?: () => { providers: Array<{ id: string, preparation?: { phase?: string } & VoiceModRec }>, selection: { providerId: string } }, prepare?: (id: string) => Promise<void>, resolve?: (o: { audio: Uint8Array }) => unknown, transcribe?: (spec: unknown, sig: AbortSignal) => Promise<unknown> }) | undefined },
  *   route: (path: string, fn: (req: unknown) => Promise<unknown>, opts?: { access?: string }) => void,
  *   every: (ms: number, fn: () => unknown, label: string) => void,

@@ -55,7 +55,7 @@ export function realWorkspace(dir) {
 
 /** 把工作区搬到 to，原路径 from 留联接。失败时一切恢复原样。 @param {string} from @param {unknown} to */
 export function moveWorkspace(from, to) {
-  if (!String(to || '').trim() || !isAbsolute(String(to).trim())) return { ok: false, message: `要填完整路径，比如 ${join(homedir(), 'Aurabot', 'qq-chats')}` }
+  if (!String(to || '').trim() || !isAbsolute(String(to).trim())) return { ok: false, message: `要填完整路径，比如 ${join(homedir(), 'Kith', 'qq-chats')}` }
   let target
   try { target = realTarget(resolve(String(to).trim())) }
   catch (error) { return { ok: false, message: '无法读取新位置：' + (error instanceof Error ? error.message : String(error)) } }

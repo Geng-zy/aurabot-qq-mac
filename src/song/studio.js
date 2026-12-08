@@ -41,7 +41,7 @@ export { VOCAL_MIN_DB, mixArgs, rankCandidates, clipWindow, explainSongError } f
 /**
  * @param {{
  *   getConfig: () => { dryRun?: boolean, debug?: boolean, song: { root?: string, separatorModel?: string, enabled?: boolean, pypiMirror?: string, voice?: string, neteaseCookie?: string }, local?: { ffmpegPath?: string } },
- *   log: import('../../types/aurabot-core.d.ts').Logger,
+ *   log: import('../../types/kith-core.d.ts').Logger,
  *   sendVoiceFile: (chatId: string, file: string, note: string, opts?: { isCurrent?: () => boolean, allowQueue?: boolean }) => Promise<{ queued?: boolean, simulated?: boolean } | null | undefined>,
  *   sendText?: (chatId: string, text: string) => Promise<unknown>,
  *   say?: (o: { chatId: string, title: string, query: string, why: string, generated: boolean, error: string }) => Promise<unknown>,

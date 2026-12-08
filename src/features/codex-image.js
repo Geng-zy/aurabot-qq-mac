@@ -71,7 +71,7 @@ export function createCodexImage({ auth, fetchImpl, log }) {
       if (!accountId) throw diagnosticError('登录信息里没有账号 ID，去生图页重新登录 ChatGPT')
       return fetchImpl(endpoint, {
         method: 'POST',
-        headers: { authorization: `Bearer ${access}`, 'chatgpt-account-id': accountId, accept: 'application/json', 'content-type': 'application/json', originator: 'pi', 'x-codex-image-turn-id': randomUUID(), 'user-agent': 'aurabot-qq' },
+        headers: { authorization: `Bearer ${access}`, 'chatgpt-account-id': accountId, accept: 'application/json', 'content-type': 'application/json', originator: 'pi', 'x-codex-image-turn-id': randomUUID(), 'user-agent': 'kith-qq' },
         body: JSON.stringify(body), signal: withTimeoutSignal(180000, signal),
       }).catch(() => { throw unavailable('订阅生图连接失败或超时') })
     }

@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { writeJson, readJson, readJsonStrict } from '../src/core/store.js'
 
-const base = mkdtempSync(join(tmpdir(), 'aurabot-store-'))
+const base = mkdtempSync(join(tmpdir(), 'kith-store-'))
 const dirOf = (name) => mkdtempSync(join(base, name + '-'))
 const legacy = JSON.parse(readFileSync(new URL('./fixtures/store/legacy-config.json', import.meta.url), 'utf8'))
 
@@ -79,5 +79,5 @@ test('带 BOM 的文件照常读；durable 写入后内容仍可解析', () => {
 test('dataDir 仍指向数据目录（本批不改路径契约）', async () => {
   const { dataDir } = await import('../src/core/store.js')
   const p = dataDir('sub', 'x.json')
-  assert.ok(p.endsWith(join('plugins-data', 'aurabot', 'sub', 'x.json')) || p.includes('sub'), p)
+  assert.ok(p.endsWith(join('plugins-data', 'kith', 'sub', 'x.json')) || p.includes('sub'), p)
 })

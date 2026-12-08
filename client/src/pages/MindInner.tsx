@@ -73,7 +73,7 @@ export function MindLocalModel({ toast, usage, settings }: { toast: ToastFn; usa
             kind={local.configured ? undefined : 'primary'}
             disabled={!canInstall || status.running || Boolean(busy)}
             onClick={async () => {
-              if (local.configured || (await AB_CONFIRM.ask('安装到 ~/Aurabot/mind？', { hint: '已有文件会复用。缺少模型时会下载约 18 GB 的原版权重并在本机转换。', confirmLabel: '安装' }))) await act('install')
+              if (local.configured || (await AB_CONFIRM.ask('安装到 ~/Kith/mind？', { hint: '已有文件会复用。缺少模型时会下载约 18 GB 的原版权重并在本机转换。', confirmLabel: '安装' }))) await act('install')
             }}
           >
             {status.running ? '正在检查或安装…' : local.configured ? '检查与修复' : '一键下载安装'}

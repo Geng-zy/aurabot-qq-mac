@@ -328,7 +328,7 @@ export function createDingTalkChannel(deps = {}) {
                   { type: 'EVENT', topic: '*' },
                   { type: 'CALLBACK', topic: '/v1.0/im/bot/messages/get' },
                 ],
-                ua: 'aurabot-mac',
+                ua: 'kith-mac',
               }),
               signal: AbortSignal.timeout(15_000),
             })

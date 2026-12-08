@@ -41,7 +41,7 @@ const notConnected = (error) => {
  * @param {() => OneBotEndpoint} o.endpoint 每次连接时现取
  * @param {(event: Record<string, unknown>) => void} o.onEvent
  * @param {(state: string, detail?: string) => void} [o.onState]
- * @param {import('../../../types/aurabot-core.d.ts').Logger} o.log
+ * @param {import('../../../types/kith-core.d.ts').Logger} o.log
  * @param {number[]} [o.retryDelays]
  * @param {number} [o.heartbeatIntervalMs]
  * @param {number} [o.livenessTimeoutMs]

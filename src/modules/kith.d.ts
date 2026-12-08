@@ -1,6 +1,6 @@
-// Aurabot 扩展模块的类型提示（插件每次启动会更新这个文件，别改它）。
+// Kith 扩展模块的类型提示（插件每次启动会更新这个文件，别改它）。
 // 用法：在模块入口文件 export default 的上一行写
-//   /** @type {import('../aurabot').AurabotModule} */
+//   /** @type {import('../kith').KithModule} */
 // VS Code 等编辑器就会给 api.* 补全和参数说明。完整说明见同目录的 API.md。
 
 export type ChatId = `private:${string}` | `group:${string}` | `system:${string}`
@@ -128,7 +128,7 @@ export interface OwnerMessageOptions {
   assertAuthorized?: () => unknown
 }
 
-export interface AurabotConfig {
+export interface KithConfig {
   enabled?: boolean
   debug?: boolean
   dryRun?: boolean
@@ -355,8 +355,8 @@ export interface Api {
   log: Logger
 
   // ---- 配置 ----
-  config(): AurabotConfig
-  setConfig(patch: Record<string, unknown> | ((cfg: AurabotConfig) => Record<string, unknown>)): AurabotConfig
+  config(): KithConfig
+  setConfig(patch: Record<string, unknown> | ((cfg: KithConfig) => Record<string, unknown>)): KithConfig
   settings(): Record<string, unknown>
   saveSettings(patch: Record<string, unknown>): Record<string, unknown>
   dataDir(...parts: string[]): string
@@ -386,7 +386,7 @@ export interface Api {
   tool(builder: Tool | Tool[] | ((where: Where) => Tool | Tool[] | null | undefined)): Off
   defineTool(spec: ToolSpec): Tool
   context(fn: (args: { chat: Chat; sessionId: string }) => string | void): Off
-  rule(fn: string | ((kind: 'private' | 'social', cfg: AurabotConfig) => string | string[] | void)): Off
+  rule(fn: string | ((kind: 'private' | 'social', cfg: KithConfig) => string | string[] | void)): Off
   command(c: Command): Off
   every(ms: number, fn: () => unknown, label?: string): Off
   later(ms: number, fn: () => unknown): Off
@@ -437,8 +437,8 @@ export interface Api {
     personas: Record<string, unknown>
     modules: Record<string, unknown>
     root: string
-    getConfig(): AurabotConfig
-    setConfig(cfg: Record<string, unknown>): AurabotConfig
+    getConfig(): KithConfig
+    setConfig(cfg: Record<string, unknown>): KithConfig
     tasks?: { start(spec: Record<string, unknown>): { ok?: boolean; message?: string; [key: string]: unknown } }
     taskRequesters?: (args: { chat: Chat; sessionId: string }) => string[]
     herVoice?: { tell(args: { chatId?: string; facts?: string; must?: string[]; fallback?: string; via?: 'auto' | 'direct'; clean?: ((text: string) => string) | null }): Promise<'session' | 'direct' | 'fallback' | false> }
@@ -461,7 +461,7 @@ export interface Setting {
   options?: (string | { value: string | number | boolean; label: string })[]
 }
 
-export interface AurabotModule {
+export interface KithModule {
   /** 小写字母开头，小写字母 / 数字 / -；和文件夹名一样。和内置模块同名 = 替换它 */
   id: string
   name?: string

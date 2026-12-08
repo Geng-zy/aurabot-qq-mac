@@ -8,8 +8,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 // 生成的音频别落到管理员真实的语音缓存里
-const dataDir = mkdtempSync(join(tmpdir(), 'aurabot-http-tts-'))
-process.env.AURABOT_DATA_DIR = dataDir
+const dataDir = mkdtempSync(join(tmpdir(), 'kith-http-tts-'))
+process.env.KITH_DATA_DIR = dataDir
 
 const { httpSynth } = await import('../src/voice/tts.js')
 const { normalize } = await import('../src/core/config.js')

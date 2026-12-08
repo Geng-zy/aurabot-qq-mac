@@ -179,7 +179,7 @@ test('audio-transcode 格式嗅探、无 FFmpeg/SILK 降级及参数转码清理
   assert.equal(missingFfmpeg.degraded, true)
   assert.equal(missingFfmpeg.fallbackReason, 'missing-ffmpeg')
 
-  const tmp = mkdtempSync(join(tmpdir(), 'aurabot-aud-'))
+  const tmp = mkdtempSync(join(tmpdir(), 'kith-aud-'))
   try {
     let seenArgs = null
     const okOut = await transcodeAudio({
@@ -209,7 +209,7 @@ test('web-routes 隔离 Webhook Fail-Closed 与非 QQ 私聊审批文本及平�
   const qr = createQrSessionManager()
   const dangerReplies = []
   const hubMessages = []
-  const tmp = mkdtempSync(join(tmpdir(), 'aurabot-wiring-'))
+  const tmp = mkdtempSync(join(tmpdir(), 'kith-wiring-'))
 
   try {
     const wiring = createHostChannels({
@@ -285,7 +285,7 @@ test('web-routes 隔离 Webhook Fail-Closed 与非 QQ 私聊审批文本及平�
         effect: (fn) => fn(),
         webServer: { register: (r) => registeredRoutes.push(r) },
       },
-      prefix: '/aurabot/api',
+      prefix: '/kith/api',
       getConfig: () => cfg,
       log: noopLog,
       getMods: () => ({ handle: () => { modsFallbackCalled += 1; return undefined } }),
@@ -314,7 +314,7 @@ test('web-routes 隔离 Webhook Fail-Closed 与非 QQ 私聊审批文本及平�
       }),
     })
     webMount.mount()
-    const prefixRoute = registeredRoutes.find((r) => r.kind === 'prefix' && r.path === '/aurabot/api')
+    const prefixRoute = registeredRoutes.find((r) => r.kind === 'prefix' && r.path === '/kith/api')
     assert.ok(prefixRoute)
 
     const invoke = async (url, { method = 'GET', headers = {}, body = '' } = {}) => {
@@ -340,7 +340,7 @@ test('web-routes 隔离 Webhook Fail-Closed 与非 QQ 私聊审批文本及平�
     // 外部反代无回环 + 任意 Host 可打合法 webhook（支持 echostr text/plain）
     const resEcho = { statusCode: 0, headers: {}, body: '', setHeader(k, v) { this.headers[k.toLowerCase()] = v }, end(b) { this.body = b } }
     await prefixRoute.handler({
-      url: '/aurabot/api/webhook/mockhook?echostr=challenge_123',
+      url: '/kith/api/webhook/mockhook?echostr=challenge_123',
       method: 'GET',
       headers: { host: 'bot.example.com' },
       socket: { remoteAddress: '203.0.113.10' },
@@ -350,21 +350,21 @@ test('web-routes 隔离 Webhook Fail-Closed 与非 QQ 私聊审批文本及平�
     assert.equal(resEcho.body, 'challenge_123')
 
     // 验签失败返回 401，绝不穿透到模块
-    const badSig = await invoke('/aurabot/api/webhook/mockhook', { method: 'POST', body: 'tampered' })
+    const badSig = await invoke('/kith/api/webhook/mockhook', { method: 'POST', body: 'tampered' })
     assert.equal(badSig.statusCode, 401)
     assert.equal(modsFallbackCalled, 0)
 
     // 未注册/非法路径/平台关闭一律 Fail-Closed 404
-    assert.equal((await invoke('/aurabot/api/webhook/unregistered', { method: 'POST', body: 'x' })).statusCode, 404)
-    assert.equal((await invoke('/aurabot/api/webhook/mockhook/extra', { method: 'POST', body: 'x' })).statusCode, 404)
-    assert.equal((await invoke('/aurabot/api/webhook/mockhook', { method: 'POST', headers: { 'sec-fetch-site': 'cross-site' }, body: 'signed-ok' })).statusCode, 403)
+    assert.equal((await invoke('/kith/api/webhook/unregistered', { method: 'POST', body: 'x' })).statusCode, 404)
+    assert.equal((await invoke('/kith/api/webhook/mockhook/extra', { method: 'POST', body: 'x' })).statusCode, 404)
+    assert.equal((await invoke('/kith/api/webhook/mockhook', { method: 'POST', headers: { 'sec-fetch-site': 'cross-site' }, body: 'signed-ok' })).statusCode, 403)
     cfg.platforms.mockhook.enabled = false
-    assert.equal((await invoke('/aurabot/api/webhook/mockhook', { method: 'POST', body: 'signed-ok' })).statusCode, 404)
+    assert.equal((await invoke('/kith/api/webhook/mockhook', { method: 'POST', body: 'signed-ok' })).statusCode, 404)
     assert.equal(modsFallbackCalled, 0)
 
     // 平台 QR 面板路由强制 POST-only 且走本机/CSRF 闸
-    assert.equal((await invoke('/aurabot/api/platforms/mockhook/qr/start', { method: 'GET' })).statusCode, 405)
-    const qrOk = await invoke('/aurabot/api/platforms/mockhook/qr/start', { method: 'POST', body: '{"foo":"bar"}' })
+    assert.equal((await invoke('/kith/api/platforms/mockhook/qr/start', { method: 'GET' })).statusCode, 405)
+    const qrOk = await invoke('/kith/api/platforms/mockhook/qr/start', { method: 'POST', body: '{"foo":"bar"}' })
     assert.equal(qrOk.statusCode, 200)
     assert.equal(JSON.parse(String(qrOk.body)).action, 'start')
 

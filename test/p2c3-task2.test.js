@@ -13,12 +13,12 @@ import { listPaintings, prunePaintings, savePainting } from '../src/features/pai
 const PNG = Buffer.from('89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000a49444154789c63000100000500010d0a2db40000000049454e44ae426082', 'hex')
 
 test('2.1 chatLogOf 逐行容错解析 JSONL：单行损坏仅跳过并 warn，不丢整天记录', (t) => {
-  const dir = mkdtempSync(join(tmpdir(), 'aurabot-p2c3-chatlog-'))
-  const prev = process.env.AURABOT_DATA_DIR
-  process.env.AURABOT_DATA_DIR = dir
+  const dir = mkdtempSync(join(tmpdir(), 'kith-p2c3-chatlog-'))
+  const prev = process.env.KITH_DATA_DIR
+  process.env.KITH_DATA_DIR = dir
   t.after(() => {
-    if (prev === undefined) delete process.env.AURABOT_DATA_DIR
-    else process.env.AURABOT_DATA_DIR = prev
+    if (prev === undefined) delete process.env.KITH_DATA_DIR
+    else process.env.KITH_DATA_DIR = prev
     rmSync(dir, { recursive: true, force: true })
   })
 
@@ -46,12 +46,12 @@ test('2.1 chatLogOf 逐行容错解析 JSONL：单行损坏仅跳过并 warn，�
 })
 
 test('2.2 关键状态文件（creative-tasks / usage / stickers/index / sessions）原子 durable 落盘且不吞写盘错误', (t) => {
-  const dir = mkdtempSync(join(tmpdir(), 'aurabot-p2c3-durable-'))
-  const prev = process.env.AURABOT_DATA_DIR
-  process.env.AURABOT_DATA_DIR = dir
+  const dir = mkdtempSync(join(tmpdir(), 'kith-p2c3-durable-'))
+  const prev = process.env.KITH_DATA_DIR
+  process.env.KITH_DATA_DIR = dir
   t.after(() => {
-    if (prev === undefined) delete process.env.AURABOT_DATA_DIR
-    else process.env.AURABOT_DATA_DIR = prev
+    if (prev === undefined) delete process.env.KITH_DATA_DIR
+    else process.env.KITH_DATA_DIR = prev
     rmSync(dir, { recursive: true, force: true })
   })
 
@@ -95,12 +95,12 @@ test('2.2 关键状态文件（creative-tasks / usage / stickers/index / session
 })
 
 test('2.3 knowledge 原子写入 + mtime/size 缓存命中与失效；paintings 原子写 + 可选保留上限', (t) => {
-  const dir = mkdtempSync(join(tmpdir(), 'aurabot-p2c3-kp-'))
-  const prev = process.env.AURABOT_DATA_DIR
-  process.env.AURABOT_DATA_DIR = dir
+  const dir = mkdtempSync(join(tmpdir(), 'kith-p2c3-kp-'))
+  const prev = process.env.KITH_DATA_DIR
+  process.env.KITH_DATA_DIR = dir
   t.after(() => {
-    if (prev === undefined) delete process.env.AURABOT_DATA_DIR
-    else process.env.AURABOT_DATA_DIR = prev
+    if (prev === undefined) delete process.env.KITH_DATA_DIR
+    else process.env.KITH_DATA_DIR = prev
     rmSync(dir, { recursive: true, force: true })
   })
 

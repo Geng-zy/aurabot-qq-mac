@@ -143,7 +143,7 @@ test('H04：等待确认期间关闭 dangerConfirm，旧确认不能执行', asy
   assert.equal(ran, false, '关闭确认后旧命令不能执行')
 })
 // ---- 回归：进程级钩子不该拦管理员自己的 GUI/CLI 会话 ----
-// 只给一个会话传 isOwnedSession（模拟 aurabot 自己开的 QQ 会话），其余会话不归它管。
+// 只给一个会话传 isOwnedSession（模拟 kith 自己开的 QQ 会话），其余会话不归它管。
 function makeScopedGuard ({ enabled = true, timeoutMs = 5000, owned = () => true } = {}) {
   const delivered = []
   const cfg = { security: { dangerConfirm: enabled } }
@@ -158,15 +158,15 @@ function makeScopedGuard ({ enabled = true, timeoutMs = 5000, owned = () => true
   return { guard, delivered, cfg }
 }
 
-test('管理员自己的 GUI/CLI 会话（不归 aurabot 管）：危险命令也直接放行', async () => {
-  // isOwnedSession 只认 aurabot 自己开的会话；面板里手敲的会话不属于它
+test('管理员自己的 GUI/CLI 会话（不归 kith 管）：危险命令也直接放行', async () => {
+  // isOwnedSession 只认 kith 自己开的会话；面板里手敲的会话不属于它
   const { guard, delivered } = makeScopedGuard({ owned: (sid) => sid === 'sid-owner' || sid === 'sid-other' })
   assert.equal(await guard.preExecute(execOf('rm -rf /', { sid: 'sid-gui' }), () => 'NEXT'), 'NEXT')
   assert.equal(await guard.preExecute(execOf('mkfs.ext4 /dev/sda1', { sid: 'sid-cli' }), () => 'NEXT'), 'NEXT')
   assert.equal(delivered.length, 0, '不该给管理员发确认消息')
 })
 
-test('是 aurabot 的会话但认不出 chatId：仍然 fail-closed 拦下', async () => {
+test('是 kith 的会话但认不出 chatId：仍然 fail-closed 拦下', async () => {
   const { guard } = makeScopedGuard()
   const d = await guard.preExecute(execOf('rm -rf /', { sid: 'sid-unknown-chat' }), () => 'NEXT')
   assert.equal(d.kind, 'deny')

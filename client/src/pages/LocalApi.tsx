@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import { errMsg } from '../types'
 import type {
-  ApiResponse, AurabotConfig, DraftSetter, FfmpegStatusResponse, LocalScriptItem, LocalStatusResponse,
+  ApiResponse, KithConfig, DraftSetter, FfmpegStatusResponse, LocalScriptItem, LocalStatusResponse,
 } from '../types'
 import { clipboard, get, post } from '../lib/api'
 import { cx, type ToastFn } from '../lib/format'
@@ -11,14 +11,14 @@ import { notify, useField } from '../components/FormKit'
 
 const SOURCE_LABELS: Record<string, string> = {
   config: '配置路径',
-  managed: '托管目录（~/Aurabot/bin）',
+  managed: '托管目录（~/Kith/bin）',
   path: '系统 PATH',
   homebrew: 'Homebrew',
   'usr-local': '/usr/local',
   missing: '未找到',
 }
 
-function ManagedFfmpegCard({ draft, setDraft, toast }: { draft: AurabotConfig; setDraft: DraftSetter; toast: ToastFn }) {
+function ManagedFfmpegCard({ draft, setDraft, toast }: { draft: KithConfig; setDraft: DraftSetter; toast: ToastFn }) {
   const f = useField(draft, setDraft)
   const [ff, setFf] = useState<FfmpegStatusResponse | null>(null)
   const [installing, setInstalling] = useState(false)
@@ -43,7 +43,7 @@ function ManagedFfmpegCard({ draft, setDraft, toast }: { draft: AurabotConfig; s
     <Card
       id="local-ffmpeg"
       title="FFmpeg 工具管理（Apple Silicon macOS）"
-      desc="视频抽帧理解、音轨转码、表情包缩放与翻唱混音共用，按「配置 → ~/Aurabot/bin/ffmpeg → PATH → Homebrew」顺序自动探测。"
+      desc="视频抽帧理解、音轨转码、表情包缩放与翻唱混音共用，按「配置 → ~/Kith/bin/ffmpeg → PATH → Homebrew」顺序自动探测。"
       right={<span className={cx('ab-badge', ff?.found ? 'on' : '')}>{ff?.found ? '已就绪' : '缺失'}</span>}
     >
       <Row label="探测状态">
@@ -61,12 +61,12 @@ function ManagedFfmpegCard({ draft, setDraft, toast }: { draft: AurabotConfig; s
           </Btn>
         </div>
       </Row>
-      <Row label="ffmpeg 路径" hint="留空时优先使用托管目录 ~/Aurabot/bin/ffmpeg 与系统探测">{f.text('local.ffmpegPath', { placeholder: '/opt/homebrew/bin/ffmpeg' })}</Row>
+      <Row label="ffmpeg 路径" hint="留空时优先使用托管目录 ~/Kith/bin/ffmpeg 与系统探测">{f.text('local.ffmpegPath', { placeholder: '/opt/homebrew/bin/ffmpeg' })}</Row>
     </Card>
   )
 }
 
-export function LocalApi({ draft, setDraft, toast, slot }: { draft: AurabotConfig; setDraft: DraftSetter; toast: ToastFn; slot?: string }) {
+export function LocalApi({ draft, setDraft, toast, slot }: { draft: KithConfig; setDraft: DraftSetter; toast: ToastFn; slot?: string }) {
   const f = useField(draft, setDraft)
   const [st, setSt] = useState<ApiResponse<LocalStatusResponse> | null>(null)
   const [busy, setBusy] = useState('')

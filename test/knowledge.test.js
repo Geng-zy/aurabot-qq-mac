@@ -5,8 +5,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 test('知识库：检索、读取、写笔记都限制在 knowledge 目录内', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'aurabot-knowledge-'))
-  process.env.AURABOT_DATA_DIR = root
+  const root = mkdtempSync(join(tmpdir(), 'kith-knowledge-'))
+  process.env.KITH_DATA_DIR = root
   const { createKnowledge } = await import('../src/features/knowledge.js')
   const kb = createKnowledge()
   mkdirSync(join(root, 'knowledge', 'raw', '设定'), { recursive: true })

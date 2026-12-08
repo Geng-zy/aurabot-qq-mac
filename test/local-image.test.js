@@ -7,7 +7,7 @@ import { createLocalImage } from '../src/features/local-image.js'
 import { normalize } from '../src/core/config.js'
 
 test('本地部署只补缺失环境和权重，重复提交不并发，下载失败可重试', async (t) => {
-  const work = mkdtempSync(join(tmpdir(), 'aurabot-local-image-test-'))
+  const work = mkdtempSync(join(tmpdir(), 'kith-local-image-test-'))
   t.after(() => rmSync(work, { force: true, recursive: true }))
   const root = join(work, 'local')
   const python = join(root, 'env/bin/python')

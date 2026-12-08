@@ -64,7 +64,7 @@ export function createAppearance({ dir, trashDir, shrink = async (b) => b, now =
    */
   function remove(file) {
     if (!NAME_RE.test(String(file)) || !existsSync(join(dir, file))) return { ok: false, message: '没有这张' }
-    const mv = moveToTrashSafe(join(dir, file), join(trashDir, `aurabot-appearance-${now()}-${file}`))
+    const mv = moveToTrashSafe(join(dir, file), join(trashDir, `kith-appearance-${now()}-${file}`))
     const m = meta()
     if (m.added) delete m.added[file]
     if (m.primary === file) m.primary = ''

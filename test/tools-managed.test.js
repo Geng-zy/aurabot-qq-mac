@@ -10,7 +10,7 @@ import { installManagedFfmpeg, probeFfmpegStatus } from '../src/core/tools-manag
 
 test('probeFfmpegStatus 按 config → 托管目录 → PATH → Homebrew → /usr/local 优先级探测', () => {
   const configured = '/custom/ffmpeg'
-  const managed = '/tmp/Aurabot/bin/ffmpeg'
+  const managed = '/tmp/Kith/bin/ffmpeg'
   const inPath = '/opt/bin/ffmpeg'
   const hb = '/opt/homebrew/bin/ffmpeg'
   const existing = new Set([configured, managed, inPath, hb])
@@ -32,7 +32,7 @@ test('probeFfmpegStatus 按 config → 托管目录 → PATH → Homebrew → /u
 })
 
 test('installManagedFfmpeg：仅支持 Apple Silicon macOS、校验 sha256 与公网重定向、原子写入且设 0o755', async () => {
-  const dir = mkdtempSync(join(tmpdir(), 'aurabot-ffmpeg-'))
+  const dir = mkdtempSync(join(tmpdir(), 'kith-ffmpeg-'))
   try {
     // 非 Apple Silicon macOS 明确拒绝（且绝不含 Windows 下载分支）
     const nonArm = await installManagedFfmpeg({

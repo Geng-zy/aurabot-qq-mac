@@ -80,7 +80,7 @@ export function createChatLog({ getConfig, log, trashDir, mind, hooks, cleaningF
     for (const day of chatLogDays()) {
       if (day >= limit || day === today) continue
       try {
-        const trash = join(trashDir, 'aurabot-chatlog')
+        const trash = join(trashDir, 'kith-chatlog')
         moveToTrashSafe(join(dataDir('chatlog'), `${day}.jsonl`), join(trash, `${day}-${Date.now()}.jsonl`))
         moved += 1
       } catch (error) { log.debug('移走旧聊天流水失败：', error instanceof Error ? error.message : String(error)) }

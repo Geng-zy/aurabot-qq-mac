@@ -138,7 +138,7 @@ export async function doubaoSynth(text, c, deps) {
   const pitch = Math.max(0.5, Math.min(2.0, Number(c.pitchRatio) || 1.0))
 
   const payload = {
-    user: { uid: 'aurabot-mac' },
+    user: { uid: 'kith-mac' },
     req_params: {
       text,
       speaker: voiceType,

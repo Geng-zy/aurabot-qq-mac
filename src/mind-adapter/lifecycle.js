@@ -5,11 +5,11 @@ const errMsg = (error) => (error instanceof Error ? error.message : String(error
 /**
  * @param {{
  *   opts: { legacyDir?: string, heavyBusy?: () => boolean },
- *   log: import('../../types/aurabot-mind.d.ts').MindLog,
+ *   log: import('../../types/kith-mind.d.ts').MindLog,
  *   mind: ReturnType<typeof import('../mind/index.js').createMind>,
  *   local: { idleCheck: () => void, stop: () => void },
  *   localEmbedding: { close?: () => void },
- *   migrateLegacy: (mind: ReturnType<typeof import('../mind/index.js').createMind>, dir: string, log: import('../../types/aurabot-mind.d.ts').MindLog) => Promise<unknown>,
+ *   migrateLegacy: (mind: ReturnType<typeof import('../mind/index.js').createMind>, dir: string, log: import('../../types/kith-mind.d.ts').MindLog) => Promise<unknown>,
  *   replayDeletionsAfterRestore: () => Promise<unknown>,
  *   outreach: { noteContact: (at: number) => void, lastContact: () => number },
  *   resolveOwnerAbsence: (at: number) => unknown,

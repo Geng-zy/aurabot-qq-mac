@@ -4,7 +4,7 @@
 /**
  * @typedef {import('./params.js').ParamValue} ParamValue
  * @param {{
- *   store: import('../../types/aurabot-mind.d.ts').MindStoreHandle,
+ *   store: import('../../types/kith-mind.d.ts').MindStoreHandle,
  *   now: () => number,
  *   resolveSettings: (saved?: Record<string, unknown>) => Record<string, ParamValue>,
  *   paramOf: (key: string) => import('./params.js').Param | undefined,

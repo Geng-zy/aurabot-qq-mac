@@ -82,9 +82,9 @@ test('跨文字段的调用、参数和碎标签一起检查，@、引用及文�
 })
 
 function setup(t, { hooks, voice = false, ttsFailure = false } = {}) {
-  const dir = mkdtempSync(join(tmpdir(), 'aurabot-dsml-'))
-  const previous = process.env.AURABOT_DATA_DIR
-  process.env.AURABOT_DATA_DIR = dir
+  const dir = mkdtempSync(join(tmpdir(), 'kith-dsml-'))
+  const previous = process.env.KITH_DATA_DIR
+  process.env.KITH_DATA_DIR = dir
   const file = join(dir, 'voice.wav')
   writeFileSync(file, 'test voice')
   const sent = [], warnings = [], spoken = []
@@ -101,8 +101,8 @@ function setup(t, { hooks, voice = false, ttsFailure = false } = {}) {
   })
   t.after(() => {
     hub.dispose()
-    if (previous === undefined) delete process.env.AURABOT_DATA_DIR
-    else process.env.AURABOT_DATA_DIR = previous
+    if (previous === undefined) delete process.env.KITH_DATA_DIR
+    else process.env.KITH_DATA_DIR = previous
     rmSync(dir, { recursive: true, force: true })
   })
   return { hub, cfg, sent, warnings, spoken, log }

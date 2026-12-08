@@ -9,7 +9,7 @@ import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-process.env.AURABOT_DATA_DIR = mkdtempSync(join(tmpdir(), 'aurabot-api-'))
+process.env.KITH_DATA_DIR = mkdtempSync(join(tmpdir(), 'kith-api-'))
 const backup = await import('../src/core/backup.js')
 
 test('backup.js 的导出清单不变', () => {

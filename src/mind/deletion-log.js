@@ -5,7 +5,7 @@ import { appendFileSync, existsSync, readFileSync } from 'node:fs'
 
 /**
  * @param {{
- *   store: import('../../types/aurabot-mind.d.ts').MindStoreHandle,
+ *   store: import('../../types/kith-mind.d.ts').MindStoreHandle,
  *   getMemory: () => {
  *     applyDeletions: (rows: Array<{ id: string, kind: string, deleted?: boolean }>) => void,
  *     setPrivateOnly: (id: string, enabled: boolean, opts?: { record?: boolean }) => void,
@@ -13,8 +13,8 @@ import { appendFileSync, existsSync, readFileSync } from 'node:fs'
  *   },
  *   forgetPerson: (id: string, opts?: { windows?: string[] }) => unknown,
  *   historyOfPerson?: unknown,
- *   place: (window: string) => import('../../types/aurabot-mind.d.ts').MindPlace,
- *   log: import('../../types/aurabot-mind.d.ts').MindLog,
+ *   place: (window: string) => import('../../types/kith-mind.d.ts').MindPlace,
+ *   log: import('../../types/kith-mind.d.ts').MindLog,
  *   now: () => number,
  *   deletionLog?: string,
  * }} deps

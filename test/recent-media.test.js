@@ -15,8 +15,8 @@ const CHAT = `private:${OWNER}`
 const log = { info() {}, debug() {}, warn() {}, error() {} }
 const image = (name, sticker = true) => ({ type: 'image', data: { file: name, sub_type: sticker ? 1 : 0 } })
 function setup() {
-  process.env.AURABOT_DATA_DIR = mkdtempSync(join(tmpdir(), 'aurabot-media-'))
-  const dir = process.env.AURABOT_DATA_DIR
+  process.env.KITH_DATA_DIR = mkdtempSync(join(tmpdir(), 'kith-media-'))
+  const dir = process.env.KITH_DATA_DIR
   const cfg = normalize({ freedom: false, botQQ: BOT, ownerQQ: OWNER, enabled: false, dryRun: true, stickers: { collect: false, caption: false }, allow: { private: ['10000002'], groups: ['123'] } })
   const hub = (logger = log) => createHub({ dsh: {}, getConfig: () => cfg, log: logger, onebot: {}, stickers: {} })
   return { hub, cfg, dir, file: join(dir, 'recent-media.json') }

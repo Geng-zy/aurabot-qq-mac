@@ -14,7 +14,7 @@
  *   budget: { reserve: (scene: string, est: number) => ((used?: number) => void) | null },
  *   vectors: { has: (id: string, model: string) => boolean, put: (id: string, model: string, vec: number[], hash?: string) => void },
  *   row: (id: string) => EmbedEpisode | null,
- *   log: import('../../../types/aurabot-mind.d.ts').MindLog,
+ *   log: import('../../../types/kith-mind.d.ts').MindLog,
  *   estimateTokens: (s: string) => number,
  *   queueJob: (kind: string, ref: unknown, data?: Record<string, unknown>) => void,
  *   hash: (gist: string) => string,

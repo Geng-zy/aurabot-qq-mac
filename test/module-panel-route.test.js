@@ -6,9 +6,9 @@ import { join } from 'node:path'
 import { createFakeDsh } from './helpers/fake-dsh.js'
 
 test('模块声明 panel 路由复用完整管理闸，普通客户端路由保持原有边界，重载可撤销元数据', { timeout: 15000 }, async (t) => {
-  const dir = mkdtempSync(join(tmpdir(), 'aurabot-module-panel-'))
-  const old = { data: process.env.AURABOT_DATA_DIR, workspace: process.env.AURABOT_WORKSPACE }
-  process.env.AURABOT_DATA_DIR = dir; process.env.AURABOT_WORKSPACE = join(dir, 'workspace')
+  const dir = mkdtempSync(join(tmpdir(), 'kith-module-panel-'))
+  const old = { data: process.env.KITH_DATA_DIR, workspace: process.env.KITH_WORKSPACE }
+  process.env.KITH_DATA_DIR = dir; process.env.KITH_WORKSPACE = join(dir, 'workspace')
   const moduleDir = join(dir, 'modules', 'route-probe'); mkdirSync(moduleDir, { recursive: true })
   writeFileSync(join(moduleDir, 'index.mjs'), `export default {
     id: 'route-probe', api: 1, setup(api) {
@@ -21,7 +21,7 @@ test('模块声明 panel 路由复用完整管理闸，普通客户端路由保�
   const fake = createFakeDsh({ brain: async () => '' })
   t.after(async () => {
     fake.dispose(); await new Promise(setImmediate)
-    for (const [key, value] of [['AURABOT_DATA_DIR', old.data], ['AURABOT_WORKSPACE', old.workspace]]) { if (value === undefined) delete process.env[key]; else process.env[key] = value }
+    for (const [key, value] of [['KITH_DATA_DIR', old.data], ['KITH_WORKSPACE', old.workspace]]) { if (value === undefined) delete process.env[key]; else process.env[key] = value }
     rmSync(dir, { recursive: true, force: true })
   })
   const app = (await import('../src/host.js')).apply(fake.ctx); await app.ready
@@ -39,8 +39,8 @@ test('模块声明 panel 路由复用完整管理闸，普通客户端路由保�
   setSecurity({ panelRemoteAccess: true, publicHostname: 'panel.example' })
   assert.equal((await fake.call(path, undefined, { host: 'panel.example' }, '203.0.113.7')).status, 200)
   assert.equal((await fake.call(path, undefined, { host: 'evil.example' }, '203.0.113.7')).status, 403)
-  assert.equal(app.modules.routeAccess('/aurabot/api' + path), 'panel')
+  assert.equal(app.modules.routeAccess('/kith/api' + path), 'panel')
   app.modules.stop('route-probe')
-  assert.equal(app.modules.routeAccess('/aurabot/api' + path), null)
-  assert.equal(app.modules.hasRoute('/aurabot/api' + path), false)
+  assert.equal(app.modules.routeAccess('/kith/api' + path), null)
+  assert.equal(app.modules.hasRoute('/kith/api' + path), false)
 })

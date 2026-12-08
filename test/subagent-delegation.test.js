@@ -15,9 +15,9 @@ const settle = async () => { for (let i = 0; i < 5; i++) await new Promise(setIm
 
 /** 起一个真 hub + 假 DSH：默认打开 subagentBackground（模拟允许后台派活）。 */
 function setup(t, { subagents, capabilities, config } = {}) {
-  const root = mkdtempSync(join(tmpdir(), 'aurabot-subagent-'))
-  const oldDir = process.env.AURABOT_DATA_DIR
-  process.env.AURABOT_DATA_DIR = join(root, 'data')
+  const root = mkdtempSync(join(tmpdir(), 'kith-subagent-'))
+  const oldDir = process.env.KITH_DATA_DIR
+  process.env.KITH_DATA_DIR = join(root, 'data')
   const fake = createFakeDsh({ brain: async () => '' })
   const cfg = normalize({ enabled: true, dryRun: true, ownerQQ: OWNER, subagentBackground: true, workspaceDir: join(root, 'workspace'), ...(config || {}) })
   const log = Object.fromEntries(['info', 'warn', 'error', 'debug'].map((k) => [k, (...v) => fake.logs.push(v.join(' '))]))
@@ -46,8 +46,8 @@ function setup(t, { subagents, capabilities, config } = {}) {
   t.after(() => {
     hub.dispose()
     fake.dispose()
-    if (oldDir === undefined) delete process.env.AURABOT_DATA_DIR
-    else process.env.AURABOT_DATA_DIR = oldDir
+    if (oldDir === undefined) delete process.env.KITH_DATA_DIR
+    else process.env.KITH_DATA_DIR = oldDir
     rmSync(root, { recursive: true, force: true })
   })
   // 模块拿到的唯一入口：subagentFor(真实 id)；调用方不能自报 moduleId/source
@@ -71,7 +71,7 @@ test('委派契约：spawn + delivery:"caller" + 显式 agentPreset，父级常�
   const call = s.calls[0]
   assert.equal(call.provider, 'spawn')
   assert.equal(call.delivery, 'caller')
-  assert.equal(call.request.agentPreset, 'aurabot-subagent', '不显式指定就会继承 aurabot-social（零本地工具）')
+  assert.equal(call.request.agentPreset, 'kith-subagent', '不显式指定就会继承 kith-social（零本地工具）')
   assert.equal(call.request.prompt[0].text, '打开手机，刷十分钟，回来告诉我看到了什么')
   assert.equal(call.label, '手机逛逛')
   assert.ok(call.signal instanceof AbortSignal)
@@ -81,7 +81,7 @@ test('委派契约：spawn + delivery:"caller" + 显式 agentPreset，父级常�
   const second = await s.run('再刷五分钟')
   assert.equal(second, '子智能体办好了')
   assert.equal(s.calls[1].request.parent.id, parent.id, '父级会话复用，不能每趟新建')
-  assert.equal(s.calls[1].request.parent.preset, 'aurabot-social')
+  assert.equal(s.calls[1].request.parent.preset, 'kith-social')
 
   await settle()
   assert.deepEqual(s.disposed, ['手机逛逛', '手机逛逛'])
@@ -190,15 +190,15 @@ test('模块可见的 core：委派原始入口被遮蔽，原型链也摸不回
   assert.equal(typeof core.hub.subagentFor, 'function')
 })
 
-test('cordis.patch.yml 里有专给子级的 aurabot-subagent preset：本机工具 + 无 QQ 人格', () => {
+test('cordis.patch.yml 里有专给子级的 kith-subagent preset：本机工具 + 无 QQ 人格', () => {
   const yml = readFileSync(new URL('../cordis.patch.yml', import.meta.url), 'utf8')
-  assert.match(yml, /id:\s*preset-aurabot-subagent/, 'preset 条目必须存在')
-  const block = yml.slice(yml.indexOf('id: preset-aurabot-subagent'))
-  const body = block.slice(0, block.indexOf('- id: preset-aurabot-social') > 0 ? block.indexOf('- id: preset-aurabot-social') : block.length)
-  assert.match(body, /id:\s*aurabot-subagent/, 'preset id 与 hub 指定的一致')
+  assert.match(yml, /id:\s*preset-kith-subagent/, 'preset 条目必须存在')
+  const block = yml.slice(yml.indexOf('id: preset-kith-subagent'))
+  const body = block.slice(0, block.indexOf('- id: preset-kith-social') > 0 ? block.indexOf('- id: preset-kith-social') : block.length)
+  assert.match(body, /id:\s*kith-subagent/, 'preset id 与 hub 指定的一致')
   assert.match(body, /dsh-tool-pwsh/, 'Windows 上要能跑命令')
   assert.match(body, /dsh-tool-fs/, '要能读写文件')
-  assert.doesNotMatch(body, /aurabot_persona/, '子级不带 QQ 人格')
+  assert.doesNotMatch(body, /kith_persona/, '子级不带 QQ 人格')
 })
 
 test('rc.2 具名服务接收外层参数，保留最终回复的所有文字块', async (t) => {
@@ -217,9 +217,9 @@ test('rc.2 具名服务接收外层参数，保留最终回复的所有文字块
   } })
   assert.equal(await s.run('测试任务'), '第一段\n第二段')
   assert.equal(request.request, undefined)
-  assert.equal(request.parent.preset, 'aurabot-social')
+  assert.equal(request.parent.preset, 'kith-social')
   assert.equal(request.prompt[0].text, '测试任务')
-  assert.equal(request.agentPreset, 'aurabot-subagent')
+  assert.equal(request.agentPreset, 'kith-subagent')
   assert.equal(request.delivery, 'caller')
   assert.deepEqual(request.agentOptions, { provider: 'fake', model: 'fake-1', reasoningEffort: 'low' })
   s.cfg.model = { ...s.cfg.model, provider: 'fake', model: 'm-owner', reasoningEffort: 'high' }

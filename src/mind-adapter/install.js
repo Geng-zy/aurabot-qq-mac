@@ -1,9 +1,9 @@
-// 本地小模型一键安装：全部装在心智核心自己的目录 ~/Aurabot/mind 里，不依赖翻唱环境，也不往电脑别处放东西。
+// 本地小模型一键安装：全部装在心智核心自己的目录 ~/Kith/mind 里，不依赖翻唱环境，也不往电脑别处放东西。
 //
-//   ~/Aurabot/mind/bin/uv              固定版本的 uv（和翻唱安装同一个来源、带校验）
-//   ~/Aurabot/mind/python/             uv 装的 Python 3.13.18（UV_PYTHON_INSTALL_DIR / UV_PYTHON_BIN_DIR 都指这里）
-//   ~/Aurabot/mind/env/                装了 mlx-lm 的环境，包版本按 local-requirements.txt 固定
-//   ~/Aurabot/mind/models/Qwen3.5-9B-mlx4   从官方 Qwen/Qwen3.5-9B 下载后在本机转成 4 位
+//   ~/Kith/mind/bin/uv              固定版本的 uv（和翻唱安装同一个来源、带校验）
+//   ~/Kith/mind/python/             uv 装的 Python 3.13.18（UV_PYTHON_INSTALL_DIR / UV_PYTHON_BIN_DIR 都指这里）
+//   ~/Kith/mind/env/                装了 mlx-lm 的环境，包版本按 local-requirements.txt 固定
+//   ~/Kith/mind/models/Qwen3.5-9B-mlx4   从官方 Qwen/Qwen3.5-9B 下载后在本机转成 4 位
 //
 // 下载的官方原版权重（约 18 GB）转换完就移到废纸篓，不直接删。
 
@@ -12,7 +12,7 @@ import { existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { LOCAL_DEFAULT } from './index.js'
 import { hasLocalModel } from './local-runner.js'
-// 注：mflux==0.22.0 锁定 huggingface-hub<2.0,>=1.1.6，与 local-image 无法单环境合并；但两者共用 ~/Aurabot/cache/uv 与 ~/Aurabot/cache/hf 缓存。
+// 注：mflux==0.22.0 锁定 huggingface-hub<2.0,>=1.1.6，与 local-image 无法单环境合并；但两者共用 ~/Kith/cache/uv 与 ~/Kith/cache/hf 缓存。
 import { ensurePinnedUv, shouldUseCnMirror, CN_PYPI, uvBaseEnv, sharedUvDir, sharedPythonDir, sharedUvCacheDir, sharedHfHome, PY_VERSION, terminateChild } from '../core/python.js'
 import { moveToTrashSafe } from '../core/store.js'
 
@@ -50,7 +50,7 @@ function run(cmd, args, { env, onLine, timeoutMs = 60 * 60_000, spawnImpl = spaw
 
 /**
  * @typedef {{ running: boolean, step: string, stepIndex: number, steps: string[], log: string[], ok: boolean | null, message: string, startedAt: number }} InstallJobState
- * @param {{ root?: string, trashDir: string, mirror?: () => string, log?: import('../../types/aurabot-mind.d.ts').MindLog, runImpl?: typeof run, ensureUv?: typeof ensurePinnedUv, cnCheck?: (mode: string) => Promise<boolean> }} o
+ * @param {{ root?: string, trashDir: string, mirror?: () => string, log?: import('../../types/kith-mind.d.ts').MindLog, runImpl?: typeof run, ensureUv?: typeof ensurePinnedUv, cnCheck?: (mode: string) => Promise<boolean> }} o
  */
 export function createLocalInstaller(o) {
   const log = o.log || { debug() {}, info() {}, warn() {}, error() {} }

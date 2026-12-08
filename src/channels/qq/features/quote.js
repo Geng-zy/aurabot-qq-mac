@@ -7,7 +7,7 @@
  *   targetOf: (chatId: string) => { kind: string, id: string } | null,
  *   parse: (raw: Record<string, unknown>) => QuoteParsed,
  *   fetchHistory: (chatId: string, count: number, opts?: Record<string, unknown>) => Promise<Array<Record<string, unknown>>>,
- *   log: import('../../../../types/aurabot-core.d.ts').Logger,
+ *   log: import('../../../../types/kith-core.d.ts').Logger,
  *   isLegacyDirectRecord: (msg: unknown) => boolean,
  * }} deps
  */

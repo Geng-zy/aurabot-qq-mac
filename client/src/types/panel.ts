@@ -1,5 +1,5 @@
 import type { PersonaItem, SongStatus } from './api'
-import type { AurabotConfig } from './config'
+import type { KithConfig } from './config'
 import type { MindCounts, MindParamSpec, MindSleepReport, MindUsageSummary } from './mind'
 import type { ModuleDescriptor } from './modules'
 
@@ -109,7 +109,7 @@ export interface PanelState {
   version: string
   apiVersion?: number
   home?: string
-  config: AurabotConfig
+  config: KithConfig
   onebot: OneBotStatus
   channels?: ChannelStatus[]
   outbox?: { count: number; oldestAt?: number }
@@ -157,16 +157,16 @@ export interface PageLoadState {
   retry: (signal?: AbortSignal) => Promise<void> | void
 }
 
-export type DraftUpdater = AurabotConfig | ((prev: AurabotConfig) => AurabotConfig)
+export type DraftUpdater = KithConfig | ((prev: KithConfig) => KithConfig)
 export type DraftSetter = (next: DraftUpdater) => void
-export type SaveConfigFn = (patch?: Partial<AurabotConfig>, immediate?: boolean) => Promise<boolean>
+export type SaveConfigFn = (patch?: Partial<KithConfig>, immediate?: boolean) => Promise<boolean>
 export type GoFn = (id: string, target?: JumpTarget) => void
 export type ToastKind = 'ok' | 'err' | ''
 export type ToastFn = (msg: unknown, kind?: ToastKind) => void
 
 export interface TabPageProps {
   st: PanelState
-  draft: AurabotConfig
+  draft: KithConfig
   setDraft: DraftSetter
   save: SaveConfigFn
   toast: ToastFn

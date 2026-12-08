@@ -5,9 +5,9 @@
 import { effortForScene, speechScene } from '../mind/index.js'
 
 /** 给原始 ask 套一层超时；没接模型就返回 undefined（心智层据此判断「没有模型」）。
- * @param {import('../../types/aurabot-mind.d.ts').MindCreateOptions['model'] | null | undefined} rawAsk
+ * @param {import('../../types/kith-mind.d.ts').MindCreateOptions['model'] | null | undefined} rawAsk
  * @param {number} [timeoutMs]
- * @returns {import('../../types/aurabot-mind.d.ts').MindCreateOptions['model'] | undefined}
+ * @returns {import('../../types/kith-mind.d.ts').MindCreateOptions['model'] | undefined}
  */
 export function withAskTimeout(rawAsk, timeoutMs = 120_000) {
   if (!rawAsk) return undefined

@@ -40,7 +40,7 @@ const noopCheckPublicUrl = async () => {}
  * @param {(dir: string) => Promise<T> | T} fn
  */
 async function withTempDir(fn) {
-  const dir = mkdtempSync(join(tmpdir(), 'aurabot-bili-test-'))
+  const dir = mkdtempSync(join(tmpdir(), 'kith-bili-test-'))
   try {
     return await fn(dir)
   } finally {
@@ -478,9 +478,9 @@ test('bili 模块宿主集成：配置标准化、POST 守卫、video-understand
   }
 
   await withTempDir(async (dir) => {
-    const prevDataDir = process.env.AURABOT_DATA_DIR
+    const prevDataDir = process.env.KITH_DATA_DIR
     const prevFetch = globalThis.fetch
-    process.env.AURABOT_DATA_DIR = dir
+    process.env.KITH_DATA_DIR = dir
     try {
       const qrRoot = createQrSessionManager()
       let cfg = { freedom: true, bili: { enabled: true, allowGroups: true, ownerOnly: false, shareThrottleSec: 0, visualUnderstand: true } }
@@ -628,36 +628,36 @@ test('bili 模块宿主集成：配置标准化、POST 守卫、video-understand
 
       // 6. 恢复配置并验证 status (throttleSec=0 不回退为 60) / shots / shot / shots/delete / POST-only
       cfg = { ...cfg, bili: { enabled: true, visualUnderstand: true, shareThrottleSec: 0 } }
-      const statusRes = await state.routes.get('/aurabot/api/bili/status')?.handler({ method: 'GET' })
+      const statusRes = await state.routes.get('/kith/api/bili/status')?.handler({ method: 'GET' })
       assert.equal(statusRes.ok, true)
       assert.equal(statusRes.videoUnderstandReady, true)
       assert.equal(statusRes.throttleSec, 0)
 
-      const shotsRes = await state.routes.get('/aurabot/api/bili/shots')?.handler({ method: 'GET', url: '/bili/shots?page=1' })
+      const shotsRes = await state.routes.get('/kith/api/bili/shots')?.handler({ method: 'GET', url: '/bili/shots?page=1' })
       assert.equal(shotsRes.ok, true)
       assert.equal(shotsRes.total >= 1, true)
       const shotFile = shotsRes.items[0].file
-      const shotBinary = await state.routes.get('/aurabot/api/bili/shot')?.handler({ method: 'GET', url: `/bili/shot?file=${encodeURIComponent(shotFile)}` })
+      const shotBinary = await state.routes.get('/kith/api/bili/shot')?.handler({ method: 'GET', url: `/bili/shot?file=${encodeURIComponent(shotFile)}` })
       assert.equal(shotBinary.ok, true)
-      const delPost = await state.routes.get('/aurabot/api/bili/shots/delete')?.handler({
+      const delPost = await state.routes.get('/kith/api/bili/shots/delete')?.handler({
         method: 'POST',
         [Symbol.asyncIterator]: async function* () { yield Buffer.from(JSON.stringify({ file: shotFile })) },
       })
       assert.equal(delPost.ok, true)
 
-      const qrStartGet = await state.routes.get('/aurabot/api/bili/qr/start')?.handler({ method: 'GET' })
+      const qrStartGet = await state.routes.get('/kith/api/bili/qr/start')?.handler({ method: 'GET' })
       assert.equal(qrStartGet.ok, false)
       assert.match(qrStartGet.message, /POST/)
 
-      const resumePost = await state.routes.get('/aurabot/api/bili/resume')?.handler({ method: 'POST' })
+      const resumePost = await state.routes.get('/kith/api/bili/resume')?.handler({ method: 'POST' })
       assert.equal(resumePost.ok, true)
 
       assert.equal(typeof encodeQrSvgDataUrl, 'function')
       qrRoot.dispose()
     } finally {
       globalThis.fetch = prevFetch
-      if (prevDataDir === undefined) delete process.env.AURABOT_DATA_DIR
-      else process.env.AURABOT_DATA_DIR = prevDataDir
+      if (prevDataDir === undefined) delete process.env.KITH_DATA_DIR
+      else process.env.KITH_DATA_DIR = prevDataDir
     }
   })
 })

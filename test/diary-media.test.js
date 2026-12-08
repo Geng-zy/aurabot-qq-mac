@@ -4,8 +4,8 @@ import { mkdtempSync, mkdirSync, writeFileSync, rmSync, symlinkSync } from 'node
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-const root = mkdtempSync(join(tmpdir(), 'aurabot-diary-media-'))
-process.env.AURABOT_DATA_DIR = root
+const root = mkdtempSync(join(tmpdir(), 'kith-diary-media-'))
+process.env.KITH_DATA_DIR = root
 after(() => rmSync(root, { recursive: true, force: true }))
 
 const { normalize } = await import('../src/core/config.js')

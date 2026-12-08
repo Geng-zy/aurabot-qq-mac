@@ -5,7 +5,7 @@
  *   controller: () => { agents?: { selectForNextRequest?: (agent: unknown, sel: TargetSel) => void } },
  *   defaultModel: typeof import('../core/llm.js').defaultModel,
  *   dsh: import('../core/llm.js').DshLlmCtx,
- *   getConfig: () => import('../../types/aurabot-chat.d.ts').HubConfig,
+ *   getConfig: () => import('../../types/kith-chat.d.ts').HubConfig,
  *   hooks?: { model?: (sel: TargetSel | null, chat: unknown) => TargetSel | null | undefined } | null,
  *   log: { debug: (...a: unknown[]) => void },
  *   pickReasoningEffort: typeof import('../core/llm.js').pickReasoningEffort,

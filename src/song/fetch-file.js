@@ -276,7 +276,7 @@ async function probeSize(transport, url, stallMs) {
   try {
     const res = await transport(url, {
       method: 'HEAD',
-      headers: { 'User-Agent': 'aurabot' },
+      headers: { 'User-Agent': 'kith' },
       signal: AbortSignal.timeout(stallMs),
     })
     if (res.status < 200 || res.status >= 400) return 0
@@ -332,7 +332,7 @@ async function downloadAttempt({
   }
 
   /** @type {Record<string, string>} */
-  const headers = { 'User-Agent': 'aurabot' }
+  const headers = { 'User-Agent': 'kith' }
   if (have > 0) {
     headers.Range = `bytes=${have}-`
     if (oldEtag) headers['If-Range'] = oldEtag

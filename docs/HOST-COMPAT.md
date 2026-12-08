@@ -1,6 +1,6 @@
 # 宿主兼容判定（DSH 0.2.2-rc.3）
 
-唯一兼容目标：**DSH Desktop `0.2.2-rc.3`**（`/Applications/DeepSeek Harness.app`，宿主包 `@deepseek-ai/dsh-desktop-host@0.2.2-rc.3`，兼容 `desktop` / `web` / `headless` 三类 profile）。`dsh-purge` 专属兼容分支已于 `ag-optimize` 阶段彻底移除。
+唯一兼容目标：**DSH Desktop `0.2.2-rc.3` / `0.2.2-rc.5`**（`/Applications/DeepSeek Harness.app`，宿主包 `@deepseek-ai/dsh-desktop-host`，兼容 `desktop` / `web` / `headless` 三类 profile）。`dsh-purge` 专属兼容分支已于 `ag-optimize` 阶段彻底移除。
 
 > 2026-11-29 勘误：这里原先写的是 `dsh-desktop-runtime`（省掉 `@deepseek-ai/` 前缀，免得被引用扫描当成真包名），rc.3 里没有这个包（实际是 `dsh-desktop-host`）。
 > 现在由 `test/host-compat-refs.test.js` 机械核对：文档与 `cordis.patch.yml` 里出现的每个 `@deepseek-ai/dsh-*` 都必须在装好的宿主里存在。

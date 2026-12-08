@@ -33,7 +33,7 @@ export const DEFAULTS = {
   // 接 QQ：macOS 上没有 SnowLuma 原生版，网关是你自己跑的 OneBot v11（比如 OrbStack 里的 SnowLuma），
   // 插件只按下面 snowluma.httpUrl / wsUrl / token 去连，不启动、不注入任何东西
   gateway: 'onebot',
-  workspaceDir: '', // QQ 会话放在哪个文件夹（DSH 里的「Aurabot · QQ」工作区）；留空 = 默认（~/Aurabot/qq-chats）
+  workspaceDir: '', // QQ 会话放在哪个文件夹（DSH 里的「Kith · QQ」工作区）；留空 = 默认（~/Kith/qq-chats）
   // 发文件（#52）：默认开但限制很多——她只能把 QQ 工作区（workspaceDir）和 dirs 里列的目录中的文件当文件发出去；
   // 单个文件有大小上限；管理员私聊里能触发，群里只在管理员开口那一轮能触发（可以发给白名单里的人和群）。日志里会记下发了什么。
   // imageByPath（#169）：本地图片先按路径直发，被网关明确拒绝才改用 base64；网关和 NapCat 没共享挂载时会自动回退。
@@ -262,7 +262,7 @@ export const DEFAULTS = {
   memory: { keepChatlogDays: 7 },
   song: {
     enabled: false,
-    root: '', // 翻唱环境目录，留空 = ~/Aurabot/rvc
+    root: '', // 翻唱环境目录，留空 = ~/Kith/rvc
     voice: '', // 用哪个音色（models 目录里的 .pth 文件名），留空 = 第一个
     pitch: 0, // 默认变调（半音）；她点歌时会按原唱是男声还是女声自己定
     neteaseCookie: '', // 网易云 Cookie（MUSIC_U），下会员歌用
@@ -288,7 +288,7 @@ export const DEFAULTS = {
     remote: {
       enabled: false, // 到点自动「打包 + 推送」；关了就只剩面板手动推
       provider: 'gitee', // gitee | webdav
-      // WebDAV：填服务器地址（自动建 aurabot-backups），密码按密钥处理
+      // WebDAV：填服务器地址（自动建 kith-backups），密码按密钥处理
       webdav: { url: '', username: '', password: '', configOnly: false },
       owner: '', // Gitee 用户名
       repo: '', // 仓库名（没有的话推送时按 autoCreate 自动建私有的）
@@ -316,7 +316,7 @@ export const DEFAULTS = {
     token: '', // 第一次打开时自动生成
     allowTargets: 'whitelist', // 外部能发给谁：whitelist = 白名单里的人和群；owner = 只能发给管理员
   },
-  // 心智核心在 Aurabot 这边要的东西（其余设置都在心智核心自己的库里）
+  // 心智核心在 Kith 这边要的东西（其余设置都在心智核心自己的库里）
   mind: {
     embedBackend: 'remote', // remote | local
     embedKey: '', // 向量接口的密钥（默认 SiliconFlow）；第一次从旧记忆模块的设置里带过来

@@ -4,7 +4,7 @@ import { usePolling } from '../lib/usePolling'
 import { useConfirm } from '../lib/confirmBus'
 import { MIND_KIND, MIND_LEVEL, fmtTokens, mindDay, type ToastFn } from '../lib/format'
 import type {
-  ApiResponse, AurabotConfig, DraftSetter, MindMemoryListResponse, MindMemoryRecord,
+  ApiResponse, KithConfig, DraftSetter, MindMemoryListResponse, MindMemoryRecord,
   MindMemoryRelatedItem, MindMemoryRelatedResponse, MindParamValue,
   MindStateResponse, MindVectorsResponse,
 } from '../types'
@@ -229,7 +229,7 @@ export function MindMemory({ toast, privacy }: { toast: ToastFn; privacy?: React
   )
 }
 
-export function Mood({ draft, setDraft, toast }: { draft: AurabotConfig; setDraft: DraftSetter; toast: ToastFn }) {
+export function Mood({ draft, setDraft, toast }: { draft: KithConfig; setDraft: DraftSetter; toast: ToastFn }) {
   const f = useField(draft, setDraft)
   const mc = draft.mind || {}
   const [vp, setVp] = useState<MindVectorsResponse | null>(null)

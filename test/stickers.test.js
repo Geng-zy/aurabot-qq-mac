@@ -10,7 +10,7 @@ let rulesText
 let normalize
 
 before(async () => {
-  process.env.AURABOT_DATA_DIR = mkdtempSync(join(tmpdir(), 'aurabot-stickers-'))
+  process.env.KITH_DATA_DIR = mkdtempSync(join(tmpdir(), 'kith-stickers-'))
   ;({ createStickerStore } = await import('../src/features/stickers.js'))
   ;({ rulesText } = await import('../src/persona/personas.js'))
   ;({ normalize } = await import('../src/core/config.js'))

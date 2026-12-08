@@ -16,7 +16,7 @@ export const MAX_EXPANDED = 8 * 1024 ** 3
 export const MAX_DIRECTORY = 32 * 1024 ** 2
 export const MAX_MANIFEST = 8 * 1024 ** 2
 /** 备份清单文件名（写进 zip，恢复时按它认版本）。 */
-export const MANIFEST = 'aurabot-backup.json'
+export const MANIFEST = 'kith-backup.json'
 
 /** @param {Date} d */
 export const dosTime = (d) => ({ time: (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1), date: ((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate() })
@@ -82,7 +82,7 @@ export async function readExact(file, length, position) {
   return bytes
 }
 
-/** 只支持 Aurabot 使用的单卷 ZIP32；在分配或解压前核对文件范围。
+/** 只支持 Kith 使用的单卷 ZIP32；在分配或解压前核对文件范围。
  *
  * 名字策略（哪些路径能进备份、哪些要拒绝）属于 backup.js 的业务规则，
  * 这里只要求调用方提供一个 checkName 钩子：不合法就让它抛错。

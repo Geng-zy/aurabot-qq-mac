@@ -6,9 +6,9 @@ import { retention } from './curve.js'
 const DAY = 86400000
 
 /**
- * @typedef {import('../../../types/aurabot-mind.d.ts').MindEpisode} MindEpisode
+ * @typedef {import('../../../types/kith-mind.d.ts').MindEpisode} MindEpisode
  * @param {{
- *   store: import('../../../types/aurabot-mind.d.ts').MindStoreHandle,
+ *   store: import('../../../types/kith-mind.d.ts').MindStoreHandle,
  *   mem: { save: (e: MindEpisode) => void, rOf: (e: MindEpisode, at?: number) => number },
  *   now: () => number,
  *   setting: (k: string) => unknown,

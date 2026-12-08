@@ -25,7 +25,7 @@ const groupEvent = (patch = {}) => ({ post_type: 'request', request_type: 'group
 function setupContacts({ cfg = {}, allOwner = true, callImpl } = {}) {
   let config = normalize({ freedom: false, ownerQQ: OWNER, botQQ: BOT, enabled: true, dryRun: false, ...cfg })
   let owner = allOwner
-  const dir = mkdtempSync(join(tmpdir(), 'aurabot-sl-contacts-'))
+  const dir = mkdtempSync(join(tmpdir(), 'kith-sl-contacts-'))
   const sent = [], calls = []
   let listener, builder
   contacts.setup({
@@ -157,9 +157,9 @@ test('解析位置和联系人卡片，只提取核对到的字段，分享卡�
 })
 
 test('临时私聊保存来源群，普通好友不带来源群', async (t) => {
-  const root = mkdtempSync(join(tmpdir(), 'aurabot-sl-temp-'))
-  process.env.AURABOT_DATA_DIR = join(root, 'data')
-  process.env.AURABOT_WORKSPACE = join(root, 'workspace')
+  const root = mkdtempSync(join(tmpdir(), 'kith-sl-temp-'))
+  process.env.KITH_DATA_DIR = join(root, 'data')
+  process.env.KITH_WORKSPACE = join(root, 'workspace')
   const { createHub } = await import('../src/chat/hub.js')
   const fake = createFakeDsh({ brain: async () => '' })
   const cfg = normalize({ freedom: false, enabled: true, dryRun: false, ownerQQ: OWNER, botQQ: BOT, allow: { private: [OTHER], groups: [] }, stickers: { collect: false } })
@@ -332,9 +332,9 @@ test('新增 QQ 接口的写操作仅允许管理员私聊，仍检查试运行'
 })
 
 test('账号离线只记 warn，不走聊天通知或发送 QQ 消息', { timeout: 15000 }, async (t) => {
-  const root = mkdtempSync(join(tmpdir(), 'aurabot-sl-offline-'))
-  process.env.AURABOT_DATA_DIR = root
-  process.env.AURABOT_WORKSPACE = join(root, 'workspace')
+  const root = mkdtempSync(join(tmpdir(), 'kith-sl-offline-'))
+  process.env.KITH_DATA_DIR = root
+  process.env.KITH_WORKSPACE = join(root, 'workspace')
   const mock = await startMockOneBot({ selfId: BOT })
   const fake = createFakeDsh({ brain: async () => '' })
   t.after(async () => { fake.dispose(); await mock.close() })

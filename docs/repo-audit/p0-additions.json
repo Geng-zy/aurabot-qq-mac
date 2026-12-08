@@ -63,28 +63,28 @@
     "evidence": "DSH 宿主运行期注入模块（react、@deepseek-ai/dsh-client-ui-primitives）与 Cordis 上下文契约的类型声明，仅作编译期检查，不进发布包。"
   },
   {
-    "path": "types/aurabot-chat.d.ts",
+    "path": "types/kith-chat.d.ts",
     "area": "tooling",
     "owner": "tooling",
     "verdict": "keep",
     "evidence": "109 行；Phase 1-C2 chat 领域共享 TypeScript 契约声明（InboundMessage、GroupContextEntry、OnMessageDeps），被 src/chat/on-message.js 与 src/chat/on-message-gate.js 引用，仅作编译期检查不进发布包。"
   },
   {
-    "path": "types/aurabot-core.d.ts",
+    "path": "types/kith-core.d.ts",
     "area": "tooling",
     "owner": "tooling",
     "verdict": "keep",
     "evidence": "108 行；Phase 1-C2 core/security/persona/integration 领域共享 TypeScript 契约声明（ConfigObject、Logger、AccessLevel），供 src/core/*.js 与 src/security/*.js 类型检查引用。"
   },
   {
-    "path": "types/aurabot-channels.d.ts",
+    "path": "types/kith-channels.d.ts",
     "area": "tooling",
     "owner": "tooling",
     "verdict": "keep",
     "evidence": "63 行；Phase 1-C2 channels 领域共享 TypeScript 契约声明（Channel、ChannelEvent、ChannelCaps），与 src/channels/index.js 契约对齐，供通道模块引用。"
   },
   {
-    "path": "types/aurabot-mind.d.ts",
+    "path": "types/kith-mind.d.ts",
     "area": "tooling",
     "owner": "tooling",
     "verdict": "keep",

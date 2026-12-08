@@ -2,11 +2,11 @@
 import { sanitizeMemoryGist } from './text.js'
 
 /**
- * @typedef {import('../../../types/aurabot-mind.d.ts').MindEpisode} MindEpisode
+ * @typedef {import('../../../types/kith-mind.d.ts').MindEpisode} MindEpisode
  * @param {{
- *   store: import('../../../types/aurabot-mind.d.ts').MindStoreHandle,
+ *   store: import('../../../types/kith-mind.d.ts').MindStoreHandle,
  *   now: () => number,
- *   place: (window: string | null | undefined) => import('../../../types/aurabot-mind.d.ts').MindPlace,
+ *   place: (window: string | null | undefined) => import('../../../types/kith-mind.d.ts').MindPlace,
  *   rOf: (e: MindEpisode, at?: number) => number,
  *   levelOf: (r: number, cueSim: number, levels: Record<string, number>) => 'clear' | 'vague' | 'tip' | null,
  *   levels: () => Record<string, number>,
@@ -14,7 +14,7 @@ import { sanitizeMemoryGist } from './text.js'
  *   visibleIn: (e: MindEpisode, audienceWindow: string) => boolean,
  *   visibleForRecall?: unknown,
  *   render: (e: MindEpisode, level: 'clear' | 'vague' | 'tip', compact?: boolean) => string,
- *   visibleOriginalLines: (e: MindEpisode, audienceWindow?: string) => Array<import('../../../types/aurabot-mind.d.ts').MindPerceptionLine>,
+ *   visibleOriginalLines: (e: MindEpisode, audienceWindow?: string) => Array<import('../../../types/kith-mind.d.ts').MindPerceptionLine>,
  *   row: (id: string) => MindEpisode | null,
  * }} deps
  */

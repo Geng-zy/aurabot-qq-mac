@@ -8,7 +8,7 @@ import { createImageGen } from '../src/features/imagegen.js'
 import { normalize } from '../src/core/config.js'
 import imagegenModule from '../src/modules/imagegen/index.js'
 
-process.env.AURABOT_DATA_DIR = mkdtempSync(join(tmpdir(), 'aurabot-shape-'))
+process.env.KITH_DATA_DIR = mkdtempSync(join(tmpdir(), 'kith-shape-'))
 const log = { info() {}, debug() {}, warn() {} }
 const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(64)])
 const config = (extra = {}) => normalize({ ownerQQ: "10001", enabled: true, freedom: false, imageGen: { enabled: true, baseUrl: 'https://image.example/v1', model: 'image-test', size: '768x1024', ...extra } })

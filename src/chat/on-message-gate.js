@@ -4,9 +4,9 @@
 
 /**
  * @typedef {Record<string, unknown>} DynObj
- * @typedef {import('../../types/aurabot-chat.d.ts').InboundMessage} InboundMsg
- * @typedef {import('../../types/aurabot-chat.d.ts').GroupContextEntry} GroupEntry
- * @typedef {import('../../types/aurabot-chat.d.ts').OnMessageDeps} OnMessageDeps
+ * @typedef {import('../../types/kith-chat.d.ts').InboundMessage} InboundMsg
+ * @typedef {import('../../types/kith-chat.d.ts').GroupContextEntry} GroupEntry
+ * @typedef {import('../../types/kith-chat.d.ts').OnMessageDeps} OnMessageDeps
  */
 
 /**

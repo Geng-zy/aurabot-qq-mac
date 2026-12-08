@@ -1,5 +1,5 @@
 // 心智核心的数据库：一个 SQLite 文件，放她的全部数据。
-// 只依赖 Node 自带的 node:sqlite，不引用 Aurabot 的任何代码。
+// 只依赖 Node 自带的 node:sqlite，不引用 Kith 的任何代码。
 
 import { copyFileSync, mkdirSync, mkdtempSync, existsSync, readFileSync, readdirSync, renameSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -219,11 +219,11 @@ export function openRecoverableStore(file) {
 function wrap(db, file) {
   /** @type {Map<string, import('node:sqlite').StatementSync>} */
   const stmt = new Map()
-  /** @param {string} sql @returns {import('../../types/aurabot-mind.d.ts').MindStmt} */
+  /** @param {string} sql @returns {import('../../types/kith-mind.d.ts').MindStmt} */
   const prep = (sql) => {
     let s = stmt.get(sql)
     if (!s) { s = db.prepare(sql); stmt.set(sql, s) }
-    return /** @type {import('../../types/aurabot-mind.d.ts').MindStmt} */ (/** @type {unknown} */ (s))
+    return /** @type {import('../../types/kith-mind.d.ts').MindStmt} */ (/** @type {unknown} */ (s))
   }
   /** @template T @param {string} text @param {T} fallback @returns {T} */
   const parse = (text, fallback) => {
@@ -342,7 +342,7 @@ function wrap(db, file) {
      */
     bytes() {
       if (file === ':memory:') throw new Error('内存数据库没有文件')
-      const dir = mkdtempSync(join(tmpdir(), 'aurabot-mind-backup-'))
+      const dir = mkdtempSync(join(tmpdir(), 'kith-mind-backup-'))
       try { return readFileSync(snapshot(join(dir, 'mind.sqlite'))) }
       finally { rmSync(dir, { recursive: true, force: true }) }
     },

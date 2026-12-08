@@ -3,7 +3,7 @@
 
 /**
  * @param {{
- *   store: import('../../types/aurabot-mind.d.ts').MindStoreHandle,
+ *   store: import('../../types/kith-mind.d.ts').MindStoreHandle,
  *   now: () => number,
  *   setting: (k: string) => unknown,
  *   setPersonaCard: (text: string, meta?: { by?: string, reason?: string, name?: string, nickname?: string, publish?: boolean }) => number,

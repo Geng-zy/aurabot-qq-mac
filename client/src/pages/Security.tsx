@@ -1,12 +1,12 @@
 import React from 'react'
-import type { AurabotConfig, DraftSetter, PanelState } from '../types'
+import type { KithConfig, DraftSetter, PanelState } from '../types'
 import { useField } from '../components/FormKit'
 import { Card, Row, Seg, Switch } from '../components/Primitives'
 import { setPath } from '../lib/format'
 
 export function Security({ st: _st, draft, setDraft }: {
   st?: PanelState
-  draft: AurabotConfig
+  draft: KithConfig
   setDraft: DraftSetter
 }) {
   const f = useField(draft, setDraft)

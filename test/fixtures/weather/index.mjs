@@ -7,7 +7,7 @@ const CACHE_MS = 10 * 60 * 1000
 const ASK_RE = /^(?:请问|问下|问一下)?\s*(?:(?:今天|现在|明天)\s*)?([一-龥A-Za-z·\s]{1,20}?)\s*(?:今天|现在|明天)?\s*(?:的)?天气(?:怎么样|如何|咋样|好吗|好不好)?[?？。!！~～]*$/
 const ASK_RE2 = /^天气\s+(.{1,20})$/
 
-/** @type {import('../aurabot').AurabotModule} */
+/** @type {import('../kith').KithModule} */
 export default {
   id: 'weather',
   name: '查天气',

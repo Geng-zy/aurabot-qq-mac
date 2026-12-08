@@ -109,7 +109,7 @@
     "area": "core",
     "owner": "core-media",
     "verdict": "keep",
-    "evidence": "Phase 2-A 任务 3 新增：Apple Silicon macOS 专用 FFmpeg 探测链（config → ~/Aurabot/bin/ffmpeg → PATH → Homebrew → /usr/local）与 SHA256 校验原子安装，受 test/tools-managed.test.js 覆盖。"
+    "evidence": "Phase 2-A 任务 3 新增：Apple Silicon macOS 专用 FFmpeg 探测链（config → ~/Kith/bin/ffmpeg → PATH → Homebrew → /usr/local）与 SHA256 校验原子安装，受 test/tools-managed.test.js 覆盖。"
   },
   {
     "path": "src/mind-adapter/cross-identity.js",

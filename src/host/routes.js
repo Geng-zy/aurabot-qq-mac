@@ -1,6 +1,6 @@
 // 面板路由的唯一注册点：host.js 只把依赖递进来，不关心具体有哪些页面。
 // 拆出来的目的：host.js 是组合根，路由表属于「对外接口面」，两者分开才不会越滚越大。
-// 契约：所有路径都在 /aurabot/api 前缀下、返回字段不变（docs/REFACTOR-PLAN.md §1.1 第 4 条）。
+// 契约：所有路径都在 /kith/api 前缀下、返回字段不变（docs/REFACTOR-PLAN.md §1.1 第 4 条）。
 // 守护：test/host-routes.test.js 用 test/fixtures/host-routes.json 锁住整张路由表。
 
 import { mkdirSync } from 'node:fs'
@@ -25,7 +25,7 @@ import { createLocalInstaller } from '../mind-adapter/install.js'
  *   & Parameters<typeof registerMiscRoutes>[0]['route']
  *   & Parameters<typeof registerHostRoutes>[0]['route']
  *   & Parameters<typeof registerModuleRoutes>[0]['route']} AllRouteFn
- * @typedef {import('../../types/aurabot-core.d.ts').ConfigObject} ConfigObject
+ * @typedef {import('../../types/kith-core.d.ts').ConfigObject} ConfigObject
  * @typedef {ReturnType<typeof import('./http.js').createHttpKit>} HttpKit
  * @typedef {Parameters<typeof registerKnowledgeRoutes>[0]['knowledge']} KnowledgeDep
  * @typedef {NonNullable<Parameters<typeof registerBackupRoutes>[0]['remote']>} RemoteBackupDeps
@@ -45,8 +45,8 @@ import { createLocalInstaller } from '../mind-adapter/install.js'
  * @param {SubRouteDeps['bridge']} d.bridge 宿主联动
  * @param {SubRouteDeps['local']} d.local 本地接口
  * @param {KnowledgeDep} d.knowledge 知识库
- * @param {import('../../types/aurabot-core.d.ts').Logger} d.log 日志
- * @param {import('../../types/aurabot-core.d.ts').LoggerFactory} d.logger 日志器
+ * @param {import('../../types/kith-core.d.ts').Logger} d.log 日志
+ * @param {import('../../types/kith-core.d.ts').LoggerFactory} d.logger 日志器
  * @param {string} d.trashDir
  * @param {SubRouteDeps['overview']} d.overview
  * @param {SubRouteDeps['usageReport']} d.usageReport
@@ -140,7 +140,7 @@ export function registerAllRoutes(d) {
   /** @param {(req: unknown) => Promise<unknown> | unknown} run @returns {(req: unknown) => Promise<unknown>} */
   const backupAction = (run) => async (req) => {
     const r = /** @type {import('./http.js').HttpReq} */ (req)
-    if (r.method !== 'POST' || r.headers?.['x-aurabot-backup'] !== '1') return { ok: false, message: '请从面板发起操作' }
+    if (r.method !== 'POST' || r.headers?.['x-kith-backup'] !== '1') return { ok: false, message: '请从面板发起操作' }
     return run(req)
   }
 

@@ -9,9 +9,9 @@ import { buildWav } from '../src/voice/wav.js'
 
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=', 'base64')
 test('模块读取当前头像和当前表情库字节；不接受任意路径、不泄漏路径，模块切换即时生效', (t) => {
-  const dir = mkdtempSync(join(tmpdir(), 'aurabot-module-media-')), old = process.env.AURABOT_DATA_DIR
-  process.env.AURABOT_DATA_DIR = join(dir, 'data')
-  t.after(() => { if (old === undefined) delete process.env.AURABOT_DATA_DIR; else process.env.AURABOT_DATA_DIR = old; rmSync(dir, { recursive: true, force: true }) })
+  const dir = mkdtempSync(join(tmpdir(), 'kith-module-media-')), old = process.env.KITH_DATA_DIR
+  process.env.KITH_DATA_DIR = join(dir, 'data')
+  t.after(() => { if (old === undefined) delete process.env.KITH_DATA_DIR; else process.env.KITH_DATA_DIR = old; rmSync(dir, { recursive: true, force: true }) })
   mkdirSync(join(dir, 'assets'), { recursive: true }); mkdirSync(join(dir, 'data', 'stickers'), { recursive: true })
   writeFileSync(join(dir, 'assets', 'dafeiyu.jpg'), png)
   let running = { library: () => ({ items: [{ md5: 'a'.repeat(32), file: 'test.png' }] }) }
@@ -31,7 +31,7 @@ test('模块读取当前头像和当前表情库字节；不接受任意路径�
 })
 
 test('媒体辅助沿用文件头、PCM WAV 转换和现有 ffmpeg 配置', (t) => {
-  const dir = mkdtempSync(join(tmpdir(), 'aurabot-module-media-wav-'))
+  const dir = mkdtempSync(join(tmpdir(), 'kith-module-media-wav-'))
   t.after(() => rmSync(dir, { recursive: true, force: true }))
   const executable = join(dir, 'configured-ffmpeg'); writeFileSync(executable, '')
   const media = createMediaAccess({ root: dir, use: () => null, config: () => ({ local: { ffmpegPath: executable } }) })

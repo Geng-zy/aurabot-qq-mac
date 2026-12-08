@@ -12,7 +12,7 @@ const acceptance = readFileSync(join(ROOT, 'docs/ACCEPTANCE-LOG.md'), 'utf8')
 const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'))
 
 const sections = [...changelog.matchAll(/^## (\d+\.\d+\.\d+)$/gm)].map((m) => m[1])
-const pairs = [...acceptance.matchAll(/dsh-aurabot-qq-(\d+\.\d+\.\d+)\.tgz[\s\S]{0,400}?sha256\s+([0-9a-f]{64})/g)]
+const pairs = [...acceptance.matchAll(/dsh-kith-(\d+\.\d+\.\d+)\.tgz[\s\S]{0,400}?sha256\s+([0-9a-f]{64})/g)]
 const released = [...new Set(pairs.map((m) => m[1]))]
 
 test('CHANGELOG 最新一段就是 package.json 的版本', () => {

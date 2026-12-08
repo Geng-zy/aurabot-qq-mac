@@ -2,8 +2,8 @@
 //
 // 为什么单独列一张表：route() 的写操作闸原来只看路径里的动词（save/delete/…）。
 // 但有一类接口路径看着是查询、其实要读包体，GET 没有 body，handler 会拿到空对象继续跑：
-//   GET /aurabot/api/notice/toggle  → b = {} → 把「审批通知」直接打开并写盘；
-//   GET /aurabot/api/debug/say      → 空文本直接进调试回合。
+//   GET /kith/api/notice/toggle  → b = {} → 把「审批通知」直接打开并写盘；
+//   GET /kith/api/debug/say      → 空文本直接进调试回合。
 // 这类接口必须显式登记，不能靠路径词根猜。
 //
 // 维护规则：新接口只要读了 readBody / readRaw，就登记进来；

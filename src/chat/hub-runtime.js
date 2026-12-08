@@ -92,7 +92,7 @@ export const sessionKey = (id) => {
  * @param {object} opts
  * @param {unknown} opts.onebot
  * @param {unknown} opts.outbox
- * @param {() => import('../../types/aurabot-chat.d.ts').HubConfig} opts.getConfig
+ * @param {() => import('../../types/kith-chat.d.ts').HubConfig} opts.getConfig
  * @param {{ info: (...a: unknown[]) => void, warn: (...a: unknown[]) => void, debug: (...a: unknown[]) => void }} opts.log
  */
 function channelsFromOnebot({ onebot, outbox, getConfig, log }) {
@@ -112,7 +112,7 @@ function channelsFromOnebot({ onebot, outbox, getConfig, log }) {
  * 创建消息中枢运行时：管理并发队列、会话映射、统计与确定性清理生命周期。
  * @param {object} options
  * @param {DynamicRecord} options.dsh
- * @param {() => import('../../types/aurabot-chat.d.ts').HubConfig} options.getConfig
+ * @param {() => import('../../types/kith-chat.d.ts').HubConfig} options.getConfig
  * @param {{ info: (...a: unknown[]) => void, warn: (...a: unknown[]) => void, debug: (...a: unknown[]) => void }} options.log
  * @param {DynamicRecord | undefined} options.channels
  * @param {unknown} options.onebot
@@ -267,7 +267,7 @@ export function createHubRuntime({ dsh, getConfig, log, channels: initialChannel
     Object.assign(hooks, nextHooks)
   }
 
-  const disposedError = () => Object.assign(new Error('Aurabot 插件已卸载'), { code: 'AURABOT_DISPOSED' })
+  const disposedError = () => Object.assign(new Error('Kith 插件已卸载'), { code: 'KITH_DISPOSED' })
   const assertActive = () => { if (disposed) throw disposedError() }
 
   /**

@@ -230,8 +230,8 @@ export function Market({ st, toast, reload, go }: {
       {data === null ? <Skeleton kind="row" rows={4} label="正在读模块库" /> : null}
       {progBar}
       <Card
-        title="AuraBot 模块库"
-        desc="这里装的是 AuraBot 自己的 .mjs 模块，不是 DSH 插件；DSH 插件请用 DSH 的插件市场管理。只安装本分支模块库；上游模块只读参考，不能安装。安装前请核对来源和能力，模块会与插件在同一进程运行。"
+        title="Kith 模块库"
+        desc="这里装的是 Kith 自己的 .mjs 模块，不是 DSH 插件；DSH 插件请用 DSH 的插件市场管理。只安装本分支模块库；上游模块只读参考，不能安装。安装前请核对来源和能力，模块会与插件在同一进程运行。"
         right={<Btn small={true} kind="ghost" onClick={() => load(true)}>刷新</Btn>}
       >
         <div className="ab-flex">

@@ -114,9 +114,9 @@ async function expectModel(chatId, send, want, effort) {
 }
 
 before(async () => {
-  dataDir = mkdtempSync(join(tmpdir(), 'aurabot-chatmodel-'))
-  process.env.AURABOT_DATA_DIR = dataDir
-  process.env.AURABOT_WORKSPACE = join(dataDir, 'ws')
+  dataDir = mkdtempSync(join(tmpdir(), 'kith-chatmodel-'))
+  process.env.KITH_DATA_DIR = dataDir
+  process.env.KITH_WORKSPACE = join(dataDir, 'ws')
   mock = await startMockOneBot({ selfId: BOT })
   writeFileSync(join(dataDir, 'config.json'), JSON.stringify({
     enabled: true, dryRun: false, setupDone: true, botQQ: BOT, ownerQQ: OWNER,

@@ -2,10 +2,10 @@
 /**
  * @typedef {{ window: string, after?: unknown, through?: unknown }} RecoveryItem
  * @param {{
- *   store: import('../../../types/aurabot-mind.d.ts').MindStoreHandle,
+ *   store: import('../../../types/kith-mind.d.ts').MindStoreHandle,
  *   now: () => number,
  *   deps: { tz: () => string },
- *   log: import('../../../types/aurabot-mind.d.ts').MindLog,
+ *   log: import('../../../types/kith-mind.d.ts').MindLog,
  *   dayKey: (t: number, tz: string) => string,
  *   encodeWindow: (w: string, opts?: Record<string, unknown>) => Promise<{ encoded?: number, waiting?: boolean, budget?: boolean, failed?: boolean, changed?: boolean }>,
  *   pendingWindows: () => Array<{ window: string, lastAt: number }>,

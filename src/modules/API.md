@@ -1,4 +1,4 @@
-# Aurabot 扩展接口说明（插件 v{{VERSION}} · 扩展接口 v{{API}}）
+# Kith 扩展接口说明（插件 v{{VERSION}} · 扩展接口 v{{API}}）
 
 > 这个文件由插件维护，每次启动都会更新成当前版本，**别改它**（改了也会被覆盖）。
 > 你自己写的模块放在和它同一个文件夹（`modules/`）里，插件升级不会动。
@@ -31,7 +31,7 @@
 `modules/hello/index.mjs`：
 
 ```js
-/** @type {import('../aurabot').AurabotModule} */   // 有这一行，编辑器就有补全（类型在 modules/aurabot.d.ts）
+/** @type {import('../kith').KithModule} */   // 有这一行，编辑器就有补全（类型在 modules/kith.d.ts）
 export default {
   id: 'hello',          // 和文件夹名一样
   name: '打招呼',
@@ -51,7 +51,7 @@ export default {
 - 入口文件叫 `index.mjs`（或 `index.js`，但要是 ES 模块写法）
 - 文件夹名以 `_` 或 `.` 开头的不加载（可以拿来放草稿）
 - **可以拆成多个文件**：`import { x } from './util.mjs'`、子文件夹都行。模块文件夹里**任何文件**改了、加了、删了，几秒内整个模块重新加载
-  （插件每次把文件夹拍一份快照到 `modules/<id>/.aurabot-cache/` 再加载；这个文件夹别动，也别往里写东西）
+  （插件每次把文件夹拍一份快照到 `modules/<id>/.kith-cache/` 再加载；这个文件夹别动，也别往里写东西）
 - 读模块自带的数据文件用 `join(api.dir, 'data.json')`（`api.dir` 是模块文件夹；`import.meta.url` 指向的是快照）。要写的数据放 `api.dataDir()`
 
 ### 用 npm 包
@@ -59,7 +59,7 @@ export default {
 在模块文件夹里装，和普通 Node 项目一样：
 
 ```bash
-cd ~/.dsh/plugins-data/aurabot/modules/weather
+cd ~/.dsh/plugins-data/kith/modules/weather
 npm init -y
 npm install cheerio
 ```
@@ -100,12 +100,12 @@ export default {
 
 | | |
 |---|---|
-| `api.config()` | 插件的整份配置（只读，看 `~/.dsh/plugins-data/aurabot/config.json`；跨平台管理员 ID 见 `api.isOwner` / `api.core.channels`） |
+| `api.config()` | 插件的整份配置（只读，看 `~/.dsh/plugins-data/kith/config.json`；跨平台管理员 ID 见 `api.isOwner` / `api.core.channels`） |
 | `api.setConfig(patch)` | 改配置：传对象就深合并，传函数 `(cfg) => 新cfg` 就整个换 |
 | `api.settings()` | 这个模块的设置（`defaults` + 面板里填的） |
 | `api.saveSettings(patch)` | 改这个模块的设置 |
 | `api.dir` | 模块自己的文件夹（读自带的数据文件用） |
-| `api.dataDir(...路径)` | 这个模块专用的数据文件夹（`plugins-data/aurabot/modules-data/<id>/`），自动建好 |
+| `api.dataDir(...路径)` | 这个模块专用的数据文件夹（`plugins-data/kith/modules-data/<id>/`），自动建好 |
 | `api.log.info / warn / error / debug(...)` | 写日志（面板「日志」页能看，自动脱敏） |
 | `api.features(ref)` / `api.can(ref, cap)` / `api.require(ref, cap, reason?)` | 跨平台 L2 能力矩阵查询与校验：传入 `chatId` / `personId` / 平台名，检查 `quote` / `markdown` / `threads` / `qrLogin` / `audioNative` / `files` 等能力，缺失时 `require` 抛出 `FeatureUnavailableError` |
 
@@ -148,7 +148,7 @@ export default {
 | `api.command({ name, aliases, desc, run(arg, msg) })` | 管理员在 QQ 里发 `/name 参数` 时调用，`run` 返回的文字直接回到**发命令的那个聊天**（群里发就回群里）。名字可以是中文（`name: '天气'`），中文命令后面可以不加空格（`/天气北京`）；`arg` 是命令名后面剩下的全部文字，已经去掉首尾空格。**只认管理员**：别人发 `/xxx` 当普通消息处理。和内置命令同名时你的优先 |
 | `api.every(毫秒, fn, 名字?)` | 定时任务（名字用在出错日志里）。查新消息、整理缓存这类后台活可以用；**她自己会去做的事（逛、刷、写）别用它定时替她做**，交给 `api.mind.offer` 由她决定 |
 | `api.later(毫秒, fn)` | 过一会儿做一次 |
-| `api.route('/路径', async (req, res) => 返回值, options?)` | 加一个网页接口：地址是 `/aurabot/api/ext/<id>/路径`；返回对象就当 JSON 回；要自己回（比如图片）就用 `api.core.http.send(res, 200, buf, 'image/png')`。所有模块接口默认都是管理面，统一经过宿主回环/可信代理、Host 与 CSRF 闸；外部程序请走 bridge 的 `/open/*` Bearer 接口，不要假设模块路由可匿名跨机访问 |
+| `api.route('/路径', async (req, res) => 返回值, options?)` | 加一个网页接口：地址是 `/kith/api/ext/<id>/路径`；返回对象就当 JSON 回；要自己回（比如图片）就用 `api.core.http.send(res, 200, buf, 'image/png')`。所有模块接口默认都是管理面，统一经过宿主回环/可信代理、Host 与 CSRF 闸；外部程序请走 bridge 的 `/open/*` Bearer 接口，不要假设模块路由可匿名跨机访问 |
 | `api.onDispose(fn)` | 模块停下时要做的收尾 |
 
 QQ 管理员命令的参数或回执涉及隐私时，可用 `api.command({ name: 'private-query', sensitive: true, run })`。宿主的命令日志只记命令名，回执发送失败时结束本次发送。
@@ -370,7 +370,7 @@ QQ 渠道随壳提供基础 QQ 工具（`qq-tools`）、OneBot 接口（`qq-api`
 
 ## 社区模块
 
-只安装 [macOS 分支模块库](https://github.com/Geng-zy/aurabot-qq-mac-mods) 的模块；[上游社区模块库](https://github.com/aureth-labs/dsh-aurabot-qq-mods) 只读参考，不兼容本分支，不能直接安装。安装后保存在 `modules/<id>/`，`.aurabot-source.json` 记录来源与版本。为本分支投稿请参见 [模块教程](../../docs/MODULE-TUTORIAL.md)。
+只安装 [macOS 分支模块库](https://github.com/Geng-zy/kith-mac-mods) 的模块；[上游社区模块库](https://github.com/aureth-labs/dsh-kith-mods) 只读参考，不兼容本分支，不能直接安装。安装后保存在 `modules/<id>/`，`.kith-source.json` 记录来源与版本。为本分支投稿请参见 [模块教程](../../docs/MODULE-TUTORIAL.md)。
 
 ## 替换内置模块
 
@@ -379,7 +379,7 @@ QQ 渠道随壳提供基础 QQ 工具（`qq-tools`）、OneBot 接口（`qq-api`
 3. 改，保存。几秒内面板显示「用的是你的版本」
 4. 想临时用回内置的：那一行的「用内置的」开关；想彻底不要了：删掉文件夹
 
-复制出来的文件里，原来指向插件其他文件的 `import`，改成了 `const { … } = __lib('core/store.js')` 的写法（`globalThis.aurabot.lib`），所以放在 `modules/` 里也能找到插件的源码。
+复制出来的文件里，原来指向插件其他文件的 `import`，改成了 `const { … } = __lib('core/store.js')` 的写法（`globalThis.kith.lib`），所以放在 `modules/` 里也能找到插件的源码。
 
 **你的版本加载失败时，会先自动用回内置的**（面板上能看到报错），所以写坏了不会让她突然少一项本事。
 

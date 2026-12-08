@@ -1,5 +1,5 @@
 import React, { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { AurabotConfig, ConnectionSummary, DraftUpdater, JumpTarget, PanelState, SaveConfigFn, TabPageProps, ToastKind } from '../types'
+import type { KithConfig, ConnectionSummary, DraftUpdater, JumpTarget, PanelState, SaveConfigFn, TabPageProps, ToastKind } from '../types'
 import { FeatureFinder, PageNav, RunControls, SectionNav, WorkspaceNav } from '../components/Navigation'
 import { Card, GlobalConfirmHost, SaveBar, Toaster } from '../components/Primitives'
 import { ErrorBlock, ErrorBoundary, MissingPrimitivesPage, Skeleton, TabBoundary } from '../components/StateViews'
@@ -27,12 +27,12 @@ function normalizeTabRoute(id: string, target?: JumpTarget): { id: string; targe
   return { id, target }
 }
 
-export function AurabotPage() {
+export function KithPage() {
   useStyle()
   const initialCached = useMemo(() => PANEL_CACHE.readState(), [])
   const [st, setSt] = useState<PanelState | null>(initialCached)
   const [err, setErr] = useState('')
-  const [draft, setDraftRaw] = useState<AurabotConfig | null>(() => (initialCached ? clone(initialCached.config) : null))
+  const [draft, setDraftRaw] = useState<KithConfig | null>(() => (initialCached ? clone(initialCached.config) : null))
   const setDraft = useCallback((next: DraftUpdater) => {
     setDraftRaw((prev) => {
       if (typeof next === 'function') return prev ? next(prev) : prev
@@ -42,19 +42,19 @@ export function AurabotPage() {
   const [coreReady, setCoreReady] = useState(false)
   const [tab, setTab] = useState(() => {
     try {
-      if (!localStorage.getItem('aurabot.persona-tab-v2')) {
-        if (localStorage.getItem('aurabot.tab') === 'persona') localStorage.setItem('aurabot.tab', 'selfmind')
-        if (localStorage.getItem('aurabot.tab') === 'character') localStorage.setItem('aurabot.tab', 'selfmind')
-        localStorage.setItem('aurabot.persona-tab-v2', '1')
+      if (!localStorage.getItem('kith.persona-tab-v2')) {
+        if (localStorage.getItem('kith.tab') === 'persona') localStorage.setItem('kith.tab', 'selfmind')
+        if (localStorage.getItem('kith.tab') === 'character') localStorage.setItem('kith.tab', 'selfmind')
+        localStorage.setItem('kith.persona-tab-v2', '1')
       }
-      const raw = localStorage.getItem('aurabot.tab') || 'overview'
+      const raw = localStorage.getItem('kith.tab') || 'overview'
       return normalizeTabRoute(raw).id
     } catch { return 'overview' }
   })
   const [toastMsg, setToastMsg] = useState<{ text: string; kind: ToastKind } | null>(null)
   const [jump, setJump] = useState<JumpTarget | null>(() => {
     try {
-      const raw = localStorage.getItem('aurabot.tab') || ''
+      const raw = localStorage.getItem('kith.tab') || ''
       return normalizeTabRoute(raw).target || null
     } catch { return null }
   })
@@ -151,7 +151,7 @@ export function AurabotPage() {
     const nextJump = resolved.target?.section || resolved.target?.setting || resolved.target?.subTab ? { ...resolved.target } : null
     setJump(nextJump)
     if (!resolved.target?.section) scrollRef.current?.scrollTo(0, 0)
-    try { localStorage.setItem('aurabot.tab', resolved.id) } catch {}
+    try { localStorage.setItem('kith.tab', resolved.id) } catch {}
   }
   useEffect(() => {
     if (!jump?.section) return
@@ -176,7 +176,7 @@ export function AurabotPage() {
   }, [jump])
   const dirty = useMemo(() => !!(st && draft) && JSON.stringify(draft) !== JSON.stringify(st.config), [st, draft])
   dirtyRef.current = dirty
-  const save: SaveConfigFn = async (body: Partial<AurabotConfig> | undefined = draft || undefined, immediate = false) => {
+  const save: SaveConfigFn = async (body: Partial<KithConfig> | undefined = draft || undefined, immediate = false) => {
     if (writeLock.current || !body) return false
     writeLock.current = true
     stateRevision.current++
@@ -190,7 +190,7 @@ export function AurabotPage() {
       if (immediate && dirtyRef.current) {
         // 运行模式单独保存。用户正在编辑的表单继续保留。
         const cfgObj = r.config as unknown as Record<string, unknown>
-        const applied = Object.fromEntries(Object.keys(body).map((key) => [key, cfgObj[key]])) as Partial<AurabotConfig>
+        const applied = Object.fromEntries(Object.keys(body).map((key) => [key, cfgObj[key]])) as Partial<KithConfig>
         setDraft((current) => ({ ...current, ...applied }))
       } else {
         dirtyRef.current = false
@@ -223,7 +223,7 @@ export function AurabotPage() {
         <div className="ab-root">
           <div className="ab-standalone">
             <ErrorBlock
-              title="暂时无法读取 AuraBot"
+              title="暂时无法读取 Kith"
               message={err}
               hint="插件可能正在重载；也可以去日志页看细节。"
               onRetry={() => reload()}
@@ -379,10 +379,10 @@ export function AurabotPage() {
   )
 }
 
-export function AurabotEntry() {
+export function KithEntry() {
   return (
     <ErrorBoundary title="面板遇到了意外错误" hint="点击再试一次恢复界面，或刷新当前插件面板。">
-      <AurabotPage />
+      <KithPage />
     </ErrorBoundary>
   )
 }
@@ -402,12 +402,12 @@ export function apply(ctx: HostContext) {
     primitives()
   } catch (error) {
     slots.inject('main', () => slots.register({ name: 'main', key: PANEL_ID }, () => <MissingPrimitivesPage error={error} />))
-    slots.inject('sidebar.panellist', () => slots.register({ name: 'sidebar.panellist', id: PANEL_ID, order: 20, label: () => 'Aurabot' }, WhaleIcon as React.ComponentType<unknown>))
+    slots.inject('sidebar.panellist', () => slots.register({ name: 'sidebar.panellist', id: PANEL_ID, order: 20, label: () => 'Kith' }, WhaleIcon as React.ComponentType<unknown>))
     return
   }
   // 写法同 DSH 自带的「自动化任务」（order 10）和「插件」（order 0）：排在它们后面
-  slots.inject('main', () => slots.register({ name: 'main', key: PANEL_ID }, AurabotEntry))
-  slots.inject('sidebar.panellist', () => slots.register({ name: 'sidebar.panellist', id: PANEL_ID, order: 20, label: () => 'Aurabot' }, WhaleIcon as React.ComponentType<unknown>))
+  slots.inject('main', () => slots.register({ name: 'main', key: PANEL_ID }, KithEntry))
+  slots.inject('sidebar.panellist', () => slots.register({ name: 'sidebar.panellist', id: PANEL_ID, order: 20, label: () => 'Kith' }, WhaleIcon as React.ComponentType<unknown>))
   // 动作结果挂到窗口层：切页、关面板都不会把提示留在半路上。
   try {
     slots.inject('shell.overlay', () => slots.register({ name: 'shell.overlay', id: PANEL_ID + '-toasts' }, Toaster))

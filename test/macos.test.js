@@ -8,8 +8,8 @@ import { deflateRawSync } from 'node:zlib'
 import * as fsMod from 'node:fs'
 const require_fs = () => fsMod
 
-const root = mkdtempSync(join(tmpdir(), 'aurabot-macos-'))
-process.env.AURABOT_DATA_DIR = root
+const root = mkdtempSync(join(tmpdir(), 'kith-macos-'))
+process.env.KITH_DATA_DIR = root
 after(() => rmSync(root, { recursive: true, force: true }))
 
 const studio = await import('../src/song/studio.js')
@@ -19,10 +19,10 @@ const { pickMacVoice } = await import('../src/voice/tts.js')
 const { isSystemLink } = await import('../src/channels/qq/features/diary/archive.js')
 
 test('翻唱环境路径：env/bin 下的程序，不带扩展名', () => {
-  const mac = studio.pathsOf('/Users/x/Aurabot/rvc')
-  assert.equal(mac.python, '/Users/x/Aurabot/rvc/env/bin/python')
-  assert.equal(mac.separatorExe, '/Users/x/Aurabot/rvc/env/bin/audio-separator')
-  assert.equal(mac.ffmpeg, '/Users/x/Aurabot/rvc/bin/ffmpeg')
+  const mac = studio.pathsOf('/Users/x/Kith/rvc')
+  assert.equal(mac.python, '/Users/x/Kith/rvc/env/bin/python')
+  assert.equal(mac.separatorExe, '/Users/x/Kith/rvc/env/bin/audio-separator')
+  assert.equal(mac.ffmpeg, '/Users/x/Kith/rvc/bin/ffmpeg')
 })
 
 test('uv 下载源：按芯片挑 PyPI 官方的 uv 0.13.7 安装包，带校验值；没有对应包时为空', () => {
@@ -43,7 +43,7 @@ test('安装位置：认 / 开头的路径，示例用主目录', () => {
   assert.equal(studio.checkRoot('/Users/x/rvc').ok, true)
   const bad = studio.checkRoot('rvc')
   assert.equal(bad.ok, false)
-  assert.match(bad.message, /Aurabot\/rvc/)
+  assert.match(bad.message, /Kith\/rvc/)
 })
 
 /** 拼一个最小的 zip（deflate），测解压用。 */
@@ -186,7 +186,7 @@ test('一键安装自动备齐翻唱要的全部东西：默认 Leap Xe（固定
 test('清单外的分离模型：文件齐了还要登记进 extra-models.json 才算就绪；登记不覆盖已有的', async () => {
   const st = await import('../src/song/studio.js')
   const { writeFileSync, readFileSync } = await import('node:fs')
-  const dir = mkdtempSync(join(tmpdir(), 'aurabot-sep-'))
+  const dir = mkdtempSync(join(tmpdir(), 'kith-sep-'))
   try {
     writeFileSync(join(dir, 'bs_leap_xe_voc.ckpt'), 'x')
     writeFileSync(join(dir, 'leap_xe_config_voc.yaml'), 'y')
@@ -206,9 +206,9 @@ test('清单外的分离模型：文件齐了还要登记进 extra-models.json �
 
 test('准备 uv：bin/ 里有就直接用；下载的文件校验对不上就不用、临时文件清掉', async () => {
   const { writeFileSync, mkdirSync } = require_fs()
-  const base = mkdtempSync(join(tmpdir(), 'aurabot-uv-'))
-  const saved = process.env.AURABOT_UV
-  delete process.env.AURABOT_UV
+  const base = mkdtempSync(join(tmpdir(), 'kith-uv-'))
+  const saved = process.env.KITH_UV
+  delete process.env.KITH_UV
   try {
     const bin = join(base, 'bin')
     mkdirSync(bin, { recursive: true })
@@ -227,7 +227,7 @@ test('准备 uv：bin/ 里有就直接用；下载的文件校验对不上就不
     // 下载都失败时：电脑上有 uv 就退回用它，没有就报错（看这台机器装没装）
     assert.ok(r instanceof Error ? /uv 下载失败/.test(r.message) : typeof r === 'string')
   } finally {
-    if (saved !== undefined) process.env.AURABOT_UV = saved
+    if (saved !== undefined) process.env.KITH_UV = saved
     rmSync(base, { recursive: true, force: true })
   }
 })
@@ -235,8 +235,8 @@ test('准备 uv：bin/ 里有就直接用；下载的文件校验对不上就不
 test('语音组件固定版本；所有功能共用同一个 Python，放在心智核心的目录里', () => {
   assert.match(studio.MAC_STACK.edgeTts, /^edge-tts==\d+\.\d+\.\d+$/)
   assert.match(py.PY_VERSION, /^3\.13\.\d+$/)
-  assert.match(py.sharedPythonDir(), /Aurabot\/mind\/python$/)
-  assert.match(py.sharedUvDir(), /Aurabot\/mind\/bin$/)
+  assert.match(py.sharedPythonDir(), /Kith\/mind\/python$/)
+  assert.match(py.sharedUvDir(), /Kith\/mind\/bin$/)
   const env = py.uvBaseEnv({ cache: '/tmp/c' })
   assert.equal(env.UV_PYTHON_INSTALL_DIR, py.sharedPythonDir())
   assert.equal(env.UV_PYTHON_BIN_DIR, join(py.sharedPythonDir(), 'bin'), '快捷方式也不往 ~/.local/bin 放')

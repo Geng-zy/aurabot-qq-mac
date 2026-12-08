@@ -1,7 +1,7 @@
 // 编码游标、待记窗口和按窗口记到指定位置。
 /**
  * @param {{
- *   store: import('../../../types/aurabot-mind.d.ts').MindStoreHandle,
+ *   store: import('../../../types/kith-mind.d.ts').MindStoreHandle,
  *   encodeWindow: (w: string, opts?: Record<string, unknown>) => Promise<{ encoded?: number, failed?: boolean }>,
  * }} deps
  */

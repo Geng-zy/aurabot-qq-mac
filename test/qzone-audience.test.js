@@ -4,7 +4,7 @@ import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-process.env.AURABOT_DATA_DIR = mkdtempSync(join(tmpdir(), 'aurabot-audience-'))
+process.env.KITH_DATA_DIR = mkdtempSync(join(tmpdir(), 'kith-audience-'))
 
 const { resolveAudience, parseAudienceQQs, AUDIENCE_RIGHTS } = await import('../src/channels/qq/features/diary/qzone-audience.js')
 const { createQzone } = await import('../src/channels/qq/features/diary/qzone.js')

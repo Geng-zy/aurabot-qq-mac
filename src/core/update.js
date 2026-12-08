@@ -116,7 +116,7 @@ export function readTgzStrict(tgzBuf) {
 export async function checkPluginUpdate({
   root,
   currentVersion,
-  repo = 'Geng-zy/aurabot-qq-mac',
+  repo = 'Geng-zy/kith-mac',
   mirror,
   fetchImpl = fetch,
 }) {
@@ -166,7 +166,7 @@ export async function checkPluginUpdate({
 export async function applyPluginUpdate({
   root,
   currentVersion,
-  repo = 'Geng-zy/aurabot-qq-mac',
+  repo = 'Geng-zy/kith-mac',
   mirror,
   fetchImpl = fetch,
 }) {
@@ -207,8 +207,8 @@ export async function applyPluginUpdate({
 
   const parent = dirname(resolve(root))
   const stamp = Date.now()
-  const stage = join(parent, `.aurabot-update-stage-${stamp}`)
-  const backup = join(parent, `.aurabot-update-old-${stamp}`)
+  const stage = join(parent, `.kith-update-stage-${stamp}`)
+  const backup = join(parent, `.kith-update-old-${stamp}`)
   mkdirSync(stage, { recursive: true })
   try {
     const stageRoot = resolve(stage) + sep

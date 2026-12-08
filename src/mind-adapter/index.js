@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 import { createEmbedder } from './local-embedding.js'
-// 心智核心和 Aurabot 之间的对接层。
+// 心智核心和 Kith 之间的对接层。
 // 这里把渠道消息变成感知记录，把发出去的消息段变成她说过的话，
 // 会话用量 → 要不要换新会话，人格卡 → 心智里的版本，每天一份快照；
 // 记忆：每轮回复前想起相关的事、聊天停下来记成经历、夜里睡觉整理、她自己用的记忆工具。
@@ -79,11 +79,11 @@ export { windowOf, personOf }
  *   dir: string,                 // 心智数据目录
  *   getConfig: () => AdapterConfig | undefined,
  *   ownerRef?: () => string,     // 配置的管理员账号，允许带渠道。省略时从旧配置取 QQ 账号
- *   log?: import('../../types/aurabot-mind.d.ts').MindLog,
+ *   log?: import('../../types/kith-mind.d.ts').MindLog,
  *   now?: () => number,
  *   trashDir?: string,           // 旧快照移去哪（默认 ~/.Trash，不直接删）
  *   persona?: () => ({ name?: string, body: string } | null),   // 当前面板里的人格卡
- *   legacyDir?: string,          // Aurabot 旧数据目录：第一次启动从这里迁移；恢复备份后从这里找恢复前的库
+ *   legacyDir?: string,          // Kith 旧数据目录：第一次启动从这里迁移；恢复备份后从这里找恢复前的库
  *   ask?: (o: { system: string, text: string, maxTokens: number, reasoningEffort?: string, scene: string }) => Promise<string | { text: string, tokens?: number }>,   // 调模型
  *   embedKey?: () => string,     // 向量接口密钥
  *   fetch?: typeof fetch,
@@ -132,7 +132,7 @@ export function createMindAdapter(opts) {
   embedding.connect(mem)
   const { embeddingStatus } = embedding
 
-  // 本地小模型（内心活动用）：路径来自心智设置；留空就用 Aurabot 的安装位置 ~/Aurabot/mind（和翻唱的 ~/Aurabot/rvc 一样）
+  // 本地小模型（内心活动用）：路径来自心智设置；留空就用 Kith 的安装位置 ~/Kith/mind（和翻唱的 ~/Kith/rvc 一样）
   const local = opts.localModel || createLocalModel({
     python: () => localModelPaths(mind.setting).python,
     modelDir: () => localModelPaths(mind.setting).model,

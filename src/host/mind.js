@@ -5,12 +5,12 @@
 import { createMindAdapter } from '../mind-adapter/index.js'
 
 /**
- * @typedef {{ persona: { current: string }, mind?: { embedKey?: string } } & import('../../types/aurabot-core.d.ts').ConfigObject & Record<string, unknown>} MindHostConfig
+ * @typedef {{ persona: { current: string }, mind?: { embedKey?: string } } & import('../../types/kith-core.d.ts').ConfigObject & Record<string, unknown>} MindHostConfig
  * @typedef {{ name?: string, tags?: string[], body?: string, nickname?: string }} MindPersonaDoc
  * @param {object} d
  * @param {(...parts: string[]) => string} d.dataDir
  * @param {() => MindHostConfig} d.getConfig
- * @param {import('../../types/aurabot-mind.d.ts').MindLog} d.log 已带 'mind' 前缀的日志
+ * @param {import('../../types/kith-mind.d.ts').MindLog} d.log 已带 'mind' 前缀的日志
  * @param {string} d.trashDir 丢弃物的去处（测试里指向临时目录）
  * @param {typeof import('../core/llm.js').askModel} d.askModel
  * @param {import('../core/llm.js').DshLlmCtx & Record<string, unknown>} d.ctx DSH 上下文

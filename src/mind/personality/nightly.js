@@ -22,7 +22,7 @@ const DAY = 86400000
  *   r2: (x: number) => number,
  *   clamp: (x: unknown, lo?: number, hi?: number) => number,
  *   deps: { isOwner: (id: string) => boolean, goals?: () => Array<{ trait?: string, dir?: number }>, addVersion: (kind: string, data: Record<string, unknown>, meta: { by?: string, reason?: string }) => number },
- *   log: import('../../../types/aurabot-mind.d.ts').MindLog,
+ *   log: import('../../../types/kith-mind.d.ts').MindLog,
  *   habitsNightly: (s: PersonalityState, at: number, win: number, need: number) => Array<{ id: string, on: boolean }>,
  *   saveHabitsVersion: (s: PersonalityState, reason: string, by?: string) => void,
  *   alert: (s: PersonalityState, id: string, text: string) => void,

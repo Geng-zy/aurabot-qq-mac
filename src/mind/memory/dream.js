@@ -9,11 +9,11 @@ const clamp01 = (x) => Math.min(1, Math.max(0, Number(x) || 0))
 /**
  * @typedef {{ id: string, gist: string } & Record<string, unknown>} DreamEpisodeRow
  * @param {{
- *   store: import('../../../types/aurabot-mind.d.ts').MindStoreHandle,
+ *   store: import('../../../types/kith-mind.d.ts').MindStoreHandle,
  *   mem: {
  *     dueIntentions: (opts: { within: number }) => DreamEpisodeRow[],
  *     ask: (scene: string, system: string, text: string, maxTokens: number) => Promise<string>,
- *     insert: (o: import('../../../types/aurabot-mind.d.ts').MindInsertInput) => unknown,
+ *     insert: (o: import('../../../types/kith-mind.d.ts').MindInsertInput) => unknown,
  *   },
  *   now: () => number,
  *   random: () => number,

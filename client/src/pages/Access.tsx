@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import { errMsg, type AllowListConfig, type AurabotConfig, type ChatNamesResponse, type DraftSetter, type PanelState } from '../types'
+import { errMsg, type AllowListConfig, type KithConfig, type ChatNamesResponse, type DraftSetter, type PanelState } from '../types'
 import { exPath, get, post } from '../lib/api'
 import { cx, setPath, type ToastFn } from '../lib/format'
 import { modOn } from '../lib/navData'
@@ -7,7 +7,7 @@ import { Btn, Card, Choices, Row, Switch } from '../components/Primitives'
 import { useField } from '../components/FormKit'
 
 type ChatKind = 'private' | 'groups'
-type ProfilePermKey = keyof AurabotConfig['profilePerms']
+type ProfilePermKey = keyof KithConfig['profilePerms']
 
 interface NoticeWorkspaceItem {
   path: string
@@ -34,7 +34,7 @@ const arrOf = (allow: AllowListConfig | undefined, kind: ChatKind): string[] | u
   Array.isArray(allow?.[kind]) ? allow[kind] : undefined
 )
 
-export function DrawChatPermissions({ st, draft, setDraft }: { st: PanelState; draft: AurabotConfig; setDraft: DraftSetter }) {
+export function DrawChatPermissions({ st, draft, setDraft }: { st: PanelState; draft: KithConfig; setDraft: DraftSetter }) {
   const owner = String(draft.platforms?.qq?.ownerQQ || draft.ownerQQ || '')
   const bot = String(draft.platforms?.qq?.botQQ || draft.botQQ || '')
   const [names, setNames] = useState<ChatNamesResponse>({})
@@ -112,7 +112,7 @@ function NoticeWorkspaces({ toast }: { toast: ToastFn }) {
   )
 }
 
-function HostToolPermissions({ draft, setDraft }: { draft: AurabotConfig; setDraft: DraftSetter }) {
+function HostToolPermissions({ draft, setDraft }: { draft: KithConfig; setDraft: DraftSetter }) {
   const f = useField(draft, setDraft)
   return (
     <Card fold="qq-host-tools" title="本机工具与发文件">
@@ -155,7 +155,7 @@ function HostToolPermissions({ draft, setDraft }: { draft: AurabotConfig; setDra
   )
 }
 
-function ProfilePerms({ draft, setDraft }: { st?: PanelState; draft: AurabotConfig; setDraft: DraftSetter }) {
+function ProfilePerms({ draft, setDraft }: { st?: PanelState; draft: KithConfig; setDraft: DraftSetter }) {
   const perms = draft.profilePerms
   const opts = [
     { value: 'off', label: '关', desc: '谁说都不改' },
@@ -233,7 +233,7 @@ function CommandList() {
   )
 }
 
-export function Access({ st, draft, setDraft, toast }: { st: PanelState; draft: AurabotConfig; setDraft: DraftSetter; toast: ToastFn }) {
+export function Access({ st, draft, setDraft, toast }: { st: PanelState; draft: KithConfig; setDraft: DraftSetter; toast: ToastFn }) {
   const f = useField(draft, setDraft)
   return (
     <div className="ab-grid">

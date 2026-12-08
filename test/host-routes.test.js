@@ -1,5 +1,5 @@
 // 面板路由表快照：加/删/改路由必须显式改这份 fixture，避免重构时悄悄丢接口。
-// 契约来源：docs/REFACTOR-PLAN.md §1.1 第 4 条（/aurabot/api/* 的路径与返回字段不变）。
+// 契约来源：docs/REFACTOR-PLAN.md §1.1 第 4 条（/kith/api/* 的路径与返回字段不变）。
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync } from 'node:fs'
@@ -12,10 +12,10 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const SNAPSHOT = join(ROOT, 'test/fixtures/host-routes.json')
 
 async function boot() {
-  const dir = mkdtempSync(join(tmpdir(), 'aurabot-routes-'))
-  process.env.AURABOT_DATA_DIR = dir
-  process.env.AURABOT_TRASH_DIR = join(dir, 'trash')
-  process.env.AURABOT_WORKSPACE = join(dir, 'ws')
+  const dir = mkdtempSync(join(tmpdir(), 'kith-routes-'))
+  process.env.KITH_DATA_DIR = dir
+  process.env.KITH_TRASH_DIR = join(dir, 'trash')
+  process.env.KITH_WORKSPACE = join(dir, 'ws')
   mkdirSync(join(dir, 'ws'), { recursive: true })
   writeFileSync(join(dir, 'config.json'), JSON.stringify({
     enabled: false, dryRun: true, setupDone: true, botQQ: '2', ownerQQ: '1',
@@ -43,8 +43,8 @@ test('面板接口挂在同一个前缀下，且都是 JSON 路由', async () =>
   const { fake, api } = await boot()
   try {
     const paths = [...fake.routes.keys()]
-    assert.ok(paths.includes('/aurabot/api'), '前缀路由必须存在')
-    const outside = paths.filter((p) => !p.startsWith('/aurabot/api'))
+    assert.ok(paths.includes('/kith/api'), '前缀路由必须存在')
+    const outside = paths.filter((p) => !p.startsWith('/kith/api'))
     assert.deepEqual(outside, [], `有路由跑到前缀之外：${outside.join(', ')}`)
     assert.ok(paths.length > 100, `路由数量异常：${paths.length}`)
   } finally {

@@ -33,7 +33,7 @@ export function moodLabel(v, a) {
  * @typedef {{ at: number, name: string, i: number, target: string, why: string, window: string, reg: string, source?: string, eventId?: string }} HistoryEmotion
  * @typedef {{ active: ActiveEmotion[], mood: { v: number, a: number, at: number } | null, history: HistoryEmotion[] }} EmotionStoreState
  * @param {{
- *   store: import('../../../types/aurabot-mind.d.ts').MindStoreHandle,
+ *   store: import('../../../types/kith-mind.d.ts').MindStoreHandle,
  *   now: () => number,
  *   setting: (k: string) => unknown,
  *   identity: () => { sexualDesire?: boolean, exclusive?: boolean },
@@ -43,7 +43,7 @@ export function moodLabel(v, a) {
  *   body?: () => EmotionBody,
  *   closeness?: (id: string) => number,
  *   random?: () => number,
- *   log?: import('../../../types/aurabot-mind.d.ts').MindLog,
+ *   log?: import('../../../types/kith-mind.d.ts').MindLog,
  * }} deps
  */
 export function createEmotion(deps) {

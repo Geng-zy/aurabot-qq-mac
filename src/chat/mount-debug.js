@@ -26,7 +26,7 @@ export function createDebugSession({ getConfig, ownerLabel, map, agentFor, log, 
       const before = map().chats[chat.chatId]
       const existed = Boolean(before && ((before.sessions && before.sessions.debug) || (before.mode || 'live') === 'debug'))
       const r = await agentFor(chat)
-      if (!existed) log.info(`调试会话建好了：${r.sessionId.slice(-8)}（在左侧栏「Aurabot · QQ」里打开就能直接跟她说话）`)
+      if (!existed) log.info(`调试会话建好了：${r.sessionId.slice(-8)}（在左侧栏「Kith · QQ」里打开就能直接跟她说话）`)
       // 空会话在 DSH 侧栏里是看不见的：第一次建出来、或者之前那条还没开过场，就让她先打个招呼（来自原项目 a6c2220）。
       // 调试模式下这一轮只进日志，不发 QQ、不写进心智
       const entry = map().chats[chat.chatId]
@@ -51,7 +51,7 @@ export function createDebugSession({ getConfig, ownerLabel, map, agentFor, log, 
       }
       return {
         ok: true, sessionId: r.sessionId, created: !existed,
-        message: existed ? '调试会话已经在了：左侧栏没看到就刷新一下 DSH 页面；也可以直接用下面的「调试对话」说话' : '建好了一条调试会话，已经让她先打了个招呼：左侧栏「Aurabot · QQ」里刷新一下就能看到',
+        message: existed ? '调试会话已经在了：左侧栏没看到就刷新一下 DSH 页面；也可以直接用下面的「调试对话」说话' : '建好了一条调试会话，已经让她先打了个招呼：左侧栏「Kith · QQ」里刷新一下就能看到',
       }
     }
 

@@ -2,10 +2,10 @@
 // 从 mind/index.js 抽出来：那边是心智各层的装配，这一支只碰 perception 表与「谁是谁」的几个判断。
 
 /**
- * @typedef {import('../../types/aurabot-mind.d.ts').MindStoreHandle} MindStoreHandle
- * @typedef {import('../../types/aurabot-mind.d.ts').MindEpisode} MindEpisode
- * @typedef {import('../../types/aurabot-mind.d.ts').MindPlace} MindPlace
- * @typedef {import('../../types/aurabot-mind.d.ts').MindLog} MindLog
+ * @typedef {import('../../types/kith-mind.d.ts').MindStoreHandle} MindStoreHandle
+ * @typedef {import('../../types/kith-mind.d.ts').MindEpisode} MindEpisode
+ * @typedef {import('../../types/kith-mind.d.ts').MindPlace} MindPlace
+ * @typedef {import('../../types/kith-mind.d.ts').MindLog} MindLog
  * @param {{
  *   store: MindStoreHandle,
  *   now: () => number,

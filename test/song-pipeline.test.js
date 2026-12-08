@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import { join, basename } from 'node:path'
 
 const { runPipeline, ENHANCE_DEFAULTS, PIPELINE_MODELS, SCRIPT } = await import('../src/song/pipeline.js')
-const root = mkdtempSync(join(tmpdir(), 'aurabot-pipeline-'))
+const root = mkdtempSync(join(tmpdir(), 'kith-pipeline-'))
 after(() => rmSync(root, { recursive: true, force: true }))
 let seq = 0
 
@@ -69,7 +69,7 @@ test('没有音色档案：去混响 → 拆主唱伴唱 → 两条各换一遍�
   assert.equal(opt(lead, '--pitch'), '12')
   assert.equal(opt(lead, '--index-rate'), '0.3')
   assert.equal(opt(lead, '--embedder-model'), 'contentvec')
-  assert.equal(calls.find((c) => c.label === '去混响挑选').env.AURABOT_APPLIO, '/applio')
+  assert.equal(calls.find((c) => c.label === '去混响挑选').env.KITH_APPLIO, '/applio')
 })
 
 test('有音色档案：定调后伴奏跟着变调，人声按 插件变调 + 整首挪 + 撤回八度 换；要挪八度的段落另换再拼；最后校正音色', async () => {
@@ -80,7 +80,7 @@ test('有音色档案：定调后伴奏跟着变调，人声按 插件变调 + �
   assert.equal(r.octave, -12)
   assert.equal(readFileSync(join(s.dir, 'part_(other)_x.wav'), 'utf8'), 'shifted', '伴奏原地变调')
   const key = calls.find((c) => c.label === '定调')
-  assert.equal(key.env.AURABOT_VOICE_PROFILE, s.profile)
+  assert.equal(key.env.KITH_VOICE_PROFILE, s.profile)
   const pitches = infers(calls).map((c) => opt(c, '--pitch'))
   assert.deepEqual(pitches, ['-2', '10', '-2'], '主唱原调 -2、挪八度的段 +12、伴唱 -2')
   assert.ok(calls.some((c) => c.label === '逐段挪八度'))
@@ -91,7 +91,7 @@ test('找不到 rubberband：定调时告诉脚本整首不挪，只挪八度', 
   const s = song({ profile: true })
   const { run, calls } = fakeRun({ plan: { shift: 0 } })
   await runPipeline({ input: s.input, output: s.output, pitch: 0, env: envFor(s, { rubberband: '' }), settings: settings(), run })
-  assert.equal(calls.find((c) => c.label === '定调').env.AURABOT_KEY_SHIFT, '0')
+  assert.equal(calls.find((c) => c.label === '定调').env.KITH_KEY_SHIFT, '0')
   assert.ok(!calls.some((c) => c.cmd === 'RB'))
 })
 

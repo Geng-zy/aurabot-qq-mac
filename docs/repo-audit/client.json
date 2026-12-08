@@ -67,7 +67,7 @@
     "area": "client",
     "owner": "client-shell",
     "verdict": "keep",
-    "evidence": "前端打包总入口：导出 inject/apply/AurabotPage/WhaleIcon 与 __panelTest（供 test/panel-*.test.js 等断言），由 scripts/build-client.mjs 编译进 client/client.js。"
+    "evidence": "前端打包总入口：导出 inject/apply/KithPage/WhaleIcon 与 __panelTest（供 test/panel-*.test.js 等断言），由 scripts/build-client.mjs 编译进 client/client.js。"
   },
   {
     "path": "client/src/lib/api.ts",
@@ -168,7 +168,7 @@
     "evidence": "77 行；前端功能页 TSX 模块，通过 npm run typecheck 并注册于 client/src/lib/tabContent.ts 后编入 client/client.js，受 test/client-build.test.js 与对应功能测试覆盖。"
   },
   {
-    "path": "client/src/pages/AurabotPage.tsx",
+    "path": "client/src/pages/KithPage.tsx",
     "area": "client",
     "owner": "client-pages",
     "verdict": "keep",
@@ -361,7 +361,7 @@
     "area": "client",
     "owner": "client-styles",
     "verdict": "keep",
-    "evidence": "AuraBot 工作台侧栏、顶部面包屑、阶段区导航与响应式布局样式，经 client/src/styles/index.css 编入 client/client.js，受 test/client-css.test.js 校验。"
+    "evidence": "Kith 工作台侧栏、顶部面包屑、阶段区导航与响应式布局样式，经 client/src/styles/index.css 编入 client/client.js，受 test/client-css.test.js 校验。"
   },
   {
     "path": "client/src/styles/pages.css",
@@ -382,7 +382,7 @@
     "area": "scripts",
     "owner": "client-panel",
     "verdict": "keep",
-    "evidence": "面板预览服务：用 client/client.js 的真组件 + 真机快照（docs/ui-baseline/state.live.json、api-fixtures.json）渲染整块工作台，桩掉宿主 primitives 与 /aurabot/api/*，支持 page/state/mode/theme 参数。不连宿主、不连 QQ，供 Playwright 截图与断言。"
+    "evidence": "面板预览服务：用 client/client.js 的真组件 + 真机快照（docs/ui-baseline/state.live.json、api-fixtures.json）渲染整块工作台，桩掉宿主 primitives 与 /kith/api/*，支持 page/state/mode/theme 参数。不连宿主、不连 QQ，供 Playwright 截图与断言。"
   },
   {
     "path": "scripts/ui-shot.mjs",
@@ -399,28 +399,28 @@
     "evidence": "4 条守卫：颜色字面量只准在 0tokens.js；浅色与深色的正文/次要文字对比度 ≥4.5:1、强调/状态色 ≥3:1；深色不得新增 token 名。"
   },
   {
-    "path": "docs/screenshots/aurabot-workbench-overview.png",
+    "path": "docs/screenshots/kith-workbench-overview.png",
     "area": "docs",
     "owner": "docs",
     "verdict": "keep",
     "evidence": "README.md 与 README_EN.md 的面板导览直接 <img> 引用（工作台截图）；由 scripts/ui-shot.mjs 从 docs/ui-baseline/pages/overview.png 复制而来。"
   },
   {
-    "path": "docs/screenshots/aurabot-error-state.png",
+    "path": "docs/screenshots/kith-error-state.png",
     "area": "docs",
     "owner": "docs",
     "verdict": "keep",
     "evidence": "README.md / README_EN.md 的「读不到时」示例图（日志页错误块）；来自 docs/ui-baseline/states/logs-error.png。"
   },
   {
-    "path": "docs/screenshots/aurabot-empty-state.png",
+    "path": "docs/screenshots/kith-empty-state.png",
     "area": "docs",
     "owner": "docs",
     "verdict": "keep",
     "evidence": "README.md / README_EN.md 的「还没有内容时」示例图（模块管理空态）；来自 docs/ui-baseline/states/modules-empty.png。"
   },
   {
-    "path": "docs/screenshots/aurabot-narrow.png",
+    "path": "docs/screenshots/kith-narrow.png",
     "area": "docs",
     "owner": "docs",
     "verdict": "keep",
@@ -476,112 +476,112 @@
     "evidence": "27 个主页面的卡片、表单行与分区盘点数据，由 scripts/ui-shot.mjs --write-baseline 实时采集产出。"
   },
   {
-    "path": "docs/screenshots/aurabot-section-nav.png",
+    "path": "docs/screenshots/kith-section-nav.png",
     "area": "docs",
     "owner": "docs",
     "verdict": "keep",
     "evidence": "README.md / README_EN.md 的「分区锚点条」示例图（白名单与权限页），由 scripts/ui-shot.mjs 从 docs/ui-baseline/pages/access.png 复制；1.7.1 起引用。"
   },
   {
-    "path": "docs/screenshots/aurabot-mind-now.png",
+    "path": "docs/screenshots/kith-mind-now.png",
     "area": "docs",
     "owner": "docs",
     "verdict": "keep",
     "evidence": "README.md 心智组示例图（她现在），来自 docs/ui-baseline/pages/now.png；1.7.2 起引用。"
   },
   {
-    "path": "docs/screenshots/aurabot-mind-empty.png",
+    "path": "docs/screenshots/kith-mind-empty.png",
     "area": "docs",
     "owner": "docs",
     "verdict": "keep",
     "evidence": "README.md 空态示例图（关系页教学空态），来自 docs/ui-baseline/states/persona-empty.png；1.7.2 起引用。"
   },
   {
-    "path": "docs/screenshots/aurabot-mind-settings.png",
+    "path": "docs/screenshots/kith-mind-settings.png",
     "area": "docs",
     "owner": "docs",
     "verdict": "keep",
     "evidence": "README.md 心智设置页示例图（分区导航 + 每行默认值/依据可展开），来自 docs/ui-baseline/pages/mindsettings.png；1.7.3 起引用。"
   },
   {
-    "path": "docs/screenshots/aurabot-mind-settings-error.png",
+    "path": "docs/screenshots/kith-mind-settings-error.png",
     "area": "docs",
     "owner": "docs",
     "verdict": "keep",
     "evidence": "README.md 字段级校验示例图（超范围当场标错、不提交），来自 docs/ui-baseline/states/mindsettings-error.png。"
   },
   {
-    "path": "docs/screenshots/aurabot-whitelist.png",
+    "path": "docs/screenshots/kith-whitelist.png",
     "area": "docs",
     "owner": "docs",
     "verdict": "keep",
     "evidence": "README.md 白名单页示例图（号码名单校验），来自 docs/ui-baseline/pages/access.png；1.7.4 起引用。"
   },
   {
-    "path": "docs/screenshots/aurabot-qq.png",
+    "path": "docs/screenshots/kith-qq.png",
     "area": "docs",
     "owner": "docs",
     "verdict": "keep",
     "evidence": "README.md 合并 QQ 统一页示例图（OneBot 连接 + QQ 空间页签），来自 docs/ui-baseline/pages/qq.png。"
   },
   {
-    "path": "docs/screenshots/aurabot-platforms-picker.png",
+    "path": "docs/screenshots/kith-platforms-picker.png",
     "area": "docs",
     "owner": "docs",
     "verdict": "keep",
     "evidence": "README.md 按需「+ 添加平台」弹窗示例图（8 大通讯平台目录），来自 docs/ui-baseline/pages/platforms-picker.png。"
   },
   {
-    "path": "docs/screenshots/aurabot-bili.png",
+    "path": "docs/screenshots/kith-bili.png",
     "area": "docs",
     "owner": "docs",
     "verdict": "keep",
     "evidence": "README.md Bilibili 模块页示例图（扫码登录 + 分享解析策略），来自 docs/ui-baseline/pages/bili.png。"
   },
   {
-    "path": "docs/screenshots/aurabot-theme-dark.png",
+    "path": "docs/screenshots/kith-theme-dark.png",
     "area": "docs",
     "owner": "docs",
     "verdict": "keep",
     "evidence": "README.md Obsidian 深色主题概览示例图，来自 docs/ui-baseline/theme-dark.png。"
   },
   {
-    "path": "docs/screenshots/aurabot-stickers.png",
+    "path": "docs/screenshots/kith-stickers.png",
     "area": "docs",
     "owner": "docs",
     "verdict": "keep",
     "evidence": "README.md 表情包页示例图（真实表情库 + 批量起名），来自 docs/ui-baseline/pages/stickers.png；1.7.5 起引用。"
   },
   {
-    "path": "docs/screenshots/aurabot-song.png",
+    "path": "docs/screenshots/kith-song.png",
     "area": "docs",
     "owner": "docs",
     "verdict": "keep",
     "evidence": "README.md 翻唱页示例图（六组件体检 + 一键安装进度），来自 docs/ui-baseline/pages/song.png。"
   },
   {
-    "path": "docs/screenshots/aurabot-backup.png",
+    "path": "docs/screenshots/kith-backup.png",
     "area": "docs",
     "owner": "client-panel",
     "verdict": "keep",
     "evidence": "README.md 备份与恢复页示例图（状态卡 + 导入走行内确认），来自 docs/ui-baseline/pages/backup.png；1.7.6 起引用。"
   },
   {
-    "path": "docs/screenshots/aurabot-security.png",
+    "path": "docs/screenshots/kith-security.png",
     "area": "docs",
     "owner": "client-panel",
     "verdict": "keep",
     "evidence": "README.md 安全防护页示例图，来自 docs/ui-baseline/pages/security.png。"
   },
   {
-    "path": "docs/screenshots/aurabot-modules.png",
+    "path": "docs/screenshots/kith-modules.png",
     "area": "docs",
     "owner": "docs",
     "verdict": "keep",
     "evidence": "README.md 模块管理页示例图（9 个内置模块 + QQ 渠道扩展 + 开关 + 报错），来自 docs/ui-baseline/pages/modules.png。"
   },
   {
-    "path": "docs/screenshots/aurabot-platforms.png",
+    "path": "docs/screenshots/kith-platforms.png",
     "area": "docs",
     "owner": "docs",
     "verdict": "keep",
@@ -613,7 +613,7 @@
     "area": "client",
     "owner": "client-types",
     "verdict": "keep",
-    "evidence": "Phase 1-C1 前端领域类型：定义 AurabotConfig 全量配置树（平台/模型/生图/语音/翻唱/备份/安全/心智等），通过 tsconfig.client.json 与 test/panel-mind.test.js 校验。"
+    "evidence": "Phase 1-C1 前端领域类型：定义 KithConfig 全量配置树（平台/模型/生图/语音/翻唱/备份/安全/心智等），通过 tsconfig.client.json 与 test/panel-mind.test.js 校验。"
   },
   {
     "path": "client/src/types/mind.ts",

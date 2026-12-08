@@ -16,9 +16,9 @@ export function looksLikeRule(text) {
 
 /** 本地小模型的默认安装位置。 */
 export const LOCAL_DEFAULT = {
-  root: () => join(homedir(), 'Aurabot', 'mind'),
-  python: () => join(homedir(), 'Aurabot', 'mind', 'env', 'bin', 'python'),
-  modelDir: () => join(homedir(), 'Aurabot', 'mind', 'models', 'Qwen3.5-9B-mlx4'),
+  root: () => join(homedir(), 'Kith', 'mind'),
+  python: () => join(homedir(), 'Kith', 'mind', 'env', 'bin', 'python'),
+  modelDir: () => join(homedir(), 'Kith', 'mind', 'models', 'Qwen3.5-9B-mlx4'),
 }
 
 /** @param {(key: string) => unknown} setting */

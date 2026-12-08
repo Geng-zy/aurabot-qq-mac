@@ -27,9 +27,9 @@ test('对接层：encodeChat 不等聊天停下就记，记完想得起来；调
 })
 
 test('自动换新、手动重开和侧栏归档都在回复前先整理，已归档的旧聊天不复用', async (t) => {
-  const root = mkdtempSync(join(tmpdir(), 'aurabot-rotate-'))
-  const old = process.env.AURABOT_DATA_DIR
-  process.env.AURABOT_DATA_DIR = join(root, 'data')
+  const root = mkdtempSync(join(tmpdir(), 'kith-rotate-'))
+  const old = process.env.KITH_DATA_DIR
+  process.env.KITH_DATA_DIR = join(root, 'data')
   const fake = createFakeDsh({ brain: async () => '好' })
   const cfg = normalize({ enabled: true, dryRun: true, setupDone: true, ownerQQ: '8', botQQ: '9', workspaceDir: join(root, 'ws'), merge: { enabled: false }, voice: { enabled: false }, stickers: { autoChance: 0 } })
   let rotate = false
@@ -46,7 +46,7 @@ test('自动换新、手动重开和侧栏归档都在回复前先整理，已�
   }
   const hub = createHub({ dsh: fake.ctx, getConfig: () => cfg, log: { info() {}, warn() {}, debug() {}, error() {} }, onebot: { async call() { return { message_id: 1 } } }, mind })
   fake.ctx.effect(() => fake.ctx.on('session/event', hub.onSessionEvent))
-  t.after(() => { hub.dispose(); fake.dispose(); if (old === undefined) delete process.env.AURABOT_DATA_DIR; else process.env.AURABOT_DATA_DIR = old; rmSync(root, { recursive: true, force: true }) })
+  t.after(() => { hub.dispose(); fake.dispose(); if (old === undefined) delete process.env.KITH_DATA_DIR; else process.env.KITH_DATA_DIR = old; rmSync(root, { recursive: true, force: true }) })
   const chat = { kind: 'private', chatId: 'private:8', userId: '8', nickname: '管理员' }
   await hub.pushToSession(chat, [{ type: 'text', text: '第一句' }], '8')
   const first = hub.sessions()['private:8'].sessionId
@@ -97,9 +97,9 @@ test('换会话时整理全部已收到的批次，后续消息留给下一次�
 })
 
 test('QQ 历史补拉失败会在下一轮重试，停止记录的人不会从 QQ 历史补回', async (t) => {
-  const root = mkdtempSync(join(tmpdir(), 'aurabot-history-retry-'))
-  const old = process.env.AURABOT_DATA_DIR
-  process.env.AURABOT_DATA_DIR = join(root, 'data')
+  const root = mkdtempSync(join(tmpdir(), 'kith-history-retry-'))
+  const old = process.env.KITH_DATA_DIR
+  process.env.KITH_DATA_DIR = join(root, 'data')
   const cfg = normalize({ enabled: true, dryRun: false, ownerQQ: '8', botQQ: '9', workspaceDir: join(root, 'ws'), chat: { seedHistory: true } })
   const fake = createFakeDsh({ brain: async () => '好' })
   const mind = createMindAdapter({ memoryDb: true, getConfig: () => cfg })
@@ -115,7 +115,7 @@ test('QQ 历史补拉失败会在下一轮重试，停止记录的人不会从 Q
     },
   } })
   fake.ctx.effect(() => fake.ctx.on('session/event', hub.onSessionEvent))
-  t.after(() => { hub.dispose(); fake.dispose(); mind.close(); if (old === undefined) delete process.env.AURABOT_DATA_DIR; else process.env.AURABOT_DATA_DIR = old; rmSync(root, { recursive: true, force: true }) })
+  t.after(() => { hub.dispose(); fake.dispose(); mind.close(); if (old === undefined) delete process.env.KITH_DATA_DIR; else process.env.KITH_DATA_DIR = old; rmSync(root, { recursive: true, force: true }) })
   const chat = { chatId: 'private:10', kind: 'private', userId: '10' }
   const push = async (text) => {
     await hub.pushToSession(chat, [{ type: 'text', text }], '10')

@@ -4,7 +4,7 @@
     "area": "host",
     "owner": "host",
     "verdict": "keep",
-    "evidence": "240 行、36 个内部依赖（原 570 行降至 240 行；启用 // @ts-check）；Cordis 插件组合根，拆出 host/config-reactions.js、host/channel-wiring.js、host/web-routes.js、host/safety-lifecycle.js，保留 desktop/web/headless 三档 profile 兼容与 /aurabot/api/* 路由契约，由 test/profile-compat.test.js 与 test/host-routes.test.js 覆盖。"
+    "evidence": "240 行、36 个内部依赖（原 570 行降至 240 行；启用 // @ts-check）；Cordis 插件组合根，拆出 host/config-reactions.js、host/channel-wiring.js、host/web-routes.js、host/safety-lifecycle.js，保留 desktop/web/headless 三档 profile 兼容与 /kith/api/* 路由契约，由 test/profile-compat.test.js 与 test/host-routes.test.js 覆盖。"
   },
   {
     "path": "src/host/http.js",
@@ -32,7 +32,7 @@
     "area": "host",
     "owner": "host-prompt",
     "verdict": "keep",
-    "evidence": "89 行；唯一 importer src/host.js；内部依赖 3 个（security/leak-guard、core/text、persona/personas）；cordis.patch.yml 的 4 个预设引用其 {{aurabot_persona}}/{{aurabot_rules_*}} 变量，test/e2e.test.js 覆盖变量求值。"
+    "evidence": "89 行；唯一 importer src/host.js；内部依赖 3 个（security/leak-guard、core/text、persona/personas）；cordis.patch.yml 的 4 个预设引用其 {{kith_persona}}/{{kith_rules_*}} 变量，test/e2e.test.js 覆盖变量求值。"
   },
   {
     "path": "src/chat/access.js",
@@ -144,7 +144,7 @@
     "area": "chat",
     "owner": "chat-session",
     "verdict": "keep",
-    "evidence": "107 行；唯一 importer src/chat/hub.js；管理 Aurabot 映射会话的安全归档（保留自建 worktree 会话）与单聊/全量重置，启用 @ts-check 严格类型检查。"
+    "evidence": "107 行；唯一 importer src/chat/hub.js；管理 Kith 映射会话的安全归档（保留自建 worktree 会话）与单聊/全量重置，启用 @ts-check 严格类型检查。"
   },
   {
     "path": "src/chat/subagent-delegation.js",
@@ -340,7 +340,7 @@
     "area": "chat",
     "owner": "chat-session",
     "verdict": "keep",
-    "evidence": "3 行；importer 2（src/chat/hub.js L69、test/system-session-backoff.test.js）；内部依赖 0；1 个直接测试。是错误码 AURABOT_SESSION_BACKOFF 的唯一出处：hub.js、attention.js、session-recovery.js 三处都靠它判断，删除会把常量复制成 3 份。"
+    "evidence": "3 行；importer 2（src/chat/hub.js L69、test/system-session-backoff.test.js）；内部依赖 0；1 个直接测试。是错误码 KITH_SESSION_BACKOFF 的唯一出处：hub.js、attention.js、session-recovery.js 三处都靠它判断，删除会把常量复制成 3 份。"
   },
   {
     "path": "src/chat/session-create.js",

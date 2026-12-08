@@ -1,4 +1,4 @@
-// 端到端：假 DSH 宿主 + 假 QQ 网关，跑通 Aurabot 整条链路。
+// 端到端：假 DSH 宿主 + 假 QQ 网关，跑通 Kith 整条链路。
 import { test, before, after } from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdtempSync, writeFileSync, mkdirSync, readFileSync, readdirSync, rmSync } from 'node:fs'
@@ -61,7 +61,7 @@ async function brain({ preset, text, images, callTool }) {
   if (text.includes('查看QQ资料测试')) { const r = await callTool('qq_get_profile', {}); return r?.ok ? '资料查到了' : r ? r.message : '没这个工具' }
   if (text.includes('画回归暂不动笔的插画')) return '我先想想怎么画。'
   if (text.includes('生图状态回归')) {
-    const result = await callTool('aurabot_task_status', {})
+    const result = await callTool('kith_task_status', {})
     return result.message
   }
   if (/画这个参考图|画测试插画/u.test(text)) {
@@ -83,11 +83,11 @@ async function brain({ preset, text, images, callTool }) {
   if (text.includes('第一句') && text.includes('第二句')) return '两句我都看到啦'
   if (text.includes('后台任务进度测试')) {
     const id = text.match(/后台任务进度测试 ([0-9a-f]+)/)?.[1]
-    return (await callTool('aurabot_task_status', { id })).message
+    return (await callTool('kith_task_status', { id })).message
   }
   if (text.includes('后台任务取消测试')) {
     const id = text.match(/后台任务取消测试 ([0-9a-f]+)/)?.[1]
-    return (await callTool('aurabot_task_cancel', { id })).message
+    return (await callTool('kith_task_cancel', { id })).message
   }
   if (text.includes('发张自拍')) { const r = await callTool('qq_draw_image', { prompt: '在海边自拍', self: true }); return r && r.ok ? '拍好啦' : '拍不了：' + (r && r.message) }
   if (text.includes('画一只')) { const r = await callTool('qq_draw_image', { prompt: '一只蓝色小鲸鱼', ...(text.includes('看成品') ? { background: false } : {}) }); return r && r.ok ? '画好啦' : '画不了' }
@@ -135,7 +135,7 @@ async function brain({ preset, text, images, callTool }) {
   if (text.includes('没人叫你')) return '[沉默]'
   if (images.length) return '这表情好可爱|||哪来的'
   if (text.includes('[语音]')) return '白米饭yyds'
-  if (text.includes('在吗')) return String(preset).startsWith('aurabot-private') ? '在呢|||刚睡醒 嗯…' : '在呀'
+  if (text.includes('在吗')) return String(preset).startsWith('kith-private') ? '在呢|||刚睡醒 嗯…' : '在呀'
   return '嗯'
 }
 
@@ -150,11 +150,11 @@ let outsideFilePath
 let relayFilePath
 
 before(async () => {
-  dataDir = mkdtempSync(join(tmpdir(), 'aurabot-e2e-'))
-  process.env.AURABOT_DATA_DIR = dataDir
+  dataDir = mkdtempSync(join(tmpdir(), 'kith-e2e-'))
+  process.env.KITH_DATA_DIR = dataDir
   // 要扔的东西进这个临时「废纸篓」，不碰真的废纸篓
-  process.env.AURABOT_TRASH_DIR = join(dataDir, 'trash-for-test')
-  process.env.AURABOT_WORKSPACE = join(dataDir, 'ws')
+  process.env.KITH_TRASH_DIR = join(dataDir, 'trash-for-test')
+  process.env.KITH_WORKSPACE = join(dataDir, 'ws')
   mkdirSync(join(dataDir, 'ws'), { recursive: true })
   sendFilePath = join(dataDir, 'ws', '发个文件.txt')
   bigFilePath = join(dataDir, 'ws', '太大了.bin')
@@ -227,10 +227,10 @@ test('主动联系只把 QQ 确认发出的消息记成等管理员回复', asyn
 })
 
 test('人格与规则通过提示词变量注入', () => {
-  assert.match(fake.variables.get('aurabot_persona')(), /大肥鱼/)
-  assert.match(fake.variables.get('aurabot_persona')(), /鲸鱼/)
-  assert.match(fake.variables.get('aurabot_rules_social')(), /不能跑命令、不能读写电脑上的文件/)
-  assert.match(fake.variables.get('aurabot_rules_private')(), /10000001/)
+  assert.match(fake.variables.get('kith_persona')(), /大肥鱼/)
+  assert.match(fake.variables.get('kith_persona')(), /鲸鱼/)
+  assert.match(fake.variables.get('kith_rules_social')(), /不能跑命令、不能读写电脑上的文件/)
+  assert.match(fake.variables.get('kith_rules_private')(), /10000001/)
 })
 
 test('管理员私聊「在吗」：建会话（完整权限 preset）、按 ||| 拆两条发回', async () => {
@@ -239,12 +239,12 @@ test('管理员私聊「在吗」：建会话（完整权限 preset）、按 |||
   const msgs = sentTo('private', OWNER).map((c) => c.params.message[0].data.text)
   assert.deepEqual(msgs.slice(0, 2), ['在呢', '刚睡醒 嗯…'])
   const turn = fake.turns.at(-1)
-  assert.equal(turn.preset, 'aurabot-private-long')
+  assert.equal(turn.preset, 'kith-private-long')
   assert.match(turn.ctxText, /像手机聊天.*先接对方刚说的一个细节/)
   assert.ok(mock.sent('set_input_status').some((c) => c.params.user_id === Number(OWNER) && c.params.event_type === 1), '等回复时显示正在输入')
   assert.match(turn.userText, /^【私聊】xiaoming\(10000001\)：在吗/)
   const ws = fake.workspaces[0]
-  assert.ok(ws && ws.sessionIds.length === 1, '会话放进了 Aurabot 工作区')
+  assert.ok(ws && ws.sessionIds.length === 1, '会话放进了 Kith 工作区')
   // 管理员私聊的会话里有完整工具
   const agent = fake.agents.get(ws.sessionIds[0])
   assert.ok(agent.tools.has('qq_send_qzone'))
@@ -396,7 +396,7 @@ test('群聊：没叫她不回；@她必回（群聊 preset，只有管理员那
   mock.push(grp('555', '777', [{ type: 'at', data: { qq: BOT } }, { type: 'text', data: { text: ' 在吗' } }]))
   await until(() => sentTo('group', '555').length >= 1)
   const turn = fake.turns.at(-1)
-  assert.equal(turn.preset, 'aurabot-social')
+  assert.equal(turn.preset, 'kith-social')
   assert.match(turn.ctxText, /像手机聊天.*先接对方刚说的一个细节/)
   assert.match(turn.userText, /@了你/)
   assert.match(turn.userText, /今天天气不错/, '带上了群里刚才的聊天')
@@ -1115,14 +1115,14 @@ test('云备份：WebDAV「仅配置」推上去的包里也有心智核心的�
     if (method === 'PROPFIND') return { ok: true, status: 207, text: async () => '<d:multistatus></d:multistatus>' }
     return { ok: true, status: 204 }
   }
-  const H = { 'x-aurabot-backup': '1' }
+  const H = { 'x-kith-backup': '1' }
   try {
     const set = await (await fake.call('/backup/remote/config', { provider: 'webdav', webdav: { url: 'https://dav.example.com/', username: 'u', password: 'p', configOnly: true }, keep: 3 }, H)).json()
     assert.equal(set.ok, true, JSON.stringify(set))
     assert.equal((await fake.call('/backup/push', {}, H)).json().ok, true)
     const st = await (await fake.call('/backup/remote/state')).json()
     assert.equal(st.job?.ok, true, JSON.stringify(st.job))
-    const zip = puts.find((x) => /aurabot-config-\d{8}-\d{4,6}(?:-\d{1,3})?(?:-[a-z0-9]{6,})?\.zip$/.test(x.url))
+    const zip = puts.find((x) => /kith-config-\d{8}-\d{4,6}(?:-\d{1,3})?(?:-[a-z0-9]{6,})?\.zip$/.test(x.url))
     assert.ok(zip, '推了一个仅配置的包：' + puts.map((x) => x.url).join(','))
     assert.ok(zip.body.includes(Buffer.from('mind/mind.sqlite')), '包里要有 mind/mind.sqlite')
     push.pushHooks.fetch = async () => { throw new Error('备份服务断开') }
@@ -1148,7 +1148,7 @@ test('称呼：她自己改过，管理员在面板里改「ta怎么称呼你」
   assert.equal(api.mind.ownerCall(), '阿耿')
   await fake.call('/save', { ownerName: '老大' })
   assert.equal(api.mind.ownerCall(), '老大')
-  assert.match(fake.variables.get('aurabot_rules_private')(), /是你的老大/)
+  assert.match(fake.variables.get('kith_rules_private')(), /是你的老大/)
   await fake.call('/save', { ownerName: '管理员' })
 })
 
@@ -1187,7 +1187,7 @@ test('面板接口：概览、人格切换', async () => {
   assert.equal(saved.ok, true)
   const used = (await fake.call('/persona/use', { id: 'test2' })).json()
   assert.equal(used.ok, true)
-  assert.match(fake.variables.get('aurabot_persona')(), /小蓝/)
+  assert.match(fake.variables.get('kith_persona')(), /小蓝/)
   await fake.call('/persona/use', { id: 'dafeiyu' })
 })
 
@@ -1384,7 +1384,7 @@ test('生图由她理解聊天上下文并调用工具，只有已获授权的�
   const script = join(localDir, 'image.mjs')
   const input = fakePng(64, 64, 7)
   const output = fakePng(64, 64, 17)
-  const key = 'aurabotE2eConversationImage'
+  const key = 'kithE2eConversationImage'
   const calls = []
   globalThis[key] = calls
   writeFileSync(script, `
@@ -1465,7 +1465,7 @@ test('生图由她理解聊天上下文并调用工具，只有已获授权的�
     assert.equal(calls.length, 5)
     const statusOffset = fake.turns.length
     mock.push(priv(OWNER, text('生图状态回归')))
-    await until(() => fake.turns.slice(statusOffset).some((t) => t.toolCalls.some((c) => c.name === 'aurabot_task_status')))
+    await until(() => fake.turns.slice(statusOffset).some((t) => t.toolCalls.some((c) => c.name === 'kith_task_status')))
   } finally {
     delete globalThis[key]
     rmSync(script, { force: true })
@@ -1493,10 +1493,10 @@ test('生图后台运行时仍能查进度并取消，成品不会再发出', as
     const queued = await until(() => call('qq_draw_image')?.taskId && call('qq_draw_image'))
     await until(() => started)
     mock.push(priv(OWNER, text('后台任务进度测试 ' + queued.taskId)))
-    const status = await until(() => call('aurabot_task_status'))
+    const status = await until(() => call('kith_task_status'))
     assert.match(status.message, /生成图片/)
     mock.push(priv(OWNER, text('后台任务取消测试 ' + queued.taskId)))
-    const cancelled = await until(() => call('aurabot_task_cancel'))
+    const cancelled = await until(() => call('kith_task_cancel'))
     assert.equal(cancelled.ok, true)
     await until(() => connectionClosed)
     await until(() => readFileSync(join(dataDir, 'creative-tasks.json'), 'utf8').includes('"state": "cancelled"'))
@@ -1659,7 +1659,7 @@ test('空间日记进了她的经历；超期的聊天流水移到废纸篓，�
   mock.push(priv(OWNER, text('在吗 流水整理测试')))
   await until(() => sentTo('private', OWNER).length > n)
   assert.equal(existsSync(old), false, '超期的流水移走了')
-  assert.ok(readdirSync(join(dataDir, 'trash-for-test', 'aurabot-chatlog')).some((f) => f.startsWith('2026-01-01')), '在废纸篓里能找到')
+  assert.ok(readdirSync(join(dataDir, 'trash-for-test', 'kith-chatlog')).some((f) => f.startsWith('2026-01-01')), '在废纸篓里能找到')
   const today = new Date()
   const key = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`
   assert.equal(existsSync(join(dir, key + '.jsonl')), true, '今天的流水保留')
@@ -1924,12 +1924,12 @@ test('管理员私聊可以查询最新 QQ 资料，关闭资料模块后查询�
   assert.equal(c.result.profile.nickname, expected.nickname)
   assert.equal(c.result.profile.signature, expected.long_nick)
   assert.equal(mock.sent('get_stranger_info').at(-1).params.no_cache, true)
-  assert.match(fake.variables.get('aurabot_rules_private')(), /qq_get_profile/)
-  assert.doesNotMatch(fake.variables.get('aurabot_rules_social')(), /qq_get_profile/)
+  assert.match(fake.variables.get('kith_rules_private')(), /qq_get_profile/)
+  assert.doesNotMatch(fake.variables.get('kith_rules_social')(), /qq_get_profile/)
   try {
     await fake.call('/save', { modules: { profile: { enabled: false } } })
     await until(() => !api.modules.use('profile'))
-    assert.doesNotMatch(fake.variables.get('aurabot_rules_private')(), /qq_get_profile/)
+    assert.doesNotMatch(fake.variables.get('kith_rules_private')(), /qq_get_profile/)
     mock.push(priv(OWNER, text('查看QQ资料测试 模块关闭')))
     const unavailable = await lastCall('模块关闭')
     assert.equal(unavailable.result.message, 'no such tool')
@@ -1957,9 +1957,9 @@ test('#58 在 DSH 会话窗口里直接打字：这一轮按管理员说的算�
   assert.ok(tool, '会话里有改资料工具')
   const r = await tool.execute({ name: '小鲸鱼' }, { agent })
   assert.equal(r.ok, true, JSON.stringify(r))
-  // 从 QQ 转进来的消息（source.kind = 'aurabot'）不会误标成「面板里直接打字」
+  // 从 QQ 转进来的消息（source.kind = 'kith'）不会误标成「面板里直接打字」
   api.hub.onSessionEvent({ id: sid }, { type: 'turn/end', data: { turn: 999999, reason: { kind: 'completed' } } })
-  api.hub.onSessionEvent({ id: sid }, { type: 'user/message', data: { role: 'user', source: { kind: 'aurabot' }, content: [{ type: 'text', text: 'x' }] } })
+  api.hub.onSessionEvent({ id: sid }, { type: 'user/message', data: { role: 'user', source: { kind: 'kith' }, content: [{ type: 'text', text: 'x' }] } })
   assert.equal(api.hub.turnSendersAllOwner(sid), true, '管理员私聊里还有 #90 的安全兜底：这里只可能是管理员说话')
 })
 
@@ -2305,11 +2305,11 @@ test('心智核心面板接口：状态、记忆翻找 / 加强 / 删除、心�
   assert.equal(self.personality.traits.length, 19)
   assert.ok(self.versions.persona.length >= 1, '人格卡有版本')
   assert.equal((await fake.call('/mind/self/change', { what: 'hobbies', content: '面板测试爱好' })).json().ok, true)
-  assert.match(fake.variables.get('aurabot_persona')(), /爱好：面板测试爱好/, '系统提示词开头的「她是谁」来自心智核心')
+  assert.match(fake.variables.get('kith_persona')(), /爱好：面板测试爱好/, '系统提示词开头的「她是谁」来自心智核心')
   const v = api.mind.mind.self.history(1)[0]
   assert.equal(v.by, 'owner')
   assert.equal((await fake.call('/mind/self/restore', { kind: 'self', id: v.id })).json().ok, true)
-  assert.doesNotMatch(fake.variables.get('aurabot_persona')(), /面板测试爱好/)
+  assert.doesNotMatch(fake.variables.get('kith_persona')(), /面板测试爱好/)
   const conf = (await fake.call('/mind/traits/confirm', { base: { sociability: 0.6 } })).json()
   assert.equal(conf.ok, true)
   assert.equal(api.mind.mind.personality.value('sociability'), 0.6)

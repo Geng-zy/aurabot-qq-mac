@@ -49,9 +49,9 @@ test('面板手动声明「支持 / 不支持」会覆盖 DSH 的元数据', asy
 })
 
 // ---- 真跑一遍 hub：模型不支持看图时，图片不能出现在这一轮的内容里 ----
-const dataDir = mkdtempSync(join(tmpdir(), 'aurabot-vision-'))
-process.env.AURABOT_DATA_DIR = dataDir
-process.env.AURABOT_WORKSPACE = join(dataDir, 'ws')
+const dataDir = mkdtempSync(join(tmpdir(), 'kith-vision-'))
+process.env.KITH_DATA_DIR = dataDir
+process.env.KITH_WORKSPACE = join(dataDir, 'ws')
 mkdirSync(dataDir, { recursive: true })
 
 const OWNER = '10000001'

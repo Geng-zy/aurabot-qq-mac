@@ -3,7 +3,7 @@
 
 /**
  * @param {{
- *   store: import('../../types/aurabot-mind.d.ts').MindStoreHandle,
+ *   store: import('../../types/kith-mind.d.ts').MindStoreHandle,
  *   now: () => number,
  *   tz: () => string,
  *   dayKey: (t: number, tz: string) => string,

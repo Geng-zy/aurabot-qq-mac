@@ -60,17 +60,17 @@
     "area": "config",
     "owner": "persona",
     "verdict": "keep",
-    "evidence": "79 行默认人格卡；由 src/persona/personas.js 的 seedPersonas 写入数据目录，cordis.patch.yml 的 {{aurabot_persona}} 变量取它。"
+    "evidence": "79 行默认人格卡；由 src/persona/personas.js 的 seedPersonas 写入数据目录，cordis.patch.yml 的 {{kith_persona}} 变量取它。"
   },
   {
-    "path": "docs/screenshots/aurabot-relationships.png",
+    "path": "docs/screenshots/kith-relationships.png",
     "area": "asset",
     "owner": "docs",
     "verdict": "keep",
     "evidence": "README.md 与 README_EN.md 的 <img> 直接引用（关系页截图），删了 README 会出现坏图。"
   },
   {
-    "path": "docs/screenshots/aurabot-search.png",
+    "path": "docs/screenshots/kith-search.png",
     "area": "asset",
     "owner": "docs",
     "verdict": "keep",

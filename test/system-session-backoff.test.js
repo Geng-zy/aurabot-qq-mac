@@ -19,9 +19,9 @@ const settle = async () => { for (let i = 0; i < 20; i++) await new Promise(setI
 
 function setup(t) {
   t.mock.timers.enable({ apis: ['Date'], now: new Date(2026, 5, 10, 12).getTime() })
-  const root = mkdtempSync(join(tmpdir(), 'aurabot-session-backoff-'))
-  const oldDir = process.env.AURABOT_DATA_DIR
-  process.env.AURABOT_DATA_DIR = join(root, 'data')
+  const root = mkdtempSync(join(tmpdir(), 'kith-session-backoff-'))
+  const oldDir = process.env.KITH_DATA_DIR
+  process.env.KITH_DATA_DIR = join(root, 'data')
   const fake = createFakeDsh({ brain: async () => '' })
   const cfg = normalize({ enabled: true, dryRun: true, setupDone: true, ownerQQ: OWNER, botQQ: BOT,
     workspaceDir: join(root, 'workspace'), merge: { enabled: false }, voice: { enabled: false },
@@ -52,8 +52,8 @@ function setup(t) {
   t.after(() => {
     hub.dispose()
     fake.dispose()
-    if (oldDir === undefined) delete process.env.AURABOT_DATA_DIR
-    else process.env.AURABOT_DATA_DIR = oldDir
+    if (oldDir === undefined) delete process.env.KITH_DATA_DIR
+    else process.env.KITH_DATA_DIR = oldDir
     rmSync(root, { recursive: true, force: true })
   })
   return { hub, fake, cfg, log, logs, c, calls, orphans, root,

@@ -23,7 +23,7 @@ import { createDiaryArchive } from './archive.js'
  *   },
  *   config: () => import('./qzone.js').QzoneConfig & { diary: { archive?: { folder?: string, enabled?: boolean }, rich?: DiaryModRec, minChars: number, maxChars: number, visibility?: unknown, audienceQQs?: unknown } },
  *   dataDir: (...p: string[]) => string,
- *   log: import('../../../../../types/aurabot-core.d.ts').Logger,
+ *   log: import('../../../../../types/kith-core.d.ts').Logger,
  *   use?: (id: string) => { state?: () => { history?: unknown[] }, library?: () => { items?: unknown[] } } | null,
  *   mind?: {
  *     timezone?: () => string,

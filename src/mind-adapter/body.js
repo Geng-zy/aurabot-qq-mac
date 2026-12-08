@@ -4,7 +4,7 @@
  *   mind: ReturnType<typeof import('../mind/index.js').createMind>,
  *   mem: ReturnType<typeof import('../mind/index.js').createMind>['memory'],
  *   opts: { ask?: unknown, onWakeReplay?: (list: Array<{ chatId: string, event?: unknown, owner: boolean, at: number }>) => Promise<unknown> },
- *   log: import('../../types/aurabot-mind.d.ts').MindLog,
+ *   log: import('../../types/kith-mind.d.ts').MindLog,
  *   now?: unknown,
  *   isClosed: () => boolean,
  *   windowOf: (chatId: unknown) => string,

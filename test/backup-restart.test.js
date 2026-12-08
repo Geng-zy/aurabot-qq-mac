@@ -26,9 +26,9 @@ function state() {
 }
 
 before(async () => {
-  dataDir = mkdtempSync(join(tmpdir(), 'aurabot-restore-restart-'))
-  process.env.AURABOT_DATA_DIR = dataDir
-  process.env.AURABOT_WORKSPACE = join(dataDir, 'ws')
+  dataDir = mkdtempSync(join(tmpdir(), 'kith-restore-restart-'))
+  process.env.KITH_DATA_DIR = dataDir
+  process.env.KITH_WORKSPACE = join(dataDir, 'ws')
   mkdirSync(join(dataDir, 'ws'), { recursive: true })
   mkdirSync(join(dataDir, 'personas'), { recursive: true })
   mkdirSync(join(dataDir, 'modules', 'restore-demo'), { recursive: true })

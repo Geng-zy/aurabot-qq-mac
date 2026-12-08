@@ -7,8 +7,8 @@ import { join } from 'node:path'
 
 const PNG = Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex')
 const setDataDir = () => {
-  process.env.AURABOT_DATA_DIR = mkdtempSync(join(tmpdir(), 'aurabot-diaryimg-'))
-  return process.env.AURABOT_DATA_DIR
+  process.env.KITH_DATA_DIR = mkdtempSync(join(tmpdir(), 'kith-diaryimg-'))
+  return process.env.KITH_DATA_DIR
 }
 
 test('空间日记配图：优先今天她画的最新一张，昨天的不算', async () => {

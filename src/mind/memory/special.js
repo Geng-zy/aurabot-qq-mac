@@ -1,8 +1,8 @@
 // 生日/纪念日/认识周年，以及到点约定的投递状态。
 /**
- * @typedef {import('../../../types/aurabot-mind.d.ts').MindEpisode} MindEpisode
+ * @typedef {import('../../../types/kith-mind.d.ts').MindEpisode} MindEpisode
  * @param {{
- *   store: import('../../../types/aurabot-mind.d.ts').MindStoreHandle,
+ *   store: import('../../../types/kith-mind.d.ts').MindStoreHandle,
  *   now: () => number,
  *   deps: { tz: () => string, isOwner?: (id: unknown) => boolean, firstMet?: () => Array<{ id: string, firstSeen?: number, owner?: boolean }> },
  *   DAY: number,

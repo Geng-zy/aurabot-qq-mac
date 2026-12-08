@@ -62,8 +62,8 @@ function setup(packs, { cfg = {}, revoked = [], status = [] } = {}) {
 }
 
 before(async () => {
-  root = mkdtempSync(join(tmpdir(), 'aurabot-community-'))
-  process.env.AURABOT_DATA_DIR = root
+  root = mkdtempSync(join(tmpdir(), 'kith-community-'))
+  process.env.KITH_DATA_DIR = root
   ;({ createCommunity, readZip } = await import('../src/core/community.js'))
   ;({ userDir } = await import('../src/core/modules.js'))
   mkdirSync(userDir(), { recursive: true })
@@ -140,7 +140,7 @@ test('readZip 拒绝路径穿越、绝对路径和反斜杠', () => {
 test('安装写来源文件，sha256 不对就丢弃', async () => {
   const { c } = setup([pack('demo-a', '1.0.0')])
   assert.equal((await c.install('demo-a')).ok, true)
-  assert.equal(JSON.parse(readFileSync(join(userDir(), 'demo-a', '.aurabot-source.json'), 'utf8')).version, '1.0.0')
+  assert.equal(JSON.parse(readFileSync(join(userDir(), 'demo-a', '.kith-source.json'), 'utf8')).version, '1.0.0')
   assert.equal(existsSync(join(userDir(), '.demo-a.installing')), false)
   const bad = pack('demo-b', '1.0.0')
   bad.entry.sha256 = '0'.repeat(64)
@@ -213,7 +213,7 @@ test('写模块教程随插件发布', () => {
   const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
   assert.ok(pkg.files.includes('docs/MODULE-TUTORIAL.md'))
   const doc = readFileSync(new URL('../docs/MODULE-TUTORIAL.md', import.meta.url), 'utf8')
-  assert.match(doc, /Geng-zy\/aurabot-qq-mac-mods/)
+  assert.match(doc, /Geng-zy\/kith-mac-mods/)
   assert.match(doc, /node scripts\/pack\.mjs --check/)
 })
 

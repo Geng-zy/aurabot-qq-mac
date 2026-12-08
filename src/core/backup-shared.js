@@ -7,13 +7,13 @@ import { inspectBackup } from './backup.js'
 
 export const GIT_TIMEOUT = 30 * 60 * 1000 // 推大包给足半小时，别让慢网把备份推一半掐死
 export const SPLIT_MAX_DEFAULT = 95 * 1024 * 1024 // Gitee 服务端单文件拒收 100MB，分卷留点余量
-export const MARKER = '.aurabot-backup-marker' // 备份仓标记：中转目录与远端仓库根都有它
+export const MARKER = '.kith-backup-marker' // 备份仓标记：中转目录与远端仓库根都有它
 /** owner/repo 白名单：Gitee 本来就只允许这些字符，这里收紧掉 @ : / ? # 空格等能改 URL 语义的字符。 */
 export const NAME_RE = /^[A-Za-z0-9_.-]+$/
 /** 分支白名单：再拒掉 .. 与 - 开头，防 refspec/选项注入。 */
 export const BRANCH_RE = /^[A-Za-z0-9._/-]+$/
 /** 云备份 zip：完整备份与仅配置备份（WebDAV 可只传后者）。 */
-export const BACKUP_ZIP_RE = /^aurabot-(?:backup|config)-\d{8}-\d{4,6}(?:-\d{1,3})?(?:-[a-z0-9]{6,})?\.zip$/u
+export const BACKUP_ZIP_RE = /^kith-(?:backup|config)-\d{8}-\d{4,6}(?:-\d{1,3})?(?:-[a-z0-9]{6,})?\.zip$/u
 
 /** @param {string} name */
 export async function validateCandidate(name) {
@@ -39,7 +39,7 @@ export function redact(text, token) {
 export function prunePlan(dirs, keep, preferred = '') {
   /** @param {string} d */
   const stamp = (d) => { const m = /-(\d{8})-(\d{4,6})(?:-(\d{1,3}))?/.exec(d); return m ? m[1] + m[2].padEnd(6, '0') + String(m[3] || 0).padStart(3, '0') : '' }
-  const valid = dirs.filter((d) => /^aurabot-(?:backup|config)-\d{8}-\d{4,6}(?:-\d{1,3})?(?:-[a-z0-9]{6,})?$/.test(d)).sort((a, b) => stamp(b).localeCompare(stamp(a)) || b.localeCompare(a))
+  const valid = dirs.filter((d) => /^kith-(?:backup|config)-\d{8}-\d{4,6}(?:-\d{1,3})?(?:-[a-z0-9]{6,})?$/.test(d)).sort((a, b) => stamp(b).localeCompare(stamp(a)) || b.localeCompare(a))
   const n = Math.min(365, Math.max(1, Number(keep) || 10))
   // 显式推送的旧包也要计入最终保留集合，不能先被淘汰再写回导致多一份。
   const keepSet = new Set(valid.includes(preferred) ? [preferred] : [])

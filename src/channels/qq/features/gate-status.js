@@ -13,7 +13,7 @@
  * @param {(e: GateRec) => void} o.emit 广播给订阅者
  * @param {() => { parse: (ev: GateRec) => GateRec }} o.getChannel 取通道本身（登录核对里要用自检）
  * @param {() => boolean} o.isDisposed
- * @param {import('../../../../types/aurabot-core.d.ts').Logger} o.log
+ * @param {import('../../../../types/kith-core.d.ts').Logger} o.log
  * @param {(revision: number) => void} [o.onLoginOk] 核对通过（且仍是最新一次连接）
  * @param {(reason: string) => void} [o.onLoginFatal] 号不对/没拿到登录信息，调用方决定是否停机
  */

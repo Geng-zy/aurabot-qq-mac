@@ -44,7 +44,7 @@ export function createQqStickerHooks({ onebot, log: _log }) {
  *   onebot: { call: (action: string, params: StRec, opts?: StRec) => Promise<unknown> },
  *   store: { addFromBuffer: (buf: Buffer, opts: StRec) => Promise<{ ok: boolean, existed?: boolean, reason?: string, item?: { name?: string } }>, captionLibrary: (opts: StRec) => void },
  *   getConfig: () => { stickers: { maxLibrary?: number, caption?: boolean, collect?: boolean, collectMode?: string }, platforms?: Record<string, { ownerQQ?: string, [k: string]: unknown } | undefined>, ownerQQ?: string },
- *   log: import('../../../../types/aurabot-core.d.ts').Logger,
+ *   log: import('../../../../types/kith-core.d.ts').Logger,
  * }} deps
  */
 export function createQqStickerBridge({ onebot, store, getConfig, log }) {

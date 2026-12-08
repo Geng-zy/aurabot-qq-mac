@@ -53,7 +53,7 @@ export function Logs() {
   return (
     <Card
       title="日志"
-      desc={'所有后台动作都在这里，令牌和密码已自动打码。完整日志文件在 ~/.dsh/plugins-data/aurabot/logs/。'}
+      desc={'所有后台动作都在这里，令牌和密码已自动打码。完整日志文件在 ~/.dsh/plugins-data/kith/logs/。'}
       right={(
         <div className="ab-flex">
           <Select value={level} onChange={setLevel} width={110} options={LEVEL_OPTIONS} />

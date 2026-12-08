@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { errMsg, get, post } from '../lib/api'
 import { timeAgo, type ToastFn } from '../lib/format'
-import type { AurabotConfig, BiliShotsResponse, BiliStatusResponse, DraftSetter, PanelState } from '../types'
+import type { KithConfig, BiliShotsResponse, BiliStatusResponse, DraftSetter, PanelState } from '../types'
 import { Btn, Card, Row } from '../components/Primitives'
 import { Empty, ErrorBlock, Skeleton } from '../components/StateViews'
 import { notify, useField } from '../components/FormKit'
@@ -9,7 +9,7 @@ import { QrLoginCard } from '../components/QrLoginCard'
 
 export function Bili({ st: _st, draft, setDraft, toast }: {
   st: PanelState
-  draft: AurabotConfig
+  draft: KithConfig
   setDraft: DraftSetter
   toast: ToastFn
 }) {
@@ -222,7 +222,7 @@ export function Bili({ st: _st, draft, setDraft, toast }: {
               {shots.items.map((item) => (
                 <div key={item.file} className="ab-shot">
                   <img
-                    src={`/aurabot/api/bili/shot?file=${encodeURIComponent(item.file)}`}
+                    src={`/kith/api/bili/shot?file=${encodeURIComponent(item.file)}`}
                     alt={item.title || item.bvid}
                     loading="lazy"
                   />

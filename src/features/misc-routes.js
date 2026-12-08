@@ -12,7 +12,7 @@ import { installManagedFfmpeg, probeFfmpegStatus } from '../core/tools-managed.j
 const errMsg = (error) => (error instanceof Error ? error.message : String(error))
 
 /**
- * @typedef {import('../../types/aurabot-core.d.ts').ConfigObject} MiscConfig
+ * @typedef {import('../../types/kith-core.d.ts').ConfigObject} MiscConfig
  * @param {{
  *   route: (path: string, fn: (req: { method?: string }, res: unknown) => Promise<unknown> | unknown, opts?: Record<string, unknown>) => void,
  *   readBody: (req: unknown, maxBytes?: number) => Promise<Record<string, unknown>>,
@@ -337,7 +337,7 @@ export function registerSessionRoutes({ route, getConfig, backgroundText, hub })
     if (cfg.dryRun) return { ok: false, message: '现在是试运行，先关掉试运行再测' }
     const ownerQQ = String(cfg.platforms?.qq?.ownerQQ || cfg.ownerQQ || '')
     if (!ownerQQ) return { ok: false, message: '先填写管理员 QQ 号' }
-    const r = await backgroundText(`qq:private:${ownerQQ}`, '【Aurabot 自测】大肥鱼到此一游～', '自测', { allowQueue: false, system: true })
+    const r = await backgroundText(`qq:private:${ownerQQ}`, '【Kith 自测】大肥鱼到此一游～', '自测', { allowQueue: false, system: true })
     return r && !r.queued && !r.simulated ? { ok: true, message: '发给管理员了，去 QQ 看看' } : { ok: false, message: '未确认送达，请查看日志' }
   })
 

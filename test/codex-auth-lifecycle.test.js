@@ -16,8 +16,8 @@ const deferred = () => { let resolve; const promise = new Promise((r) => { resol
 const response = () => new Response(JSON.stringify(token()))
 const flush = () => new Promise(setImmediate)
 function setup({ fetchImpl = async () => response(), blocked = false, delayed = false } = {}) {
-  const dir = mkdtempSync(join(tmpdir(), 'aurabot-codex-flow-'))
-  process.env.AURABOT_DATA_DIR = dir
+  const dir = mkdtempSync(join(tmpdir(), 'kith-codex-flow-'))
+  process.env.KITH_DATA_DIR = dir
   const state = { servers: [], requests: [] }
   const createServerImpl = (handler) => {
     const server = { handler, closed: 0, once(_kind, fn) { this.error = fn },

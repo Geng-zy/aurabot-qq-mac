@@ -1,4 +1,4 @@
-# Aurabot 重构总纲（目标架构 · 审计口径 · 批次计划）
+# Kith 重构总纲（目标架构 · 审计口径 · 批次计划）
 
 本文件是这次全仓重构的唯一口径。任何一批的改动、审计结论和验收证据都对齐这里；口径要改，先改这里再动手。
 
@@ -56,8 +56,8 @@ tooling / test ──→ 可依赖任意层
 1. `package.json` 的 `main` / `exports` / `dsh.bundle.patch` / `files` 形状；
 2. `cordis.patch.yml` 的五个 preset id；
 3. （已移除）`dsh-purge` 专属集成契约已废弃并清理；
-4. 面板路由 `/aurabot/api/*` 的路径与返回字段；
-5. 配置键名与默认值（`config.json`）、数据目录布局（`~/.dsh/plugins-data/aurabot`、`~/Aurabot`）；
+4. 面板路由 `/kith/api/*` 的路径与返回字段；
+5. 配置键名与默认值（`config.json`）、数据目录布局（`~/.dsh/plugins-data/kith`、`~/Kith`）；
 6. 会话标识格式（`private:<qq>` / `group:<gid>` / telegram 对应形式）、`sessions.json` 映射；
 7. 模块 API 版本 `API_VERSION` 与 `src/modules/API.md` 描述的面；
 8. 社区模块的 `/ext/<id>/...` 路由形状。
@@ -108,7 +108,7 @@ tooling / test ──→ 可依赖任意层
 | 批 | 范围 | 主要目标 | 风险闸门 |
 |---|---|---|---|
 | B0 | 清单、口径、README 核对、rc.5 判定 | 让后续每一批都有据可依 | 只动文档与 README，不改行为 |
-| B1 | `host` 组合根 | `host.js` 855 行只留装配；路由注册收敛 | 面板 `/aurabot/api/*` 全路由回归 |
+| B1 | `host` 组合根 | `host.js` 855 行只留装配；路由注册收敛 | 面板 `/kith/api/*` 全路由回归 |
 | B2 | `panel` 路由 | 去重、统一参数校验与错误形状 | `test/*-panel*.test.js`、CSRF/公开面 |
 | B3 | `chat` 中枢 | 回合状态机与输出策略收敛 | `test/e2e.test.js`、`hub-lifecycle` |
 | B4 | `channels` | QQ features 归一、适配器接口统一 | `channels-contract`、`gateway-resilience` |
@@ -151,7 +151,7 @@ B0 之后每批都要在 `docs/ACCEPTANCE-LOG.md` 追加一段：自动测试、
 | P1-C1 | 1.7.50 (`ag-optimize`) | 前端零 `any` + 全仓依赖门禁 + Top 4 巨石拆分 | `tsconfig.client.json` 零 `any`；`dependency-cruiser` 452 模块 0 违规入 CI；`backup.js` 688→30、`qzone-web.js` 723→106、`hub.js` 1049→348、`host.js` 570→240，全部 `@ts-check` 0 错误 |
 | P1-C2 | 1.7.50 (`ag-optimize`) | 后端全仓严格 `checkJs` + 剩余大文件拆分 + `fetch_file.py` 迁 Node 24 | `tsconfig.json` 开启 `checkJs/strict/noImplicitAny` 全仓 0 错误 0 `any`；`mind-routes`/`config-normalize`/`song/session`/`outbound-clean`/`on-message` 深模块拆分；`fetch-file.js` 替代 `fetch_file.py`；463 模块 0 违规、451 文件 oxlint 0/0 |
 | P1-B2 ~ P2-B2 | 1.7.50 (`ag-optimize`) | Porcelain/Obsidian UI 重构 + 视频/豆包/Fish + L2 矩阵/Bilibili + 8 平台适配器 | 全面重设计桌面工作台、Clean-Room 多后端视频与语音、WBI Bilibili、Node 24 原生 6 大新平台适配器与按需「+ 添加平台」 |
-| P2-C1 ~ P2-C4 | 1.7.50 (`ag-optimize`) | 24/7 加固 + SQLite v4 + 环境缓存瘦身 + 文档/UI基线/打包白名单全面同步 | `usePolling` / 日志磁盘上限 / `0o600` 凭据权限；SQLite v4 + FTS5 + `SAVEPOINT`；`~/Aurabot/cache` 与托管 FFmpeg 整合；文档/截图/`npm pack` 收尾 |
+| P2-C1 ~ P2-C4 | 1.7.50 (`ag-optimize`) | 24/7 加固 + SQLite v4 + 环境缓存瘦身 + 文档/UI基线/打包白名单全面同步 | `usePolling` / 日志磁盘上限 / `0o600` 凭据权限；SQLite v4 + FTS5 + `SAVEPOINT`；`~/Kith/cache` 与托管 FFmpeg 整合；文档/截图/`npm pack` 收尾 |
 
 ## 5. rc.5 判定方法
 

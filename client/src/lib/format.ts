@@ -1,4 +1,4 @@
-import type { AurabotConfig } from '../types'
+import type { KithConfig } from '../types'
 import { clipboard } from './api'
 
 export const clone = <T>(o: T): T => (o === undefined ? o : JSON.parse(JSON.stringify(o)) as T)
@@ -96,9 +96,9 @@ export const timeAgo = (t: number | undefined | null): string => {
   return new Date(t).toLocaleDateString()
 }
 
-export const runMode = (cfg: Pick<AurabotConfig, 'debug' | 'dryRun'> | null | undefined): string =>
+export const runMode = (cfg: Pick<KithConfig, 'debug' | 'dryRun'> | null | undefined): string =>
   (cfg?.debug ? '调试模式' : cfg?.dryRun ? '试运行' : '正式模式')
-export const personaDraftKey = (id: string): string => 'aurabot.persona.draft.' + id
+export const personaDraftKey = (id: string): string => 'kith.persona.draft.' + id
 
 export type ToastFn = (msg: unknown, kind?: 'ok' | 'err' | '') => void
 

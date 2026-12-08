@@ -32,7 +32,7 @@
     "area": "core",
     "owner": "core-runtime",
     "verdict": "keepDoc",
-    "evidence": "220 行；内部依赖 4 个（../tools/tools.js:11、../chat/reply.js:12、../chat/access.js:13、../channels/index.js:14）；仅被 src/host.js:46 引用；无测试直接 import，只有 ensureToken/resetToken 经 host 路由被 test/csrf-publicbase.test.js（/bridge/token 403 分支）和 test/modules.test.js（令牌重置）覆盖，ops/service/dispose/refresh 无测试。补文档理由：ctx.provide('aurabot') 服务面（91-100 行）、3 个 aurabot_* 全局工具（109-131）、/aurabot/api/open/* 鉴权（169-191）没有契约文档，docs/FEATURES-AND-IMPLEMENTATION.md 只有一句概述；同时这里集中了 3 处 core→chat/channels 反向依赖"
+    "evidence": "220 行；内部依赖 4 个（../tools/tools.js:11、../chat/reply.js:12、../chat/access.js:13、../channels/index.js:14）；仅被 src/host.js:46 引用；无测试直接 import，只有 ensureToken/resetToken 经 host 路由被 test/csrf-publicbase.test.js（/bridge/token 403 分支）和 test/modules.test.js（令牌重置）覆盖，ops/service/dispose/refresh 无测试。补文档理由：ctx.provide('kith') 服务面（91-100 行）、3 个 kith_* 全局工具（109-131）、/kith/api/open/* 鉴权（169-191）没有契约文档，docs/FEATURES-AND-IMPLEMENTATION.md 只有一句概述；同时这里集中了 3 处 core→chat/channels 反向依赖"
   },
   {
     "path": "src/core/changelog.js",
@@ -123,7 +123,7 @@
     "area": "core",
     "owner": "core-modules",
     "verdict": "keep",
-    "evidence": "134 行；0 运行时 import（第 7 行只有 JSDoc 类型引用 ./module-state.js）；仅被 src/core/modules.js:18 引用；经 test/modules.test.js、test/module-panel-route.test.js 覆盖 emit/claim/filter/buildTools/handle 与面板源码加载；路由形状 /aurabot/api/ext/<id>/... 与 panel.js 的加载规则写在 src/modules/API.md「面板」节"
+    "evidence": "134 行；0 运行时 import（第 7 行只有 JSDoc 类型引用 ./module-state.js）；仅被 src/core/modules.js:18 引用；经 test/modules.test.js、test/module-panel-route.test.js 覆盖 emit/claim/filter/buildTools/handle 与面板源码加载；路由形状 /kith/api/ext/<id>/... 与 panel.js 的加载规则写在 src/modules/API.md「面板」节"
   },
   {
     "path": "src/core/module-registry.js",

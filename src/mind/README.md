@@ -6,7 +6,7 @@
 
 ```js
 import { mkdir } from 'node:fs/promises'
-import { createMind } from 'dsh-aurabot-qq/mind'
+import { createMind } from 'dsh-kith/mind'
 
 // model 接收 { scene, system, text, maxTokens, signal? }。
 // 返回字符串或 { text, tokens? }，tokens 是该次调用的用量。
@@ -48,9 +48,9 @@ export async function replyToMessage({ dir, model, deliver, incomingId, text }) 
 ## 记忆维护和后台工作
 
 - 删除经历会撤回带有该经历来源的特质变化、习惯、认知线索和自我故事，清理或重建衍生记忆。较早版本里没有保留原始依据的变化，无法精确归因。删除一条经历与删除聊天原话是两个入口；忘掉一个人可以把该人的原话一起移入恢复区。
-- 心智库启动时检查 SQLite 完整性。只在 SQLite 明确报告损坏时尝试较新的有效快照，保留坏库副本并补应用快照后记录的删除。没有有效快照时会报告错误。AuraBot 自动拍快照，默认保留 10 份。
-- AuraBot 按对话、任务、精力和宿主模型支持的档位调整思考深度；手动设置的较高档位优先。预算用尽的深想优先保留反复低落和重要关系的问题，次日再处理。独立 `respond()` 的模型请求也会附上建议档位；响应超时 `responseTimeoutMs` 默认 30 秒，短提示词兜底分别最多 9 秒。明确沉默会返回 `quiet`。
-- AuraBot 的主动画画和翻唱默认关闭，由管理员在「心智 → 念头与行动」开启，沿用内置生图和翻唱服务。前台聊天打断时等到安全阶段再继续；重启会结束正在进行的创作。画作存入画作库，翻唱在允许时送到管理员的私聊。
+- 心智库启动时检查 SQLite 完整性。只在 SQLite 明确报告损坏时尝试较新的有效快照，保留坏库副本并补应用快照后记录的删除。没有有效快照时会报告错误。Kith 自动拍快照，默认保留 10 份。
+- Kith 按对话、任务、精力和宿主模型支持的档位调整思考深度；手动设置的较高档位优先。预算用尽的深想优先保留反复低落和重要关系的问题，次日再处理。独立 `respond()` 的模型请求也会附上建议档位；响应超时 `responseTimeoutMs` 默认 30 秒，短提示词兜底分别最多 9 秒。明确沉默会返回 `quiet`。
+- Kith 的主动画画和翻唱默认关闭，由管理员在「心智 → 念头与行动」开启，沿用内置生图和翻唱服务。前台聊天打断时等到安全阶段再继续；重启会结束正在进行的创作。画作存入画作库，翻唱在允许时送到管理员的私聊。
 
 ## 离线回放
 
@@ -69,10 +69,10 @@ JSONL 每行一个事件，按 `at` 升序（ISO 时间或毫秒时间戳）。�
 {"at":"2026-11-20T02:00:00Z","kind":"recall","window":"demo:group:friends","ref":"piano","text":"旧钢琴"}
 ```
 
-`replies` 可按调用场景提供替身模型的文本或 JSON。程序化使用可从 `dsh-aurabot-qq/mind/replay` 导入 `replayMind(events, options)`，也可注入自己的模型。
+`replies` 可按调用场景提供替身模型的文本或 JSON。程序化使用可从 `dsh-kith/mind/replay` 导入 `replayMind(events, options)`，也可注入自己的模型。
 
 ## 链式回忆和隐私回放
 
-需要让模型按需展开时，调用 `conversation.prepare({ window, text, compactRecall: true })`。工作记忆给出带编号的摘要。模型请求展开后，用 `memory.recallMore(id, { audienceWindow: window })` 读取一跳。每次读取都按当前会话核对原记忆和关联记忆。AuraBot 将这个入口提供为 `mind_recall_more`。
+需要让模型按需展开时，调用 `conversation.prepare({ window, text, compactRecall: true })`。工作记忆给出带编号的摘要。模型请求展开后，用 `memory.recallMore(id, { audienceWindow: window })` 读取一跳。每次读取都按当前会话核对原记忆和关联记忆。Kith 将这个入口提供为 `mind_recall_more`。
 
 `npm run mind:privacy` 用合成管理员私聊验证公开片段，分别统计私密内容通过和普通内容被拦的次数。测试把每条样例都标成拟分享，以便测量代码的可见性判断。`--input` 可传入包含 `name`、`messages`、`share` 和可选 `line` 的 JSON 数组。默认样例也包含字面毫无线索的暗语，报告会记录这一类漏判。用 `--owner-only` 验证关闭自动跨会话使用日常片段后的行为。

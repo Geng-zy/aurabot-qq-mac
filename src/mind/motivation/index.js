@@ -21,7 +21,7 @@ export { NEEDS, needStrengths, hasActionPhrase, wantsMeal, wantsOwnerChat, NEED_
  * @typedef {{ expect: number, success: number, runs: number, lastAt: number, retryAt?: number, budgetDay?: string, budgetEstimate?: number }} LearnedAction
  * @typedef {{ at: number, needs: Record<string, { strength: number, deficit: number }>, wants: MotivationWant[], learned: Record<string, LearnedAction>, log: Array<{ at: number, id: string, label: string, ok: boolean, summary: string, outcome: number }> }} MotivationState
  * @param {{
- *   store: import('../../../types/aurabot-mind.d.ts').MindStoreHandle,
+ *   store: import('../../../types/kith-mind.d.ts').MindStoreHandle,
  *   now: () => number,
  *   setting: (k: string) => unknown,
  *   random?: () => number,
@@ -29,7 +29,7 @@ export { NEEDS, needStrengths, hasActionPhrase, wantsMeal, wantsOwnerChat, NEED_
  *   today?: () => string,
  *   distractScale?: () => number,
  *   budget?: { allow: (scene: string, est: number) => boolean },
- *   log?: import('../../../types/aurabot-mind.d.ts').MindLog,
+ *   log?: import('../../../types/kith-mind.d.ts').MindLog,
  * }} deps
  */
 export function createMotivation(deps) {

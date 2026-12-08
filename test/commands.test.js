@@ -11,7 +11,7 @@ let createMutes
 let normalize
 
 before(async () => {
-  process.env.AURABOT_DATA_DIR = mkdtempSync(join(tmpdir(), 'aurabot-cmd-'))
+  process.env.KITH_DATA_DIR = mkdtempSync(join(tmpdir(), 'kith-cmd-'))
   ;({ parseCommand, runCommand, createMutes } = await import('../src/chat/commands.js'))
   ;({ normalize } = await import('../src/core/config.js'))
 })

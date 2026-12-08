@@ -12,7 +12,7 @@ import { redact } from '../core/redact.js'
  * @param {object} deps
  * @param {() => { security?: { trustedProxy?: string, panelRemoteAccess?: boolean, publicHostname?: string } }} deps.getConfig
  * @param {{ warn: (...a: unknown[]) => void }} deps.log
- * @param {string} deps.prefix 管理接口前缀（/aurabot/api）
+ * @param {string} deps.prefix 管理接口前缀（/kith/api）
  */
 export function createHttpKit({ getConfig, log, prefix: PREFIX }) {
   /** @param {HttpRes} res @param {number} code @param {unknown} body @param {string} [type] */

@@ -44,7 +44,7 @@ async function smallerForAvatar (buf, cfg) {
 
 /**
  * @typedef {Record<string, unknown>} ProfModRec
- * @typedef {import('../../../../../types/aurabot-core.d.ts').ConfigObject} ProfCfg
+ * @typedef {import('../../../../../types/kith-core.d.ts').ConfigObject} ProfCfg
  * @typedef {{ kind?: string, userId?: string, chatId: string }} ProfChat
  * @typedef {{
  *   core: {
@@ -59,7 +59,7 @@ async function smallerForAvatar (buf, cfg) {
  *   },
  *   config: () => ProfCfg,
  *   dsh: Parameters<typeof createQqProfile>[0]['dsh'],
- *   log: import('../../../../../types/aurabot-core.d.ts').Logger,
+ *   log: import('../../../../../types/kith-core.d.ts').Logger,
  *   onDispose: (fn: () => void) => void,
  *   rule: (fn: (kind: string) => string) => void,
  *   tool: (fn: (o: { chat: ProfChat, sessionId: string }) => unknown[]) => void,

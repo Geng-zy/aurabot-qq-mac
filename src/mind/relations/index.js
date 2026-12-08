@@ -30,7 +30,7 @@ export const REL_TYPES = { owner: '管理员', lover: '恋人', closeFriend: '�
  *   passionChange?: { at: number, delta: number },
  * } & Record<string, unknown>} RelState
  * @typedef {{ likes: RelEntryItem[], habits: RelEntryItem[], mood: { text: string, at: number } | null, note: string, knowledge: RelKnowledgeItem[] }} TomState
- * @typedef {import('../../../types/aurabot-mind.d.ts').MindPerson & { fedCount?: number, rel?: Partial<RelState>, tom?: Partial<TomState> }} RelPerson
+ * @typedef {import('../../../types/kith-mind.d.ts').MindPerson & { fedCount?: number, rel?: Partial<RelState>, tom?: Partial<TomState> }} RelPerson
  */
 
 function fresh(trustBase = 0.5) {
@@ -48,10 +48,10 @@ function freshMind() {
 
 /**
  * @param {{
- *   store: import('../../../types/aurabot-mind.d.ts').MindStoreHandle,
+ *   store: import('../../../types/kith-mind.d.ts').MindStoreHandle,
  *   now: () => number,
  *   setting: (k: string) => unknown,
- *   log?: import('../../../types/aurabot-mind.d.ts').MindLog,
+ *   log?: import('../../../types/kith-mind.d.ts').MindLog,
  *   identity: () => { exclusive?: boolean, sexualDesire?: boolean },
  *   isOwner: (id: string) => boolean,
  *   isOwnerWindow: (window: string) => boolean,
@@ -59,7 +59,7 @@ function freshMind() {
  *   savePerson: (p: RelPerson) => void,
  *   listPeople: () => RelPerson[],
  *   trustBase?: () => number,
- *   place?: (w: string) => import('../../../types/aurabot-mind.d.ts').MindPlace,
+ *   place?: (w: string) => import('../../../types/kith-mind.d.ts').MindPlace,
  * }} deps
  */
 export function createRelations(deps) {

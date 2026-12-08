@@ -11,7 +11,7 @@ const errMsg = (error) => (error instanceof Error ? error.message : String(error
  *   mind: ReturnType<typeof import('../mind/index.js').createMind>,
  *   opts: { getConfig?: () => { enabled?: boolean } | undefined, foregroundBusy?: () => boolean, random?: () => number },
  *   now: () => number,
- *   log: import('../../types/aurabot-mind.d.ts').MindLog,
+ *   log: import('../../types/kith-mind.d.ts').MindLog,
  *   isClosed: () => boolean,
  *   debug: () => boolean,
  *   local: { status: () => { configured?: boolean } },

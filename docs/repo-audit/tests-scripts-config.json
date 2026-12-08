@@ -60,7 +60,7 @@
     "area": "config",
     "owner": "host",
     "verdict": "keep",
-    "evidence": "239 行；6 个 id（aurabot 本体 + 5 个 preset：private / private-long / subagent / social / group-owner）；preset 清单属 docs/REFACTOR-PLAN.md 1.1-2 契约，已于 ag-optimize 移除 dsh-purge 专属标记"
+    "evidence": "239 行；6 个 id（kith 本体 + 5 个 preset：private / private-long / subagent / social / group-owner）；preset 清单属 docs/REFACTOR-PLAN.md 1.1-2 契约，已于 ag-optimize 移除 dsh-purge 专属标记"
   },
   {
     "path": ".github/workflows/pr-check.yml",
@@ -81,7 +81,7 @@
     "area": "doc",
     "owner": "repo",
     "verdict": "keep",
-    "evidence": "21 行 MIT 全文；Copyright (c) 2026 Aurabot contributors；与 package.json 的 `\"license\": \"MIT\"` 和 README.md 末尾「MIT 许可证（LICENSE）」一致"
+    "evidence": "21 行 MIT 全文；Copyright (c) 2026 Kith contributors；与 package.json 的 `\"license\": \"MIT\"` 和 README.md 末尾「MIT 许可证（LICENSE）」一致"
   },
   {
     "path": "THIRD-PARTY-NOTICES.md",
@@ -95,7 +95,7 @@
     "area": "doc",
     "owner": "repo",
     "verdict": "keepDoc",
-    "evidence": "246 行；v2.0.0 ag-optimize 中文 README 主页：引用 docs/USER-MANUAL.md、docs/FEATURES-AND-IMPLEMENTATION.md 与 docs/screenshots/aurabot-*.png，含 8 平台汇总、SQLite v4 与 npm test 开发门禁。"
+    "evidence": "246 行；v2.0.0 ag-optimize 中文 README 主页：引用 docs/USER-MANUAL.md、docs/FEATURES-AND-IMPLEMENTATION.md 与 docs/screenshots/kith-*.png，含 8 平台汇总、SQLite v4 与 npm test 开发门禁。"
   },
   {
     "path": "README_EN.md",
@@ -144,7 +144,7 @@
     "area": "doc",
     "owner": "doc",
     "verdict": "keep",
-    "evidence": "47 行；对照 DSH 0.2.2-rc.3 的 @deepseek-ai/dsh-* 包清单分「真重复/名义重复/AuraBot 独有」三类，与 docs/REFACTOR-PLAN.md 同一口径；同步 24/7 加固与现代架构状态"
+    "evidence": "47 行；对照 DSH 0.2.2-rc.3 的 @deepseek-ai/dsh-* 包清单分「真重复/名义重复/Kith 独有」三类，与 docs/REFACTOR-PLAN.md 同一口径；同步 24/7 加固与现代架构状态"
   },
   {
     "path": "docs/USER-MANUAL.md",

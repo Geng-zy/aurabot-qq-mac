@@ -37,9 +37,9 @@ const priv = (text) => ({
 const sends = () => mock.calls.filter((c) => c.action === 'send_private_msg' && String(c.params.user_id) === String(OWNER))
 
 before(async () => {
-  dataDir = mkdtempSync(join(tmpdir(), 'aurabot-login-buffer-'))
-  process.env.AURABOT_DATA_DIR = dataDir
-  process.env.AURABOT_WORKSPACE = join(dataDir, 'ws')
+  dataDir = mkdtempSync(join(tmpdir(), 'kith-login-buffer-'))
+  process.env.KITH_DATA_DIR = dataDir
+  process.env.KITH_WORKSPACE = join(dataDir, 'ws')
   mock = await startMockOneBot({ selfId: BOT, loginDelayMs: LOGIN_DELAY })
   mkdirSync(dataDir, { recursive: true })
   writeFileSync(join(dataDir, 'config.json'), JSON.stringify({

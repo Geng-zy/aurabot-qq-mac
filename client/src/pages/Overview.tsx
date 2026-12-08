@@ -25,18 +25,18 @@ function UpdateNotes({ st }: { st: PanelState }) {
   useEffect(() => {
     const controller = typeof AbortController === 'function' ? new AbortController() : null
     let seen: string | null = null
-    try { seen = localStorage.getItem('aurabot.seenVersion') } catch {}
+    try { seen = localStorage.getItem('kith.seenVersion') } catch {}
     if (seen && seen !== st.version) {
       get<{ notes?: string }>('/changelog', { signal: controller?.signal }).then((r) => {
         if (!r?.aborted && r?.notes) setNotes(r.notes)
       })
     } else if (!seen) {
-      try { localStorage.setItem('aurabot.seenVersion', st.version) } catch {}
+      try { localStorage.setItem('kith.seenVersion', st.version) } catch {}
     }
     return () => controller?.abort()
   }, [st.version])
   const dismiss = () => {
-    try { localStorage.setItem('aurabot.seenVersion', st.version) } catch {}
+    try { localStorage.setItem('kith.seenVersion', st.version) } catch {}
     setNotes(null)
   }
   return notes ? (

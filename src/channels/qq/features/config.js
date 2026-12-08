@@ -1,5 +1,5 @@
 // QQ 平台读取配置的薄层：连接地址、启用状态、机器人号。
-/** @param {{ getConfig: () => import('../../../../types/aurabot-core.d.ts').ConfigObject & { botQQ?: string, snowluma?: Record<string, unknown>, platforms?: { qq?: Record<string, unknown> } } }} deps */
+/** @param {{ getConfig: () => import('../../../../types/kith-core.d.ts').ConfigObject & { botQQ?: string, snowluma?: Record<string, unknown>, platforms?: { qq?: Record<string, unknown> } } }} deps */
 export function createConfigApi({ getConfig }) {
   const endpoint = () => {
     const cfg = getConfig() || {}

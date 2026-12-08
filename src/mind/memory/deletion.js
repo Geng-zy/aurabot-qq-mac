@@ -1,8 +1,8 @@
 // 删除、重算、加强和私密标记。
 /**
- * @typedef {import('../../../types/aurabot-mind.d.ts').MindEpisode} MindEpisode
+ * @typedef {import('../../../types/kith-mind.d.ts').MindEpisode} MindEpisode
  * @param {{
- *   store: import('../../../types/aurabot-mind.d.ts').MindStoreHandle,
+ *   store: import('../../../types/kith-mind.d.ts').MindStoreHandle,
  *   now: () => number,
  *   S: (k: string) => unknown,
  *   deps: { recordDeletion: (id: string, kind: string) => void, onDeleted?: (e: MindEpisode) => void, recordPrivacy?: (id: string, enabled: boolean) => void },

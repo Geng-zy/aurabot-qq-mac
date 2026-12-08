@@ -13,7 +13,7 @@
  *   getRevision: () => number,
  *   isReady: () => boolean,
  *   state: LoginState,
- *   log: import('../../../../types/aurabot-core.d.ts').Logger,
+ *   log: import('../../../../types/kith-core.d.ts').Logger,
  * }} deps
  */
 export function createLoginGate({ call, getBotAccount, inbox, dispatch, emit, getChannel, isDisposed, getRevision, isReady, state, log }) {

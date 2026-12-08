@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import type { ApiBase, AurabotConfig, DraftSetter } from '../types'
+import type { ApiBase, KithConfig, DraftSetter } from '../types'
 import { post } from '../lib/api'
 import { cx, getPath, pct, setPath, type ToastFn } from '../lib/format'
 import { Btn, Choices, ListArea, Range, Select, Switch, type SelectOption } from './Primitives'
@@ -18,7 +18,7 @@ const strVal = (v: unknown): string => (v == null ? '' : String(v))
 const numInputVal = (v: unknown): string | number => (typeof v === 'number' || typeof v === 'string' ? v : '')
 const strList = (v: unknown): string[] => (Array.isArray(v) ? v.map(String) : [])
 
-export function useField(draft: AurabotConfig, setDraft: DraftSetter) {
+export function useField(draft: KithConfig, setDraft: DraftSetter) {
   return {
     sw: (path: string, extra?: { label?: React.ReactNode; title?: string; disabled?: boolean }) => (
       <Switch on={!!getPath(draft, path)} onChange={(v) => setDraft(setPath(draft, path, v))} {...(extra || {})} />

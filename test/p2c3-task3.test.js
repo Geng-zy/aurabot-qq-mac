@@ -38,7 +38,7 @@ test('Task 3.1: setupFfmpeg 优先复用 findFfmpeg 结果，仅全缺失时托�
   assert.equal(runCalled, 0)
   assert.equal(existsSync(join(rvcRoot, 'bin', 'ffmpeg')), false)
 
-  // 2) findFfmpeg 未命中 -> 优先尝试托管安装 ~/Aurabot/bin/ffmpeg
+  // 2) findFfmpeg 未命中 -> 优先尝试托管安装 ~/Kith/bin/ffmpeg
   let managedCalled2 = 0
   let runCalled2 = 0
   const inst2 = createInstaller({
@@ -46,7 +46,7 @@ test('Task 3.1: setupFfmpeg 优先复用 findFfmpeg 结果，仅全缺失时托�
     log: silentLog,
     installRef: makeState(),
     findFfmpeg: () => '',
-    installManagedFfmpegImpl: async () => { managedCalled2++; return { ok: true, path: join(dir, 'Aurabot/bin/ffmpeg'), message: 'ok' } },
+    installManagedFfmpegImpl: async () => { managedCalled2++; return { ok: true, path: join(dir, 'Kith/bin/ffmpeg'), message: 'ok' } },
     runImpl: async () => { runCalled2++; return '' },
   })
   await inst2.setupFfmpeg()
@@ -68,24 +68,24 @@ test('Task 3.1: setupFfmpeg 优先复用 findFfmpeg 结果，仅全缺失时托�
   assert.equal(existsSync(join(rvcRoot, 'bin', 'ffmpeg')), true)
 })
 
-test('Task 3.2: 统一 UV_CACHE_DIR / HF_HOME 到 ~/Aurabot/cache 并覆盖 local-image 与 edge', async (t) => {
+test('Task 3.2: 统一 UV_CACHE_DIR / HF_HOME 到 ~/Kith/cache 并覆盖 local-image 与 edge', async (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'p2c3-cache-'))
-  const prevCacheRoot = process.env.AURABOT_CACHE_ROOT
-  const prevUv = process.env.AURABOT_UV_CACHE_DIR
-  const prevHf = process.env.AURABOT_HF_HOME
+  const prevCacheRoot = process.env.KITH_CACHE_ROOT
+  const prevUv = process.env.KITH_UV_CACHE_DIR
+  const prevHf = process.env.KITH_HF_HOME
   t.after(() => {
-    if (prevCacheRoot === undefined) delete process.env.AURABOT_CACHE_ROOT
-    else process.env.AURABOT_CACHE_ROOT = prevCacheRoot
-    if (prevUv === undefined) delete process.env.AURABOT_UV_CACHE_DIR
-    else process.env.AURABOT_UV_CACHE_DIR = prevUv
-    if (prevHf === undefined) delete process.env.AURABOT_HF_HOME
-    else process.env.AURABOT_HF_HOME = prevHf
+    if (prevCacheRoot === undefined) delete process.env.KITH_CACHE_ROOT
+    else process.env.KITH_CACHE_ROOT = prevCacheRoot
+    if (prevUv === undefined) delete process.env.KITH_UV_CACHE_DIR
+    else process.env.KITH_UV_CACHE_DIR = prevUv
+    if (prevHf === undefined) delete process.env.KITH_HF_HOME
+    else process.env.KITH_HF_HOME = prevHf
     rmSync(dir, { recursive: true, force: true })
   })
 
-  delete process.env.AURABOT_UV_CACHE_DIR
-  delete process.env.AURABOT_HF_HOME
-  process.env.AURABOT_CACHE_ROOT = join(dir, 'cache')
+  delete process.env.KITH_UV_CACHE_DIR
+  delete process.env.KITH_HF_HOME
+  process.env.KITH_CACHE_ROOT = join(dir, 'cache')
   assert.equal(sharedCacheRoot(), join(dir, 'cache'))
   assert.equal(sharedUvCacheDir(), join(dir, 'cache', 'uv'))
   assert.equal(sharedHfHome(), join(dir, 'cache', 'hf'))
@@ -147,11 +147,11 @@ test('Task 3.3: filterApplioRequirements 剔除 WebUI/监控依赖并保留全�
 
 test('Task 3.4: edge-tts 解耦 rvc/ 优先复用 Applio/.venv，缺失时仅建轻量 pyenv 并用统一缓存', async (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'p2c3-edge-'))
-  const prevCache = process.env.AURABOT_CACHE_ROOT
-  process.env.AURABOT_CACHE_ROOT = join(dir, 'cache')
+  const prevCache = process.env.KITH_CACHE_ROOT
+  process.env.KITH_CACHE_ROOT = join(dir, 'cache')
   t.after(() => {
-    if (prevCache === undefined) delete process.env.AURABOT_CACHE_ROOT
-    else process.env.AURABOT_CACHE_ROOT = prevCache
+    if (prevCache === undefined) delete process.env.KITH_CACHE_ROOT
+    else process.env.KITH_CACHE_ROOT = prevCache
     rmSync(dir, { recursive: true, force: true })
   })
 
@@ -198,7 +198,7 @@ test('Task 3.4: edge-tts 解耦 rvc/ 优先复用 Applio/.venv，缺失时仅建
   assert.equal(synthCmd, applioPy)
   assert.equal(existsSync(outMp3), true)
 
-  // 2) Applio/.venv 不含 edge_tts -> 在 pyenv 创建轻量环境并使用统一 ~/Aurabot/cache/uv
+  // 2) Applio/.venv 不含 edge_tts -> 在 pyenv 创建轻量环境并使用统一 ~/Kith/cache/uv
   rmSync(join(rvcRoot, 'Applio'), { recursive: true, force: true })
   const legacyVoiceCache = join(rvcRoot, 'uv-cache-voice')
   touch(join(legacyVoiceCache, 'dummy'))

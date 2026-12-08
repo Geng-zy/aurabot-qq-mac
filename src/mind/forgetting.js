@@ -9,9 +9,9 @@
 //   - keepPerson 时人留着但标成「以后不记」。
 
 /**
- * @typedef {import('../../types/aurabot-mind.d.ts').MindStoreHandle} MindStoreHandle
- * @typedef {import('../../types/aurabot-mind.d.ts').MindPerson} MindPerson
- * @typedef {import('../../types/aurabot-mind.d.ts').MindLog} MindLog
+ * @typedef {import('../../types/kith-mind.d.ts').MindStoreHandle} MindStoreHandle
+ * @typedef {import('../../types/kith-mind.d.ts').MindPerson} MindPerson
+ * @typedef {import('../../types/kith-mind.d.ts').MindLog} MindLog
  * @typedef {{ id: string, at: number, name: string, keepPerson: boolean, person: MindPerson | null, episodes: Array<Record<string, unknown> & { id: string }>, perception: Array<Record<string, unknown> & { id: unknown }>, derived: Array<Record<string, unknown> & { id: string }>, links: Array<Record<string, unknown> & { a: unknown, b: unknown }> }} ForgottenBundle
  * @param {{
  *   store: MindStoreHandle,

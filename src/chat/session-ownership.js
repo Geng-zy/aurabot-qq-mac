@@ -1,5 +1,5 @@
 // 「这个会话 / 这一轮是谁的」几个判定：管理员私聊、这一轮有没有管理员、说话的是谁、
-// 会话属于哪个聊天、是不是 aurabot 自己开的。从 chat/hub.js 拆出（2026-11-30 R3 第十一刀），
+// 会话属于哪个聊天、是不是 kith 自己开的。从 chat/hub.js 拆出（2026-11-30 R3 第十一刀），
 // 全是查询（不写状态），可以单独构造依赖来测。
 
 /**
@@ -63,7 +63,7 @@ export function createSessionOwnership({ getConfig, isOwner, parseChat, turnStat
   }
 
   /**
-   * 这个 DSH 会话是不是 aurabot 自己开出来的（由 QQ 聊天映射过来）。
+   * 这个 DSH 会话是不是 kith 自己开出来的（由 QQ 聊天映射过来）。
    * 管理员自己在 DSH 面板 / CLI 里开的会话不算——危险命令守卫是进程级钩子，
    * 会收到同一个 DSH 进程里所有会话的工具调用，得能把它们区分开。
    * @param {string} sessionId

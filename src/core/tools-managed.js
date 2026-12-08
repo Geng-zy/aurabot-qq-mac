@@ -1,5 +1,5 @@
 // Apple Silicon macOS 专用 FFmpeg 外置工具管理（探测链、SHA256 校验下载与原子安装）。
-// 探测优先级：config.local.ffmpegPath → ~/Aurabot/bin/ffmpeg → PATH → /opt/homebrew/bin/ffmpeg → /usr/local/bin/ffmpeg。
+// 探测优先级：config.local.ffmpegPath → ~/Kith/bin/ffmpeg → PATH → /opt/homebrew/bin/ffmpeg → /usr/local/bin/ffmpeg。
 // 安全要求：仅支持 darwin/arm64；下载经公网重定向 SSRF 护栏与严格 SHA256 校验；零 shell 注入、原子替换 0o755。
 
 import { createHash, randomUUID } from 'node:crypto'
@@ -23,12 +23,12 @@ const errMsg = (error) => (error instanceof Error ? error.message : String(error
 
 /** @param {string} [home] */
 export function defaultManagedFfmpegPath(home = homedir()) {
-  return join(home, 'Aurabot', MANAGED_FFMPEG_DIR_NAME, 'ffmpeg')
+  return join(home, 'Kith', MANAGED_FFMPEG_DIR_NAME, 'ffmpeg')
 }
 
 /**
  * 探测可用 ffmpeg 及来源优先级：
- * `config.local.ffmpegPath` → `~/Aurabot/bin/ffmpeg` → `PATH` → `/opt/homebrew/bin/ffmpeg` → `/usr/local/bin/ffmpeg`。
+ * `config.local.ffmpegPath` → `~/Kith/bin/ffmpeg` → `PATH` → `/opt/homebrew/bin/ffmpeg` → `/usr/local/bin/ffmpeg`。
  * @param {{
  *   configuredPath?: string,
  *   managedPath?: string,
@@ -73,7 +73,7 @@ export function probeFfmpegStatus({
 }
 
 /**
- * 在 Apple Silicon macOS 上下载并 SHA256 校验后原子安装到托管目录（默认 ~/Aurabot/bin/ffmpeg）。
+ * 在 Apple Silicon macOS 上下载并 SHA256 校验后原子安装到托管目录（默认 ~/Kith/bin/ffmpeg）。
  * @param {{
  *   targetDir?: string,
  *   downloadUrl?: string,
@@ -87,7 +87,7 @@ export function probeFfmpegStatus({
  * }} [opts]
  */
 export async function installManagedFfmpeg({
-  targetDir = join(homedir(), 'Aurabot', MANAGED_FFMPEG_DIR_NAME),
+  targetDir = join(homedir(), 'Kith', MANAGED_FFMPEG_DIR_NAME),
   downloadUrl = DEFAULT_APPLE_SILICON_FFMPEG_URL,
   checksumUrl = DEFAULT_APPLE_SILICON_FFMPEG_SHA256_URL,
   expectedSha256 = '',

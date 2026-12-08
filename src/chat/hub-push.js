@@ -249,7 +249,7 @@ export function createPushToSession(deps) {
         if (errCode !== 'TOOL_ACTIVATION_FAILED' && !isSessionBackoff(err) && recoverReply(chat.chatId, key, st, token)) return
         release(chat.chatId, token)
         const error = err instanceof Error ? err : new Error(String(err))
-        throw Object.assign(new Error(error.message, { cause: err }), { code: errCode, aurabotTurnReleased: true })
+        throw Object.assign(new Error(error.message, { cause: err }), { code: errCode, kithTurnReleased: true })
       }
     }
     try {

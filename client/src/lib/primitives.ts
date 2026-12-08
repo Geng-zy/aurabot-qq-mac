@@ -18,7 +18,7 @@ export function primitives(): DshUiPrimitives {
     uiPrimitives = null
   }
   if (!uiPrimitives || !uiPrimitives.Button || !uiPrimitives.Switch || !uiPrimitives.Toast) {
-    throw new Error('AuraBot 需要 DSH 的 client-ui-primitives 才能显示界面')
+    throw new Error('Kith 需要 DSH 的 client-ui-primitives 才能显示界面')
   }
   return uiPrimitives
 }

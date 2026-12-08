@@ -234,7 +234,7 @@ export function createAttentionQueue({ MAX_MESSAGE_IMAGES, RANK, askModel, atten
         log.info(`${chatId}：${errMsg(error)}`)
         return
       }
-      if (!(error && typeof error === 'object' && 'aurabotTurnReleased' in error && error.aurabotTurnReleased)) release(chatId)
+      if (!(error && typeof error === 'object' && 'kithTurnReleased' in error && error.kithTurnReleased)) release(chatId)
       bump('errors')
       log.error(`转进 DSH 失败（${chatId}）：`, errMsg(error))
     }

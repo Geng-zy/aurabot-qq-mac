@@ -10,7 +10,7 @@
  *   canReplayDelivery?: (item: Record<string, unknown>) => boolean,
  *   onSent: (item: import('../outbox.js').OutboxItem, result: unknown) => void,
  *   beforeSend?: ((chatId: string) => Promise<void>) | null,
- *   log: import('../../../../types/aurabot-core.d.ts').Logger,
+ *   log: import('../../../../types/kith-core.d.ts').Logger,
  * }} deps
  */
 export function createOutboxFlush({ box, call, getConfig, isConnected, isDisposed, getRevision, canReplayDelivery, onSent, beforeSend = null, log }) {

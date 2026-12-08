@@ -9,9 +9,9 @@ import { createHub } from '../src/chat/hub.js'
 import { normalize } from '../src/core/config.js'
 
 function setup(t, patch = {}) {
-  const dir = mkdtempSync(join(tmpdir(), 'aurabot-interim-deliver-'))
-  const old = process.env.AURABOT_DATA_DIR
-  process.env.AURABOT_DATA_DIR = dir
+  const dir = mkdtempSync(join(tmpdir(), 'kith-interim-deliver-'))
+  const old = process.env.KITH_DATA_DIR
+  process.env.KITH_DATA_DIR = dir
   const file = join(dir, 'voice.wav')
   writeFileSync(file, 'wav')
   // 一个 1x1 的 PNG，够 sendImage 认出来是图
@@ -38,8 +38,8 @@ function setup(t, patch = {}) {
   })
   t.after(() => {
     hub.dispose()
-    if (old === undefined) delete process.env.AURABOT_DATA_DIR
-    else process.env.AURABOT_DATA_DIR = old
+    if (old === undefined) delete process.env.KITH_DATA_DIR
+    else process.env.KITH_DATA_DIR = old
     rmSync(dir, { recursive: true, force: true })
   })
   return { hub, calls, png }

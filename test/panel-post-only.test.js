@@ -17,10 +17,10 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const WRITE_LIKE = /(?:^|\/)(?:save|delete|reset|restore|remove|create|reload|install|upload|push|config|revoke|share|change|feed|wake|sleepnow|sleep|close|drop|edit|use|pin|infer|confirm|act|test-send|move|trust|setup|sync|reconnect|tidy|organize|forget|boost|private|scope|note)(?:\/|$)/
 
 async function boot() {
-  const dir = mkdtempSync(join(tmpdir(), 'aurabot-post-'))
-  process.env.AURABOT_DATA_DIR = dir
-  process.env.AURABOT_TRASH_DIR = join(dir, 'trash')
-  process.env.AURABOT_WORKSPACE = join(dir, 'ws')
+  const dir = mkdtempSync(join(tmpdir(), 'kith-post-'))
+  process.env.KITH_DATA_DIR = dir
+  process.env.KITH_TRASH_DIR = join(dir, 'trash')
+  process.env.KITH_WORKSPACE = join(dir, 'ws')
   mkdirSync(join(dir, 'ws'), { recursive: true })
   writeFileSync(join(dir, 'config.json'), JSON.stringify({
     enabled: false, dryRun: true, setupDone: true, botQQ: '2', ownerQQ: '1',
@@ -57,7 +57,7 @@ test('POST_ONLY 里没有僵尸条目，且每条都在路由表里', async () =
   const { fake, api } = await boot()
   try {
     const paths = new Set(fake.routes.keys())
-    const ghosts = [...POST_ONLY].filter((p) => !paths.has('/aurabot/api' + p))
+    const ghosts = [...POST_ONLY].filter((p) => !paths.has('/kith/api' + p))
     assert.deepEqual(ghosts, [], `POST_ONLY 里这些路径没有注册：\n${ghosts.join('\n')}`)
   } finally {
     try { api?.dispose?.() } catch {}

@@ -15,7 +15,7 @@ import { MANIFEST, readEntries, readEntry } from './backup-zip.js'
 export const MEMORY_FILES = ['memory.sqlite', 'memory.sqlite-wal', 'memory.sqlite-shm', 'memories.json', 'memory-json-fallback.json']
 
 /** 新格式带秒/毫秒和随机后缀，避免同一分钟覆盖；仍兼容旧的 YYYYMMDD-HHmm。 */
-export const BACKUP_NAME_RE = /^aurabot-(?:backup|config)-\d{8}-\d{4,6}(?:-\d{1,3})?(?:-[a-z0-9]{6,})?\.zip$/u
+export const BACKUP_NAME_RE = /^kith-(?:backup|config)-\d{8}-\d{4,6}(?:-\d{1,3})?(?:-[a-z0-9]{6,})?\.zip$/u
 
 /**
  * 心智核心的数据目录（相对数据目录）。目录里的文件不直接拷：库由 captureMind 给一份完整的，
@@ -37,7 +37,7 @@ export const KEEP_PRE_RESTORE = 10
 export const SKIP = [
   'backups', '.restore', '.restore-sessions', '.restore-pending.json', '.restore-sessions-pending.json',
   '.restore-stage-id', '.restore-publish.json', '.restore-modules.json',
-  'logs', 'tmp', 'voice-cache', 'voice-rvc', 'archive-cache', '.aurabot-cache',
+  'logs', 'tmp', 'voice-cache', 'voice-rvc', 'archive-cache', '.kith-cache',
 ]
 
 // 仅配置备份：媒体不进包，但保留体积很小的聊天流水和当前工作区 DSH 会话
@@ -62,7 +62,7 @@ export const LEGACY_LIFE_TEMP = [
   /^life-advance\.state-v2\.aborted$/u,
 ]
 
-export const SOURCE_FILE = '.aurabot-source.json'
+export const SOURCE_FILE = '.kith-source.json'
 export const backupsDir = () => dataDir('backups')
 export const stageDir = () => dataDir('.restore')
 export const sessionStage = () => dataDir('.restore-sessions')
@@ -87,7 +87,7 @@ export function parseConfigObject(text) {
  * @returns {string}
  */
 export function backupStamp(name) {
-  const m = /^aurabot-(?:backup|config)-(\d{8})-(\d{4,6})(?:-(\d{1,3}))?/.exec(String(name))
+  const m = /^kith-(?:backup|config)-(\d{8})-(\d{4,6})(?:-(\d{1,3}))?/.exec(String(name))
   return m ? m[1] + m[2].padEnd(6, '0') + String(m[3] || '0').padStart(3, '0') : ''
 }
 
@@ -113,7 +113,7 @@ export function checkEntryName(name, ctx) {
 export async function readBackupEnvelope(fh, size, badManifestMsg) {
   const entries = await readEntries(fh, size, { checkName: checkEntryName })
   const head = entries.find((entry) => entry.name === MANIFEST)
-  if (!head) throw new Error('这不是 Aurabot 的备份文件')
+  if (!head) throw new Error('这不是 Kith 的备份文件')
   const configEntry = entries.find((entry) => entry.name === 'data/config.json')
   if (!configEntry) throw new Error('备份里没有配置文件')
   const configBuf = await readEntry(fh, configEntry)
@@ -122,7 +122,7 @@ export async function readBackupEnvelope(fh, size, badManifestMsg) {
   const headBuf = await readEntry(fh, head)
   if (!headBuf) throw new Error(badManifestMsg)
   const manifest = JSON.parse(headBuf.toString('utf8'))
-  if (manifest.schema !== SCHEMA || manifest.app !== 'aurabot') throw new Error(badManifestMsg)
+  if (manifest.schema !== SCHEMA || manifest.app !== 'kith') throw new Error(badManifestMsg)
   return { entries, head, manifest }
 }
 

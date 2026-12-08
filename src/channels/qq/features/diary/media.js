@@ -117,7 +117,7 @@ export function createDiaryMedia(api, { assets = createDiaryAssets(api.dataDir('
   function view(result) {
     return {
       ...result,
-      media: (result.media || []).map((image) => ({ ...image, src: '/aurabot/api/diary/image?id=' + image.id })),
+      media: (result.media || []).map((image) => ({ ...image, src: '/kith/api/diary/image?id=' + image.id })),
     }
   }
   return {

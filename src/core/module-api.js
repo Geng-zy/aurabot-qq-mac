@@ -9,7 +9,7 @@ import { scopeCoreForModule, lazyProxy, deepMerge } from './module-code.js'
  * @param {{
  *   state: ReturnType<typeof import('./module-state.js').createModuleState>,
  *   isDisposed: () => boolean,
- *   logger: import('../../types/aurabot-core.d.ts').LoggerFactory,
+ *   logger: import('../../types/kith-core.d.ts').LoggerFactory,
  *   getConfig: () => ApiDynRec & { ext?: Record<string, ApiDynRec>, debug?: boolean, ownerQQ?: string },
  *   setConfig: (c: ApiDynRec) => void,
  *   version: string,
@@ -180,7 +180,7 @@ export function createModuleApi({ state, isDisposed, logger, getConfig, setConfi
       route: (/** @type {string} */ path, /** @type {(...a: unknown[]) => unknown} */ handler, /** @type {{ access?: string | null }} */ options = {}) => {
         if (!active()) return () => {}
         if (options.access != null && options.access !== 'panel') throw new Error('路由 access 只支持 panel')
-        const full = '/aurabot/api' + prefix + (String(path).startsWith('/') ? path : '/' + path)
+        const full = '/kith/api' + prefix + (String(path).startsWith('/') ? path : '/' + path)
         const cur = routes.get(full)
         if (cur && cur.id !== id && live.has(cur.id)) throw new Error(`接口 ${full} 已经被模块「${cur.id}」占了`)
         const route = { id, handler: guard(`接口 ${path}`, handler), access: options.access || null }

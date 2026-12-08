@@ -174,7 +174,7 @@ test('系统提醒块前面带 user 前缀时也整段清掉', () => {
     '杨哥 一点一刻了 吃完饭回图书馆了吧 [表情：摊手无奈的猫耳娘] user【系统提醒，不是管理员说的话】你已经 187 分钟没和管理员私聊了。',
     '【当前本机时间】2026-11-27 星期五 下午 16:21（以此判断时段，不以图片为准）。',
     'Current runtime context. This snapshot supersedes earlier runtime-context snapshots.',
-    'Current working directory: "/Users/demo/aurabot-qq".',
+    'Current working directory: "/Users/demo/kith-qq".',
   ].join('\n')
   assert.equal(cleanOutboundText(text, { ownerPrivate: true }), '杨哥 一点一刻了 吃完饭回图书馆了吧 [表情：摊手无奈的猫耳娘]')
   assert.equal(cleanOutboundText('先说一句 【系统提醒，不是管理员说的话】别连发', { ownerPrivate: true }), '先说一句')

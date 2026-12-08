@@ -1,4 +1,4 @@
-# Aurabot QQ Mac — Agent 工作指南
+# Kith QQ Mac — Agent 工作指南
 
 目标宿主：**DeepSeek Harness Desktop `0.2.2-rc.3`**（内置 Node `24.21.0`，Apple Silicon macOS）· 开发分支：`ag-optimize`。
 变更前先核对：[package.json](package.json)、[docs/HOST-COMPAT.md](docs/HOST-COMPAT.md)、[docs/REFACTOR-PLAN.md](docs/REFACTOR-PLAN.md)。
@@ -16,7 +16,7 @@
 | 拆分模块、深模块边界设计、架构体检 | `.agents/skills/codebase-design/SKILL.md`、`.agents/skills/improve-codebase-architecture/SKILL.md`（迁入 TS 模块边界检查时读 `.agents/skills/setup-ts-deep-modules/SKILL.md`） |
 | 梳理领域模型或方案先原型验证 | `.agents/skills/domain-modeling/SKILL.md`、`.agents/skills/prototype/SKILL.md` |
 | 修改或设计 `client/` UI、HTML、CSS、交互、可访问性或浏览器 API | **先调用 `modern-web-guidance` 插件技能**，再结合 `.agents/skills/frontend-design/SKILL.md`、`.agents/skills/web-design-guidelines/SKILL.md` 与 `emilkowalski` 设计工程技能（核心：`.agents/skills/emil-design-eng/SKILL.md`、`.agents/skills/apple-design/SKILL.md`；动效与打磨按需读 `animate`、`choreograph`、`gestures`、`animation-performance`、`animation-vocabulary`、`find-animation-opportunities`、`improve-animations`、`remove-animations`、`review-animations`、`break-ui`、`learn-taste`、`ask-emil`） |
-| 涉及认证、Token、API Key、`/aurabot/api/*`、OneBot / Telegram / ComfyUI 网络边界，或阶段收尾前 | `.agents/skills/security-audit/SKILL.md` |
+| 涉及认证、Token、API Key、`/kith/api/*`、OneBot / Telegram / ComfyUI 网络边界，或阶段收尾前 | `.agents/skills/security-audit/SKILL.md` |
 | 每个阶段 / 功能完成后、提交之前 | `.agents/skills/code-review/SKILL.md`（双视角独立审查） |
 | PR 描述 / 阶段复盘 / 修改 `AGENTS.md` 或技能 | PR：`.agents/skills/pr/SKILL.md`；复盘：`.agents/skills/retro/SKILL.md`；Agent 文档：`.agents/skills/writing-for-agents/SKILL.md` |
 | 不确定的 Node 24 / React / TypeScript / oxlint / esbuild API | 先通过 **Context7** 插件检索最新官方文档，确保使用现行稳定 API（避免过时写法） |
@@ -32,7 +32,7 @@
 
 ---
 
-## C. `aurabot-qq-mac` 项目硬约束与架构禁区
+## C. `kith-mac` 项目硬约束与架构禁区
 
 1. **宿主与多 Profile 兼容**：目标宿主为 DeepSeek Harness Desktop `0.2.2-rc.3`（Node `24.21.0`），Apple Silicon macOS；所有启动与服务逻辑必须同时兼容 `desktop`、`web`、`headless` 三个 profile（UI / Web 服务不得阻塞无界面启动）。
 2. **零运行时依赖底线**：`package.json` 的 `dependencies` 必须始终为空（保证 DSH `--offline` `.tgz` 离线安装）；TypeScript、打包器、lint 等工具仅放入 `devDependencies`。
@@ -41,7 +41,7 @@
    - 保持 `src/mind/` 现有内部结构，禁止盲目拆散（SQLite 事务 / 快照 / 隐私版本强耦合）。
    - 保留 `src/song/` 下的 7 个音频 DSP Python 脚本（仅 `fetch_file.py` 可迁移至 Node 24 原生 `fetch`）。
    - `dsh-purge` 专属集成已彻底移除，禁止恢复或新增任何 `dsh-purge` 专属适配（通用宿主工具发现边界保留在 `src/integration/host-tools.js`）。
-   - 严格遵守 [docs/REFACTOR-PLAN.md](docs/REFACTOR-PLAN.md) 第 1.1 节列出的外部接口与存储冻结契约（`package.json` 导出与 `files` 白名单、`cordis.patch.yml`、`/aurabot/api/*`、`config.json` 与数据目录、会话 ID 映射、`API_VERSION`、`/ext/<id>/...`）。
+   - 严格遵守 [docs/REFACTOR-PLAN.md](docs/REFACTOR-PLAN.md) 第 1.1 节列出的外部接口与存储冻结契约（`package.json` 导出与 `files` 白名单、`cordis.patch.yml`、`/kith/api/*`、`config.json` 与数据目录、会话 ID 映射、`API_VERSION`、`/ext/<id>/...`）。
 5. **验证与安全门禁**：
    - 每次修改完成后必须依次通过：`npm run typecheck`、`npm run lint`、`npm run arch:check`、`npm run check`、`npm test`；阶段收尾加跑 `npm run inventory` 与 `npm run verify -- --skip-remote`。
    - 严禁提交密钥、Token 或真实账号配置；QQ 实测仅限测试小号，严禁群发刷接口。

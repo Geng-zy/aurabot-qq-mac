@@ -9,7 +9,7 @@ const CONFIRM_RE = /^(确认|确认执行|同意|同意执行|允许|允许执�
 const CANCEL_RE = /^(取消|取消执行|拒绝|不要|不|不行|别|停|停手|拦下|no|n)$/i
 
 /**
- * 包一层「这个会话是不是 aurabot 自己开的」判断（工具 pre-execute 是进程级钩子）：
+ * 包一层「这个会话是不是 kith 自己开的」判断（工具 pre-execute 是进程级钩子）：
  * 判断不出来（isOwnedSession 缺失 / 抛错）时按 owned=true 处理，保留原有 fail-closed 路径；
  * 只有明确返回 false（宿主自己的 GUI/CLI 会话）才交给 DSH 自己的权限系统。
  * @param {null|((sessionId:string)=>boolean)} probe

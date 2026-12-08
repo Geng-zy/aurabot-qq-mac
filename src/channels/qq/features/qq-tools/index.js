@@ -91,7 +91,7 @@ function cardSegment(args) {
 }
 
 /**
- * @typedef {import('../../../../../types/aurabot-core.d.ts').ConfigObject} QqToolsCfg
+ * @typedef {import('../../../../../types/kith-core.d.ts').ConfigObject} QqToolsCfg
  * @typedef {{
  *   core: {
  *     hub: {

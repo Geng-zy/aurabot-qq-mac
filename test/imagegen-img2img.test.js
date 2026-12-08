@@ -24,12 +24,12 @@ const unsupported = { message: '这个生图服务不支持参考图' }
 const config = (extra = {}) => normalize({ ownerQQ: OWNER, enabled: true, dryRun: false, freedom: false, imageGen: { enabled: true, baseUrl: 'https://image.example/v1', apiKey: 'key', model: 'image-test', stylePrompt: '水彩', ...extra } })
 const result = () => new Response(JSON.stringify({ data: [{ b64_json: b64 }] }))
 function sandbox(t) {
-  const previous = process.env.AURABOT_DATA_DIR
-  const dir = mkdtempSync(join(tmpdir(), 'aurabot-img2img-'))
-  process.env.AURABOT_DATA_DIR = dir
+  const previous = process.env.KITH_DATA_DIR
+  const dir = mkdtempSync(join(tmpdir(), 'kith-img2img-'))
+  process.env.KITH_DATA_DIR = dir
   t.after(() => {
-    if (previous === undefined) delete process.env.AURABOT_DATA_DIR
-    else process.env.AURABOT_DATA_DIR = previous
+    if (previous === undefined) delete process.env.KITH_DATA_DIR
+    else process.env.KITH_DATA_DIR = previous
     rmSync(dir, { recursive: true, force: true })
   })
   return dir
@@ -154,7 +154,7 @@ test('本地旧脚本未声明支持时，在执行前报错；已适配脚本�
   const gen = createImageGen({ getConfig: () => cfg, log, local })
   await assert.rejects(gen.generate('猫', { image: PNG }), unsupported)
   // 新的目录避免依赖文件系统的 mtime 精度，不运行计时等待。
-  process.env.AURABOT_DATA_DIR = join(dir, 'adapted')
+  process.env.KITH_DATA_DIR = join(dir, 'adapted')
   mkdirSync(join(dir, 'adapted', 'local'), { recursive: true })
   writeFileSync(local.pathOf('image'), 'export const supportsImage = true; export default async ({ image }) => ({ base64: image })')
   assert.deepEqual(await gen.generate('猫', { image: PNG }), PNG)

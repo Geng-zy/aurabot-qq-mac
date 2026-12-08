@@ -65,12 +65,12 @@ const BUSY_MAX_MS = 4 * 60_000
 const SESSION_BACKOFF_MS = [1, 5, 15, 30, 60].map((minutes) => minutes * 60_000)
 const SYSTEM_STUCK_GRACE_MS = 5 * 60_000
 const RANK = { engaged: 1, interject: 2, must: 3 }
-const SOURCE_KIND = 'aurabot'
+const SOURCE_KIND = 'kith'
 const sleep = (/** @type {number} */ ms) => new Promise((r) => setTimeout(r, ms))
 
 /**
  * @typedef {Record<string, unknown>} DynamicRecord
- * @typedef {import('../../types/aurabot-chat.d.ts').HubConfig} HubConfig
+ * @typedef {import('../../types/kith-chat.d.ts').HubConfig} HubConfig
  * @typedef {import('./mount.js').MountedAgent & { id?: string, model?: { current?: () => { provider?: unknown, model?: unknown, reasoningEffort?: unknown } | null | undefined, select?: (sel: import('./model-target.js').TargetSel) => void }, session: { append: (t: string, d: unknown) => void }, steer?: (msg: unknown) => Promise<void>, followup: (msg: unknown) => Promise<void>, cancel?: (opts: { kind: string }) => Promise<void>, whenIdle?: () => Promise<void> }} HubAgent
  * @typedef {import('../core/llm.js').DshLlmCtx & { agents: { get: (id: string) => HubAgent | null | undefined }, get: (k: string) => Record<string, unknown> | undefined, [k: string]: unknown }} HubDsh
  * @typedef {Parameters<typeof import('./send-segments.js').createSendSegments>[0]['hooks'] & Parameters<typeof import('./deliver-turn.js').createDeliverTurn>[0]['hooks'] & Parameters<typeof createNotifyEvents>[0]['hooks'] & Parameters<typeof createModelTarget>[0]['hooks'] & Parameters<typeof createMount>[0]['hooks'] & Parameters<typeof createPrivacyCleaning>[0]['hooks'] & Parameters<typeof createChatLog>[0]['hooks'] & Parameters<typeof createOnMessageHandler>[0]['hooks'] & { prompt?: unknown }} HubHooks
@@ -78,7 +78,7 @@ const sleep = (/** @type {number} */ ms) => new Promise((r) => setTimeout(r, ms)
  * @typedef {{
  *   dsh: HubDsh,
  *   getConfig: () => HubConfig,
- *   log: import('../../types/aurabot-core.d.ts').Logger,
+ *   log: import('../../types/kith-core.d.ts').Logger,
  *   channels?: DynamicRecord,
  *   onebot?: unknown,
  *   outbox?: unknown,

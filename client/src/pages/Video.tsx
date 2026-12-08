@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react'
 import { errMsg, get, post } from '../lib/api'
 import { cx, setPath, timeAgo, type ToastFn } from '../lib/format'
 import type {
-  AurabotConfig, DraftSetter, VideoStatusResponse, VideoUnderstandStatusResponse,
+  KithConfig, DraftSetter, VideoStatusResponse, VideoUnderstandStatusResponse,
 } from '../types'
 import { Btn, Card, Row, Seg } from '../components/Primitives'
 import { notify, useField } from '../components/FormKit'
@@ -29,7 +29,7 @@ const METHOD_OPTS = [
   { value: 'GET', label: 'GET' },
 ]
 
-export function Video({ draft, setDraft, toast }: { draft: AurabotConfig; setDraft: DraftSetter; toast: ToastFn }) {
+export function Video({ draft, setDraft, toast }: { draft: KithConfig; setDraft: DraftSetter; toast: ToastFn }) {
   const f = useField(draft, setDraft)
   const [st, setSt] = useState<VideoStatusResponse | null>(null)
   const [vu, setVu] = useState<VideoUnderstandStatusResponse | null>(null)

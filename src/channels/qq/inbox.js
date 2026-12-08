@@ -62,7 +62,7 @@ function allowed(cfg, kind, id) {
   return kind === 'private' ? cfg.ownerQQ === id || cfg.allow?.private?.includes(id) : cfg.allow?.groups?.includes(id)
 }
 
-/** 通过核对账号的 WS 补收白名单会话的近期文字，去重记录只保存消息编号和时间。 @param {{ getConfig: () => InboxCfg, log: import('../../../types/aurabot-core.d.ts').Logger }} deps */
+/** 通过核对账号的 WS 补收白名单会话的近期文字，去重记录只保存消息编号和时间。 @param {{ getConfig: () => InboxCfg, log: import('../../../types/kith-core.d.ts').Logger }} deps */
 export function createQqInbox({ getConfig, log }) {
   const file = dataDir('qq-inbox.json')
   let startedAt = Date.now()

@@ -5,7 +5,7 @@ import { isInputRejection } from '../../core/input-rejection.js'
 export { isInputRejection }
 
 /**
- * @typedef {import('../aurabot.d.ts').DshSessionHandle} SessionHandle
+ * @typedef {import('../kith.d.ts').DshSessionHandle} SessionHandle
  * @typedef {{ type?: string, seq: number, data?: { turn?: unknown, reason?: { kind?: string, error?: { code?: string, message?: string }, failure?: { code?: string, message?: string } }, source?: { kind?: string }, stream?: Array<{ chunk?: { type?: string }, type?: string }> } }} RecoveryEvent
  */
 
@@ -67,7 +67,7 @@ export function rejectedInputPlan(session, events, failure) {
   }))) return null
   const current = new Set(session.surface?.nodes || [])
   const inputs = turn.filter((e) => e.type === 'user/message' && current.has(e.seq))
-  if (!inputs.some((e) => Boolean(e.data?.source?.kind && ['aurabot', 'user'].includes(e.data.source.kind)))) return null
+  if (!inputs.some((e) => Boolean(e.data?.source?.kind && ['kith', 'user'].includes(e.data.source.kind)))) return null
   const wanted = new Set(inputs.map((e) => e.seq))
   /** @type {number[][]} */
   const ranges = []
@@ -81,7 +81,7 @@ export function rejectedInputPlan(session, events, failure) {
   return { inputs, ranges }
 }
 
-/** @param {import('../aurabot.d.ts').Api} api @param {SessionHandle} session @param {RecoveryEvent[]} events @param {RecoveryEvent} failure */
+/** @param {import('../kith.d.ts').Api} api @param {SessionHandle} session @param {RecoveryEvent[]} events @param {RecoveryEvent} failure */
 export async function withdrawRejectedInput(api, session, events, failure) {
   const plan = rejectedInputPlan(session, events, failure)
   if (!plan) return 0
@@ -89,7 +89,7 @@ export async function withdrawRejectedInput(api, session, events, failure) {
   session.append(plan.ranges.map((seqs) => ['user/message', {
     id: randomUUID(),
     role: 'user',
-    source: { kind: 'aurabot-input-recovery' },
+    source: { kind: 'kith-input-recovery' },
     content: [{ type: 'text', text: '（之前一轮输入被服务端拒绝，已退出后续上下文；该轮没有回复。）' }],
   }, { surfaceOp: { op: 'replace', startSeq: seqs[0], endSeq: seqs.at(-1) }, sourceEventSeqs: seqs }]))
   api.core.hub.discardRejectedInputs?.(session.id, plan.inputs)
@@ -99,8 +99,8 @@ export async function withdrawRejectedInput(api, session, events, failure) {
 }
 
 /**
- * @param {import('../aurabot.d.ts').Api} api
- * @param {NonNullable<import('../aurabot.d.ts').DshHost['sessionQuery']>} query
+ * @param {import('../kith.d.ts').Api} api
+ * @param {NonNullable<import('../kith.d.ts').DshHost['sessionQuery']>} query
  */
 function inputRecovery(api, query) {
   let stopped = false
@@ -172,10 +172,10 @@ export default {
   version: '1.1.0',
   api: 1,
   description: '图片被拒时保留文字；整轮输入被拒时保留原记录，让新消息继续对话',
-  /** @param {import('../aurabot.d.ts').Api} api */
+  /** @param {import('../kith.d.ts').Api} api */
   setup(api) {
     const rawQuery = api.dsh.get?.('sessionQuery') ?? api.dsh.sessionQuery
-    const query = /** @type {NonNullable<import('../aurabot.d.ts').DshHost['sessionQuery']> | null | undefined} */ (rawQuery)
+    const query = /** @type {NonNullable<import('../kith.d.ts').DshHost['sessionQuery']> | null | undefined} */ (rawQuery)
     if (!query || typeof query.observeSession !== 'function') {
       api.log.warn('当前 DSH 缺少会话观察接口，图片上下文恢复未启用。')
       return {}

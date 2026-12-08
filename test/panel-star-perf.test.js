@@ -207,13 +207,13 @@ test('面板 client：短时间重开复用缓存、延迟初次心跳、StarMap
     },
   })
   assert.ok(firstVm.panel.PANEL_CACHE, '应暴露 PANEL_CACHE')
-  assert.ok(firstVm.panel.AurabotPage, '应暴露 AurabotPage')
+  assert.ok(firstVm.panel.KithPage, '应暴露 KithPage')
   assert.ok(firstVm.panel.StarMap, '应暴露 StarMap')
 
   // 首次无缓存加载：heartbeat 不会在初始 /state 完成前通过 setInterval 抢跑
-  firstVm.render(firstVm.panel.AurabotPage, {})
+  firstVm.render(firstVm.panel.KithPage, {})
   assert.equal(timers.filter((t) => t.type === 'interval').length, 0, '不应在初始拉取完成前直接 setInterval 心跳')
-  assert.deepEqual(fetched, ['/aurabot/api/state'], '首屏只先发起 /state 核心请求')
+  assert.deepEqual(fetched, ['/kith/api/state'], '首屏只先发起 /state 核心请求')
   await new Promise((r) => setTimeout(r, 0))
   assert.ok(timers.some((t) => t.type === 'timeout' && t.ms === 5000), '初始 /state 返回后才调度下一次 5000ms 心跳')
 
@@ -224,7 +224,7 @@ test('面板 client：短时间重开复用缓存、延迟初次心跳、StarMap
     timers: [],
     fetchImpl: async () => ({ json: async () => sampleState }),
   })
-  const reopenTree = reopenVm.render(reopenVm.panel.AurabotPage, {})
+  const reopenTree = reopenVm.render(reopenVm.panel.KithPage, {})
   const treeText = JSON.stringify(reopenTree.tree)
   assert.doesNotMatch(treeText, /正在读取插件状态/, '短时间重开命中缓存时首帧不应退回骨架屏')
   assert.match(treeText, /大肥鱼/)

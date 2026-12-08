@@ -1,5 +1,5 @@
 // 心智核心入口。
-// 规矩：本目录不引用 Aurabot 的任何代码；外部服务（时间、日志、模型、宿主的会话、聊天平台）都由对接层注入；不认识任何聊天平台。
+// 规矩：本目录不引用 Kith 的任何代码；外部服务（时间、日志、模型、宿主的会话、聊天平台）都由对接层注入；不认识任何聊天平台。
 // 第一阶段（骨架）：数据库、设置、身份（名字、小名、年龄生日、时区、专一）、人格卡版本、
 // 感知记录（收到和发出的每条消息）、认识的人、版本管理、删除记录、快照备份。
 
@@ -28,7 +28,7 @@ export { createEmbedClient, createRerankClient } from './memory/embed-client.js'
 export { parseJson, sanitizeMemoryGist } from './memory/text.js'
 export { placeOf, shortId } from './place.js'
 
-/** @type {import('../../types/aurabot-mind.d.ts').MindLog} */
+/** @type {import('../../types/kith-mind.d.ts').MindLog} */
 const noopLog = { debug() {}, info() {}, warn() {}, error() {} }
 
 import { createImport } from './import.js'
@@ -55,7 +55,7 @@ import { createStatus } from './status.js'
  * @typedef {ReturnType<typeof createPeopleGraph>} MindPeopleGraphApi
  * @typedef {ReturnType<typeof createDeletionLog>} MindDeletionApi
  * @typedef {ReturnType<typeof createForgetting>} MindForgettingApi
- * @param {import('../../types/aurabot-mind.d.ts').MindCreateOptions} opts
+ * @param {import('../../types/kith-mind.d.ts').MindCreateOptions} opts
  */
 export function createMind(opts) {
   const log = opts.log || noopLog

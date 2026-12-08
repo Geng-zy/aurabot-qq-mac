@@ -17,9 +17,9 @@ async function until(fn, ms = 8000) { const t = Date.now(); while (Date.now() - 
 
 let mock, fake, api, dataDir
 before(async () => {
-  dataDir = mkdtempSync(join(tmpdir(), 'aurabot-h01-read-'))
-  process.env.AURABOT_DATA_DIR = dataDir
-  process.env.AURABOT_WORKSPACE = join(dataDir, 'ws')
+  dataDir = mkdtempSync(join(tmpdir(), 'kith-h01-read-'))
+  process.env.KITH_DATA_DIR = dataDir
+  process.env.KITH_WORKSPACE = join(dataDir, 'ws')
   mkdirSync(join(dataDir, 'ws'), { recursive: true })
   const { startMockOneBot } = await import(`file://${REPO}/test/helpers/mock-onebot.js`)
   const { createFakeDsh } = await import(`file://${REPO}/test/helpers/fake-dsh.js`)

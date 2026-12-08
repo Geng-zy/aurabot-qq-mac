@@ -7,7 +7,7 @@ import { pathToFileURL } from 'node:url'
 import { mimeOf } from './image-info.js'
 import { probeFfmpegStatus } from './tools-managed.js'
 
-/** ffmpeg 在哪：配置里填的 > ~/Aurabot/bin/ffmpeg（托管） > PATH > Homebrew > /usr/local。找不到返回 ''。
+/** ffmpeg 在哪：配置里填的 > ~/Kith/bin/ffmpeg（托管） > PATH > Homebrew > /usr/local。找不到返回 ''。
  * @param {string} [configured]
  * @param {{ pathEnv?: string, exists?: (p: string) => boolean, managedPath?: string }} [opts]
  */

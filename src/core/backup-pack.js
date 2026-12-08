@@ -148,7 +148,7 @@ export async function createBackup({ version = '', workspaceDir = '', now = new 
   const data = dataBoundary(root)
   checkPath(data, 'backups', { directory: true, create: true })
   const stamp = now.toISOString().replace(/[-:]/g, '').replace('T', '-').replace('.', '-').slice(0, 19)
-  const name = `aurabot-${configOnly ? 'config' : 'backup'}-${stamp}-${randomUUID().slice(0, 8)}.zip`
+  const name = `kith-${configOnly ? 'config' : 'backup'}-${stamp}-${randomUUID().slice(0, 8)}.zip`
   const finalRel = 'backups/' + name
   const tmpRel = finalRel + '.' + randomUUID() + '.tmp'
   const final = checkPath(data, finalRel).path
@@ -223,7 +223,7 @@ export async function createBackup({ version = '', workspaceDir = '', now = new 
       await new Promise((r) => setImmediate(r))
     }
     const sessions = entries.filter((entry) => entry.name.startsWith('dsh-sessions/')).length
-    const manifest = { schema: SCHEMA, app: 'aurabot', version, createdAt: now.toISOString(), configOnly: Boolean(configOnly), dataDir: root, home: homedir(), workspaceDir, market, sessions, platform: process.platform, files: entries.length, bytes, skipped: skippedFiles, excluded: configOnly ? CONFIG_ONLY_SKIP : [] }
+    const manifest = { schema: SCHEMA, app: 'kith', version, createdAt: now.toISOString(), configOnly: Boolean(configOnly), dataDir: root, home: homedir(), workspaceDir, market, sessions, platform: process.platform, files: entries.length, bytes, skipped: skippedFiles, excluded: configOnly ? CONFIG_ONLY_SKIP : [] }
     const manifestBytes = Buffer.from(JSON.stringify(manifest, null, 2))
     if (manifestBytes.length > MAX_MANIFEST || bytes + manifestBytes.length > MAX_EXPANDED) {
       throw new Error('备份清单或展开大小超过限制')

@@ -1,6 +1,6 @@
 // 工作记忆、跟谁说过什么、特意记下来。
 /**
- * @typedef {import('../../../types/aurabot-mind.d.ts').MindEpisode} MindEpisode
+ * @typedef {import('../../../types/kith-mind.d.ts').MindEpisode} MindEpisode
  * @typedef {{ id: string, at: number, window?: string | null, kind?: string, level: 'clear' | 'vague' | 'tip', r: number, associated: boolean, hop: number, text: string, emotion?: { name?: string, intensity: number, valence?: number } | null, target: string, secret: boolean, toldTo: Record<string, unknown> | null }} RecalledMemoryItem
  * @param {{
  *   store?: unknown,
@@ -19,12 +19,12 @@
  *   dueFollowups: (opts?: Record<string, unknown>) => Array<{ e: MindEpisode, care: number }>,
  *   memorySummary: (e: MindEpisode, text: string) => string,
  *   specialDays: (opts?: Record<string, unknown>) => Array<{ text: string, about: string, inDays: number, owner: boolean, self: boolean, kind: string }>,
- *   visibleOriginalLines: (e: MindEpisode, audienceWindow?: string) => Array<import('../../../types/aurabot-mind.d.ts').MindPerceptionLine>,
+ *   visibleOriginalLines: (e: MindEpisode, audienceWindow?: string) => Array<import('../../../types/kith-mind.d.ts').MindPerceptionLine>,
  *   embedText: (text: string, timeoutMs?: number) => Promise<number[] | null>,
  *   vectors: { search: (q: ArrayLike<number>, opts: { model: string, limit: number, min: number, filter?: (id: string) => boolean }) => Array<{ id: string, sim: number }>, put: (id: string, model: string, vec: ArrayLike<number>, hash?: string | null) => void },
  *   embedModel: () => string,
  *   sharesIn: (w: string) => MindEpisode[],
- *   insert: (o: import('../../../types/aurabot-mind.d.ts').MindInsertInput) => string,
+ *   insert: (o: import('../../../types/kith-mind.d.ts').MindInsertInput) => string,
  *   queueJob: (kind: string, ref: unknown) => void,
  *   hash: (s: string) => string,
  *   nameOf: (id: unknown) => string,
