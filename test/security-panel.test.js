@@ -11,12 +11,12 @@ const host = readFileSync(new URL('../src/host.js', import.meta.url), 'utf8')
 const defaults = readFileSync(new URL('../src/core/config-defaults.js', import.meta.url), 'utf8')
 const normalize = readFileSync(new URL('../src/core/config-normalize.js', import.meta.url), 'utf8')
 
-test('安全防护页接上了页签、组件、搜索和 SSRF 模式配置', () => {
-  assert.match(client, /id:\s*["']system["'][\s\S]*?id:\s*["']security["'],\s*label:\s*["']安全防护["']/, '安全防护要注册在系统组')
-  assert.match(client, /security:\s*Security/, '组件表缺 security → Security')
+test('安全与本地运行页接上了页签、组件、搜索和 SSRF 模式配置', () => {
+  assert.match(client, /id:\s*["']system["'][\s\S]*?id:\s*["']runtime["'],\s*label:\s*["']安全与本地运行["']/, '安全与本地运行要注册在系统组')
+  assert.match(client, /runtime:\s*RuntimeHub/, '组件表缺 runtime → RuntimeHub')
   assert.match(client, /function Security\(/, '缺 Security 组件')
-  assert.match(client, /id:\s*["']security["'][^\n]*search:\s*["'][^"']*SSRF/, '搜索索引缺安全防护关键词')
-  assert.match(client, /security:\s*\[\s*["']security["'],\s*["']browser["']\s*\]/, '安全防护页的未保存改动没接上')
+  assert.match(client, /id:\s*["']runtime["'][^\n]*search:\s*["'][^"']*SSRF/, '搜索索引缺安全防护关键词')
+  assert.match(client, /runtime:\s*\[\s*["']security["'],\s*["']browser["'],\s*["']local["']\s*\]/, '安全与本地运行页的未保存改动没接上')
   // 默认值行本身会随新增字段变化，这里只锁「security 里有 ssrfMode: 'strict'」这个事实
   assert.match(defaults, /security:\s*\{[^}]*ssrfMode:\s*'strict'/, '缺 ssrfMode 默认值')
   assert.ok(normalize.includes("c.security.ssrfMode = c.security.ssrfMode === 'loose' ? 'loose' : 'strict'"), '缺 ssrfMode 归一化')

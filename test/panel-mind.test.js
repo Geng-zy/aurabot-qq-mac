@@ -89,18 +89,29 @@ test('概览以运行状态为标题，显示保存的聊天和生图配置', ()
   assert.match(overview(), /生图配置未启用/)
 })
 
-test('工作台按实际能力分组，平台按接入状态动态挂载，社区模块按运行状态显示', () => {
+test('工作台侧栏精简为 5 大功能组 + 概览，平台按接入状态动态挂载，外部模块不占核心页', () => {
   const { panel } = setupPanel()
-  const modules = ['voice', 'imagegen', 'diary', 'song', 'stickers', 'video'].map((id) => ({ id, running: 'builtin' }))
+  const modules = ['voice', 'imagegen', 'diary', 'song', 'stickers', 'video', 'bili'].map((id) => ({ id, running: 'builtin' }))
+  const visible = panel.visibleTabs({ modules, config: { platforms: { qq: { enabled: true } } } })
   const tabGroups = () => new Map(panel.visibleTabs({ modules, config: { platforms: { qq: { enabled: true } } } }).map(({ id, group }) => [id, group]))
   const groups = tabGroups()
-  assert.equal(groups.get('asr'), 'qq')
-  assert.equal(groups.get('voice'), 'media')
-  assert.equal(groups.get('video'), 'media')
+  assert.deepEqual([...panel.NAV_GROUPS.map((g) => g.id)], ['home', 'mind', 'platforms', 'qq', 'media', 'system'])
+  assert.equal(panel.TABS.length, 17, '静态侧栏精确为 概览 + 16 项功能')
+  assert.equal(groups.get('mind'), 'mind')
+  assert.equal(groups.get('memory'), 'mind')
+  assert.equal(groups.get('people'), 'mind')
+  assert.equal(groups.get('selfmind'), 'mind')
+  assert.equal(groups.get('mindsettings'), 'mind')
+  assert.equal(groups.get('audio'), 'media')
+  assert.equal(groups.get('visual'), 'media')
+  assert.equal(groups.get('bili'), 'media')
   assert.equal(groups.get('platform:qq'), 'platforms')
   assert.equal(groups.has('diary'), false, 'diary 已并入统一 QQ 平台页，不再单列在会话下')
   assert.equal(groups.has('platform:feishu'), false, '未添加的平台默认不占用左侧栏')
-  assert.equal(groups.get('local'), 'system')
+  assert.equal(groups.get('runtime'), 'system')
+  assert.equal(groups.get('extensions'), 'system')
+  assert.equal(groups.has('about'), false, 'about 已从系统侧栏移除，仅保留左下角版本入口与全局搜索')
+  assert.ok(visible.length === 18, '静态 17 项 + 已接入 QQ 1 项')
   for (const id of ['pet', 'douyin', 'heybox']) assert.equal(groups.has(id), false)
   modules.push({ id: 'pet', running: 'user' }, { id: 'douyin', running: null }, { id: 'heybox', running: 'user' })
   for (const id of ['pet', 'douyin', 'heybox']) assert.equal(tabGroups().has(id), false, `${id} 已经是外部模块，核心不再有页面`)
@@ -159,12 +170,23 @@ test('心智设置：按分类显示，搜索可跨分类，默认值和依据�
   assert.match(textOf(rows.find((r) => r.props.label === '记忆改写程度')), /恢复默认/)
   assert.doesNotMatch(textOf(rows.find((r) => r.props.label === '记性')), /恢复默认/)
   slots[2] = 'identity'
-  slots[3] = '跨会话使用你们私聊'
-  assert.deepEqual(renderRows().map((r) => r.props.label), ['跨会话使用你们私聊的日常片段'])
+  slots[3] = '记忆改写程度'
+  assert.deepEqual(renderRows().map((r) => r.props.label), ['记忆改写程度'])
+  // 已去重的 5 项记忆/向量参数不再在心智参数中重复渲染
+  slots[1] = true
+  for (const dedupedLabel of ['跨会话使用你们私聊的日常片段', '向量模型', '精排模型']) {
+    slots[3] = dedupedLabel
+    assert.ok(!renderRows().some((r) => r.props.label === dedupedLabel), `已收口到「记忆与知识」的「${dedupedLabel}」不应在心智参数重复显示`)
+  }
+  slots[1] = false
   slots[3] = '精排最多等多久'
   assert.equal(renderRows().length, 0)
   slots[1] = true
   assert.deepEqual(renderRows().map((r) => r.props.label), ['精排最多等多久'])
+  // 心智参数的本地分组也不再重复渲染 MindLocalModel
+  slots[3] = ''
+  slots[2] = 'local'
+  assert.equal(findAll(render(panel.MindSettings, { toast() {} }), panel.MindLocalModel).length, 0)
 })
 
 test('心智设置：心智核心没起来时说明原因', () => {
@@ -243,16 +265,16 @@ test('内心：内心日记（标出深想和放空）、想要的、能做的�
   }
   for (const s of ['好想他', '深想（涉及管理员和你们的关系）：他只是在忙', '在重复，放空了', '想找管理员说话', '动力 0.62', '满意度 70%', '今天写够了', '刚找过你，还在等你回：想他了', '自己改 QQ 签名', '因为：想写点心情', 'qqAvatar ✕']) assert.ok(text.includes(s), '缺：' + s)
   assert.ok(findAll(tree, panel.Meter).some((m) => m.props.label === '陪伴和归属'))
-  const local = findAll(tree, panel.MindLocalModel)[0]
-  assert.ok(local, '内心页保留本地模型入口')
+  assert.equal(findAll(tree, panel.MindLocalModel).length, 0, '内心页不再重复渲染本地小模型卡片，改为跳转链接')
+  assert.match(text, /安全与本地运行 → 本地小模型/)
   const missing = setupPanel()
   missing.slots[0] = { ok: true, local: { configured: false, reason: '没设本地小模型' } }
-  const missingTree = missing.render(missing.panel.MindLocalModel, local.props)
+  const missingTree = missing.render(missing.panel.MindLocalModel, { toast() {}, usage: { tokens: 42000 } })
   assert.match(textOf(missingTree), /没设本地小模型/)
   assert.match(textOf(missingTree), /42K token/)
   assert.match(textOf(missingTree), /一键下载安装/)
   missing.slots[0] = { ok: true, local: { configured: true, running: true, modelDir: '/local/model', python: '/local/python' } }
-  const ready = textOf(missing.render(missing.panel.MindLocalModel, local.props))
+  const ready = textOf(missing.render(missing.panel.MindLocalModel, { toast() {}, usage: { tokens: 42000 } }))
   assert.match(ready, /已就绪/)
   assert.match(ready, /\/local\/model/)
   assert.match(ready, /\/local\/python/)
@@ -350,4 +372,77 @@ test('人格与自我页：19 项特质分组显示本来和现在、推断依�
   assert.match(text, /她自己 · 100 字/)
   assert.match(text, /「大鱼」→ 「小鱼」/)
   assert.match(text, /你是小鱼。/)
+})
+
+test('全部 19 条旧路由 ID 100% 兼容跳转到对应合并页与子页签', () => {
+  const { panel } = setupPanel()
+  const cases = [
+    ['now', 'mind', 'now'],
+    ['inner', 'mind', 'inner'],
+    ['mood', 'memory', 'memory'],
+    ['knowledge', 'memory', 'knowledge'],
+    ['persona', 'people', undefined],
+    ['character', 'selfmind', undefined],
+    ['voice', 'audio', 'tts'],
+    ['asr', 'audio', 'asr'],
+    ['song', 'audio', 'song'],
+    ['imagegen', 'visual', 'imagegen'],
+    ['video', 'visual', 'video'],
+    ['stickers', 'visual', 'stickers'],
+    ['security', 'runtime', 'security'],
+    ['browser', 'runtime', 'security'],
+    ['local', 'runtime', 'local'],
+    ['modules', 'extensions', 'installed'],
+    ['market', 'extensions', 'market'],
+    ['connect', 'platform:qq', 'connect'],
+    ['diary', 'platform:qq', 'diary'],
+  ]
+  for (const [oldId, expectedTab, expectedSubTab] of cases) {
+    const out = panel.normalizeTabRoute(oldId)
+    assert.equal(out.id, expectedTab, `${oldId} 应跳转到 ${expectedTab}`)
+    assert.equal(out.target?.subTab, expectedSubTab, `${oldId} 的 subTab 应为 ${expectedSubTab}`)
+  }
+  assert.equal(panel.normalizeTabRoute('browser').target?.section, 'security-browser')
+  assert.equal(panel.normalizeTabRoute('about').id, 'about')
+  assert.equal(panel.normalizeTabRoute('runtime', { subTab: 'localModel' }).target?.subTab, 'localModel')
+})
+
+test('合并容器页：分段页签可按 jump.subTab 切换，且仅在安全与本地运行渲染唯一 MindLocalModel', () => {
+  const { panel, render } = setupPanel()
+  const baseProps = {
+    st: {
+      version: '2.2.0',
+      config: { enabled: true, model: {}, voice: {}, imageGen: {}, video: {}, local: {}, security: {} },
+      onebot: {},
+      modules: [
+        { id: 'voice', running: 'builtin' },
+        { id: 'song', running: 'builtin' },
+        { id: 'imagegen', running: 'builtin' },
+        { id: 'video', running: 'builtin' },
+        { id: 'stickers', running: 'builtin' },
+      ],
+    },
+    draft: { enabled: true, model: {}, voice: {}, imageGen: {}, video: {}, local: {}, security: {} },
+    setDraft() {},
+    toast() {},
+    reload() {},
+    go() {},
+  }
+  const rt = render(panel.RuntimeHub, { ...baseProps, jump: { subTab: 'localModel' } })
+  const hubTabs = findAll(rt, panel.HubTabs)[0]
+  assert.ok(hubTabs, 'RuntimeHub 渲染 HubTabs')
+  assert.deepEqual([...hubTabs.props.tabs.map((t) => t.id)], ['security', 'localModel', 'local'])
+  const renderedHub = render(panel.HubTabs, hubTabs.props)
+  const tabButtons = findAll(renderedHub, 'button').filter((b) => b.props.role === 'tab')
+  assert.equal(tabButtons.length, 3)
+  assert.equal(tabButtons[1].props['aria-selected'], true, 'jump.subTab=localModel 时选中本地小模型页签')
+  assert.equal(findAll(renderedHub, panel.MindLocalModel).length, 1, 'RuntimeHub 唯一承载 MindLocalModel')
+
+  const audioAllOff = render(panel.AudioHub, {
+    ...baseProps,
+    st: { ...baseProps.st, modules: [] },
+  })
+  const audioHubProps = findAll(audioAllOff, panel.HubTabs)[0].props
+  assert.equal(audioHubProps.tabs.length, 0)
+  assert.match(audioHubProps.emptyTitle || '', /语音与翻唱模块均未启用/)
 })

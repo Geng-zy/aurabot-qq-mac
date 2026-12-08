@@ -10,12 +10,12 @@ const securityTsx = readFileSync(new URL('../client/src/pages/Security.tsx', imp
 const defaults = readFileSync(new URL('../src/core/config-defaults.js', import.meta.url), 'utf8')
 const normalize = readFileSync(new URL('../src/core/config-normalize.js', import.meta.url), 'utf8')
 
-test('DSH 侧边浏览器开关已合入安全防护页并接入搜索索引与脏检查', () => {
-  assert.match(client, /id:\s*["']system["'][\s\S]*?id:\s*["']security["'],\s*label:\s*["']安全防护["']/, '安全防护页要注册在系统组')
-  assert.match(client, /security:\s*Security,\s*\n?\s*local:\s*LocalApi/, '组件表缺 security → Security')
+test('DSH 侧边浏览器开关已合入安全与本地运行页并接入搜索索引与脏检查', () => {
+  assert.match(client, /id:\s*["']system["'][\s\S]*?id:\s*["']runtime["'],\s*label:\s*["']安全与本地运行["']/, '安全与本地运行页要注册在系统组')
+  assert.match(client, /runtime:\s*RuntimeHub/, '组件表缺 runtime → RuntimeHub')
   assert.match(client, /function Security\(/, '缺 Security 组件')
-  assert.match(client, /id:\s*["']security["'][^\n]*search:\s*["'][^"']*侧边栏/, '搜索索引缺浏览器关键词')
-  assert.match(client, /security:\s*\[\s*["']security["'],\s*["']browser["']\s*\]/, '安全防护页未接入 browser 段脏检查')
+  assert.match(client, /id:\s*["']runtime["'][^\n]*search:\s*["'][^"']*侧边栏/, '搜索索引缺浏览器关键词')
+  assert.match(client, /runtime:\s*\[\s*["']security["'],\s*["']browser["'],\s*["']local["']\s*\]/, '安全与本地运行页未接入 browser 段脏检查')
   assert.doesNotMatch(client, /id:\s*["']browser["'],\s*label:\s*["']浏览器["']/, '独立浏览器菜单项应已合并移除')
 })
 

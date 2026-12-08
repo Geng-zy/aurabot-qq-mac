@@ -4,12 +4,12 @@
 事实（行数、依赖、被依赖、测试引用）来自 `git ls-files` + 源码解析；结论来自 `docs/repo-audit/*.json`。
 口径见 [REFACTOR-PLAN.md](REFACTOR-PLAN.md)；宿主兼容判定见 [HOST-COMPAT.md](HOST-COMPAT.md)。
 
-纳入清单的文件：**981**（受版本控制 + 未提交的新文件）；其中自有代码（src / client/src / 脚本）**513**。
+纳入清单的文件：**954**（受版本控制 + 未提交的新文件）；其中自有代码（src / client/src / 脚本）**513**。
 
 | 结论 | 文件数 |
 |---|---|
 | 保留 | 788 |
-| 待审 | 106 |
+| 待审 | 79 |
 | 保留·生成物 | 44 |
 | 保留·补文档 | 36 |
 | 第三方 | 7 |
@@ -28,8 +28,8 @@
 | `assets/panel-sea.jpg` | asset | assets | — | 0 | 0 | 保留 | asset | 位图 148399 字节；被 src/features/avatar-routes.js:20 读作面板背景（`join(root, 'assets', 'panel-sea.jpg')`，路由 /panel/sea），属运行时资产 |
 | `assets/platform-architecture.svg` | asset | assets | 121 | 0 | 0 | 保留 | asset | 43 行 SVG / 4381 字节；README.md:21 与 README_EN.md:21 用作「平台架构」示意图 |
 | `assets/platform-banner.svg` | asset | assets | 78 | 0 | 0 | 保留 | asset | 57 行 SVG / 3770 字节；README.md:3 与 README_EN.md:3 的页首 banner |
-| `CHANGELOG.md` | config | root | 3335 | 0 | 0 | 保留 | repo | 版本变更日志（.md）：记录从 1.2.0 至 2.0.0 及 ag-optimize P1-A ~ P2-C4 的全部重构、平台接入、SQLite v4 与测试历史，被 README.md 引用。 |
-| `client/client.js` | client-build | client | 8762 | 0 | 0 | 保留·生成物 | client-shell | 随发布更新：由 scripts/build-client.mjs 调用 esbuild 将 client/src/index.ts 与 client/src/styles/index.css 编译打包为 DSH window.__ModuleLoader__ 单文件，受 test/client-build.test.js 与 PR Check 校验。 |
+| `CHANGELOG.md` | config | root | 3339 | 0 | 0 | 保留 | repo | 版本变更日志（.md）：记录从 1.2.0 至 2.0.0 及 ag-optimize P1-A ~ P2-C4 的全部重构、平台接入、SQLite v4 与测试历史，被 README.md 引用。 |
+| `client/client.js` | client-build | client | 8763 | 0 | 0 | 保留·生成物 | client-shell | 随发布更新：由 scripts/build-client.mjs 调用 esbuild 将 client/src/index.ts 与 client/src/styles/index.css 编译打包为 DSH window.__ModuleLoader__ 单文件，受 test/client-build.test.js 与 PR Check 校验。 |
 | `client/README.md` | config | client | — | 0 | 0 | 保留 | client | 15 行；说明 parts 拼接构建与唯一 @include 标记，是 scripts/build-client.mjs 与 test/client-build.test.js 的说明文档。 |
 | `client/src/components/FormKit.tsx` | client-src | client | — | 27 | 2 | 保留 | client-components | 153 行；前端共享 UI 原语与复合组件模块，通过 npm run typecheck 并由 scripts/build-client.mjs 编入 client/client.js，受 test/client-form-kit.test.js 与 test/panel-mind.test.js 覆盖。 |
 | `client/src/components/LogsView.tsx` | client-src | client | — | 2 | 1 | 保留 | client-components | 60 行；前端共享 UI 原语与复合组件模块，通过 npm run typecheck 并由 scripts/build-client.mjs 编入 client/client.js，受 test/client-form-kit.test.js 与 test/panel-mind.test.js 覆盖。 |
@@ -177,32 +177,26 @@
 | `docs/ui-baseline/narrow.png` | doc | docs | — | 0 | 0 | 保留 | docs | scripts/ui-shot.mjs 产出的窄屏（620px）基线，每批覆盖，用于对比布局回归。 |
 | `docs/ui-baseline/pages/about.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
 | `docs/ui-baseline/pages/access.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/pages/asr.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
+| `docs/ui-baseline/pages/audio-song.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
+| `docs/ui-baseline/pages/audio.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
 | `docs/ui-baseline/pages/backup.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
 | `docs/ui-baseline/pages/bili.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
+| `docs/ui-baseline/pages/extensions.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
 | `docs/ui-baseline/pages/group.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/pages/imagegen.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/pages/inner.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/pages/knowledge.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/pages/local.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
 | `docs/ui-baseline/pages/logs.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/pages/market.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
+| `docs/ui-baseline/pages/memory.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
+| `docs/ui-baseline/pages/mind.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
 | `docs/ui-baseline/pages/mindsettings.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
 | `docs/ui-baseline/pages/model.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/pages/modules.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/pages/mood.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/pages/now.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
 | `docs/ui-baseline/pages/overview.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/pages/persona.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
+| `docs/ui-baseline/pages/people.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
 | `docs/ui-baseline/pages/platforms-picker.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
 | `docs/ui-baseline/pages/platforms.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
 | `docs/ui-baseline/pages/qq.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/pages/security.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
+| `docs/ui-baseline/pages/runtime.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
 | `docs/ui-baseline/pages/selfmind.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/pages/song.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/pages/stickers.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/pages/video.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/pages/voice.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
+| `docs/ui-baseline/pages/visual-stickers.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
+| `docs/ui-baseline/pages/visual.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
 | `docs/ui-baseline/panel-inventory.json` | doc | docs | — | 0 | 0 | 保留 | docs | 27 个主页面的卡片、表单行与分区盘点数据，由 scripts/ui-shot.mjs --write-baseline 实时采集产出。 |
 | `docs/ui-baseline/README.md` | doc | docs | — | 0 | 0 | 保留 | client-panel | 截图基线目录说明：pages/（28 页）与 states/（78 态）由 node scripts/ui-shot.mjs --write-baseline 滚动覆写，并同步更新 panel-inventory.json 与 docs/screenshots/。 |
 | `docs/ui-baseline/state.live.json` | doc | docs | — | 0 | 0 | 保留 | docs | 脱敏的 /state 预览快照（config、16 个内置/渠道模块、50 人、11 版本等，对齐 2.0.0 多平台/Bilibili/会话压缩结构），供 scripts/ui-preview.mjs 与 scripts/ui-shot.mjs 断言使用。 |
@@ -212,80 +206,59 @@
 | `docs/ui-baseline/states/access-empty.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
 | `docs/ui-baseline/states/access-error.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
 | `docs/ui-baseline/states/access-loading.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/states/asr-empty.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/states/asr-error.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/states/asr-loading.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
+| `docs/ui-baseline/states/audio-empty.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
+| `docs/ui-baseline/states/audio-error.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
+| `docs/ui-baseline/states/audio-loading.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
 | `docs/ui-baseline/states/backup-empty.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
 | `docs/ui-baseline/states/backup-error.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
 | `docs/ui-baseline/states/backup-loading.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
 | `docs/ui-baseline/states/bili-empty.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
 | `docs/ui-baseline/states/bili-error.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
 | `docs/ui-baseline/states/bili-loading.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
+| `docs/ui-baseline/states/extensions-empty.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
+| `docs/ui-baseline/states/extensions-error.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
+| `docs/ui-baseline/states/extensions-loading.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
 | `docs/ui-baseline/states/group-empty.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
 | `docs/ui-baseline/states/group-error.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
 | `docs/ui-baseline/states/group-loading.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/states/imagegen-empty.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/states/imagegen-error.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/states/imagegen-loading.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/states/inner-empty.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/states/inner-error.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/states/inner-loading.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/states/knowledge-empty.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/states/knowledge-error.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/states/knowledge-loading.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/states/local-empty.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/states/local-error.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/states/local-loading.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
 | `docs/ui-baseline/states/logs-empty.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
 | `docs/ui-baseline/states/logs-error.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
 | `docs/ui-baseline/states/logs-loading.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
+| `docs/ui-baseline/states/memory-empty.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
+| `docs/ui-baseline/states/memory-error.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
+| `docs/ui-baseline/states/memory-loading.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
+| `docs/ui-baseline/states/mind-empty.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
+| `docs/ui-baseline/states/mind-error.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
+| `docs/ui-baseline/states/mind-loading.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
 | `docs/ui-baseline/states/mindsettings-empty.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
 | `docs/ui-baseline/states/mindsettings-error.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
 | `docs/ui-baseline/states/mindsettings-loading.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
 | `docs/ui-baseline/states/model-empty.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
 | `docs/ui-baseline/states/model-error.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
 | `docs/ui-baseline/states/model-loading.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/states/modules-empty.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/states/modules-error.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/states/modules-loading.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/states/mood-empty.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/states/mood-error.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/states/mood-loading.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/states/now-empty.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/states/now-error.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/states/now-loading.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
 | `docs/ui-baseline/states/overview-empty.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
 | `docs/ui-baseline/states/overview-error.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
 | `docs/ui-baseline/states/overview-loading.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/states/persona-empty.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/states/persona-error.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/states/persona-loading.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
+| `docs/ui-baseline/states/people-empty.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
+| `docs/ui-baseline/states/people-error.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
+| `docs/ui-baseline/states/people-loading.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
 | `docs/ui-baseline/states/platforms-empty.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
 | `docs/ui-baseline/states/platforms-error.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
 | `docs/ui-baseline/states/platforms-loading.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
 | `docs/ui-baseline/states/qq-empty.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
 | `docs/ui-baseline/states/qq-error.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
 | `docs/ui-baseline/states/qq-loading.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/states/security-empty.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/states/security-error.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/states/security-loading.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
+| `docs/ui-baseline/states/runtime-empty.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
+| `docs/ui-baseline/states/runtime-error.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
+| `docs/ui-baseline/states/runtime-loading.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
 | `docs/ui-baseline/states/selfmind-empty.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
 | `docs/ui-baseline/states/selfmind-error.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
 | `docs/ui-baseline/states/selfmind-loading.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/states/song-empty.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/states/song-error.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/states/song-loading.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/states/stickers-empty.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/states/stickers-error.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/states/stickers-loading.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/states/video-empty.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/states/video-error.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/states/video-loading.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/states/voice-empty.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/states/voice-error.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
-| `docs/ui-baseline/states/voice-loading.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
+| `docs/ui-baseline/states/visual-empty.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
+| `docs/ui-baseline/states/visual-error.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
+| `docs/ui-baseline/states/visual-loading.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
 | `docs/ui-baseline/theme-dark.png` | doc | docs | — | 0 | 0 | 保留 | docs | scripts/ui-shot.mjs 产出的深色模式基线，用于对比主题 token 回归。 |
-| `docs/USER-MANUAL.md` | doc | docs | 195 | 0 | 0 | 保留 | doc | 188 行；面向用户的设置路径（⌥K 搜索、系统 → 备份、心智 → 记忆）与 client/client.js 的 NAV_GROUPS 和搜索索引一致，被 README.md 导航引用；不含版本号 |
+| `docs/USER-MANUAL.md` | doc | docs | 193 | 0 | 0 | 保留 | doc | 188 行；面向用户的设置路径（⌥K 搜索、系统 → 备份、心智 → 记忆）与 client/client.js 的 NAV_GROUPS 和搜索索引一致，被 README.md 导航引用；不含版本号 |
 | `LICENSE` | config | root | 21 | 0 | 0 | 保留 | repo | 21 行 MIT 全文；Copyright (c) 2026 Kith contributors；与 package.json 的 `"license": "MIT"` 和 README.md 末尾「MIT 许可证（LICENSE）」一致 |
 | `models/LICENSE` | vendor-model | models | 21 | 0 | 0 | 第三方 | vendor-model | 21 行 MIT 全文，Copyright (c) 2022 staoxiao —— BAAI bge-small-zh-v1.5 的模型许可；THIRD-PARTY-NOTICES.md:49 指向随包的这份文件 |
 | `models/model_int8.onnx` | vendor-model | models | — | 0 | 0 | 第三方 | vendor-model | 离线向量模型 23903394 字节（int8 ONNX，bge-small-zh-v1.5 系）；被 src/mind-adapter/local-embedding.js:6 的 REQUIRED 清单校验存在性，src/mind-adapter/local-embedding-worker.js:82 用 `ort.InferenceSession.create(readFileSync(...))` 加载；默认目录由 src/mind-adapter/index.js:112 指向 ../../models/ |

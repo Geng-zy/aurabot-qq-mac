@@ -153,21 +153,21 @@ dsh plugin --profile desktop add ./dsh-kith-*.tgz
 <p><strong>全局功能搜索（⌥K）</strong> · 即时检索面板页面、子分区与心智参数</p>
 <img src="docs/screenshots/kith-search.png" alt="⌥K 全局功能搜索" width="100%">
 
-<p><strong>心智与关系</strong> · 此时状态、记忆、星图关系与跨平台身份关联、逐项参数校验</p>
-<img src="docs/screenshots/kith-mind-now.png" alt="她现在" width="100%">
+<p><strong>心智与人格</strong> · 状态与念头、记忆与知识、星图关系与跨平台身份关联、逐项参数校验</p>
+<img src="docs/screenshots/kith-mind-now.png" alt="状态与念头" width="100%">
 <img src="docs/screenshots/kith-relationships.png" alt="关系星图" width="100%">
-<img src="docs/screenshots/kith-mind-settings.png" alt="心智设置" width="100%">
+<img src="docs/screenshots/kith-mind-settings.png" alt="心智参数" width="100%">
 <img src="docs/screenshots/kith-mind-settings-error.png" alt="字段级实时校验" width="100%">
 
-<p><strong>会话权限、分区锚点与媒体创作</strong> · 白名单校验、表情库、RVC 翻唱六组件体检</p>
-<img src="docs/screenshots/kith-whitelist.png" alt="白名单与权限" width="100%">
-<img src="docs/screenshots/kith-stickers.png" alt="表情库" width="100%">
-<img src="docs/screenshots/kith-song.png" alt="翻唱六组件与安装进度" width="100%">
+<p><strong>会话权限、分区锚点与媒体创作</strong> · 权限与白名单校验、视觉创作（表情包）、语音与翻唱六组件体检</p>
+<img src="docs/screenshots/kith-whitelist.png" alt="权限与白名单" width="100%">
+<img src="docs/screenshots/kith-stickers.png" alt="视觉创作 · 表情包" width="100%">
+<img src="docs/screenshots/kith-song.png" alt="语音与翻唱 · 六组件体检" width="100%">
 
-<p><strong>系统运维、安全护栏与扩展管理</strong> · 备份/云恢复、SSRF/浏览器收口、内置与社区模块管理</p>
+<p><strong>系统运维、安全运行与扩展管理</strong> · 备份与恢复、安全与本地运行（SSRF/浏览器/本地模型/FFmpeg）、扩展与模块管理</p>
 <img src="docs/screenshots/kith-backup.png" alt="备份与恢复" width="100%">
-<img src="docs/screenshots/kith-security.png" alt="安全防护" width="100%">
-<img src="docs/screenshots/kith-modules.png" alt="模块管理" width="100%">
+<img src="docs/screenshots/kith-security.png" alt="安全与本地运行" width="100%">
+<img src="docs/screenshots/kith-modules.png" alt="扩展与模块" width="100%">
 
 <p><strong>三态与响应式</strong> · 就地错误块（可重试）、教学式空态与 620px 桌面窄窗布局</p>
 <img src="docs/screenshots/kith-error-state.png" alt="错误态" width="100%">

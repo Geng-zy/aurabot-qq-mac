@@ -10,7 +10,7 @@ test('人格卡与自我合并成一个入口，旧 character 页自动落到 se
   assert.match(source, /id:\s*["']selfmind["'],\s*label:\s*["']人格与自我["']/)
   assert.doesNotMatch(source, /id:\s*["']character["'],\s*label:\s*["']人格卡["']/)
   assert.match(source, /function Identity\(/)
-  assert.match(source, /id === ["']character["']\)\s*id = ["']selfmind["']/)
+  assert.match(source, /character:\s*\{\s*id:\s*["']selfmind["']\s*\}/)
 })
 
 test('平台总览按需添加平台，统一 QQ 页兼容旧 connect/diary 入口，QQ 会话改名为会话', () => {

@@ -2,6 +2,19 @@
 
 1.2.1 起为 macOS 分支的版本记录。1.2.0 及以前的条目是沿用的上游历史，供查阅来源和旧版本变动。
 
+## 2.2.0
+
+### 2.2.0（侧边栏与信息架构大瘦身 + 彻底消除全部 6 处重复设置）
+- **彻底消除全部 6 处重复 UI 卡片与设置项**：
+  1. `MindLocalModel`（本地小模型安装/状态/测试）唯一化至「安全与本地运行 → 本地小模型」，从 `MindInner` 与 `MindSettings` 移除重复卡片并改为单行跳转链接；
+  2. 消除「记忆与知识」与「心智参数」的 5 项重复开关/模型配置（`memory.ownerEverydayExcerpts`、`memory.embedModel`、`memory.rerankModel`、`memory.rerank`、`memory.followup`），并在「记忆与知识」的「向量检索与精排」卡片中补齐「启用精排」总开关；
+  3. 消除名字/小名与对你的称呼的重复修改入口：`MindSelf` 名字/小名改为只读联动展示 +「去人格卡修改 →」，`Access` 页移除重复 `ownerName` 输入框并改为引导跳转至「人格与自我」；
+  4. `Video` 页移除内嵌 `<LocalApi slot="video" />`，改为状态摘要卡片 +「前往本地接口配置 →」；
+  5. 从左侧「系统」移除重复「关于」入口，统一收口于侧边栏左下角版本信息卡片（支持「有更新 / 需重启」徽章）与 `⌥ K` 全局搜索；
+  6. 统一「新建一个模块」与「写模块教程」之间的跨页签联动链接。
+- **侧边栏精简为 5 大功能组 + 概览（16 项功能 + 概览）**：将原 8 组 26 项合并为 **概览**、**心智与人格**（状态与念头 / 记忆与知识 / 关系 / 人格与自我 / 心智参数）、**平台**（平台总览 + 动态已接入平台）、**会话**（权限与白名单 / 回复规则 / 聊天模型）、**创作与媒体**（语音与翻唱 / 视觉创作 / Bilibili）、**系统**（安全与本地运行 / 扩展与模块 / 备份与恢复 / 日志）；引入 6 个分段页签合并容器（`MindHub` / `MemoryHub` / `AudioHub` / `VisualHub` / `RuntimeHub` / `ExtensionsHub`），遵循 ARIA `tablist`/`tab`/`tabpanel` 与键盘方向键导航规范。
+- **100% 旧路由兼容与 `<dialog>` 冒烟回归修复**：19 条旧路由 ID（`now`、`inner`、`mood`、`knowledge`、`persona`、`character`、`voice`、`asr`、`song`、`imagegen`、`video`、`stickers`、`security`、`browser`、`local`、`modules`、`market`、`connect`、`diary`）与 `⌥ K` 搜索保持 100% 无缝兼容跳转；修复 `v2.1.5` 全局重启 `<dialog>` 无条件挂载导致 `ui-smoke` 行内确认断言失败的问题，并同步重建全量 UI 基线截图与 CI 冒烟页单。
+
 ## 2.1.5
 
 ### 2.1.5（更新完成全局重启弹窗与本地模型下载实时进度）
@@ -10,19 +23,10 @@
 
 ## 2.1.4
 
-### 2.1.5
-
-### 2.1.5（更新完成全局重启弹窗与本地模型下载实时进度）
-- **全局主动弹出原生 `<dialog>` 重启提示**：`KithPage.tsx` 监听 `st?.pendingRestart`（以及 `About.tsx` 更新成功后触发 `reload()`），在任何页面立即弹出居中玻璃态 `<dialog>` 提示已通过 `<usedSource>` 更新至 `v{toVersion}` 并引导按 `⌘ + Q` 彻底退出重开；关闭弹窗后左下角 `需重启` 徽章与概览页/关于页顶部横幅继续保留直到重启生效。
-- **本地小模型下载实时 MB/GB 进度**：`src/mind-adapter/install.js` 按 `/[\r\n]+/` 切分输出并合并同类 `\r` 进度刷新行，新增 2 秒节流 `downloadedBytes` 统计与 `progressDetail`；`MindInner.tsx` 实时展示 `已下载 X.XX GB/MB` 与最新下载速率行，消除 `Fetching N files` 阶段「假卡死」体验。
+### 2.1.4（修复：升级后 `About` 页残留旧版更新缓存）
+- **缓存版本守卫**：`KithPage.tsx` 在初始化与 `useEffect([st?.version])` 中严格校验 `kith.updateCheckCache` 的 `version === st.version && data?.currentVersion === st.version`，不匹配时立即清除旧缓存并重新静默检查；`About.tsx` 移除 `useState(updateInfo || null)` 冻结状态，在 `st.version` 变化时重置 `checkRes` 并过滤 `currentVersion !== st.version` 的过期记录。
 
 ## 2.1.3
-
-### 2.1.5
-
-### 2.1.5（更新完成全局重启弹窗与本地模型下载实时进度）
-- **全局主动弹出原生 `<dialog>` 重启提示**：`KithPage.tsx` 监听 `st?.pendingRestart`（以及 `About.tsx` 更新成功后触发 `reload()`），在任何页面立即弹出居中玻璃态 `<dialog>` 提示已通过 `<usedSource>` 更新至 `v{toVersion}` 并引导按 `⌘ + Q` 彻底退出重开；关闭弹窗后左下角 `需重启` 徽章与概览页/关于页顶部横幅继续保留直到重启生效。
-- **本地小模型下载实时 MB/GB 进度**：`src/mind-adapter/install.js` 按 `/[\r\n]+/` 切分输出并合并同类 `\r` 进度刷新行，新增 2 秒节流 `downloadedBytes` 统计与 `progressDetail`；`MindInner.tsx` 实时展示 `已下载 X.XX GB/MB` 与最新下载速率行，消除 `Fetching N files` 阶段「假卡死」体验。
 
 ### 2.1.3（体验精修：更新状态持久化、智能镜像回退与 UI 打磨）
 - **持久化「已更新待重启」状态**：`applyPluginUpdate` 原子替换前写入 `pending-restart.json`（含 `fromVersion`、`toVersion`、`usedSource`），`/kith/api/state` 自动读取并在重开生效后清理；侧边栏左下角显示 `需重启` 徽章，概览页与关于页顶部展示醒目横幅引导 `⌘ + Q` 彻底退出重开。

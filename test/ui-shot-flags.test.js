@@ -37,9 +37,9 @@ test('页名校验覆盖 PAGES 全集（新增页要同步进参数白名单）'
   const { readFileSync } = await import('node:fs')
   const src = readFileSync(SHOT, 'utf8')
   const pages = [...src.slice(src.indexOf('const PAGES = ['), src.indexOf(']', src.indexOf('const PAGES = ['))).matchAll(/'([a-z-]+)'/g)].map((m) => m[1])
-  assert.ok(pages.length >= 20, `PAGES 解析到 ${pages.length} 个页名，太少，说明截取逻辑失效`)
+  assert.ok(pages.length >= 16, `PAGES 解析到 ${pages.length} 个页名，太少，说明截取逻辑失效`)
   // 抽查几个代表性页名确实在列表里，避免正则失效后静默通过
-  for (const id of ['overview', 'persona', 'mindsettings', 'market']) assert.ok(pages.includes(id), `PAGES 里缺 ${id}`)
+  for (const id of ['overview', 'people', 'mindsettings', 'extensions']) assert.ok(pages.includes(id), `PAGES 里缺 ${id}`)
 })
 
 test('默认不写仓库基线，必须显式 --write-baseline', async () => {

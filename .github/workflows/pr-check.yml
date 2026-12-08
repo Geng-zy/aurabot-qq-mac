@@ -99,7 +99,7 @@ jobs:
       - name: UI smoke (representative pages, no baseline writes)
         env:
           UI_SHOT_CHANNEL: chromium
-        run: node scripts/ui-shot.mjs --pages=overview,persona,mindsettings,modules --states=0 --out=/tmp/ui-smoke
+        run: node scripts/ui-shot.mjs --pages=overview,people,mindsettings,extensions --states=0 --out=/tmp/ui-smoke
 
   release-check:
     name: release-check (tag)

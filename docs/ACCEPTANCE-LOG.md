@@ -12,6 +12,16 @@ Air 与 Mini 的 purge 是同一份二进制：`lib/identity.js` 的 sha256 都�
 
 ---
 
+## v2.2.0 · 侧边栏与信息架构大瘦身 + 彻底消除全部 6 处重复设置
+
+- **变更范围**：
+  - Task 1：彻底去重 6 处重复 UI 卡片与设置项（`MindLocalModel`、`Mood`/`MindSettings` 5 项记忆检索参数、`Identity`/`PersonaEditor`/`Access` 名字与称呼、`Video` 本地脚本摘要、侧边栏重复「关于」移除）；
+  - Task 2：新增 `client/src/pages/HubPages.tsx`（6 个分段页签合并容器），侧边栏精简为 5 大功能组 + 概览（16 项功能 + 概览），19 条旧路由 ID 通过 `normalizeTabRoute` 100% 兼容跳转；修复 `v2.1.5` 重启 `<dialog>` 无条件挂载引发的 `ui-smoke` 行内确认回归；
+  - Task 3：更新 `scripts/ui-preview.mjs`、`scripts/ui-shot.mjs`、`.github/workflows/pr-check.yml`、单元测试与双语文档，全量重拍 `docs/ui-baseline/`（18 主页 + `qq` + `platforms-picker` + 18 页 × 3 态 + 深浅色 + 窄屏）与 `docs/screenshots/`。
+- **门禁与测试**：`build:client`、`typecheck`、`oxlint`、`arch:check`、`check`、`inventory`（待审 0）、`ui-smoke`（`overview,people,mindsettings,extensions` + WCAG AA 对比度 + 行内确认）、`ui-shot.mjs --write-baseline`、`npm test` 全量通过。
+
+---
+
 ## v2.1.5 · 更新完成全局重启弹窗与本地模型下载实时进度
 
 - **更新范围**：`client/src/pages/KithPage.tsx` & `About.tsx`（全局原生 `<dialog>` 重启提示与 `reload()` 联动）、`src/mind-adapter/install.js` & `client/src/pages/MindInner.tsx`（`\r` 进度行合并、`downloadedBytes` 统计与 `GB/MB` 实时展示）、`test/about-panel.test.js` & `test/mind-local-install-progress.test.js`。

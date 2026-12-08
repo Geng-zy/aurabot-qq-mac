@@ -254,10 +254,10 @@ window.fetch = async (url, init) => {
 const renderPanel = () => {
   const mod = window.__PANEL__
   const { TABS } = mod.__panelTest
-  const meta = TABS.find((t) => t.id === page) || (page.startsWith('platform:') || page === 'connect' || page === 'diary' ? { id: page, label: page } : TABS[0])
+  const meta = TABS.find((t) => t.id === page) || (page ? { id: page, label: page } : TABS[0])
   document.title = 'Kith · ' + meta.label
   // 工作台按 localStorage 记住的页签打开；预览用它直接落到指定页
-  try { localStorage.setItem('kith.tab', meta.id); localStorage.setItem('kith.persona-tab-v2', '1') } catch (e) {}
+  try { localStorage.setItem('kith.tab', meta.id) } catch (e) {}
   const App = mod.KithPage || mod.default
   ReactDOM.createRoot(document.getElementById('root')).render(React.createElement(App))
   // 模拟宿主的 shell.overlay 座位：Toast 由它渲染，面板自己那份就不再画

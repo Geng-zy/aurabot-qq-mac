@@ -27,26 +27,26 @@ const primitives = { Button: 'dsh-button', Switch: 'dsh-switch', Toast: 'dsh-toa
 const panel = loader.factory((name) => (name === 'react' ? React : primitives)).__panelTest
 
 const TAB_KEYS = { overview: ['enabled'], mindsettings: ['mind'] }
-const TAB_CONTENT = { overview: 'Overview', now: 'MindNow', mindsettings: 'MindSettings', market: 'Market', knowledge: 'Knowledge', connect: 'Connect', modules: 'Modules' }
+const TAB_CONTENT = { overview: 'Overview', mind: 'MindHub', mindsettings: 'MindSettings', extensions: 'ExtensionsHub', about: 'About' }
 const buildPageModel = (input) => panel.buildPageModel({ ...input, tabContent: TAB_CONTENT, tabKeys: TAB_KEYS, extPage: 'ExtPage' })
 
 const tabs = [
   { id: 'overview', group: 'home' },
-  { id: 'now', group: 'mind' },
-  { id: 'mindsettings', group: 'identity' },
+  { id: 'mind', group: 'mind' },
+  { id: 'mindsettings', group: 'mind' },
 ]
 
-test('自定义面板挂到它声明的页面，未声明的进「扩展」组', () => {
+test('自定义面板挂到它声明的页面，未声明的进「系统与扩展」组', () => {
   const mods = [
-    { id: 'panel-on-now', name: '挂在她现在', tab: 'now', running: 'user', panel: true, settings: [] },
+    { id: 'panel-on-now', name: '挂在她现在', tab: 'mind', running: 'user', panel: true, settings: [] },
     { id: 'panel-alone', name: '独立面板', description: '独立面板的描述', running: 'user', panel: true, settings: [{ label: '开关' }] },
-    { id: 'off-one', name: '关着的', tab: 'now', running: 'off', panel: true, settings: [] },
+    { id: 'off-one', name: '关着的', tab: 'mind', running: 'off', panel: true, settings: [] },
   ]
   const m = buildPageModel({ mods, tabs, tab: 'overview', draft: {}, cfg: {}, dirty: false })
-  assert.deepEqual([...m.embeddedModules.now].map((x) => x.id), ['panel-on-now'], '声明了 now 且开着的面板挂到 now')
-  assert.deepEqual([...m.extTabs].map((t) => t.id), ['ext:panel-alone'], '没声明页面的进扩展组')
+  assert.deepEqual([...m.embeddedModules.mind].map((x) => x.id), ['panel-on-now'], '声明了 mind 且开着的面板挂到 mind')
+  assert.deepEqual([...m.extTabs].map((t) => t.id), ['ext:panel-alone'], '没声明页面的进系统与扩展组')
   assert.equal(m.extTabs[0].label, '独立面板')
-  assert.equal(m.extTabs[0].group, 'extensions')
+  assert.equal(m.extTabs[0].group, 'system')
   assert.match(m.extTabs[0].search, /独立面板的描述/, '搜索文本拼 description')
   assert.match(m.extTabs[0].search, /开关/, '也拼 settings 的 label')
   assert.ok(![...m.groups].some((g) => [...g.pages].some((p) => p.id === 'off-one')), '关着的模块不出现在导航里')
@@ -64,12 +64,20 @@ test('内置扩展面板：running=builtin 且有 panel 才算；user 模块要�
   assert.deepEqual(ids.sort(), ['ext:b1', 'ext:u1'], 'b2 与 u2 不该出现')
 })
 
-test('当前页与正文组件：内置页用 TAB_CONTENT，扩展页用 ExtPage', () => {
+test('当前页与正文组件：内置页用 TAB_CONTENT，扩展页用 ExtPage，about 独立解析不进侧栏', () => {
   const mods = [{ id: 'solo', name: '独立', running: 'user', panel: true, settings: [] }]
   const builtin = buildPageModel({ mods, tabs, tab: 'mindsettings', draft: {}, cfg: {}, dirty: false })
   assert.equal(builtin.current.id, 'mindsettings')
-  assert.equal(builtin.group.id, 'identity')
+  assert.equal(builtin.group.id, 'mind')
   assert.equal(builtin.body, 'MindSettings', '内置页正文来自 TAB_CONTENT')
+
+  const about = buildPageModel({ mods, tabs, tab: 'about', draft: {}, cfg: {}, dirty: false })
+  assert.equal(about.current.id, 'about')
+  assert.equal(about.group.id, 'system')
+  assert.equal(about.body, 'About', 'about 页独立解析')
+
+  const legacy = buildPageModel({ mods, tabs, tab: 'now', draft: {}, cfg: {}, dirty: false })
+  assert.equal(legacy.current.id, 'mind', '旧路由 now 自动映射到合并页 mind')
 
   const ext = buildPageModel({ mods, tabs, tab: 'ext:solo', draft: {}, cfg: {}, dirty: false })
   assert.equal(ext.current.id, 'ext:solo')

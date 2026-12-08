@@ -46,9 +46,9 @@ mkdirSync(PAGE_DIR, { recursive: true })
 mkdirSync(STATE_DIR, { recursive: true })
 
 const PAGES = [
-  'overview', 'now', 'mood', 'knowledge', 'persona', 'inner', 'selfmind', 'mindsettings', 'platforms',
-  'access', 'group', 'model', 'asr', 'voice', 'stickers', 'imagegen', 'song', 'video', 'bili',
-  'logs', 'backup', 'security', 'local', 'about', 'modules', 'market',
+  'overview', 'mind', 'memory', 'people', 'selfmind', 'mindsettings', 'platforms',
+  'access', 'group', 'model', 'audio', 'visual', 'bili',
+  'runtime', 'extensions', 'backup', 'logs', 'about',
 ]
 
 // 参数校验放在最前面：写错页名要当场失败，不能「跑 0 页还报通过」。
@@ -74,34 +74,26 @@ const WITH_STATES = STATES_ARG === '1'
 // 各页面三态：每页只保留一条唯一配置，避免重复覆盖跑两次
 const STATES = [
   { page: 'overview', empty: /还没有接上任何一个平台/ },
-  { page: 'modules', empty: /模块|还没有/ },
-  // B2 心智组
-  { page: 'now', empty: /心智核心没起来|她现在/ },
-  { page: 'mood', empty: /还没有记下的经历|没有匹配的记忆|心智核心没起来/ },
-  { page: 'knowledge', empty: /知识库还是空的|知识库文件|读不到知识库/ },
-  { page: 'persona', empty: /还没认识谁|没有匹配的人|心智核心没起来/ },
-  { page: 'inner', empty: /心智核心没起来|念头与行动|内心/ },
-  // B3 自我与设置
+  // 心智与记忆
+  { page: 'mind', empty: /心智核心没起来|她现在/ },
+  { page: 'memory', empty: /还没有记下的经历|没有匹配的记忆|心智核心没起来/ },
+  { page: 'people', empty: /还没认识谁|没有匹配的人|心智核心没起来/ },
   { page: 'selfmind', empty: /心智核心没起来|性格（19 项）|人格与自我/ },
   { page: 'mindsettings', empty: /没有可调参数|心智核心没起来|没有找到匹配的设置/ },
-  // B4 平台与会话组
+  // 平台与会话
   { page: 'platforms', empty: /还没有接入任何消息平台/ },
   { page: 'access', empty: /白名单|私聊与群白名单/ },
-  { page: 'model', empty: /还没有可用模型|聊天用的模型/ },
-  { page: 'asr', empty: /听语音|语音转文字/ },
   { page: 'group', empty: /群聊|回应/ },
-  // B5 表达与创作
-  { page: 'voice', empty: /还没有可用的语音引擎|说话（文字转语音）/ },
-  { page: 'stickers', empty: /表情库还是空的|表情库/ },
-  { page: 'imagegen', empty: /让ta画图|画图|生图/ },
-  { page: 'song', empty: /翻唱|聊天用的模型|还没/ },
-  { page: 'video', empty: /本地接口|生视频|视频/ },
+  { page: 'model', empty: /还没有可用模型|聊天用的模型/ },
+  // 媒体与创作
+  { page: 'audio', empty: /还没有可用的语音引擎|说话（文字转语音）|听语音|翻唱/ },
+  { page: 'visual', empty: /让ta画图|画图|生图|视频|表情/ },
   { page: 'bili', empty: /Bilibili|扫码|还没|截图/ },
-  // B6 系统组
-  { page: 'logs', empty: /没有符合条件的日志/ },
+  // 系统与扩展
+  { page: 'runtime', empty: /危险命令|SSRF|防护|本地接口/ },
+  { page: 'extensions', empty: /模块|还没有/ },
   { page: 'backup', empty: /备份|恢复|读不到备份状态/ },
-  { page: 'security', empty: /危险命令|SSRF|防护/ },
-  { page: 'local', empty: /本地接口|还没有本地脚本/ },
+  { page: 'logs', empty: /没有符合条件的日志/ },
   { page: 'about', empty: /Kith|许可|来源/ },
 ]
 
@@ -221,10 +213,14 @@ try {
     check(`${query} 可见主按钮/危险按钮对比度 >= 4.5:1`, contrastIssues.length === 0, contrastIssues.join('; '))
   }
 
-  // 1) 28 个页面正常态 + 导航断言（B1）
-  // 哪些页该有分区条：直接问面板自己的 FIND_SECTIONS（≥2 个分区才显示）
+  // 1) 全量页面正常态 + 导航断言
+  // 哪些页该有分区条：直接问面板自己的 visibleSectionsFor（≥2 个分区才显示）
   const sectionsOf = async (id) => page.evaluate((pid) => {
-    const map = window.__PANEL__.__panelTest.FIND_SECTIONS || {}
+    const t = window.__PANEL__.__panelTest
+    if (typeof t.visibleSectionsFor === 'function') {
+      return t.visibleSectionsFor(pid, window.__PREVIEW_STATE__).length
+    }
+    const map = t.FIND_SECTIONS || {}
     return (map[pid] || []).length
   }, id)
   for (const id of (ONLY ? PAGES.filter((p) => ONLY.has(p)) : PAGES)) {
@@ -346,16 +342,23 @@ try {
   check('模型页：长会话压缩卡片存在', ((await page.textContent('.ab-content')) || '').includes('长会话压缩与换线阈值'))
 
   await open('page=security&state=live&mode=normal')
-  check('安全页：DSH 侧边浏览器开关存在', ((await page.textContent('.ab-content')) || '').includes('DSH 侧边浏览器'))
+  check('安全与本地运行（旧路由 security 兼容跳转）：DSH 侧边浏览器开关存在', ((await page.textContent('.ab-content')) || '').includes('DSH 侧边浏览器'))
+  check('安全与本地运行：分段页签渲染出来', (await page.locator('.ab-hub-tabs [role="tab"]').count()) >= 3)
 
-  // 5) B5 两条流程：表情库有内容、翻唱六组件体检可读
+  // 5) 媒体与创作（含旧路由兼容跳转）：表情库有内容、翻唱六组件体检可读
   await open('page=stickers&state=live&mode=normal')
   const stickerCells = await page.locator('.ab-sticker').count()
-  check('表情包：真实表情渲染出来', stickerCells > 0, `格子 ${stickerCells}`)
+  check('表情包（旧路由 stickers 兼容跳转）：真实表情渲染出来', stickerCells > 0, `格子 ${stickerCells}`)
+  if (WRITE_BASELINE && !ONLY) {
+    await page.screenshot({ path: join(PAGE_DIR, 'visual-stickers.png'), animations: 'disabled', caret: 'hide' })
+  }
 
   await open('page=song&state=live&mode=normal')
   const songText = (await page.textContent('.ab-content')) || ''
-  check('翻唱：六组件体检可读', /python|Applio|分离|ffmpeg|音色|权重/i.test(songText), songText.slice(0, 80))
+  check('翻唱（旧路由 song 兼容跳转）：六组件体检可读', /python|Applio|分离|ffmpeg|音色|权重/i.test(songText), songText.slice(0, 80))
+  if (WRITE_BASELINE && !ONLY) {
+    await page.screenshot({ path: join(PAGE_DIR, 'audio-song.png'), animations: 'disabled', caret: 'hide' })
+  }
 
   // 6) B6 两条流程：备份危险动作走行内二次确认、本地脚本列表可读
   //    1) 全局确认渲染器（所有危险动作共用）：ask → 出现确认条 → 取消 → 收起
@@ -487,20 +490,20 @@ try {
       ['pages/platforms-picker.png', 'kith-platforms-picker.png'],
       ['pages/qq.png', 'kith-qq.png'],
       ['pages/bili.png', 'kith-bili.png'],
-      ['pages/persona.png', 'kith-relationships.png'],
+      ['pages/people.png', 'kith-relationships.png'],
       ['pages/access.png', 'kith-section-nav.png'],
       ['pages/access.png', 'kith-whitelist.png'],
-      ['pages/now.png', 'kith-mind-now.png'],
-      ['states/persona-empty.png', 'kith-mind-empty.png'],
+      ['pages/mind.png', 'kith-mind-now.png'],
+      ['states/people-empty.png', 'kith-mind-empty.png'],
       ['pages/mindsettings.png', 'kith-mind-settings.png'],
       ['states/mindsettings-error.png', 'kith-mind-settings-error.png'],
-      ['pages/stickers.png', 'kith-stickers.png'],
-      ['pages/song.png', 'kith-song.png'],
+      ['pages/visual-stickers.png', 'kith-stickers.png'],
+      ['pages/audio-song.png', 'kith-song.png'],
       ['pages/backup.png', 'kith-backup.png'],
-      ['pages/security.png', 'kith-security.png'],
-      ['pages/modules.png', 'kith-modules.png'],
+      ['pages/runtime.png', 'kith-security.png'],
+      ['pages/extensions.png', 'kith-modules.png'],
       ['states/logs-error.png', 'kith-error-state.png'],
-      ['states/modules-empty.png', 'kith-empty-state.png'],
+      ['states/extensions-empty.png', 'kith-empty-state.png'],
       ['narrow.png', 'kith-narrow.png'],
     ]
     for (const [srcRel, destName] of copyShots) {

@@ -140,16 +140,16 @@ Redesigned with **Porcelain / Obsidian + Deep Sea Teal** tokens, automatic light
 <img src="docs/screenshots/kith-qq.png" alt="Unified QQ View" width="100%">
 <img src="docs/screenshots/kith-bili.png" alt="Bilibili Module" width="100%">
 <img src="docs/screenshots/kith-search.png" alt="Feature Finder" width="100%">
-<img src="docs/screenshots/kith-mind-now.png" alt="Her Now" width="100%">
+<img src="docs/screenshots/kith-mind-now.png" alt="Mind State & Thoughts" width="100%">
 <img src="docs/screenshots/kith-relationships.png" alt="Relationship Graph" width="100%">
-<img src="docs/screenshots/kith-mind-settings.png" alt="Mind Settings" width="100%">
+<img src="docs/screenshots/kith-mind-settings.png" alt="Mind Parameters" width="100%">
 <img src="docs/screenshots/kith-mind-settings-error.png" alt="Field Validation" width="100%">
-<img src="docs/screenshots/kith-whitelist.png" alt="Allowlist & Permissions" width="100%">
-<img src="docs/screenshots/kith-stickers.png" alt="Sticker Library" width="100%">
-<img src="docs/screenshots/kith-song.png" alt="RVC Cover Pipeline" width="100%">
+<img src="docs/screenshots/kith-whitelist.png" alt="Permissions & Allowlist" width="100%">
+<img src="docs/screenshots/kith-stickers.png" alt="Visual Creation · Stickers" width="100%">
+<img src="docs/screenshots/kith-song.png" alt="Voice & Cover · RVC Pipeline" width="100%">
 <img src="docs/screenshots/kith-backup.png" alt="Backup & Restore" width="100%">
-<img src="docs/screenshots/kith-security.png" alt="Security & Browser Settings" width="100%">
-<img src="docs/screenshots/kith-modules.png" alt="Module Manager" width="100%">
+<img src="docs/screenshots/kith-security.png" alt="Security & Local Runtime" width="100%">
+<img src="docs/screenshots/kith-modules.png" alt="Extensions & Modules" width="100%">
 <img src="docs/screenshots/kith-error-state.png" alt="Inline Error Block" width="100%">
 <img src="docs/screenshots/kith-empty-state.png" alt="Instructional Empty State" width="100%">
 <img src="docs/screenshots/kith-narrow.png" alt="Narrow 620px Viewport" width="100%">
