@@ -250,5 +250,13 @@
     "owner": "tooling-arch",
     "verdict": "keep",
     "evidence": "Phase 1-C1 全仓 DAG 与零循环依赖守卫（no-circular + docs/REFACTOR-PLAN.md §1 跨层禁令）；被 package.json 的 arch:check 脚本与 .github/workflows/pr-check.yml 执行，不进发布 files[]"
+  },
+  {
+    "path": ".github/workflows/release.yml",
+    "verdict": "keep",
+    "category": "ci",
+    "evidence": "v* tag 触发的最小权限（contents: write）全自动 GitHub Release 发布工作流：校验 tag 与 package.json 版本一致、零运行时 dependencies、npm pack 生成 dsh-kith-${VER}.tgz 与 dsh-kith-latest.tgz、提取 CHANGELOG.md 对应段落并自动发布 Latest Release。",
+    "owner": "ci",
+    "area": "ci"
   }
 ]

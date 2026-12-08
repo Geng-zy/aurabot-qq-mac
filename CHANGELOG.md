@@ -2,19 +2,23 @@
 
 1.2.1 起为 macOS 分支的版本记录。1.2.0 及以前的条目是沿用的上游历史，供查阅来源和旧版本变动。
 
+## 2.1.1
+
+### 2.1.1（UI 对比度修复、内置更新中心与自动发布）
+- **修复真实 DSH 宿主按钮白底白字**：将 `client/src/styles/tokens.css` 的裸标签重置权重从 `(0,1,0)` 降为零权重 `:where(.ab-root) :where(button,input,select,textarea)`，彻底消除对宿主 `Button.module.css` `.primary` 的覆盖；并在 `scripts/ui-preview.mjs` 与 `scripts/ui-shot.mjs` 中加入真实宿主 `.primary` 模拟与深浅色 WCAG AA（`>= 4.5:1`）对比度门禁。
+- **完善插件内置更新中心**：后端 `checkPluginUpdate` 优先精确匹配 `dsh-kith-${version}.tgz`，返回 `releaseNotes`、`releaseUrl`、`publishedAt` 与 `cliUpgradeCmd` 并优雅处理超时/离线/限流；前端新增 6 小时节流静默自动检查、侧边栏 `有更新` 徽章、概览页非阻塞更新提示条、`About` 页更新日志预览与受限环境 CLI 一键复制兜底。
+- **新增全自动 Release 工作流**：新增 `.github/workflows/release.yml`，推送 `v*` tag 后自动校验版本与零运行时依赖、打包 `dsh-kith-${VER}.tgz` 与 `dsh-kith-latest.tgz`、提取 `CHANGELOG.md` 并发布为 GitHub `Latest` Release。
+
 ## 2.1.0
 
-### 2.1.0（Kith 独立品牌正式版）
-- **独立品牌更名（`Kith` / `dsh-kith`）**：项目彻底独立更名为 **Kith**，npm/DSH 插件包名切换为 `dsh-kith`，GitHub 仓库迁至 `Geng-zy/kith-mac`。
-- **路径、路由、配置与类型全面切换**：DSH 插件数据目录切换为 `~/.dsh/plugins-data/kith`，本地运行环境与共享缓存根目录切换为 `~/Kith`；HTTP 路由前缀全面切换为 `/kith/api/...`、`/kith/ext/...`、`/kith/open/...`；环境变量前缀切换为 `KITH_*`，上下文标记切换为 `kith-context`；`cordis.patch.yml`、类型声明文件（`types/kith-*.d.ts`、`src/modules/kith.d.ts`）与前端页面（`KithPage.tsx`、`localStorage` 键 `kith.*`）全面对齐。
-- **双语文档、架构 SVG 与 UI 基线重建**：更新 `README.md`、`README_EN.md`（修正 `dsh plugin --profile desktop add ...` 在线直装与离线安装命令）及全仓现役文档；重绘 `assets/platform-banner.svg` 与 `assets/platform-architecture.svg`；重拍全量 `docs/ui-baseline/` 与 `docs/screenshots/`（26 页 + 25 页 × 3 态 + 深浅色 + 窄屏）。
-- **发布校验升级**：`scripts/verify-release.mjs` 精确匹配 `dsh-kith-${version}.tgz` 并兼容 `dsh-kith-latest.tgz` 固定名别名。
+### 2.1.1
 
-## 2.0.0
+### 2.1.1（UI 对比度修复、内置更新中心与自动发布）
+- **修复真实 DSH 宿主按钮白底白字**：将 `client/src/styles/tokens.css` 的裸标签重置权重从 `(0,1,0)` 降为零权重 `:where(.ab-root) :where(button,input,select,textarea)`，彻底消除对宿主 `Button.module.css` `.primary` 的覆盖；并在 `scripts/ui-preview.mjs` 与 `scripts/ui-shot.mjs` 中加入真实宿主 `.primary` 模拟与深浅色 WCAG AA（`>= 4.5:1`）对比度门禁。
+- **完善插件内置更新中心**：后端 `checkPluginUpdate` 优先精确匹配 `dsh-kith-${version}.tgz`，返回 `releaseNotes`、`releaseUrl`、`publishedAt` 与 `cliUpgradeCmd` 并优雅处理超时/离线/限流；前端新增 6 小时节流静默自动检查、侧边栏 `有更新` 徽章、概览页非阻塞更新提示条、`About` 页更新日志预览与受限环境 CLI 一键复制兜底。
+- **新增全自动 Release 工作流**：新增 `.github/workflows/release.yml`，推送 `v*` tag 后自动校验版本与零运行时依赖、打包 `dsh-kith-${VER}.tgz` 与 `dsh-kith-latest.tgz`、提取 `CHANGELOG.md` 并发布为 GitHub `Latest` Release。
 
-### 2.1.0
-
-### 2.1.0（Kith 独立品牌正式版）
+## 2.1.0（Kith 独立品牌正式版）
 - **独立品牌更名（`Kith` / `dsh-kith`）**：项目彻底独立更名为 **Kith**，npm/DSH 插件包名切换为 `dsh-kith`，GitHub 仓库迁至 `Geng-zy/kith-mac`。
 - **路径、路由、配置与类型全面切换**：DSH 插件数据目录切换为 `~/.dsh/plugins-data/kith`，本地运行环境与共享缓存根目录切换为 `~/Kith`；HTTP 路由前缀全面切换为 `/kith/api/...`、`/kith/ext/...`、`/kith/open/...`；环境变量前缀切换为 `KITH_*`，上下文标记切换为 `kith-context`；`cordis.patch.yml`、类型声明文件（`types/kith-*.d.ts`、`src/modules/kith.d.ts`）与前端页面（`KithPage.tsx`、`localStorage` 键 `kith.*`）全面对齐。
 - **双语文档、架构 SVG 与 UI 基线重建**：更新 `README.md`、`README_EN.md`（修正 `dsh plugin --profile desktop add ...` 在线直装与离线安装命令）及全仓现役文档；重绘 `assets/platform-banner.svg` 与 `assets/platform-architecture.svg`；重拍全量 `docs/ui-baseline/` 与 `docs/screenshots/`（26 页 + 25 页 × 3 态 + 深浅色 + 窄屏）。

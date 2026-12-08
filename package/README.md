@@ -1,0 +1,251 @@
+<div align="center">
+
+<img src="assets/platform-banner.svg" alt="Kith for macOS: 8-Platform AI Companion, Memory, Voice & Creation" width="100%">
+
+# Kith for macOS
+
+**面向 Apple Silicon macOS 与 DeepSeek Harness（`desktop` / `web` / `headless`）的全功能多平台 AI 伙伴插件。**
+
+8 大通讯平台按需接入 · 跨平台统一心智（SQLite v4 + FTS5）· 豆包 / Fish / Edge 语音 · Bilibili · 视频理解/生成 · MLX / MFLUX · Node 24 零运行时依赖
+
+[![Release](https://img.shields.io/github/v/release/Geng-zy/kith-mac?style=flat-square&label=release)](https://github.com/Geng-zy/kith-mac/releases/latest)
+[![Tests](https://img.shields.io/badge/tests-1949%20passing-0f766e?style=flat-square)](#开发与测试)
+[![Node](https://img.shields.io/badge/node-%E2%89%A524-339933?style=flat-square&logo=node.js&logoColor=white)](package.json)
+[![Dependencies](https://img.shields.io/badge/runtime%20deps-0-0f766e?style=flat-square)](package.json)
+[![Lint](https://img.shields.io/badge/oxlint-0%20warnings-0f766e?style=flat-square)](#开发与测试)
+[![Architecture](https://img.shields.io/badge/arch-0%20violations%20%7C%20DAG-0f766e?style=flat-square)](#开发与测试)
+[![License](https://img.shields.io/badge/license-MIT-1e293b?style=flat-square)](LICENSE)
+
+[下载最新版](https://github.com/Geng-zy/kith-mac/releases/latest) · [安装与升级](#安装与升级) · [核心能力](#核心能力) · [面板导览](#面板导览) · [使用手册](docs/USER-MANUAL.md) · [English](README_EN.md)
+
+</div>
+
+<img src="assets/platform-architecture.svg" alt="Kith 平台架构：DSH 宿主、8 平台适配器、L2 能力矩阵与心智/创作层" width="100%">
+
+## 这是什么
+
+**Kith** 是 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)（简称 DSH）在 Apple Silicon macOS 上的深度增强分支，完整兼容 `desktop`、`web` 与 `headless` 三种运行形态。它将聊天平台接入、长期记忆与人格演化、主动搭话与提醒、语音合成/识别、表情与生图、RVC 翻唱、视频理解/生成以及 Bilibili 模块整合于同一个 **Porcelain / Obsidian + Deep Sea Teal** 现代桌面工作台之中，并让所有接入平台共享同一套心智核心。
+
+```text
+DeepSeek Harness (desktop / web / headless)
+   └── Kith Host (host.js + host/*, React TSX -> client/client.js)
+          ├── ChannelManager & L2 Capability Matrix (features / can / require)
+          │     ├── QQ (OneBot v11 WS/HTTP + QQ 空间)
+          │     ├── Telegram (Bot API 长轮询)
+          │     ├── 飞书 / Lark (PBBP2 WS / 加密 Webhook)
+          │     ├── QQ 官方 Bot (Gateway WS / Ed25519 Webhook)
+          │     ├── 钉钉 (Stream / sessionWebhook / 加签回调)
+          │     ├── 企业微信 (AES-256-CBC Webhook / 可选 WS 中继)
+          │     ├── 微信 ClawBot (iLink QR 扫码 · 0o600 凭据隔离)
+          │     └── 通用 Bridge (出站 WS / HMAC Webhook)
+          └── Shared Mind, Media & Modules
+                ├── 心智核心 (SQLite Schema v4 · FTS5 · SAVEPOINT · 向量检索 · 跨平台身份绑定)
+                ├── 9 大内置模块 (stickers · voice · imagegen · song · video-understand · video · bili · image-recovery · input-rejection-notice)
+                └── 24/7 加固底座 (原子/durable 落盘 · 日志磁盘上限 · SSRF/CSRF · Webhook 防重放)
+```
+
+---
+
+## 核心能力
+
+### 1. 8 大聊天平台按需接入与 L2 能力矩阵
+工作台采用 **按需「+ 添加平台」与动态侧边栏导航**：未启用的平台隐藏在选择弹窗中，已添加的平台才会出现在左侧「平台」菜单，支持统一配置与移除时彻底清零密钥与扫码登录态。
+
+| 平台 | 接入方式 | 典型能力与特性 | 配置入口 |
+| --- | --- | --- | --- |
+| **QQ** | OneBot v11 正向 WS / HTTP（SnowLuma、NapCat、LLOneBot） | 私聊/群聊、引用、合并转发、语音、文件、贴表情、群管、好友/加群审批、改资料、**QQ 空间日记与互动** | `平台 → QQ`（合并连接与空间分栏） |
+| **Telegram** | Bot API 长轮询（免公网端口） | 私聊/群组/话题线程（Threads）、Markdown、引用回复、multipart 图片上传、`uncertain` 防重发 | `平台 → Telegram` |
+| **飞书 / Lark** | PBBP2 二进制长连接 / 加密 Webhook | 私聊/群聊、`@` 判定、引用、Markdown、图片与文件收发、飞书/Lark 域名切换 | `平台 → 飞书 / Lark` |
+| **QQ 官方 Bot** | Gateway WebSocket / Ed25519 Webhook | C2C 单聊与群 `@` 交互、递增 `msg_seq`、沙箱模式、Markdown、图文文件、严格 `op=13` 验签 | `平台 → QQ 官方 Bot` |
+| **钉钉** | Stream Mode 长连接 / 加签 Webhook | `sessionWebhook` 优先回复、OpenAPI 降级、Markdown 排版、私聊/群 `@` | `平台 → 钉钉` |
+| **企业微信** | AES-256-CBC Webhook（含 `echostr` 校验）/ 可选 WS 中继 | 线性防 ReDoS XML 解析、Markdown、图片与文件收发 | `平台 → 企业微信` |
+| **微信 ClawBot** | iLink 扫码登录（统一 `core.qr` + `0o600` 凭据隔离） | 长轮询收发、引用回复、图文文件、SILK/FFmpeg 语音转码优雅降级、失效自动暂停 | `平台 → 微信 ClawBot` |
+| **通用 Bridge** | 出站 WebSocket / `HMAC-SHA256` Webhook | 标准 JSON 双向桥接协议、禁重定向出站 POST，方便接入自建或第三方网关 | `平台 → 通用 Bridge` |
+
+- 渠道层在原有 15 项基础 `caps` 上扩展 **L2 能力矩阵**（`features` / `can` / `require`），并统一 `draw_image`、`song_cover`、`generate_video`、`group_admin` 等跨平台标准工具名（模块模拟测试器仍向后兼容 `qq_*` 别名），能力不足的平台自动优雅降级。
+
+### 2. 心智长期记忆（SQLite Schema v4）与跨平台身份绑定
+- **SQLite Schema v4 + 事务加固**：开启 `foreign_keys = ON`、`cache_size = -16000`、`temp_store = MEMORY`；新增 `perception_who_at`、`perception_at`、`versions_kind_id` 及部分表达式索引（`episodes_intention_due` / `episodes_intention_open` / `episodes_pending_followup`）；支持嵌套 `SAVEPOINT` 与向量缓存 LIFO 回滚恢复；快照与停机自动执行 `WAL TRUNCATE` 检查点。
+- **混合检索与精排**：3 字符以上自动路由至 `episodes_fts`（FTS5 全文索引）并与单语句 `json_each` 批量取回配合；支持远程兼容向量/精排或随包离线中文向量模型；内置 180 天 `perception` 可配留存裁剪。
+- **身体、情绪、性格与关系星图**：睡眠生物钟与虚拟投喂、情绪随半衰期消退、19 维性格演化（含影子模式与人格版本回退）、关系档案与力导向星图、夜间整理与做梦。
+- **主动搭话与显式提醒**：`set_reminder` / `close_reminder` 工具配合私聊白名单隔离与勿扰预算；长会话支持自动压缩与无缝换线（`会话 → 聊天模型` 长会话压缩阈值）。
+- **跨平台身份绑定**：支持「心智 → 关系」10 分钟高熵绑定码（单次消费、防爆破锁定、防接管）或人工关联/事务级解绑，将 QQ 与其他平台同一联系人的记忆与关系合并延续，并保持私聊隐私隔离。
+
+### 3. Bilibili 模块与多后端视频理解 / 生成
+- **Bilibili 内置模块（`bili`）**：统一 `core.qr` 扫码登录（`0o600` 本地存储，遇到 `-101/-111/-352/-412` 自动暂停保护）、WBI 签名与官方域名白名单 SSRF 防护（含 `b23.tv` 短链展开）、`bili_inspect_video` / `bili_search` / `bili_share` / `bili_dynamic` 工具、字幕/热门弹幕/热评提取、群聊单队列冷却防刷屏及分页截图相册。
+- **视频理解管线（`video-understand`）**：三级递进策略（平台原生字幕直读 → 音轨 ASR 转写 → 托管 FFmpeg 抽帧 VLM 分析），带内容哈希缓存与体积/时长限制。
+- **多后端生视频（`video`）**：支持 `local` 本地脚本、MiniMax Hailuo 与通用自定义异步 HTTP；远程计费调用默认经过发起人聊天确认或面板放行，支持可选提示词扩写与生成后 4 帧 VLM 自动自检。
+
+### 4. 多引擎语音、生图、表情库与 RVC 翻唱
+- **语音合成与识别**：内置 **火山引擎 / 豆包 v3**（Seed-TTS 1.0/2.0 自动匹配与预置音色列表）、**Fish Audio**（多 Key 池轮询冷却与余额查询）、**Breeze**、**Edge-TTS**（自动探测复用已有 `Applio/.venv` 或独立轻量 `~/Kith/pyenv`，与翻唱解耦）、macOS 系统 `say`、自定义 HTTP TTS 与本地脚本；ASR 支持平台自带转文字、云端 ASR 与本地脚本，支持语音条变声（TTS + RVC）。
+- **生图与本地推理**：支持 `openai`、`seedream`、`xai`、`gemini`、`sensenova`、`comfyui`（Direct Workflow）、`custom`、`codex` 与 Apple Silicon `local`（MFLUX `Qwen-Image-2.1-mflux-4bit`），配合「她的形象」多图参考与画作库。
+- **本地小模型（MLX）与环境整合**：支持一键在 `~/Kith/mind` 部署 `Qwen3.5-9B-mlx4` 用于空闲念头推理；统一下载缓存至 `~/Kith/cache/{uv,hf}`、优先复用托管/系统 FFmpeg（`darwin/arm64` SHA-256 校验安装到 `~/Kith/bin/ffmpeg`）、精简 `Applio/.venv` 非推理依赖，大幅节省磁盘空间。
+- **翻唱（`song`）**：网易云搜歌下载（Node 24 原生分块断点下载 + 镜像兜底）→ `audio-separator`（默认 Leap Xe Roformer）人声伴奏分离 → `Applio` RVC 变声与混音 → 语音条发送；面板支持六组件自检、音色导入与取消进行中任务。
+- **表情库与知识库**：MD5 + dHash 去重与 WebP 可选转换、按平台 `caps` 自动降级；Markdown / TXT 知识库支持 `(mtimeMs, size)` 内存索引缓存、符号链接防护与会话级 `scope` 隔离。
+
+### 5. 24/7 运行稳定性与安全加固
+- **持久化防崩**：配置与核心状态（会话映射、用量、任务队列、知识库、画作、表情库索引）统一原子写入与关键路径 `fsync` 落盘；停机自动 `flushUsage()`；聊天流水采用逐行容错 JSONL 解析（单行损坏仅跳过并警告）。
+- **日志与磁盘保护**：按日日志单文件大小上限（自动轮转）与日志目录总空间上限（默认 100 MB），清理时逐文件隔离容错；画作与感知历史支持可选上限裁剪。
+- **管理面与网络边界**：面板管理接口默认仅监听回环或受可信反向代理 + `Host` + CSRF 护栏保护；Webhook 按平台启用防重放时间窗与签名/加解密验证；全仓严格执行 SSRF 校验、`0o600` 凭据权限与日志/配置/错误脱敏。
+
+---
+
+## 安装与升级
+
+### 前置条件
+- **系统**：macOS（推荐 Apple Silicon `darwin/arm64`），Node.js `>= 24.0.0`
+- **宿主**：[DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)（兼容 `desktop`、`web`、`headless` 三种 profile；目标验证基线 DSH Desktop `0.2.2-rc.3`）
+- **平台网关（按需）**：若需连接 QQ，需准备 OneBot v11 网关（如 [SnowLuma](https://github.com/SnowLuma/SnowLuma.Docker.Framework)、NapCat、LLOneBot）与独立机器人小号；若使用 Telegram / 飞书 / 钉钉 / 企业微信 / QQ 官方 Bot / 微信 ClawBot / Bridge，则在「平台 → + 添加平台」按向导配置即可。
+
+### 方式一：在线直装最新版（免版本号，推荐）
+> 安装桌面端前请先 `⌘ + Q` 完全退出 DeepSeek Harness；Web 版请将 `--profile desktop` 替换为 `--profile web`。若未安装全局 `dsh` 软链，请将 `dsh` 替换为完整路径：`"/Applications/DeepSeek Harness.app/Contents/Resources/runtime/cli/bin/dsh"`。
+
+```bash
+dsh plugin --profile desktop add https://github.com/Geng-zy/kith-mac/releases/latest/download/dsh-kith-latest.tgz
+```
+
+### 方式二：下载 GitHub Release 离线 `.tgz` 安装
+1. 在 [Releases](https://github.com/Geng-zy/kith-mac/releases/latest) 下载 `dsh-kith-2.1.0.tgz`（或 `dsh-kith-latest.tgz`）。
+2. （建议）升级前先在面板「**系统 → 备份与恢复**」导出一份完整备份，或打包保留 `~/.dsh/plugins-data/kith/`。
+3. 先 `⌘ + Q` 退出 DeepSeek Harness 桌面端，再使用 DSH CLI 离线安装（零外部运行依赖，离线直接完成）：
+   ```bash
+   dsh plugin --profile desktop add ./dsh-kith-*.tgz
+   ```
+
+### 方式三：从 Git 源码构建并本地打包安装
+```bash
+git clone https://github.com/Geng-zy/kith-mac.git
+cd kith-mac
+
+# 安装开发期工具（tsc / oxlint / depcruise / esbuild；运行时依赖始终为 0）
+npm install
+
+# 校验构建与打包测试包（生成 dsh-kith-<version>.tgz）
+npm run build:client
+npm pack --ignore-scripts
+dsh plugin --profile desktop add ./dsh-kith-*.tgz
+```
+
+---
+
+## 面板导览
+
+工作台基于 **Porcelain / Obsidian + Deep Sea Teal** 视觉规范重设计，支持**浅色 / 深色双主题**自动跟随、**桌面窄屏 / Web 宽屏**响应式布局、`⌥ K` 全局功能与设置直达检索、以及所有危险操作的页内二次确认。
+
+<p><strong>概览页（Porcelain 浅色与 Obsidian 深色主题）</strong> · 运行模式、连接状态、今日用量与快捷入口</p>
+<img src="docs/screenshots/kith-workbench-overview.png" alt="工作台概览（浅色 Porcelain）" width="100%">
+<img src="docs/screenshots/kith-theme-dark.png" alt="工作台概览（深色 Obsidian）" width="100%">
+
+<details>
+<summary>展开更多页面实拍截图（多平台 / 统一 QQ / Bilibili / ⌥K 搜索 / 心智关系 / 媒体创作 / 系统安全 / 状态反馈）</summary>
+
+<p><strong>多平台总览与按需「+ 添加平台」目录</strong> · 8 大通讯平台与 L2 能力矩阵可视化</p>
+<img src="docs/screenshots/kith-platforms.png" alt="平台总览" width="100%">
+<img src="docs/screenshots/kith-platforms-picker.png" alt="添加消息平台弹窗" width="100%">
+
+<p><strong>统一 QQ 页面</strong> · 合并原 OneBot 连接诊断与 QQ 空间日记标签</p>
+<img src="docs/screenshots/kith-qq.png" alt="合并后的 QQ 统一页" width="100%">
+
+<p><strong>Bilibili 模块</strong> · 扫码登录态、群分享策略、字幕/弹幕/VLM 开关与相册</p>
+<img src="docs/screenshots/kith-bili.png" alt="Bilibili 模块页" width="100%">
+
+<p><strong>全局功能搜索（⌥K）</strong> · 即时检索面板页面、子分区与心智参数</p>
+<img src="docs/screenshots/kith-search.png" alt="⌥K 全局功能搜索" width="100%">
+
+<p><strong>心智与关系</strong> · 此时状态、记忆、星图关系与跨平台身份关联、逐项参数校验</p>
+<img src="docs/screenshots/kith-mind-now.png" alt="她现在" width="100%">
+<img src="docs/screenshots/kith-relationships.png" alt="关系星图" width="100%">
+<img src="docs/screenshots/kith-mind-settings.png" alt="心智设置" width="100%">
+<img src="docs/screenshots/kith-mind-settings-error.png" alt="字段级实时校验" width="100%">
+
+<p><strong>会话权限、分区锚点与媒体创作</strong> · 白名单校验、表情库、RVC 翻唱六组件体检</p>
+<img src="docs/screenshots/kith-whitelist.png" alt="白名单与权限" width="100%">
+<img src="docs/screenshots/kith-stickers.png" alt="表情库" width="100%">
+<img src="docs/screenshots/kith-song.png" alt="翻唱六组件与安装进度" width="100%">
+
+<p><strong>系统运维、安全护栏与扩展管理</strong> · 备份/云恢复、SSRF/浏览器收口、内置与社区模块管理</p>
+<img src="docs/screenshots/kith-backup.png" alt="备份与恢复" width="100%">
+<img src="docs/screenshots/kith-security.png" alt="安全防护" width="100%">
+<img src="docs/screenshots/kith-modules.png" alt="模块管理" width="100%">
+
+<p><strong>三态与响应式</strong> · 就地错误块（可重试）、教学式空态与 620px 桌面窄窗布局</p>
+<img src="docs/screenshots/kith-error-state.png" alt="错误态" width="100%">
+<img src="docs/screenshots/kith-empty-state.png" alt="空态" width="100%">
+<img src="docs/screenshots/kith-narrow.png" alt="620px 窄屏布局" width="100%">
+
+</details>
+
+---
+
+## 技术栈与工程结构
+
+```text
+kith-mac/
+  src/
+    host.js & host/           组合根、配置热反应、渠道接线、Web/Webhook 路由、停机收尾
+    core/                     配置归一化、原子/durable 存储、logger、qr、tools-managed、python/uv、modules 内核、backup
+    channels/                 ChannelManager、L2 能力矩阵、shared 传输/加密底座，及 8 平台适配器（QQ 扩展收口在 qq/features/）
+    chat/                     聊天中枢、回合状态机、长会话压缩、秘书闸、输出护栏、JSONL 流水
+    mind/                     心智核心（SQLite Schema v4 · FTS5 · SAVEPOINT · 向量 · 身体/情绪/性格/关系/记忆）
+    mind-adapter/             DSH 心智对接层、显式提醒、跨平台身份绑定、本地 MLX 模型管理
+    modules/                  9 大内置模块（stickers/voice/imagegen/song/video-understand/video/bili/image-recovery/input-rejection-notice）与 API 契约
+    features/                 知识库、画作库、生图多后端、本地 MFLUX、通知与面板路由
+    voice/                    豆包 v3、Fish Audio、Edge-TTS、Breeze、ASR、HTTP TTS 与多 Key 池
+    song/                     网易云 weapi + Node 24 原生下载器、separator_run.py + pipeline/*.py、Applio 安装/裁剪与缓存清理
+    local/                    本地自定义脚本网关与模板（tts/asr/image/song-convert/video）
+    security/                 危险命令确认、审批中继、SSRF 与出站安全过滤
+    persona/                  人格卡管理与默认人格
+    integration/              通用宿主工具边界（host-tools.js）
+  client/
+    src/                      全量严格 TypeScript + React TSX + 现代 CSS（tokens / container queries / nesting）
+    client.js                 esbuild 单文件打包产物（外部化 react 与宿主 primitives）
+  scripts/                    build-client、run-tests、check-syntax、repo-inventory、ui-preview、ui-shot、verify-release
+  test/                       230 个并行单测模块 + 串行 E2E（共 1949 个离线用例，含 mind-replay / privacy 回放测试）
+  docs/                       用户手册、架构设计、模块开发教程、UI 基线与审计清单
+```
+
+---
+
+## 开发与测试
+
+要求 **Node.js `>= 24.0.0`**（运行 `dependencies` 为空，所有研发工具仅位于 `devDependencies`）。
+
+```bash
+npm run build:client     # client/src/** -> client/client.js（esbuild 单文件打包）
+npm run typecheck        # tsc --noEmit && tsc -p tsconfig.client.json --noEmit（0 errors, 0 any）
+npm run lint             # oxlint src client/src scripts（0 warnings, 0 errors）
+npm run arch:check       # dependency-cruiser 全仓 DAG 门禁（0 violations, 0 circular）
+npm run check            # 全仓语法校验
+npm run inventory        # 更新全仓文件审计清单（待审必须为 0）
+npm test                 # 并行单测（--test-concurrency）+ 串行 E2E（test/e2e.test.js）
+```
+
+离线心智回放与 UI 自动化基线验证：
+
+```bash
+npm run mind:replay      # 心智离线巩固与关联回放（test/mind-replay.test.js 等）
+npm run mind:privacy     # 跨会话/私密记忆隐私边界校验（test/privacy-gate.test.js 等）
+node scripts/ui-shot.mjs # 无头 Chrome 跑全量页面断言（图落临时目录；加 --write-baseline 同步更新基线与文档截图）
+node scripts/verify-release.mjs --skip-remote
+```
+
+---
+
+## 数据目录与安全约定
+
+| 路径 | 内容说明 |
+| --- | --- |
+| `~/.dsh/plugins-data/kith/` | 配置文件 `config.json`（含脱敏凭据字段）、心智数据库 `mind/mind.sqlite`、知识库、表情库、模块与日志（含 `0o600` 扫码凭据） |
+| `~/Kith/` | 默认聊天工作区（`qq-chats`）、共用缓存目录（`cache/uv`、`cache/hf`）、托管 FFmpeg（`bin/ffmpeg`）、本地 MLX/MFLUX/Edge-TTS/RVC 环境 |
+
+- 所有 Bot Token、API Key、Webhook Secret、扫码凭据、WebDAV / Gitee 密码绝不以明文回传前端面板并在日志与报错路径中统一脱敏。
+- 管理端 HTTP 与外部 Webhook 路由分离，默认仅允许本机回环访问，反代部署需显式开启并配合可信代理与鉴权；第三方插件与自写模块同进程运行，安装前请核对其来源与能力声明。
+
+---
+
+## 来源、文档与许可
+
+本仓库由 [Geng-zy](https://github.com/Geng-zy) 维护，最初 fork 自 [aureth-labs/dsh-kith](https://github.com/aureth-labs/dsh-kith) `v1.2.0` 并在 `ag-optimize` 分支完成全栈 TypeScript 架构重构、Porcelain/Obsidian 桌面重设计与 8 平台能力扩展。
+
+- 许可证：[MIT](LICENSE) · 第三方素材与组件声明：[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)
+- 文档导航：[使用手册](docs/USER-MANUAL.md) · [功能与实现](docs/FEATURES-AND-IMPLEMENTATION.md) · [设计要点](docs/DESIGN.md) · [外部验收清单](docs/EXTERNAL-ACCEPTANCE.md) · [模块开发教程](docs/MODULE-TUTORIAL.md) · [扩展 API 契约](src/modules/API.md) · [宿主兼容判定](docs/HOST-COMPAT.md) · [更新记录](CHANGELOG.md)
