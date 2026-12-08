@@ -103,7 +103,7 @@ body[data-ds-dark-theme] .ab-root{
   -webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-rendering:optimizeLegibility;
 }
 .ab-root *,.ab-root *::before,.ab-root *::after{box-sizing:border-box}
-.ab-root :where(button,input,select,textarea){font-family:inherit;color:inherit}
+:where(.ab-root) :where(button,input,select,textarea){font-family:inherit;color:inherit}
 .ab-root :focus-visible{outline:2px solid var(--ab-sky);outline-offset:2px}
 .ab-root a{color:var(--ab-deep);text-decoration-thickness:1px;text-underline-offset:3px}
 .ab-root a:hover{color:var(--ab-sea)}

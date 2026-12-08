@@ -91,6 +91,10 @@ const PAGE_HTML = `<!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><title>Kith 面板预览</title>
 <style>
 html,body{margin:0;height:100%;background:var(--ab-bg,#fff)}#root{height:100%}
+/* 模拟真实 DeepSeek Harness design-platform.css + Button.module.css（权重 (0,1,0)） */
+:root{--dsw-alias-button-primary-fill:#0f766e;--dsw-alias-label-primary-foreground:#ffffff}
+body[data-ds-dark-theme]{--dsw-alias-button-primary-fill:#14b8a6;--dsw-alias-label-primary-foreground:#042f2e}
+.primary{background:var(--dsw-alias-button-primary-fill);color:var(--dsw-alias-label-primary-foreground);border-color:var(--dsw-alias-button-primary-fill)}
 .ab-root button[data-variant]{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:32px;padding:0 12px;border-radius:9px;border:1px solid var(--ab-line-2);background:var(--ab-card-2);color:var(--ab-text);font:600 12.5px/1 inherit;cursor:pointer;white-space:nowrap;transition:background .12s,border-color .12s,transform .1s}
 .ab-root button[data-variant][data-size="sm"],.ab-confirm-sheet button[data-variant][data-size="sm"]{min-height:28px;padding:0 10px;border-radius:8px;font-size:12px}
 .ab-root button[data-variant="primary"],.ab-confirm-sheet button[data-variant="primary"]{background:var(--ab-sea);border-color:var(--ab-sea);color:var(--ab-on-accent)}
@@ -109,8 +113,8 @@ html,body{margin:0;height:100%;background:var(--ab-bg,#fff)}#root{height:100%}
 <script>
 // 宿主 primitives：形状与真宿主一致（Button/Switch/Toast），可点、可被 Playwright 选中。
 const primitives = {
-  Button: ({ variant = 'ghost', disabled, onClick, children, ...rest }) =>
-    React.createElement('button', { type: 'button', 'data-variant': variant, disabled, onClick, ...rest }, children),
+  Button: ({ variant = 'ghost', disabled, onClick, children, className, ...rest }) =>
+    React.createElement('button', { type: 'button', 'data-variant': variant, className: [variant === 'primary' ? 'primary' : '', className].filter(Boolean).join(' ') || undefined, disabled, onClick, ...rest }, children),
   Switch: ({ checked, onChange, label, disabled }) =>
     React.createElement('button', { type: 'button', role: 'switch', 'aria-checked': String(!!checked), 'aria-label': label || '开关', disabled, onClick: () => onChange && onChange(!checked) }),
   Toast: ({ text, tone }) => React.createElement('div', { role: 'status', 'data-tone': tone || 'info', className: 'ab-toast' }, text),

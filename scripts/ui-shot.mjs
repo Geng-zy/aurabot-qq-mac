@@ -174,6 +174,51 @@ try {
       throw new Error(`打开 ${query} 后没有可见的 .ab-root。页面文字：${body.slice(0, 160)}；JS 错误：${jsErrors.slice(0, 2).join(' | ')}`)
     }
     await wait(400)
+    const contrastIssues = await page.evaluate(() => {
+      const parseRgb = (str) => {
+        const m = String(str || '').match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/)
+        if (!m) return null
+        return { r: Number(m[1]), g: Number(m[2]), b: Number(m[3]), a: m[4] === undefined ? 1 : Number(m[4]) }
+      }
+      const lum = ({ r, g, b }) => {
+        const f = (c) => {
+          const s = c / 255
+          return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4)
+        }
+        return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b)
+      }
+      const ratio = (c1, c2) => {
+        const l1 = lum(c1)
+        const l2 = lum(c2)
+        return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05)
+      }
+      const effectiveBg = (el) => {
+        let cur = el
+        while (cur && cur.nodeType === 1) {
+          const bg = parseRgb(getComputedStyle(cur).backgroundColor)
+          if (bg && bg.a > 0.1) return bg
+          cur = cur.parentElement
+        }
+        return { r: 255, g: 255, b: 255, a: 1 }
+      }
+      const issues = []
+      const btns = document.querySelectorAll('button[data-variant="primary"], button.primary, .ab-hero-cta, .ab-btn-danger, button[data-kind="danger"]')
+      for (const btn of btns) {
+        const rect = btn.getBoundingClientRect()
+        if (rect.width === 0 || rect.height === 0) continue
+        const style = getComputedStyle(btn)
+        if (style.visibility === 'hidden' || style.display === 'none' || Number(style.opacity) === 0) continue
+        const fg = parseRgb(style.color)
+        const bg = effectiveBg(btn)
+        if (!fg || !bg) continue
+        const r = ratio(fg, bg)
+        if (r < 4.5) {
+          issues.push(`${(btn.textContent || '').trim().slice(0, 20)} contrast=${r.toFixed(2)}`)
+        }
+      }
+      return issues
+    })
+    check(`${query} 可见主按钮/危险按钮对比度 >= 4.5:1`, contrastIssues.length === 0, contrastIssues.join('; '))
   }
 
   // 1) 28 个页面正常态 + 导航断言（B1）
