@@ -103,9 +103,9 @@ DeepSeek Harness (desktop / web / headless)
 3. 使用 DSH CLI 离线安装并重启宿主（零外部运行依赖，离线直接完成）：
    ```bash
    # 查看已接入的 profile 并安装插件包
-   dsh plugin install /path/to/dsh-aurabot-qq-1.7.50.tgz --offline
+   dsh plugin install /path/to/dsh-aurabot-qq-2.0.0.tgz --offline
    ```
-   > 若使用 DSH 桌面端图形界面，也可在插件管理器中选择「从本地 `.tgz` 包安装 / 更新」，安装后重启对应 DSH profile 即可加载新版 `v1.7.50`。
+   > 若使用 DSH 桌面端图形界面，也可在插件管理器中选择「从本地 `.tgz` 包安装 / 更新」，安装后重启对应 DSH profile 即可加载新版 `v2.0.0`。
 
 ### 方式二：从 Git 源码构建并本地链接 / 打包安装
 ```bash

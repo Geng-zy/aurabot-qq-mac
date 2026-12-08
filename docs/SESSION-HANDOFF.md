@@ -2,7 +2,7 @@
 
 ```text
 最后更新   2026-12-07
-适用版本   v1.7.50
+适用版本   v2.0.0
 仓库目录   /Users/gengzhiyu/Desktop/antigravity/aurabot-qq-mac
 维护仓库   https://github.com/Geng-zy/aurabot-qq-mac
 默认分支   main（发布只用 main + 版本 tag + GitHub Release）
@@ -17,8 +17,8 @@
 ### 0.1 当前基线
 
 ```text
-上一个发布             v1.7.50（终验版本；历史验收证据在 docs/ACCEPTANCE-LOG.md）
-package.json           1.7.50
+上一个发布             v1.7.50（历史验收证据在 docs/ACCEPTANCE-LOG.md）
+package.json           2.0.0
 当前分支               ag-optimize（已完成 Phase 1-A/1-B/1-B2/1-C1/1-C2 + Phase 2-A/2-B1/2-B2 + P2-C1~C4 全量交付）
 类型检查               npm run typecheck → 0 errors（前后端全量 strict + checkJs: true + noImplicitAny: true，零 any/压制）
 架构依赖检查           npm run arch:check → 0 violations（503 modules, 1540 dependencies, 0 circular）
@@ -1262,7 +1262,7 @@ client/src/**: 全量 TypeScript + TSX + 现代 CSS，由 esbuild 打包为 clie
 ```text
 你在 /Users/gengzhiyu/Desktop/antigravity/aurabot-qq-mac 继续维护 AuraBot macOS 插件（ag-optimize 分支）。
 先读 docs/SESSION-HANDOFF.md 和 docs/EXTERNAL-ACCEPTANCE.md。
-当前基线：v1.7.50，1949 tests passed (1839 unit + 110 e2e)，0 lint errors / 0 warnings，0 typecheck errors，0 arch violations。
+当前基线：v2.0.0，1949 tests passed (1839 unit + 110 e2e)，0 lint errors / 0 warnings，0 typecheck errors，0 arch violations。
 先跑 caffeinate -dimsu npm test 确认基线，不要假设上次状态。
 Mac mini：gengzhiyu@100.89.128.72，SSH key ~/.ssh/aurabot_macmini_ed25519，Tailscale 名称 gengmac-mini。
 发布前核对：build:client → typecheck → lint → arch:check → check → inventory (0 待审) → npm test → npm pack --dry-run。

@@ -27,7 +27,7 @@
 | `assets/panel-sea.jpg` | asset | assets | — | 0 | 0 | 保留 | asset | 位图 148399 字节；被 src/features/avatar-routes.js:20 读作面板背景（`join(root, 'assets', 'panel-sea.jpg')`，路由 /panel/sea），属运行时资产 |
 | `assets/platform-architecture.svg` | asset | assets | 121 | 0 | 0 | 保留 | asset | 43 行 SVG / 4381 字节；README.md:21 与 README_EN.md:21 用作「平台架构」示意图 |
 | `assets/platform-banner.svg` | asset | assets | 78 | 0 | 0 | 保留 | asset | 57 行 SVG / 3770 字节；README.md:3 与 README_EN.md:3 的页首 banner |
-| `CHANGELOG.md` | config | root | 3288 | 0 | 0 | 保留 | repo | 版本变更日志（.md）：记录从 1.2.0 至 1.7.50 及 ag-optimize P1-A ~ P2-C4 的全部重构、平台接入、SQLite v4 与测试历史，被 README.md 引用。 |
+| `CHANGELOG.md` | config | root | 3290 | 0 | 0 | 保留 | repo | 版本变更日志（.md）：记录从 1.2.0 至 2.0.0 及 ag-optimize P1-A ~ P2-C4 的全部重构、平台接入、SQLite v4 与测试历史，被 README.md 引用。 |
 | `client/client.js` | client-build | client | 8291 | 0 | 0 | 保留·生成物 | client-shell | 随发布更新：由 scripts/build-client.mjs 调用 esbuild 将 client/src/index.ts 与 client/src/styles/index.css 编译打包为 DSH window.__ModuleLoader__ 单文件，受 test/client-build.test.js 与 PR Check 校验。 |
 | `client/README.md` | config | client | — | 0 | 0 | 保留 | client | 15 行；说明 parts 拼接构建与唯一 @include 标记，是 scripts/build-client.mjs 与 test/client-build.test.js 的说明文档。 |
 | `client/src/components/FormKit.tsx` | client-src | client | — | 27 | 2 | 保留 | client-components | 153 行；前端共享 UI 原语与复合组件模块，通过 npm run typecheck 并由 scripts/build-client.mjs 编入 client/client.js，受 test/client-form-kit.test.js 与 test/panel-mind.test.js 覆盖。 |
@@ -98,7 +98,7 @@
 | `docs/ACCEPTANCE-LOG.md` | doc | docs | — | 0 | 0 | 保留 | docs | 每批验收记录（自动测试/模拟网关/真实 purge/Mini 实机四类证据）；B0 段含 1575 tests、559 文件语法、627 文件清单闸门、mini 1.6.31 加载与 purge 17/17；不随包发布（package.json files 未列它），避免验收记录变化改动发布物。 |
 | `docs/DESIGN.md` | doc | docs | 34 | 0 | 0 | 保留 | doc | 34 行；讲子系统设计取舍（人设/心情/记忆进上下文、每步可插拔、安全放执行层），被 README.md 与 docs/FEATURES-AND-IMPLEMENTATION.md 的导航链接引用；不含版本号，不需随版本改 |
 | `docs/EXTERNAL-ACCEPTANCE.md` | doc | docs | — | 0 | 0 | 保留 | doc | 列出需真实账号/密钥/硬件验收的 8 类实机清单，与 docs/SESSION-HANDOFF.md 的实机验收边界口径一致，被 README.md / README_EN.md 引用。 |
-| `docs/FEATURES-AND-IMPLEMENTATION.md` | doc | docs | 88 | 0 | 0 | 保留 | doc | 88 行；以 v1.7.50 源码为准，按「工作台与功能入口」分节给功能→文件对应，被 README.md 引用 |
+| `docs/FEATURES-AND-IMPLEMENTATION.md` | doc | docs | 88 | 0 | 0 | 保留 | doc | 88 行；以 v2.0.0 源码为准，按「工作台与功能入口」分节给功能→文件对应，被 README.md 引用 |
 | `docs/HOST-COMPAT.md` | doc | docs | — | 0 | 0 | 保留 | docs | 71 行；逐条列出插件用到的宿主符号（5 个事件、6 个服务、stopReason 等）与 rc.3 安装目录里的证据文件，结论「无 rc.5 专属代码」；核对命令可复跑。 |
 | `docs/MODULE-TUTORIAL.md` | doc | docs | 120 | 0 | 0 | 保留·补文档 | doc | 118 行；示例模块的 api 版本/路由/工具写法与 src/modules/API.md 对齐（test/module-copy.test.js 断言 API.md 含 group-admin 表格）；L5「Node.js 22.13 或更高版本」与 package.json engines >=24.0.0、README.md:221 的 24 不一致 |
 | `docs/OVERLAP-AUDIT.md` | doc | docs | — | 0 | 0 | 保留 | doc | 47 行；对照 DSH 0.2.2-rc.3 的 @deepseek-ai/dsh-* 包清单分「真重复/名义重复/AuraBot 独有」三类，与 docs/REFACTOR-PLAN.md 同一口径；同步 24/7 加固与现代架构状态 |
@@ -203,7 +203,7 @@
 | `docs/ui-baseline/pages/voice.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
 | `docs/ui-baseline/panel-inventory.json` | doc | docs | — | 0 | 0 | 保留 | docs | 27 个主页面的卡片、表单行与分区盘点数据，由 scripts/ui-shot.mjs --write-baseline 实时采集产出。 |
 | `docs/ui-baseline/README.md` | doc | docs | — | 0 | 0 | 保留 | client-panel | 截图基线目录说明：pages/（28 页）与 states/（78 态）由 node scripts/ui-shot.mjs --write-baseline 滚动覆写，并同步更新 panel-inventory.json 与 docs/screenshots/。 |
-| `docs/ui-baseline/state.live.json` | doc | docs | — | 0 | 0 | 保留 | docs | 脱敏的 /state 预览快照（config、16 个内置/渠道模块、50 人、11 版本等，对齐 1.7.50 多平台/Bilibili/会话压缩结构），供 scripts/ui-preview.mjs 与 scripts/ui-shot.mjs 断言使用。 |
+| `docs/ui-baseline/state.live.json` | doc | docs | — | 0 | 0 | 保留 | docs | 脱敏的 /state 预览快照（config、16 个内置/渠道模块、50 人、11 版本等，对齐 2.0.0 多平台/Bilibili/会话压缩结构），供 scripts/ui-preview.mjs 与 scripts/ui-shot.mjs 断言使用。 |
 | `docs/ui-baseline/states/about-empty.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
 | `docs/ui-baseline/states/about-error.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
 | `docs/ui-baseline/states/about-loading.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
@@ -294,8 +294,8 @@
 | `models/vocab.txt` | vendor-model | models | 21128 | 0 | 0 | 第三方 | vendor-model | 词表 21128 行；src/mind-adapter/local-embedding-worker.js:81 的 `buildTokenizer(join(assetsDir, 'vocab.txt'))` 读取；同属 bge 模型资产，许可见 models/LICENSE |
 | `package.json` | config | root | — | 0 | 0 | 保留 | repo | 随发布更新（行数见清单「行」列）：version 1.6.31、main=src/host.js、exports 6 条（`./mind/replay`→src/mind/replay.js）、engines.node >=24.0.0；scripts 6 条恰好调 scripts/ 的 5 个脚本（test/mind:replay/mind:privacy/check/lint/build:client），repo-inventory.mjs 无入口；files[] 含 models 与 3 个 replay 脚本、不含 test/，`npm run check` 在安装包里只能检查随包文件；与 README.md:221、README_EN.md:174 的 Node 要求一致 |
 | `personas/dafeiyu.md` | config | personas | 79 | 0 | 0 | 保留 | persona | 79 行默认人格卡；由 src/persona/personas.js 的 seedPersonas 写入数据目录，cordis.patch.yml 的 {{aurabot_persona}} 变量取它。 |
-| `README_EN.md` | config | root | 183 | 0 | 0 | 保留·补文档 | repo | README.md 的英文对应版，同步展示 v1.7.50 8 平台适配器、SQLite v4、Bilibili/视频生成与理解、全仓 TS/DAG 门禁及英文截图。 |
-| `README.md` | config | root | 246 | 0 | 0 | 保留·补文档 | repo | 246 行；v1.7.50 ag-optimize 中文 README 主页：引用 docs/USER-MANUAL.md、docs/FEATURES-AND-IMPLEMENTATION.md 与 docs/screenshots/aurabot-*.png，含 8 平台汇总、SQLite v4 与 npm test 开发门禁。 |
+| `README_EN.md` | config | root | 183 | 0 | 0 | 保留·补文档 | repo | README.md 的英文对应版，同步展示 v2.0.0 8 平台适配器、SQLite v4、Bilibili/视频生成与理解、全仓 TS/DAG 门禁及英文截图。 |
+| `README.md` | config | root | 246 | 0 | 0 | 保留·补文档 | repo | 246 行；v2.0.0 ag-optimize 中文 README 主页：引用 docs/USER-MANUAL.md、docs/FEATURES-AND-IMPLEMENTATION.md 与 docs/screenshots/aurabot-*.png，含 8 平台汇总、SQLite v4 与 npm test 开发门禁。 |
 | `scripts/build-client.mjs` | script | scripts | — | 0 | 2 | 保留 | tooling-build | 64 行；package.json 的 scripts.build:client 调用（`node scripts/build-client.mjs`）；被 test/client-build.test.js 用 execFileSync 执行并复核产物；使用 esbuild 将 client/src/index.ts（TS/TSX + CSS tokens）打包为单文件 client/client.js，并外部化 react 与宿主 UI primitives。 |
 | `scripts/check-syntax.mjs` | script | scripts | — | 0 | 1 | 保留 | tooling-check | 40 行；package.json 的 scripts.check 调用；.github/workflows/pr-check.yml 的 `npm run check` 步骤执行；遍历 src/scripts/client/test 四目录逐个 spawnSync `node --check`（L9 TARGETS、L29），本次实测输出 `✓ 558 个文件语法检查通过`（当时由 555 个受控 .js/.mjs 与 3 个未跟踪文件组成）；test/ 下 0 个测试文件引用 check-syntax；与 `npm test` 分工：只查语法不执行用例。T5（2026-12-01）补 test/scripts-smoke.test.js 2 条：整仓通过并报出文件数；坏文件退出 1 并指出路径。**测试顺带发现并修掉一个真 bug**：原实现 `try { entries = walk(...) }` 抓不到生成器惰性抛出的 ENOENT，缺目录（安装包里没有 test/、临时树里没有 client/）时会拿堆栈当结论；改为先 existsSync 再遍历。 |
 | `scripts/lib/release-map.mjs` | script | scripts | — | 2 | 1 | 保留 | tooling-release | 约 25 行：把 `gh api ...releases` 的 `tag_name digest` 文本解析成 Map，并提供登记哈希与远端 digest 的比对（远端为空要明确失败而不是当通过）。抽出来是为了离线单测：真机 2026-11-29 00:21 因为逐个版本打 48 次 API 撞次级限流而整片变红，修复把调用压成 1 次批量拉取，解析逻辑由 test/release-map.test.js 的 3 条用例覆盖。 |
@@ -502,7 +502,7 @@
 | `src/core/redact.js` | source | core | 48 | 18 | 6 | 保留 | core-base | 29 行；0 内部依赖；被 5 个文件引用（src/host.js:19、src/host/http.js:7、src/chat/hub.js:24、src/chat/chat-log.js:6、src/core/logger.js:6）；被 test/pure.test.js:10 覆盖；导出 2 个（registerSecret/redact） |
 | `src/core/sticker-path.js` | source | core | 17 | 2 | 0 | 保留 | core-media | 17 行；表情包文件名的安全解析（只认纯文件名 + 图片扩展名），目录由调用方给；被 core/media（按 md5 找图）与 features/stickers（stickerPath）使用，替掉 core→features 的反向依赖。 |
 | `src/core/store.js` | source | core | 140 | 50 | 7 | 保留 | core-base | 72 行（B31 后）、0 内部依赖；被 34 个 src 文件引用；被 test/store-atomic.test.js、test/chat-log.test.js 等直接引用；导出 6 个（dshHome/dataDir/ensureDir/readJson/readJsonStrict/writeJson）。B31 把 writeJson 的三条保证写实：① 临时文件名唯一（pid+序号+时间36进制）——旧版只用 pid，崩溃留下的半截 `<file>.tmp-<pid>` 会被下次同 pid 的写复用；② 失败（写或 rename 抛错）删临时文件，不在数据目录留残渣（备份/清单按扩展名扫目录）；③ 新增 `{ durable: true }` 可选 fsync，配置这种丢了很疼的文件才落盘，热点路径（每次消息）默认不 fsync 保速度。同步写在事件循环里天然串行，跨进程靠 pid+序号+时间区分。 |
-| `src/core/tags.js` | source | core | 57 | 6 | 1 | 保留 | core-tags | 34 行；0 内部依赖；提供 FACE_TAG/FACE_EXAMPLES/stripFaceTags/splitSpeakable/speakableText，被 channels/qq/faces.js、persona/personas.js 与 chat/tags.js（兼容 re-export）引用，受 test/faces.test.js 覆盖。 |
+| `src/core/tags.js` | source | core | 69 | 6 | 1 | 保留 | core-tags | 69 行；0 内部依赖；提供 FACE_TAG/FACE_EXAMPLES/stripFaceTags/cleanSpeechForTts/splitSpeakable/speakableText（TTS 剥离 CQ/at/QQ 号/平台 ID），被 channels/qq/faces.js、voice/tts.js、persona/personas.js 与 chat/tags.js 引用，受 test/faces.test.js 与 test/p2c1-task1.test.js 覆盖。 |
 | `src/core/tasks.js` | source | core | 153 | 4 | 3 | 保留 | core-runtime | 137 行；内部依赖 3 个（./store.js:2、../channels/ids.js:3、../tools/tools.js:4）；被 src/host.js:33 引用；被 test/creative-tasks.test.js:7、test/song.test.js:8 覆盖；导出 1 个工厂 createTasks。1 处 core→channels 反向依赖（../channels/ids.js 本身 0 import，是可下移的纯函数） |
 | `src/core/text.js` | source | core | 13 | 7 | 1 | 保留 | core-base | 13 行；0 内部依赖；被 6 个文件引用（src/chat/hub.js:29、src/core/llm.js:4、src/host/prompt-vars.js:7、src/channels/qq/features/diary/sources.js:8 等）；被 test/text.test.js:3 覆盖 #151 代理字符截断；导出 3 个（cleanText/clipText/cleanContent） |
 | `src/core/tokens.js` | source | core | 62 | 3 | 0 | 保留 | core-usage | 54 行；token 估算（estimateTokens）与每日预算 createBudget（依赖注入的 store）；0 内部依赖；被 mind 的 inner/outreach 与 mind-adapter 使用；原路径 src/mind/budget.js 保留兼容出口。 |

@@ -100,7 +100,7 @@ Platforms are added on demand via **"+ Add Platform"**, keeping unused adapters 
 2. Create a backup from **System → Backup & Restore** before upgrading.
 3. Install offline using the DSH CLI and restart DSH (zero runtime `dependencies` required):
    ```bash
-   dsh plugin install /path/to/dsh-aurabot-qq-1.7.50.tgz --offline
+   dsh plugin install /path/to/dsh-aurabot-qq-2.0.0.tgz --offline
    ```
 
 ### Option B: Build from Source (`ag-optimize`)

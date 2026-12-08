@@ -298,7 +298,7 @@
     "area": "core",
     "owner": "core-tags",
     "verdict": "keep",
-    "evidence": "34 行；0 内部依赖；提供 FACE_TAG/FACE_EXAMPLES/stripFaceTags/splitSpeakable/speakableText，被 channels/qq/faces.js、persona/personas.js 与 chat/tags.js（兼容 re-export）引用，受 test/faces.test.js 覆盖。"
+    "evidence": "69 行；0 内部依赖；提供 FACE_TAG/FACE_EXAMPLES/stripFaceTags/cleanSpeechForTts/splitSpeakable/speakableText（TTS 剥离 CQ/at/QQ 号/平台 ID），被 channels/qq/faces.js、voice/tts.js、persona/personas.js 与 chat/tags.js 引用，受 test/faces.test.js 与 test/p2c1-task1.test.js 覆盖。"
   },
   {
     "path": "src/security/html-fragments.js",

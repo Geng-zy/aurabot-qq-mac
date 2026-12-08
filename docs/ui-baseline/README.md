@@ -8,7 +8,7 @@
 | `states/` | 26 页 × 加载 / 错误 / 空态（含 `bili` 与合并后的 `qq`） | 同上（桩掉 `/aurabot/api/*`） |
 | `narrow.png` | 620px 窄屏视口布局（`access` 页） | 同上 |
 | `theme-dark.png` | Obsidian 深色主题视口（`overview` 页） | 同上 |
-| `state.live.json` | `/aurabot/api/state` 脱敏基线快照 | 对齐 1.7.50 多平台 / Bilibili / 会话压缩结构 |
+| `state.live.json` | `/aurabot/api/state` 脱敏基线快照 | 对齐 2.0.0 多平台 / Bilibili / 会话压缩结构 |
 | `api-fixtures.json` | 31 个面板 API 端点快照 | 供 `scripts/ui-preview.mjs` 离线预览与断言使用 |
 | `panel-inventory.json` | 27 个主页面的卡片、表单行与分区盘点清单 | 由 `--write-baseline` 实时采集 DOM 生成 |
 

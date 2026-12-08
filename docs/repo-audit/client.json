@@ -466,7 +466,7 @@
     "area": "docs",
     "owner": "docs",
     "verdict": "keep",
-    "evidence": "脱敏的 /state 预览快照（config、16 个内置/渠道模块、50 人、11 版本等，对齐 1.7.50 多平台/Bilibili/会话压缩结构），供 scripts/ui-preview.mjs 与 scripts/ui-shot.mjs 断言使用。"
+    "evidence": "脱敏的 /state 预览快照（config、16 个内置/渠道模块、50 人、11 版本等，对齐 2.0.0 多平台/Bilibili/会话压缩结构），供 scripts/ui-preview.mjs 与 scripts/ui-shot.mjs 断言使用。"
   },
   {
     "path": "docs/ui-baseline/panel-inventory.json",

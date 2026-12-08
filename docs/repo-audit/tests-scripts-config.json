@@ -95,21 +95,21 @@
     "area": "doc",
     "owner": "repo",
     "verdict": "keepDoc",
-    "evidence": "246 行；v1.7.50 ag-optimize 中文 README 主页：引用 docs/USER-MANUAL.md、docs/FEATURES-AND-IMPLEMENTATION.md 与 docs/screenshots/aurabot-*.png，含 8 平台汇总、SQLite v4 与 npm test 开发门禁。"
+    "evidence": "246 行；v2.0.0 ag-optimize 中文 README 主页：引用 docs/USER-MANUAL.md、docs/FEATURES-AND-IMPLEMENTATION.md 与 docs/screenshots/aurabot-*.png，含 8 平台汇总、SQLite v4 与 npm test 开发门禁。"
   },
   {
     "path": "README_EN.md",
     "area": "doc",
     "owner": "repo",
     "verdict": "keepDoc",
-    "evidence": "README.md 的英文对应版，同步展示 v1.7.50 8 平台适配器、SQLite v4、Bilibili/视频生成与理解、全仓 TS/DAG 门禁及英文截图。"
+    "evidence": "README.md 的英文对应版，同步展示 v2.0.0 8 平台适配器、SQLite v4、Bilibili/视频生成与理解、全仓 TS/DAG 门禁及英文截图。"
   },
   {
     "path": "CHANGELOG.md",
     "area": "doc",
     "owner": "repo",
     "verdict": "keep",
-    "evidence": "版本变更日志（.md）：记录从 1.2.0 至 1.7.50 及 ag-optimize P1-A ~ P2-C4 的全部重构、平台接入、SQLite v4 与测试历史，被 README.md 引用。"
+    "evidence": "版本变更日志（.md）：记录从 1.2.0 至 2.0.0 及 ag-optimize P1-A ~ P2-C4 的全部重构、平台接入、SQLite v4 与测试历史，被 README.md 引用。"
   },
   {
     "path": "docs/DESIGN.md",
@@ -130,7 +130,7 @@
     "area": "doc",
     "owner": "doc",
     "verdict": "keep",
-    "evidence": "88 行；以 v1.7.50 源码为准，按「工作台与功能入口」分节给功能→文件对应，被 README.md 引用"
+    "evidence": "88 行；以 v2.0.0 源码为准，按「工作台与功能入口」分节给功能→文件对应，被 README.md 引用"
   },
   {
     "path": "docs/MODULE-TUTORIAL.md",
