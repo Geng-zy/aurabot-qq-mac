@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import type { KithConfig, DraftSetter, PanelState, UpdateCheckResult } from '../types'
 import { Btn, Card, Row, Seg } from '../components/Primitives'
 import { MODULE_REPOS, PROJECT_REPO, UPSTREAM_REPO, errMsg, post } from '../lib/api'
@@ -17,8 +17,10 @@ export function About({ st, draft, setDraft, toast, updateInfo, onUpdateInfo }: 
   const [mirrorLocal, setMirrorLocal] = useState(activeMirror)
   const [checking, setChecking] = useState(false)
   const [applying, setApplying] = useState(false)
-  const [checkRes, setCheckRes] = useState<UpdateCheckResult | null>(updateInfo || null)
-  const displayRes = checkRes || updateInfo || null
+  const [checkRes, setCheckRes] = useState<UpdateCheckResult | null>(null)
+  useEffect(() => { setCheckRes(null) }, [st.version])
+  const rawDisplay = checkRes ?? updateInfo ?? null
+  const displayRes = rawDisplay && (!rawDisplay.currentVersion || rawDisplay.currentVersion === st.version) ? rawDisplay : null
   const currentMirror = setDraft && draft ? (draft.update?.mirror || { mode: 'direct', customUrl: '' }) : mirrorLocal
   const updateMirror = (patch: { mode?: string; customUrl?: string }) => {
     const next = { mode: currentMirror.mode || 'direct', customUrl: currentMirror.customUrl || '', ...patch }

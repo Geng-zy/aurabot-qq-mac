@@ -1801,8 +1801,12 @@ window.__ModuleLoader__.load({
       const [mirrorLocal, setMirrorLocal] = (0, import_react7.useState)(activeMirror);
       const [checking, setChecking] = (0, import_react7.useState)(false);
       const [applying, setApplying] = (0, import_react7.useState)(false);
-      const [checkRes, setCheckRes] = (0, import_react7.useState)(updateInfo || null);
-      const displayRes = checkRes || updateInfo || null;
+      const [checkRes, setCheckRes] = (0, import_react7.useState)(null);
+      (0, import_react7.useEffect)(() => {
+        setCheckRes(null);
+      }, [st.version]);
+      const rawDisplay = checkRes ?? updateInfo ?? null;
+      const displayRes = rawDisplay && (!rawDisplay.currentVersion || rawDisplay.currentVersion === st.version) ? rawDisplay : null;
       const currentMirror = setDraft && draft ? draft.update?.mirror || { mode: "direct", customUrl: "" } : mirrorLocal;
       const updateMirror = (patch) => {
         const next = { mode: currentMirror.mode || "direct", customUrl: currentMirror.customUrl || "", ...patch };
@@ -7966,10 +7970,12 @@ window.__ModuleLoader__.load({
       const [wizardOpen, setWizardOpen] = (0, import_react42.useState)(false);
       const [updateInfo, setUpdateInfo] = (0, import_react42.useState)(() => {
         try {
+          const curVer = st?.version || "";
           const raw = localStorage.getItem("kith.updateCheckCache");
-          if (!raw) return null;
+          if (!raw || !curVer) return null;
           const parsed = JSON.parse(raw);
-          return parsed?.data || null;
+          if (parsed?.version !== curVer || parsed?.data?.currentVersion !== curVer) return null;
+          return parsed.data || null;
         } catch {
           return null;
         }
@@ -7989,7 +7995,11 @@ window.__ModuleLoader__.load({
           const raw = localStorage.getItem("kith.updateCheckCache");
           if (raw) {
             const cached = JSON.parse(raw);
-            if (cached && cached.version === st.version && typeof cached.ts === "number" && Date.now() - cached.ts < SIX_HOURS) {
+            const versionMatch = cached && cached.version === st.version && cached.data?.currentVersion === st.version;
+            if (!versionMatch) {
+              setUpdateInfo(null);
+              localStorage.removeItem("kith.updateCheckCache");
+            } else if (typeof cached.ts === "number" && Date.now() - cached.ts < SIX_HOURS) {
               if (cached.data) setUpdateInfo(cached.data);
               return;
             }
@@ -8225,7 +8235,7 @@ window.__ModuleLoader__.load({
         coreReady,
         openWizard: () => setWizardOpen(true),
         pageState: { loading: !st, error: err, retry: reload },
-        updateInfo,
+        updateInfo: updateInfo && (!updateInfo.currentVersion || updateInfo.currentVersion === st?.version) ? updateInfo : null,
         onUpdateInfo: saveUpdateCache
       };
       const showWizard = !cfg.setupDone || wizardOpen;
@@ -8252,7 +8262,7 @@ window.__ModuleLoader__.load({
           go,
           dirtyOf: tabDirty,
           version: st.version,
-          hasUpdate: Boolean(updateInfo?.hasUpdate),
+          hasUpdate: Boolean(updateInfo && (!updateInfo.currentVersion || updateInfo.currentVersion === st?.version) && updateInfo.hasUpdate),
           pendingRestart: Boolean(st.pendingRestart),
           collapsedGroup,
           toggleGroup: (id) => setCollapsedGroup((old) => old === id ? null : id)

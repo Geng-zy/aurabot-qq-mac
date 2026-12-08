@@ -62,10 +62,12 @@ export function KithPage() {
   const [wizardOpen, setWizardOpen] = useState(false)
   const [updateInfo, setUpdateInfo] = useState<UpdateCheckResult | null>(() => {
     try {
+      const curVer = st?.version || ''
       const raw = localStorage.getItem('kith.updateCheckCache')
-      if (!raw) return null
-      const parsed = JSON.parse(raw) as { data?: UpdateCheckResult }
-      return parsed?.data || null
+      if (!raw || !curVer) return null
+      const parsed = JSON.parse(raw) as { version?: string; data?: UpdateCheckResult }
+      if (parsed?.version !== curVer || parsed?.data?.currentVersion !== curVer) return null
+      return parsed.data || null
     } catch { return null }
   })
   const saveUpdateCache = (next: UpdateCheckResult | null) => {
@@ -82,7 +84,11 @@ export function KithPage() {
       const raw = localStorage.getItem('kith.updateCheckCache')
       if (raw) {
         const cached = JSON.parse(raw) as { ts?: number; version?: string; data?: UpdateCheckResult }
-        if (cached && cached.version === st.version && typeof cached.ts === 'number' && Date.now() - cached.ts < SIX_HOURS) {
+        const versionMatch = cached && cached.version === st.version && cached.data?.currentVersion === st.version
+        if (!versionMatch) {
+          setUpdateInfo(null)
+          localStorage.removeItem('kith.updateCheckCache')
+        } else if (typeof cached.ts === 'number' && Date.now() - cached.ts < SIX_HOURS) {
           if (cached.data) setUpdateInfo(cached.data)
           return
         }
@@ -322,7 +328,7 @@ export function KithPage() {
     coreReady,
     openWizard: () => setWizardOpen(true),
     pageState: { loading: !st, error: err, retry: reload },
-    updateInfo,
+    updateInfo: updateInfo && (!updateInfo.currentVersion || updateInfo.currentVersion === st?.version) ? updateInfo : null,
     onUpdateInfo: saveUpdateCache,
   }
   const showWizard = !cfg.setupDone || wizardOpen
@@ -360,7 +366,7 @@ export function KithPage() {
           go={go}
           dirtyOf={tabDirty}
           version={st.version}
-          hasUpdate={Boolean(updateInfo?.hasUpdate)}
+          hasUpdate={Boolean(updateInfo && (!updateInfo.currentVersion || updateInfo.currentVersion === st?.version) && updateInfo.hasUpdate)}
           pendingRestart={Boolean(st.pendingRestart)}
           collapsedGroup={collapsedGroup}
           toggleGroup={(id) => setCollapsedGroup((old) => (old === id ? null : id))}

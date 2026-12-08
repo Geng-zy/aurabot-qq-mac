@@ -56,3 +56,24 @@ test('关于页的手册与版本指向本分支，上游链接用于署名', ()
   const rendered = JSON.stringify(tree)
   assert.doesNotMatch(rendered, /1130575035|核心开发者|contrib\.rocks|\/issues/)
 })
+
+test('About 页过滤掉 currentVersion 与 st.version 不匹配的过期 updateInfo 缓存', () => {
+  const panel = loadPanel()
+  const tree = JSON.stringify(panel.About({
+    st: {
+      version: '2.1.4',
+      apiVersion: 1,
+      config: {},
+      onebot: {},
+    },
+    updateInfo: {
+      ok: true,
+      hasUpdate: true,
+      currentVersion: '2.1.2',
+      latestVersion: '2.1.3',
+      releaseNotes: 'STALE_2_1_3_NOTES',
+    },
+  }))
+  assert.doesNotMatch(tree, /STALE_2_1_3_NOTES/)
+  assert.doesNotMatch(tree, /发现新版本 v2\.1\.3/)
+})

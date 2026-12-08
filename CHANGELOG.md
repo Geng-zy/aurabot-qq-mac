@@ -2,16 +2,24 @@
 
 1.2.1 起为 macOS 分支的版本记录。1.2.0 及以前的条目是沿用的上游历史，供查阅来源和旧版本变动。
 
+## 2.1.4
+
+### 2.1.4（修复：升级后 `About` 页残留旧版更新缓存）
+- **缓存版本守卫**：`KithPage.tsx` 在初始化与 `useEffect([st?.version])` 中严格校验 `kith.updateCheckCache` 的 `version === st.version && data?.currentVersion === st.version`，不匹配时立即清除旧缓存并重新静默检查；`About.tsx` 移除 `useState(updateInfo || null)` 冻结状态，在 `st.version` 变化时重置 `checkRes` 并过滤 `currentVersion !== st.version` 的过期记录。
+
 ## 2.1.3
 
-### 2.1.3（体验精修：更新状态持久化、智能镜像回退与 UI 打磨）
-- **持久化「已更新待重启」状态**：`applyPluginUpdate` 原子替换前写入 `pending-restart.json`（含 `fromVersion`、`toVersion`、`usedSource`），`/kith/api/state` 自动读取并在重开生效后清理；侧边栏左下角显示 `需重启` 徽章，概览页与关于页顶部展示醒目横幅引导 `⌘ + Q` 彻底退出重开。
-- **智能下载源回退与网络错误解包**：`fetchWithMirrorFallback` 解包 `err.cause?.code` / `err.cause?.message` 并返回实际命中的 `usedSource`；默认按 `direct → gh-proxy → ghfast` 自动回退，全部失败时提示检查 VPN TUN 模式并提供带版本号的 CLI 升级命令。
-- **UI 与上游链接打磨**：修复 `.ab-topbar` 滚动时 `h1` 露头穿帮；默认次要按钮改为 `outline` 1px 细边框；恢复 `About.tsx` 与 `src/core/community.js` 外部上游链接为 `aureth-labs/dsh-aurabot-qq` 与 `aureth-labs/dsh-aurabot-qq-mods`。
+### 2.1.4
+
+### 2.1.4（修复：升级后 `About` 页残留旧版更新缓存）
+- **缓存版本守卫**：`KithPage.tsx` 在初始化与 `useEffect([st?.version])` 中严格校验 `kith.updateCheckCache` 的 `version === st.version && data?.currentVersion === st.version`，不匹配时立即清除旧缓存并重新静默检查；`About.tsx` 移除 `useState(updateInfo || null)` 冻结状态，在 `st.version` 变化时重置 `checkRes` 并过滤 `currentVersion !== st.version` 的过期记录。
 
 ## 2.1.2
 
-### 2.1.3
+### 2.1.4
+
+### 2.1.4（修复：升级后 `About` 页残留旧版更新缓存）
+- **缓存版本守卫**：`KithPage.tsx` 在初始化与 `useEffect([st?.version])` 中严格校验 `kith.updateCheckCache` 的 `version === st.version && data?.currentVersion === st.version`，不匹配时立即清除旧缓存并重新静默检查；`About.tsx` 移除 `useState(updateInfo || null)` 冻结状态，在 `st.version` 变化时重置 `checkRes` 并过滤 `currentVersion !== st.version` 的过期记录。
 
 ### 2.1.3（体验精修：更新状态持久化、智能镜像回退与 UI 打磨）
 - **持久化「已更新待重启」状态**：`applyPluginUpdate` 原子替换前写入 `pending-restart.json`（含 `fromVersion`、`toVersion`、`usedSource`），`/kith/api/state` 自动读取并在重开生效后清理；侧边栏左下角显示 `需重启` 徽章，概览页与关于页顶部展示醒目横幅引导 `⌘ + Q` 彻底退出重开。
@@ -24,7 +32,10 @@
 
 ## 2.1.1
 
-### 2.1.3
+### 2.1.4
+
+### 2.1.4（修复：升级后 `About` 页残留旧版更新缓存）
+- **缓存版本守卫**：`KithPage.tsx` 在初始化与 `useEffect([st?.version])` 中严格校验 `kith.updateCheckCache` 的 `version === st.version && data?.currentVersion === st.version`，不匹配时立即清除旧缓存并重新静默检查；`About.tsx` 移除 `useState(updateInfo || null)` 冻结状态，在 `st.version` 变化时重置 `checkRes` 并过滤 `currentVersion !== st.version` 的过期记录。
 
 ### 2.1.3（体验精修：更新状态持久化、智能镜像回退与 UI 打磨）
 - **持久化「已更新待重启」状态**：`applyPluginUpdate` 原子替换前写入 `pending-restart.json`（含 `fromVersion`、`toVersion`、`usedSource`），`/kith/api/state` 自动读取并在重开生效后清理；侧边栏左下角显示 `需重启` 徽章，概览页与关于页顶部展示醒目横幅引导 `⌘ + Q` 彻底退出重开。
