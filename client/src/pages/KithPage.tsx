@@ -1,5 +1,5 @@
 import React, { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { KithConfig, ConnectionSummary, DraftUpdater, JumpTarget, PanelState, SaveConfigFn, TabPageProps, ToastKind } from '../types'
+import type { KithConfig, ConnectionSummary, DraftUpdater, JumpTarget, PanelState, SaveConfigFn, TabPageProps, ToastKind, UpdateCheckResult } from '../types'
 import { FeatureFinder, PageNav, RunControls, SectionNav, WorkspaceNav } from '../components/Navigation'
 import { Card, GlobalConfirmHost, SaveBar, Toaster } from '../components/Primitives'
 import { ErrorBlock, ErrorBoundary, MissingPrimitivesPage, Skeleton, TabBoundary } from '../components/StateViews'
@@ -60,6 +60,42 @@ export function KithPage() {
   })
   const [collapsedGroup, setCollapsedGroup] = useState<string | null>(null)
   const [wizardOpen, setWizardOpen] = useState(false)
+  const [updateInfo, setUpdateInfo] = useState<UpdateCheckResult | null>(() => {
+    try {
+      const raw = localStorage.getItem('kith.updateCheckCache')
+      if (!raw) return null
+      const parsed = JSON.parse(raw) as { data?: UpdateCheckResult }
+      return parsed?.data || null
+    } catch { return null }
+  })
+  const saveUpdateCache = (next: UpdateCheckResult | null) => {
+    setUpdateInfo(next)
+    try {
+      if (!next) localStorage.removeItem('kith.updateCheckCache')
+      else localStorage.setItem('kith.updateCheckCache', JSON.stringify({ ts: Date.now(), version: st?.version || '', data: next }))
+    } catch {}
+  }
+  useEffect(() => {
+    if (!st?.version) return
+    const SIX_HOURS = 6 * 60 * 60 * 1000
+    try {
+      const raw = localStorage.getItem('kith.updateCheckCache')
+      if (raw) {
+        const cached = JSON.parse(raw) as { ts?: number; version?: string; data?: UpdateCheckResult }
+        if (cached && cached.version === st.version && typeof cached.ts === 'number' && Date.now() - cached.ts < SIX_HOURS) {
+          if (cached.data) setUpdateInfo(cached.data)
+          return
+        }
+      }
+    } catch {}
+    const controller = typeof AbortController === 'function' ? new AbortController() : null
+    post<UpdateCheckResult>('/update/check', { mirror: st.config?.update?.mirror }, { signal: controller?.signal })
+      .then((r) => {
+        if (r && r.ok !== false) saveUpdateCache(r)
+      })
+      .catch(() => {})
+    return () => { controller?.abort() }
+  }, [st?.version])
   const [saving, setSaving] = useState(false)
   const [savedFlash, setSavedFlash] = useState(false)
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -286,6 +322,8 @@ export function KithPage() {
     coreReady,
     openWizard: () => setWizardOpen(true),
     pageState: { loading: !st, error: err, retry: reload },
+    updateInfo,
+    onUpdateInfo: saveUpdateCache,
   }
   const showWizard = !cfg.setupDone || wizardOpen
 
@@ -322,6 +360,7 @@ export function KithPage() {
           go={go}
           dirtyOf={tabDirty}
           version={st.version}
+          hasUpdate={Boolean(updateInfo?.hasUpdate)}
           collapsedGroup={collapsedGroup}
           toggleGroup={(id) => setCollapsedGroup((old) => (old === id ? null : id))}
         />

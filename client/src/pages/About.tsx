@@ -1,33 +1,24 @@
 import React, { useState } from 'react'
-import type { KithConfig, DraftSetter, PanelState } from '../types'
+import type { KithConfig, DraftSetter, PanelState, UpdateCheckResult } from '../types'
 import { Btn, Card, Row, Seg } from '../components/Primitives'
 import { MODULE_REPOS, PROJECT_REPO, UPSTREAM_REPO, errMsg, post } from '../lib/api'
 import { setPath, type ToastFn } from '../lib/format'
 
-interface UpdateCheckResult {
-  ok?: boolean
-  installKind?: string
-  currentVersion?: string
-  latestVersion?: string
-  hasUpdate?: boolean
-  notes?: string
-  message?: string
-  preservedLink?: boolean
-  viaMirror?: boolean
-}
-
-export function About({ st, draft, setDraft, toast }: {
+export function About({ st, draft, setDraft, toast, updateInfo, onUpdateInfo }: {
   st: PanelState
   draft?: KithConfig
   setDraft?: DraftSetter
   toast?: ToastFn
+  updateInfo?: UpdateCheckResult | null
+  onUpdateInfo?: (next: UpdateCheckResult | null) => void
 }) {
   const savedMirror = st?.config?.update?.mirror
   const activeMirror = draft?.update?.mirror || savedMirror || { mode: 'direct', customUrl: '' }
   const [mirrorLocal, setMirrorLocal] = useState(activeMirror)
   const [checking, setChecking] = useState(false)
   const [applying, setApplying] = useState(false)
-  const [checkRes, setCheckRes] = useState<UpdateCheckResult | null>(null)
+  const [checkRes, setCheckRes] = useState<UpdateCheckResult | null>(updateInfo || null)
+  const displayRes = checkRes || updateInfo || null
   const currentMirror = setDraft && draft ? (draft.update?.mirror || { mode: 'direct', customUrl: '' }) : mirrorLocal
   const updateMirror = (patch: { mode?: string; customUrl?: string }) => {
     const next = { mode: currentMirror.mode || 'direct', customUrl: currentMirror.customUrl || '', ...patch }
@@ -39,6 +30,7 @@ export function About({ st, draft, setDraft, toast }: {
     try {
       const r = await post<UpdateCheckResult>('/update/check', { mirror: currentMirror })
       setCheckRes(r)
+      onUpdateInfo?.(r)
       if (r.ok === false && r.message) toast?.(r.message, 'err')
     } catch (e: unknown) {
       const msg = errMsg(e)
@@ -53,6 +45,7 @@ export function About({ st, draft, setDraft, toast }: {
     try {
       const r = await post<UpdateCheckResult>('/update/apply', { mirror: currentMirror })
       setCheckRes(r)
+      if (r.ok && r.updated) onUpdateInfo?.(null)
       toast?.(r.message || (r.ok ? '更新完成' : '未能更新'), r.ok ? 'ok' : 'err')
     } catch (e: unknown) {
       const msg = errMsg(e)
@@ -111,16 +104,40 @@ export function About({ st, draft, setDraft, toast }: {
           <Btn small={true} disabled={checking || applying} onClick={runCheck}>
             {checking ? '正在检查…' : '检查新版本'}
           </Btn>
-          <Btn small={true} kind="primary" disabled={checking || applying || checkRes?.hasUpdate === false} onClick={runApply}>
+          <Btn small={true} kind="primary" disabled={checking || applying || displayRes?.hasUpdate === false} onClick={runApply}>
             {applying ? '正在更新…' : '一键更新'}
           </Btn>
+          {displayRes?.releaseUrl ? (
+            <a href={displayRes.releaseUrl} className="ab-link-btn" target="_blank" rel="noreferrer">查看 Release</a>
+          ) : null}
         </div>
-        {checkRes ? (
-          <div className={checkRes.ok === false && !checkRes.preservedLink ? 'ab-note warn ab-mt-3' : 'ab-note ab-mt-3'}>
-            {checkRes.message
-              || (checkRes.hasUpdate
-                ? `发现新版本 v${checkRes.latestVersion}（当前 v${checkRes.currentVersion}，安装方式：${checkRes.installKind || 'package'}）`
-                : `当前已是最新版本 v${checkRes.currentVersion || st.version}`)}
+        {displayRes?.updated && displayRes.needsRestart ? (
+          <div className="ab-note ab-mt-3" style={{ borderColor: 'var(--ab-sea)', fontWeight: 600 }}>
+            {'已更新至 v' + (displayRes.updatedVersion || displayRes.latestVersion || '') + '，请重启 DeepSeek Harness 生效。'}
+          </div>
+        ) : null}
+        {displayRes ? (
+          <div className={displayRes.ok === false && !displayRes.preservedLink ? 'ab-note warn ab-mt-3' : 'ab-note ab-mt-3'}>
+            {displayRes.message
+              || (displayRes.hasUpdate
+                ? `发现新版本 v${displayRes.latestVersion}（当前 v${displayRes.currentVersion}，安装方式：${displayRes.installKind || 'unknown'}）`
+                : `当前已是最新版本 v${displayRes.currentVersion || st.version}`)}
+          </div>
+        ) : null}
+        {(displayRes?.releaseNotes || displayRes?.notes) ? (
+          <pre className="ab-mt-3" style={{ maxHeight: 180, overflow: 'auto', padding: 10, borderRadius: 8, background: 'var(--ab-card-2)', border: '1px solid var(--ab-line-2)', fontSize: 12, whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
+            {displayRes.releaseNotes || displayRes.notes}
+          </pre>
+        ) : null}
+        {displayRes?.cliUpgradeCmd && (displayRes.ok === false || displayRes.preservedLink) ? (
+          <div className="ab-mt-3" style={{ padding: 10, borderRadius: 8, background: 'var(--ab-card-2)', border: '1px solid var(--ab-line-2)' }}>
+            <div style={{ fontSize: 12, marginBottom: 6, color: 'var(--ab-sub)' }}>终端升级命令（退出 DSH Desktop 后执行）：</div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <code style={{ flex: 1, fontSize: 11.5, wordBreak: 'break-all' }}>{displayRes.cliUpgradeCmd}</code>
+              <Btn small={true} onClick={() => {
+                navigator.clipboard?.writeText(displayRes.cliUpgradeCmd || '').then(() => toast?.('已复制升级命令', 'ok')).catch(() => toast?.('复制失败，请手动复制', 'err'))
+              }}>复制</Btn>
+            </div>
           </div>
         ) : null}
       </Card>

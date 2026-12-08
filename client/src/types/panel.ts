@@ -159,6 +159,25 @@ export interface PageLoadState {
 
 export type DraftUpdater = KithConfig | ((prev: KithConfig) => KithConfig)
 export type DraftSetter = (next: DraftUpdater) => void
+
+export interface UpdateCheckResult {
+  ok?: boolean
+  installKind?: string
+  currentVersion?: string
+  latestVersion?: string
+  hasUpdate?: boolean
+  notes?: string
+  releaseNotes?: string
+  publishedAt?: string
+  releaseUrl?: string
+  cliUpgradeCmd?: string
+  message?: string
+  preservedLink?: boolean
+  viaMirror?: boolean
+  updated?: boolean
+  needsRestart?: boolean
+  updatedVersion?: string
+}
 export type SaveConfigFn = (patch?: Partial<KithConfig>, immediate?: boolean) => Promise<boolean>
 export type GoFn = (id: string, target?: JumpTarget) => void
 export type ToastKind = 'ok' | 'err' | ''
@@ -182,4 +201,6 @@ export interface TabPageProps {
   platformId?: string
   slot?: string
   embedded?: boolean
+  updateInfo?: UpdateCheckResult | null
+  onUpdateInfo?: (next: UpdateCheckResult | null) => void
 }

@@ -7,6 +7,7 @@ import {
   type ModelDescriptor,
   type ModelsResponse,
   type PanelState,
+  type UpdateCheckResult,
   type UsageBreakdownRow,
   type UsageResponse,
 } from '../types'
@@ -96,14 +97,18 @@ function DebugChat({ toast: _toast }: { toast?: ToastFn }) {
   )
 }
 
-export function Overview({ st, toast, go, connection, displayName = '大肥鱼', coreReady = true }: {
+export function Overview({ st, toast, go, connection, displayName = '大肥鱼', coreReady = true, updateInfo }: {
   st: PanelState
   toast: ToastFn
   go: GoFn
   connection: Pick<ConnectionSummary, 'cls' | 'text'>
   displayName?: string
   coreReady?: boolean
+  updateInfo?: UpdateCheckResult | null
 }) {
+  const [dismissedVer, setDismissedVer] = useState<string>(() => {
+    try { return localStorage.getItem('kith.dismissedUpdateVersion') || '' } catch { return '' }
+  })
   const [usage, setUsage] = useState<ApiResponse<UsageResponse> | null>(() => PANEL_CACHE.readSecondary<ApiResponse<UsageResponse>>('usage:7'))
   const [models, setModels] = useState<ModelDescriptor[]>(() => PANEL_CACHE.readSecondary<ModelDescriptor[]>('models') || [])
   const [usageOpen, setUsageOpen] = useState(false)
@@ -291,6 +296,20 @@ export function Overview({ st, toast, go, connection, displayName = '大肥鱼',
   return (
     <div className="ab-overview">
       <UpdateNotes st={st} />
+      {updateInfo?.hasUpdate && updateInfo.latestVersion && dismissedVer !== updateInfo.latestVersion ? (
+        <div className="ab-banner" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: '10px 14px', borderRadius: 10, border: '1px solid var(--ab-line-2)', background: 'var(--ab-card-2)', marginBottom: 12 }}>
+          <span style={{ fontSize: 13 }}>
+            发现新版本 <b>{'v' + updateInfo.latestVersion}</b>（当前 {'v' + (updateInfo.currentVersion || st.version)}）
+          </span>
+          <span style={{ display: 'flex', gap: 8 }}>
+            <Btn small={true} kind="primary" onClick={() => go('about')}>查看更新</Btn>
+            <Btn small={true} kind="ghost" onClick={() => {
+              setDismissedVer(updateInfo.latestVersion || '')
+              try { localStorage.setItem('kith.dismissedUpdateVersion', updateInfo.latestVersion || '') } catch {}
+            }}>忽略</Btn>
+          </span>
+        </div>
+      ) : null}
       <section className="ab-hero-bar" aria-label="运行概览">
         <button type="button" className="ab-hero-portrait" aria-label="查看人格卡和头像" onClick={() => go('selfmind')}>
           <img src={avatarSrc(st)} alt="" />

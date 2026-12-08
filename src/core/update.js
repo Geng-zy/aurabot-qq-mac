@@ -122,32 +122,67 @@ export async function checkPluginUpdate({
 }) {
   if (!isValidRepo(repo)) throw new Error('仓库格式无效')
   const installKind = detectInstallKind(root)
+  const cliUpgradeCmd = `dsh plugin --profile desktop add https://github.com/${repo}/releases/latest/download/dsh-kith-latest.tgz`
   const apiUrl = `https://api.github.com/repos/${repo}/releases/latest`
-  const r = await fetchImpl(apiUrl, {
-    headers: { accept: 'application/vnd.github+json' },
-    signal: AbortSignal.timeout(15_000),
-  })
-  if (!r.ok) throw new Error(`检查更新失败（HTTP ${r.status}）`)
-  const rel = /** @type {{ tag_name?: string, html_url?: string, body?: string, assets?: Array<{ name?: string, browser_download_url?: string, digest?: string }> }} */ (await r.json())
+  let r
+  try {
+    r = await fetchImpl(apiUrl, {
+      headers: { accept: 'application/vnd.github+json' },
+      signal: AbortSignal.timeout(15_000),
+    })
+  } catch (error) {
+    const msg = error instanceof Error && error.name === 'TimeoutError'
+      ? '检查更新超时，请稍后重试或切换镜像'
+      : '无法连接 GitHub 检查更新，请检查网络或代理设置'
+    return {
+      ok: false,
+      installKind,
+      currentVersion: cleanTagVersion(currentVersion),
+      hasUpdate: false,
+      cliUpgradeCmd,
+      message: msg,
+    }
+  }
+  if (!r.ok) {
+    const msg = r.status === 403 || r.status === 429
+      ? 'GitHub API 请求过于频繁（已限流），请稍后再试'
+      : `检查更新失败（HTTP ${r.status}）`
+    return {
+      ok: false,
+      installKind,
+      currentVersion: cleanTagVersion(currentVersion),
+      hasUpdate: false,
+      cliUpgradeCmd,
+      message: msg,
+    }
+  }
+  const rel = /** @type {{ tag_name?: string, html_url?: string, body?: string, published_at?: string, assets?: Array<{ name?: string, browser_download_url?: string, digest?: string }> }} */ (await r.json())
   const latestVersion = cleanTagVersion(rel.tag_name || '')
   if (!latestVersion) throw new Error('未找到最新发行版版本号')
   const hasUpdate = compareVersions(latestVersion, cleanTagVersion(currentVersion)) > 0
   const assets = Array.isArray(rel.assets) ? rel.assets : []
-  const tgzAsset = assets.find((a) => /\.(?:tgz|tar\.gz)$/i.test(String(a.name || '')))
+  const tgzAsset = assets.find((a) => String(a.name || '') === `dsh-kith-${latestVersion}.tgz`)
+    || assets.find((a) => String(a.name || '') === 'dsh-kith-latest.tgz')
+    || assets.find((a) => /\.(?:tgz|tar\.gz)$/i.test(String(a.name || '')))
   const assetUrl = String(tgzAsset?.browser_download_url || '').trim()
     || `https://github.com/${repo}/archive/refs/tags/${encodeURIComponent(String(rel.tag_name || `v${latestVersion}`))}.tar.gz`
   const shaMatch = typeof tgzAsset?.digest === 'string'
     ? /^sha256:([a-f0-9]{64})$/i.exec(tgzAsset.digest)
     : /sha256[:\s]+([a-f0-9]{64})/i.exec(String(rel.body || ''))
   const downloadCandidates = await mirrorCandidates(assetUrl, mirror)
+  const rawBody = String(rel.body || '').trim()
+  const releaseNotes = rawBody.length > 4000 ? `${rawBody.slice(0, 4000)}\n...` : rawBody
   return {
     ok: true,
     installKind,
     currentVersion: cleanTagVersion(currentVersion),
     latestVersion,
     hasUpdate,
-    notes: String(rel.body || '').trim(),
+    notes: releaseNotes,
+    releaseNotes,
+    publishedAt: String(rel.published_at || ''),
     releaseUrl: String(rel.html_url || `https://github.com/${repo}/releases`),
+    cliUpgradeCmd,
     assetUrl,
     expectedSha256: shaMatch ? shaMatch[1].toLowerCase() : '',
     downloadCandidates,
@@ -171,22 +206,28 @@ export async function applyPluginUpdate({
   fetchImpl = fetch,
 }) {
   const installKind = detectInstallKind(root)
+  const cliUpgradeCmd = `dsh plugin --profile desktop add https://github.com/${repo}/releases/latest/download/dsh-kith-latest.tgz`
   if (installKind === 'link') {
     return {
       ok: false,
       preservedLink: true,
       installKind,
-      message: '当前是软链接（link）开发安装模式，已保留原链接不覆盖；请在源码目录执行 git pull 更新。',
+      cliUpgradeCmd,
+      message: '当前是软链接（link）开发安装模式，已保留原链接不覆盖；请在源码目录执行 git pull 更新，或使用下方 CLI 命令覆盖安装。',
     }
   }
   if (installKind === 'git') {
     return {
       ok: false,
       installKind,
-      message: '检测到当前目录包含 .git 仓库，为保护本地改动已跳过覆盖更新，请使用 git pull。',
+      cliUpgradeCmd,
+      message: '检测到当前目录包含 .git 仓库，为保护本地改动已跳过覆盖更新，请使用 git pull，或使用下方 CLI 命令安装。',
     }
   }
   const info = await checkPluginUpdate({ root, currentVersion, repo, mirror, fetchImpl })
+  if (!info.ok || !info.assetUrl) {
+    return { ok: false, updated: false, installKind, cliUpgradeCmd, message: info.message || '未找到可用更新包地址' }
+  }
   if (!info.hasUpdate) {
     return { ok: true, updated: false, installKind, currentVersion: info.currentVersion, latestVersion: info.latestVersion, message: `当前已是最新版本 v${info.currentVersion}` }
   }
@@ -209,7 +250,21 @@ export async function applyPluginUpdate({
   const stamp = Date.now()
   const stage = join(parent, `.kith-update-stage-${stamp}`)
   const backup = join(parent, `.kith-update-old-${stamp}`)
-  mkdirSync(stage, { recursive: true })
+  try {
+    mkdirSync(stage, { recursive: true })
+  } catch (error) {
+    const code = error && typeof error === 'object' && 'code' in error ? String(error.code) : ''
+    if (code === 'EACCES' || code === 'EROFS' || code === 'EPERM') {
+      return {
+        ok: false,
+        updated: false,
+        installKind,
+        cliUpgradeCmd,
+        message: '插件目录只读或无写入权限，无法原地替换；请复制下方 CLI 命令在终端升级。',
+      }
+    }
+    throw error
+  }
   try {
     const stageRoot = resolve(stage) + sep
     for (const [relPath, fileData] of files) {
@@ -224,17 +279,30 @@ export async function applyPluginUpdate({
       renameSync(stage, root)
     } catch (error) {
       if (existingOld && existsSync(backup) && !existsSync(root)) renameSync(backup, root)
+      const code = error && typeof error === 'object' && 'code' in error ? String(error.code) : ''
+      if (code === 'EACCES' || code === 'EROFS' || code === 'EPERM') {
+        return {
+          ok: false,
+          updated: false,
+          installKind,
+          cliUpgradeCmd,
+          message: '插件目录只读或无写入权限，无法原地替换；请复制下方 CLI 命令在终端升级。',
+        }
+      }
       throw error
     }
     if (existingOld) rmSync(backup, { recursive: true, force: true })
+    const updatedVersion = String(pkg.version || info.latestVersion)
     return {
       ok: true,
       updated: true,
+      needsRestart: true,
       installKind,
       viaMirror,
       downloadUrl: url,
-      version: String(pkg.version || info.latestVersion),
-      message: `已更新到 v${pkg.version || info.latestVersion}${viaMirror ? '（经镜像加速）' : ''}，重载或重启 DSH 后生效。`,
+      version: updatedVersion,
+      updatedVersion,
+      message: `已更新至 v${updatedVersion}${viaMirror ? '（经镜像加速）' : ''}，请重启 DeepSeek Harness 生效。`,
     }
   } finally {
     rmSync(stage, { recursive: true, force: true })
