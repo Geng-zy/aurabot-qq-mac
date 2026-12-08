@@ -199,6 +199,31 @@ textarea.ab-input{height:auto;min-height:84px;resize:vertical}
 .ab-seg button:active:not(:disabled){transform:scale(.97)}
 .ab-seg button.on{background:var(--ab-card);color:var(--ab-text);font-weight:620;box-shadow:0 1px 2px var(--ab-ink-shadow),inset 0 0 0 1px var(--ab-line)}
 
+.ab-hub{display:grid;gap:16px;min-width:0}
+.ab-hub-tabs{
+  display:flex;flex-wrap:nowrap;align-items:center;gap:4px;padding:4px;border-radius:12px;
+  background:var(--ab-card-2);border:1px solid var(--ab-line);
+  overflow-x:auto;scrollbar-width:none;width:fit-content;max-width:100%;
+  scroll-snap-type:inline proximity;
+}
+.ab-hub-tabs::-webkit-scrollbar{display:none}
+.ab-hub-tab{
+  position:relative;flex:none;display:inline-flex;align-items:center;justify-content:center;
+  min-height:32px;padding:6px 14px;border-radius:8px;border:1px solid transparent;
+  background:transparent;color:var(--ab-sub);cursor:pointer;font-size:13px;font-weight:560;white-space:nowrap;
+  scroll-snap-align:start;
+  transition:background var(--ab-quick) var(--ab-ease),color var(--ab-quick) var(--ab-ease),border-color var(--ab-quick) var(--ab-ease),box-shadow var(--ab-quick) var(--ab-ease);
+}
+.ab-hub-tab:hover{color:var(--ab-text);background:color-mix(in srgb,var(--ab-card) 55%,transparent)}
+.ab-hub-tab[aria-selected="true"]{
+  background:var(--ab-card);color:var(--ab-text);border-color:var(--ab-line);
+  box-shadow:0 1px 2px var(--ab-ink-shadow);
+}
+.ab-hub-tab[aria-selected="true"]::after{
+  content:"";position:absolute;inset:auto 12px 2px;border-block-end:2px solid var(--ab-sea);border-radius:999px;
+}
+.ab-hub-panel{min-width:0}
+
 .ab-chip{
   border:1px dashed var(--ab-line-2);background:transparent;color:var(--ab-sub);border-radius:999px;padding:3px 12px;
   font:inherit;font-size:12px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;flex-shrink:0;
@@ -346,6 +371,18 @@ dialog.ab-confirm-sheet{
 dialog.ab-confirm-sheet[open]{display:grid;gap:8px}
 dialog.ab-confirm-sheet:modal{overscroll-behavior:contain}
 dialog.ab-confirm-sheet::backdrop{overflow:hidden;overscroll-behavior:contain;background:color-mix(in srgb,var(--ab-bg) 42%,var(--ab-ink-shadow));backdrop-filter:blur(7px)}
+dialog.ab-restart-dialog{
+  max-width:min(440px,92vw);width:100%;margin:auto;padding:20px 22px;box-sizing:border-box;
+  border:1px solid var(--ab-line-2);border-radius:16px;background:var(--ab-card);color:var(--ab-text);
+  box-shadow:var(--ab-shadow-lg),var(--ab-rim);
+}
+dialog.ab-restart-dialog[open]{display:grid;gap:10px}
+dialog.ab-restart-dialog:modal{overscroll-behavior:contain}
+dialog.ab-restart-dialog::backdrop{overflow:hidden;overscroll-behavior:contain;background:color-mix(in srgb,var(--ab-bg) 42%,var(--ab-ink-shadow));backdrop-filter:blur(7px)}
+.ab-restart-title{margin:0;font-size:16px;font-weight:680;line-height:1.4;color:var(--ab-text)}
+.ab-restart-desc{margin:0;font-size:13.5px;line-height:1.55;color:var(--ab-text)}
+.ab-restart-tip{margin:0 0 6px;font-size:13.5px;font-weight:620;line-height:1.55;color:var(--ab-sea)}
+.ab-restart-actions{display:flex;justify-content:flex-end;gap:8px}
 @starting-style{dialog.ab-confirm-sheet[open]{opacity:0;transform:scale(.97)}}
 @media (prefers-reduced-motion:no-preference){
   dialog.ab-confirm-sheet[open]{transition:opacity var(--ab-quick) var(--ab-ease),transform var(--ab-quick) var(--ab-ease)}

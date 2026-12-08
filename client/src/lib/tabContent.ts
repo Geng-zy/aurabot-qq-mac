@@ -7,6 +7,7 @@ import { Backup } from '../pages/Backup'
 import { Bili } from '../pages/Bili'
 import { Diary } from '../pages/Diary'
 import { Group } from '../pages/Group'
+import { AudioHub, ExtensionsHub, MemoryHub, MindHub, RuntimeHub, VisualHub } from '../pages/HubPages'
 import { Identity } from '../pages/Identity'
 import { ImageGen } from '../pages/ImageGen'
 import { Knowledge } from '../pages/Knowledge'
@@ -38,33 +39,41 @@ const platformTabs = Object.fromEntries(
 
 export const TAB_CONTENT: Record<string, React.ComponentType<TabPageProps>> = {
   overview: Overview,
-  now: MindNow,
-  mood: Mood,
-  knowledge: Knowledge,
-  persona: MindPeople,
-  inner: MindInner,
+  mind: MindHub,
+  memory: MemoryHub,
+  people: MindPeople,
   selfmind: Identity,
   mindsettings: MindSettings,
   platforms: Platforms,
   'platform:qq': QqPlatform,
   ...platformTabs,
-  connect: Connect,
+  access: Access,
   group: Group,
   model: Model,
+  audio: AudioHub,
+  visual: VisualHub,
+  bili: Bili,
+  runtime: RuntimeHub,
+  extensions: ExtensionsHub,
+  backup: Backup,
+  logs: Logs,
+  about: About,
+  // 兼容旧页面组件直查（路由层已通过 normalizeTabRoute 精准重定向至上方规范页）
+  now: MindNow,
+  mood: Mood,
+  knowledge: Knowledge,
+  persona: MindPeople,
+  inner: MindInner,
+  connect: Connect,
   asr: Asr,
-  access: Access,
   diary: Diary,
   voice: Voice,
   stickers: Stickers,
   imagegen: ImageGen,
   song: Song,
   video: Video,
-  bili: Bili,
-  logs: Logs,
-  backup: Backup,
   security: Security,
   local: LocalApi,
-  about: About,
   modules: Modules,
   market: Market,
 }
@@ -95,6 +104,13 @@ export const TAB_KEYS: Record<string, string[]> = {
     'memberFilter', 'titleFilter', 'chat',
   ],
   model: ['model', 'chatModels'],
+  memory: ['mind', 'memory'],
+  audio: ['voice', 'song'],
+  visual: ['imageGen', 'video', 'stickers'],
+  bili: ['bili'],
+  runtime: ['security', 'browser', 'local'],
+  extensions: ['modules', 'safeMode'],
+  // 兼容旧页键映射
   voice: ['voice'],
   asr: ['voice.asr', 'voice.asrApi'],
   stickers: ['stickers'],
@@ -104,7 +120,6 @@ export const TAB_KEYS: Record<string, string[]> = {
   song: ['song'],
   local: ['local'],
   video: ['video'],
-  bili: ['bili'],
   security: ['security', 'browser'],
   modules: ['modules', 'safeMode'],
 }

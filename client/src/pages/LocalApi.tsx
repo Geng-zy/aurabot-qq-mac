@@ -41,7 +41,7 @@ function ManagedFfmpegCard({ draft, setDraft, toast }: { draft: KithConfig; setD
   }
   return (
     <Card
-      id="local-ffmpeg"
+      section="local-ffmpeg"
       title="FFmpeg 工具管理（Apple Silicon macOS）"
       desc="视频抽帧理解、音轨转码、表情包缩放与翻唱混音共用，按「配置 → ~/Kith/bin/ffmpeg → PATH → Homebrew」顺序自动探测。"
       right={<span className={cx('ab-badge', ff?.found ? 'on' : '')}>{ff?.found ? '已就绪' : '缺失'}</span>}

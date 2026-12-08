@@ -90,7 +90,7 @@ export function MindSettings({ toast, jump, go }: { toast: ToastFn; jump?: JumpT
         title="心智核心没起来"
         text={d.message || '心智参数读不到，去「模块管理」看看心智核心在不在跑。'}
         action="去模块管理"
-        onAction={() => go?.('modules')}
+        onAction={() => go?.('extensions')}
       />
     )
   }

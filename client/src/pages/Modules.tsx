@@ -505,7 +505,7 @@ export function Modules({ st, draft, toast, reload, go }: {
     <div className="ab-grid">
       <Card
         title="已安装"
-        right={<Btn small={true} kind="primary" onClick={() => go('market')}>逛模块库</Btn>}
+        right={<Btn small={true} kind="primary" onClick={() => go('extensions', { subTab: 'market' })}>逛模块库</Btn>}
         desc="ta的每项本事都是一个模块：能单独关掉；能复制一份来改，改了就替换内置的；也能自己写新模块，让ta学会你想要的任何事。自己写的东西放在下面这个文件夹，插件升级不会动；改完保存几秒内自动生效，不用重启。不会写代码？点「复制给 DSH」，粘给 DSH，说你想要什么。"
       >
         <div className="ab-flex">

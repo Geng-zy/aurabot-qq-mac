@@ -7,7 +7,7 @@ import { WhaleIcon } from '../components/WhaleIcon'
 import { HOST, PANEL_ID, get, post } from '../lib/api'
 import { PANEL_CACHE } from '../lib/cache'
 import { clone } from '../lib/format'
-import { FIND_SECTIONS, navIcon, visibleTabs } from '../lib/navData'
+import { navIcon, normalizeTabRoute, visibleSectionsFor, visibleTabs } from '../lib/navData'
 import { buildPageModel } from '../lib/pageModel'
 import { addedPlatformItems } from '../lib/platforms'
 import { isMacLike, primitives } from '../lib/primitives'
@@ -17,15 +17,7 @@ import { useStyle } from '../lib/useStyle'
 import { ExtPage } from './Modules'
 import { Wizard } from './Wizard'
 
-export { TAB_CONTENT }
-
-function normalizeTabRoute(id: string, target?: JumpTarget): { id: string; target?: JumpTarget } {
-  if (id === 'character') return { id: 'selfmind', target }
-  if (id === 'connect') return { id: 'platform:qq', target: { ...target, subTab: 'connect' } }
-  if (id === 'diary') return { id: 'platform:qq', target: { ...target, subTab: 'diary' } }
-  if (id === 'browser') return { id: 'security', target: { ...target, section: 'security-browser' } }
-  return { id, target }
-}
+export { TAB_CONTENT, normalizeTabRoute }
 
 export function KithPage() {
   useStyle()
@@ -42,11 +34,6 @@ export function KithPage() {
   const [coreReady, setCoreReady] = useState(false)
   const [tab, setTab] = useState(() => {
     try {
-      if (!localStorage.getItem('kith.persona-tab-v2')) {
-        if (localStorage.getItem('kith.tab') === 'persona') localStorage.setItem('kith.tab', 'selfmind')
-        if (localStorage.getItem('kith.tab') === 'character') localStorage.setItem('kith.tab', 'selfmind')
-        localStorage.setItem('kith.persona-tab-v2', '1')
-      }
       const raw = localStorage.getItem('kith.tab') || 'overview'
       return normalizeTabRoute(raw).id
     } catch { return 'overview' }
@@ -62,16 +49,17 @@ export function KithPage() {
   const [wizardOpen, setWizardOpen] = useState(false)
   const [dismissedRestartVer, setDismissedRestartVer] = useState('')
   const restartDialogRef = useRef<HTMLDialogElement | null>(null)
+  const pendingRestart = st?.pendingRestart || null
+  const showRestartDialog = Boolean(pendingRestart && dismissedRestartVer !== pendingRestart.toVersion)
   useEffect(() => {
-    const targetVer = st?.pendingRestart?.toVersion || ''
+    if (!showRestartDialog) return
     const dlg = restartDialogRef.current
     if (!dlg) return
-    if (targetVer && dismissedRestartVer !== targetVer) {
-      if (!dlg.open && typeof dlg.showModal === 'function') dlg.showModal()
-    } else if (dlg.open && typeof dlg.close === 'function') {
-      dlg.close()
+    if (!dlg.open && typeof dlg.showModal === 'function') dlg.showModal()
+    return () => {
+      if (dlg.open && typeof dlg.close === 'function') dlg.close()
     }
-  }, [st?.pendingRestart?.toVersion, dismissedRestartVer])
+  }, [showRestartDialog, pendingRestart?.toVersion])
   const [updateInfo, setUpdateInfo] = useState<UpdateCheckResult | null>(() => {
     try {
       const curVer = st?.version || ''
@@ -198,7 +186,6 @@ export function KithPage() {
     }
   }, [reload])
   const go = (id: string, target?: JumpTarget) => {
-    if (id === 'character') id = 'selfmind'
     const resolved = normalizeTabRoute(id, target)
     setTab(resolved.id)
     setCollapsedGroup(null)
@@ -403,12 +390,12 @@ export function KithPage() {
           {group.pages.length > 1 ? (
             <PageNav key={group.id} group={group} current={current} go={go} dirtyOf={tabDirty} expanded={collapsedGroup !== group.id} />
           ) : null}
-          <SectionNav pageId={current.id} go={go} sections={FIND_SECTIONS[current.id]} activeId={jump?.section} />
+          <SectionNav pageId={current.id} go={go} sections={visibleSectionsFor(current.id, st)} activeId={jump?.section} />
           <div key={current.id} className="ab-content" role="region" aria-label={current.label}>
-            {current.id === 'overview' || current.id === 'now' ? null : <h1 className="ab-page-title">{current.label}</h1>}
+            {current.id === 'overview' ? null : <h1 className="ab-page-title">{current.label}</h1>}
             {err ? <ErrorBlock title="读不到插件状态" message={err} hint="插件可能正在重载；也可以看一下日志页。" onRetry={() => reload()} /> : null}
             <TabBoundary key={current.id} onHome={() => go('overview')}>
-              {Body ? <Body {...props} mod={current.ext} platformId={current.platformId} slot={current.id === 'video' ? 'video' : undefined} /> : null}
+              {Body ? <Body {...props} mod={current.ext} platformId={current.platformId} /> : null}
             </TabBoundary>
             {(embeddedModules[current.id] || []).map((m) => (
               <Card key={m.id} fold={'module-' + m.id} title={m.name}>
@@ -433,39 +420,38 @@ export function KithPage() {
       </div>
       {toastMsg && !AB_TOAST.hosted() ? toastView(toastMsg) : null}
       <GlobalConfirmHost />
-      <dialog
-        ref={restartDialogRef}
-        className="ab-confirm-sheet"
-        aria-labelledby="kith-restart-title"
-        onCancel={(e) => {
-          e.preventDefault()
-          setDismissedRestartVer(st.pendingRestart?.toVersion || '')
-        }}
-      >
-        {st.pendingRestart ? (
-          <div style={{ padding: 20, maxWidth: 420 }}>
-            <h3 id="kith-restart-title" style={{ margin: '0 0 10px', fontSize: 16 }}>
-              {'Kith 已更新至 v' + st.pendingRestart.toVersion}
-            </h3>
-            <p style={{ margin: '0 0 10px', fontSize: 13.5, color: 'var(--ab-text)' }}>
-              {'已通过 '}<b>{st.pendingRestart.usedSource}</b>{' 完成更新，当前内存仍运行 '}<code>{'v' + st.pendingRestart.fromVersion}</code>{'。'}
-            </p>
-            <p style={{ margin: '0 0 16px', fontSize: 13.5, fontWeight: 600, color: 'var(--ab-sea)' }}>
-              请按 ⌘ + Q 彻底退出 DeepSeek Harness，再重新打开即可生效。
-            </p>
-            <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-              <button
-                type="button"
-                className="primary"
-                data-variant="primary"
-                onClick={() => setDismissedRestartVer(st.pendingRestart?.toVersion || '')}
-              >
-                我知道了（稍后重启）
-              </button>
-            </div>
+      {showRestartDialog && pendingRestart ? (
+        <dialog
+          ref={restartDialogRef}
+          className="ab-restart-dialog"
+          aria-labelledby="kith-restart-title"
+          onCancel={(e) => {
+            e.preventDefault()
+            setDismissedRestartVer(pendingRestart.toVersion)
+          }}
+        >
+          <h1 id="kith-restart-title" className="ab-restart-title">
+            {'Kith 已更新至 v' + pendingRestart.toVersion}
+          </h1>
+          <p className="ab-restart-desc">
+            {'已通过 '}<b>{pendingRestart.usedSource}</b>{' 完成更新，当前内存仍运行 '}<code>{'v' + pendingRestart.fromVersion}</code>{'。'}
+          </p>
+          <p className="ab-restart-tip">
+            请按 ⌘ + Q 彻底退出 DeepSeek Harness，再重新打开即可生效。
+          </p>
+          <div className="ab-restart-actions">
+            <button
+              type="button"
+              className="primary"
+              data-variant="primary"
+              autoFocus={true}
+              onClick={() => setDismissedRestartVer(pendingRestart.toVersion)}
+            >
+              我知道了（稍后重启）
+            </button>
           </div>
-        ) : null}
-      </dialog>
+        </dialog>
+      ) : null}
     </div>
   )
 }

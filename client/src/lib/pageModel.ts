@@ -1,7 +1,7 @@
 import type React from 'react'
 import type { KithConfig, ModuleDescriptor, TabPageProps } from '../types'
 import { getPath } from './format'
-import { NAV_GROUPS, TABS, moduleSearchText, type NavPage } from './navData'
+import { NAV_GROUPS, TABS, moduleSearchText, normalizeTabRoute, type NavPage } from './navData'
 import { resolvePlatformMeta } from './platforms'
 import { TAB_CONTENT, TAB_KEYS } from './tabContent'
 
@@ -32,7 +32,10 @@ export function buildPageModel({
   tabKeys = TAB_KEYS,
   extPage = null,
 }: BuildPageModelInput) {
-  const tabOf = (m: ModuleDescriptor): string => (m.tab === 'persona' || m.tab === 'character' ? 'selfmind' : (m.tab || ''))
+  const tabOf = (m: ModuleDescriptor): string => {
+    if (!m.tab) return ''
+    return tabs.some((t) => t.id === m.tab) ? m.tab : normalizeTabRoute(m.tab).id
+  }
   const hasBuiltinPage = (id: string) => TABS.some((t) => t.id === id || t.modules?.includes(id))
   const customUi = (mods || []).filter((m) => !hasBuiltinPage(m.id) && (m.running === 'user' && !m.builtin
     ? Boolean((m.settings || []).length || m.panel)
@@ -40,7 +43,7 @@ export function buildPageModel({
   const embedded = (m: ModuleDescriptor) => tabs.some((t) => t.id === tabOf(m))
   const embeddedModules = Object.groupBy(customUi.filter(embedded), tabOf) as Record<string, ModuleDescriptor[]>
   const extTabs: NavPage[] = customUi.filter((m) => !embedded(m))
-    .map((m) => ({ id: 'ext:' + m.id, label: m.name, ext: m.id, group: 'extensions', search: moduleSearchText(m) }))
+    .map((m) => ({ id: 'ext:' + m.id, label: m.name, ext: m.id, group: 'system', search: moduleSearchText(m) }))
   const groups = NAV_GROUPS.map((g) => ({ ...g, pages: [...tabs, ...extTabs].filter((t) => t.group === g.id) }))
   const firstTab = tabs[0]!
   const standalonePage = (): NavPage | null => {

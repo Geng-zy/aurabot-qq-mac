@@ -101,7 +101,7 @@ export function Video({ draft, setDraft, toast, go }: { draft: KithConfig; setDr
   return (
     <div className="ab-grid">
       <Card
-        id="video-backend"
+        section="video-backend"
         title="生视频后端"
         desc="支持本机 ComfyUI/脚本、MiniMax Hailuo 官方接口与通用异步 HTTP 轮询后端。统一提供跨平台工具 generate_video 与兼容别名 qq_generate_video。"
         right={
@@ -235,7 +235,7 @@ export function Video({ draft, setDraft, toast, go }: { draft: KithConfig; setDr
         </Card>
       ) : null}
 
-      <Card id="video-understand" title="视频理解管线与缓存" desc="三级渐进分析（字幕直读 → 音轨 ASR → FFmpeg 抽帧 VLM），内置内容哈希缓存与体积/时长限制。">
+      <Card section="video-understand" title="视频理解管线与缓存" desc="三级渐进分析（字幕直读 → 音轨 ASR → FFmpeg 抽帧 VLM），内置内容哈希缓存与体积/时长限制。">
         <Row label="抽帧与理解能力">
           <span className={cx('ab-small', vu?.ffmpegReady ? 'ab-ok-text' : 'ab-muted')}>
             {vu?.ffmpegReady ? '● ffmpeg 已就绪，可解析音轨与抽取关键帧' : '未检测到 ffmpeg（仅支持外挂字幕）'}

@@ -1,5 +1,5 @@
 import React from 'react'
-import type { KithConfig, ModuleDescriptor, PanelState } from '../types'
+import type { JumpTarget, KithConfig, ModuleDescriptor, PanelState } from '../types'
 import { addedPlatformItems, platformNavId } from './platforms'
 import { primitives } from './primitives'
 
@@ -24,45 +24,66 @@ export const NAV_GROUPS: NavGroup[] = [
   { id: 'home', label: '概览', icon: 'home', pages: [
     { id: 'overview', label: '概览', search: '首页 状态 接收能力 转发 视频 用量 费用' },
   ] },
-  { id: 'mind', label: '心智', icon: 'mind', pages: [
-    { id: 'now', label: '她现在', search: '心情 情绪 精力 困 饿 投喂 睡觉 叫醒 身体' },
-    { id: 'mood', label: '记忆', search: '梦 遗忘 隐私 私聊 保密 跨会话 分享 向量' },
-    { id: 'knowledge', label: '知识库', search: '资料 笔记 Markdown 知识 scope 文件' },
-    { id: 'persona', label: '关系', search: '人物 亲近 信任 喜欢 亲密 激情 承诺 老梗 群 关系星图' },
-    { id: 'inner', label: '念头与行动', search: '内心 念头 日记 欲望 动力 犯懒 主动找 权限 申请 本地小模型' },
-  ] },
-  { id: 'identity', label: '自我与设置', icon: 'memory', pages: [
-    { id: 'selfmind', label: '人格与自我', search: '人格卡 人设 头像 名字 小名 性格 特质 本来的样子 习惯 版本 退回 自我故事 价值观 爱好 影子模式' },
-    { id: 'mindsettings', label: '设置', search: '参数 记性 遗忘 改写 情绪 后台预算 时区 年龄 生日 本地小模型 一键安装' },
+  { id: 'mind', label: '心智与人格', icon: 'mind', pages: [
+    { id: 'mind', label: '状态与日记', search: '她现在 心情 情绪 精力 困 饿 投喂 睡觉 叫醒 身体 念头与行动 内心 日记 欲望 动力 犯懒 主动找 权限 申请' },
+    { id: 'memory', label: '记忆与知识', search: '记忆 梦 遗忘 隐私 私聊 保密 跨会话 分享 向量 精排 知识库 资料 笔记 Markdown scope 文件' },
+    { id: 'people', label: '关系', search: '人物 亲近 信任 喜欢 亲密 激情 承诺 老梗 群 关系星图 惦记 跨平台' },
+    { id: 'selfmind', label: '人格与自我', search: '人格卡 人设 头像 名字 小名 称呼 性格 特质 本来的样子 习惯 版本 退回 自我故事 价值观 爱好 影子模式' },
+    { id: 'mindsettings', label: '心智参数', search: '参数 记性 遗忘 改写 情绪 后台预算 时区 年龄 生日 思考深度' },
   ] },
   { id: 'platforms', label: '平台', icon: 'puzzle', pages: [
     { id: 'platforms', label: '平台总览', search: 'QQ Telegram 飞书 QQ 官方 Bot 钉钉 企业微信 微信 ClawBot Bridge 多平台 添加 适配器 状态 能力' },
   ] },
   { id: 'qq', label: '会话', icon: 'chat', pages: [
-    { id: 'access', label: '白名单与权限', search: '管理员 群管 改资料 QQ 命令 好友申请 生图白名单' },
-    { id: 'group', label: '回复规则', search: '群聊 私聊 插话 连发 合并 转发' },
-    { id: 'model', label: '聊天模型', search: 'AI 大模型 视觉 看图 图片 思考强度' },
-    { id: 'asr', label: '语音识别', modules: ['voice'], search: '听语音 转文字 ASR' },
+    { id: 'access', label: '权限与白名单', search: '白名单 管理员 群管 改资料 QQ 命令 好友申请 生图白名单 授权 通知' },
+    { id: 'group', label: '回复规则', search: '群聊 私聊 插话 连发 合并 转发 唤醒词' },
+    { id: 'model', label: '聊天模型', search: 'AI 大模型 视觉 看图 图片 思考强度 长会话压缩' },
   ] },
-  { id: 'media', label: '表达与创作', icon: 'sparkles', pages: [
-    { id: 'voice', label: '语音合成', modules: ['voice'], search: 'TTS 说话 音色 Edge Breeze 豆包 火山 Fish Audio 多Key' },
-    { id: 'stickers', label: '表情包', modules: ['stickers'], search: '小黄脸 GIF 商城表情 贴表情' },
-    { id: 'imagegen', label: '生图', modules: ['imagegen'], search: '画图 图片 Codex 图库 自拍' },
-    { id: 'song', label: '翻唱', modules: ['song'], search: '唱歌 RVC 点歌' },
-    { id: 'video', label: '生视频', modules: ['video'], search: 'MiniMax 海螺 HTTP ComfyUI 本地脚本 视频生成 视频理解 自检' },
+  { id: 'media', label: '创作与媒体', icon: 'sparkles', pages: [
+    { id: 'audio', label: '语音与翻唱', modules: ['voice', 'song'], search: '语音合成 TTS 说话 音色 Edge Breeze 豆包 火山 Fish Audio 语音识别 听语音 转文字 ASR 翻唱 唱歌 RVC 点歌' },
+    { id: 'visual', label: '视觉创作', modules: ['imagegen', 'video', 'stickers'], search: '生图 画图 图片 Codex 图库 自拍 生视频 MiniMax 海螺 HTTP ComfyUI 视频生成 视频理解 表情包 小黄脸 GIF 商城表情' },
     { id: 'bili', label: 'Bilibili', modules: ['bili'], search: 'B站 哔哩哔哩 扫码 登录 BV 弹幕 截图 相册 群分享' },
   ] },
   { id: 'system', label: '系统', icon: 'settings', pages: [
-    { id: 'logs', label: '日志', search: '诊断 报错' },
+    { id: 'runtime', label: '安全与本地运行', search: '安全防护 SSRF 内网 远端管理 浏览器 侧边栏 本地小模型 一键安装 MLX Python 本地接口 脚本 FFmpeg SD SoVITS ComfyUI' },
+    { id: 'extensions', label: '扩展与模块', search: '已安装 模块管理 模块库 插件 社区 下载 安装 外部模块 自己写 模板 安全模式' },
     { id: 'backup', label: '备份与恢复', search: '换电脑 迁移 导入 导出 WebDAV Gitee' },
-    { id: 'security', label: '安全防护', search: 'SSRF 内网 图片下载 更新 浏览器 侧边栏 Ego 共享 独立窗口' },
-    { id: 'local', label: '本地接口', search: '脚本 FFmpeg SD SoVITS ComfyUI' },
-  ] },
-  { id: 'extensions', label: '扩展', icon: 'puzzle', pages: [
-    { id: 'modules', label: '模块管理', search: '扩展 已安装 内置 自己写 模板 安全模式' },
-    { id: 'market', label: '模块库', search: '插件 社区 下载 安装 外部模块 空间互动' },
+    { id: 'logs', label: '日志', search: '诊断 报错' },
   ] },
 ]
+
+const LEGACY_TAB_MAP: Record<string, { id: string; subTab?: string; section?: string }> = {
+  now: { id: 'mind', subTab: 'now' },
+  inner: { id: 'mind', subTab: 'inner' },
+  mood: { id: 'memory', subTab: 'memory' },
+  knowledge: { id: 'memory', subTab: 'knowledge' },
+  persona: { id: 'people' },
+  character: { id: 'selfmind' },
+  voice: { id: 'audio', subTab: 'tts' },
+  asr: { id: 'audio', subTab: 'asr' },
+  song: { id: 'audio', subTab: 'song' },
+  imagegen: { id: 'visual', subTab: 'imagegen' },
+  video: { id: 'visual', subTab: 'video' },
+  stickers: { id: 'visual', subTab: 'stickers' },
+  security: { id: 'runtime', subTab: 'security' },
+  browser: { id: 'runtime', subTab: 'security', section: 'security-browser' },
+  local: { id: 'runtime', subTab: 'local' },
+  modules: { id: 'extensions', subTab: 'installed' },
+  market: { id: 'extensions', subTab: 'market' },
+  connect: { id: 'platform:qq', subTab: 'connect' },
+  diary: { id: 'platform:qq', subTab: 'diary' },
+}
+
+export function normalizeTabRoute(id: string, target?: JumpTarget): { id: string; target?: JumpTarget } {
+  const mapped = LEGACY_TAB_MAP[id]
+  if (!mapped) return { id, target }
+  const merged: JumpTarget = {
+    ...(mapped.subTab ? { subTab: mapped.subTab } : {}),
+    ...(mapped.section ? { section: mapped.section } : {}),
+    ...target,
+  }
+  return { id: mapped.id, target: Object.keys(merged).length ? merged : undefined }
+}
 
 export const DEDUPED_MIND_SETTING_KEYS = new Set([
   'memory.ownerEverydayExcerpts',
@@ -100,22 +121,62 @@ export const FIND_SECTIONS: Record<string, Array<[string, string, string]>> = {
     ['qq-title-filter', '按头衔不理', '机器人互聊 过滤 专属头衔'],
   ],
   model: [['qq-chat-models', '按会话选模型', '默认 私聊模型 群模型 单独切换 思考强度'], ['qq-model-speed', '模型列表与测速', '延迟 测试 可用模型']],
-  now: [['mind-feelings', '此刻的感受', '当前情绪 心情 感受']],
-  mood: [['knowledge-files', '知识库', '资料 笔记 Markdown 知识'], ['memory-entries', '她记得的事', '经历 搜索记忆 记忆列表'], ['memory-privacy', '私聊隐私', '跨会话 片段 保护 保密 共享'], ['memory-vectors', '向量检索与精排', 'embedding BGE-M3 rerank 向量重算 相似 本地 离线'], ['memory-chat-log', '聊天流水保留', '原话 保存几天 流水'], ['memory-dreams', '最近的梦', '做梦 睡眠 整理']],
-  inner: [['mind-journal', '内心日记', '念头记录 深想记录'], ['mind-wants', '她想要的', '愿望 基本需要 帮她放下'], ['mind-actions', '能做的事', '待行动 动力 主动行为'], ['mind-outreach', '主动找你', '主动联系 搭话 勿扰'], ['mind-grants', '权限申请', '批准 收回 授权']],
+  mind: [
+    ['mind-feelings', '此刻的感受', '当前情绪 心情 感受 她现在'],
+    ['mind-journal', '内心日记', '念头记录 深想记录 念头与行动'],
+    ['mind-wants', '她想要的', '愿望 基本需要 帮她放下'],
+    ['mind-actions', '能做的事', '待行动 动力 主动行为'],
+    ['mind-outreach', '主动找你', '主动联系 搭话 勿扰'],
+    ['mind-grants', '权限申请', '批准 收回 授权'],
+  ],
+  memory: [
+    ['memory-entries', '她记得的事', '经历 搜索记忆 记忆列表'],
+    ['memory-privacy', '私聊隐私', '跨会话 片段 保护 保密 共享'],
+    ['memory-vectors', '向量检索与精排', 'embedding BGE-M3 rerank 精排 向量重算 相似 本地 离线'],
+    ['memory-chat-log', '聊天流水保留', '原话 保存几天 流水'],
+    ['memory-dreams', '最近的梦', '做梦 睡眠 整理'],
+    ['knowledge-files', '知识库文件', '资料 笔记 Markdown 知识 scope'],
+  ],
+  people: [['people-cross-platform', '跨平台身份关联', 'QQ Telegram 合并 绑定码 解绑 交接']],
   selfmind: [['self-persona', '人格卡与头像', '人设 头像 名字 小名 人格卡'], ['self-versions', '人格卡的版本', '回滚 还原 退回 人格历史'], ['self-traits', '性格（19 项）', '大五 气质 基线 影子模式'], ['self-versions-manage', '版本对比与清理', '删除 清理 对比 版本']],
-  mindsettings: [['mind-local-model', '本地小模型', '一键安装 本地念头 MLX Python']],
   diary: [['diary-write', '现在写日记', '立即发布 私密日记 写一篇'], ['diary-history', '日记发布历史', '写过的日记 说说 记录'], ['diary-rich', '图文日记与预览', '预览 配图 日记图片'], ['diary-archive', '按日期归档浏览图', '归档 图片目录'], ['diary-social', '空间互动', '说说 点赞 评论 回复 好友空间']],
-  voice: [['voice-rvc', '语音条变声', 'RVC 说话音色 翻唱音色 语音克隆']],
-  imagegen: [['image-fallbacks', '备用生图服务', '降级 后备'], ['image-appearance', '她的形象', '自拍 参考图 形象描述'], ['image-library', '她的画作', '图库 历史图片']],
-  song: [['song-effects', '翻唱效果', '混音 伴唱 人声 特征检索'], ['song-netease', '网易云音乐', 'Cookie MUSIC_U 登录 版权']],
-  video: [['video-backend', '生视频后端', 'MiniMax 海螺 自定义 HTTP 本地脚本 确认 扩写 自检'], ['video-understand', '视频理解管线', '字幕 ASR VLM 抽帧 缓存']],
+  audio: [
+    ['voice-rvc', '语音条变声', 'RVC 说话音色 翻唱音色 语音克隆'],
+    ['song-effects', '翻唱效果', '混音 伴唱 人声 特征检索'],
+    ['song-netease', '网易云音乐', 'Cookie MUSIC_U 登录 版权'],
+  ],
+  visual: [
+    ['image-fallbacks', '备用生图服务', '降级 后备'],
+    ['image-appearance', '她的形象', '自拍 参考图 形象描述'],
+    ['image-library', '她的画作', '图库 历史图片'],
+    ['video-backend', '生视频后端', 'MiniMax 海螺 自定义 HTTP 本地脚本 确认 扩写 自检'],
+    ['video-understand', '视频理解管线', '字幕 ASR VLM 抽帧 缓存'],
+  ],
   bili: [['bili-account', 'Bilibili 扫码登录', '扫码 二维码 Cookie 暂停'], ['bili-settings', 'B站分享与解析', '群分享 队列 弹幕 字幕 视觉'], ['bili-gallery', 'B站截图相册', '封面 截图 分页']],
-  security: [['security-remote', '远端管理', '反代 可信代理 主机名 外部访问'], ['security-download', 'SSRF 防护', '内网 下载 安全策略'], ['security-browser', 'DSH 侧边浏览器', '浏览器 侧边栏 Ego 共享 独立窗口']],
-  local: [['local-ffmpeg', 'FFmpeg 工具管理', 'Apple Silicon 托管 安装 下载 探测']],
-  persona: [['people-cross-platform', '跨平台身份关联', 'QQ Telegram 合并 绑定码 解绑 交接']],
+  runtime: [
+    ['security-remote', '远端管理', '反代 可信代理 主机名 外部访问'],
+    ['security-download', 'SSRF 防护', '内网 下载 安全策略'],
+    ['security-browser', 'DSH 侧边浏览器', '浏览器 侧边栏 Ego 共享 独立窗口'],
+    ['mind-local-model', '本地小模型', '一键安装 本地念头 MLX Python'],
+    ['local-ffmpeg', 'FFmpeg 工具管理', 'Apple Silicon 托管 安装 下载 探测'],
+  ],
+  extensions: [['modules-simulate', '模拟测试', '扩展模块 接线 工具调试'], ['modules-create', '新建一个模块', '自定义 模板 插件']],
   backup: [['backup-cloud', '云备份', 'WebDAV Gitee 自动 定时'], ['backup-restore', '从备份恢复', '导入 换电脑 还原']],
-  modules: [['modules-simulate', '模拟测试', '扩展模块 接线 工具调试'], ['modules-create', '新建一个模块', '自定义 模板 插件']],
+}
+
+export function visibleSectionsFor(
+  pageId: string,
+  st: Pick<PanelState, 'modules'> | null | undefined,
+): Array<[string, string, string]> {
+  return (FIND_SECTIONS[pageId] || []).filter(([section]) => {
+    if (section === 'qq-group-admin') return modOn(st, 'group-admin')
+    if (section.startsWith('diary-')) return modOn(st, section === 'diary-social' ? 'qzone-social' : 'diary')
+    if (section.startsWith('voice-')) return modOn(st, 'voice')
+    if (section.startsWith('song-')) return modOn(st, 'song')
+    if (section.startsWith('image-')) return modOn(st, 'imagegen')
+    if (section.startsWith('video-')) return modOn(st, 'video')
+    return true
+  })
 }
 
 export const ICONS: Record<string, string> = {

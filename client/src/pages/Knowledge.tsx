@@ -174,6 +174,7 @@ export function Knowledge({ toast }: { toast: ToastFn }) {
   return (
     <div className="ab-grid">
       <Card
+        section="knowledge-files"
         title="知识库文件"
         desc="data/knowledge 下的 Markdown / 文本。scope 控制哪些会话能读。"
         right={(

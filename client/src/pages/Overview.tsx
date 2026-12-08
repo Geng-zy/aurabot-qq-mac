@@ -4,6 +4,7 @@ import {
   type ApiResponse,
   type ConnectionSummary,
   type GoFn,
+  type JumpTarget,
   type ModelDescriptor,
   type ModelsResponse,
   type PanelState,
@@ -165,11 +166,11 @@ export function Overview({ st, toast, go, connection, displayName = '大肥鱼',
     : imageModel ? (image.provider === 'codex' ? 'Codex · ' : '') + imageModel : '尚未选择模型'
   const chatModel = cfg.model.model || '跟随 DSH 默认'
   const sessionCount = Object.keys(st.sessions || {}).filter((k) => !k.startsWith('system:')).length
-  const capabilities: Array<[string, string, string | null, string]> = [
-    ['图片', vision, 'model', 'image'],
-    ['语音', voice && cfg.voice.asr ? '转写成文字' : '未开启转写', voice ? 'asr' : 'modules', 'mic'],
-    ['合并转发', '展开文字和图片', null, 'forward'],
-    ['视频', '显示消息提示', null, 'video'],
+  const capabilities: Array<[string, string, string | null, string, JumpTarget | undefined]> = [
+    ['图片', vision, 'model', 'image', undefined],
+    ['语音', voice && cfg.voice.asr ? '转写成文字' : '未开启转写', voice ? 'audio' : 'extensions', 'mic', voice ? { subTab: 'asr' } : undefined],
+    ['合并转发', '展开文字和图片', null, 'forward', undefined],
+    ['视频', '显示消息提示', null, 'video', undefined],
   ]
   const usageToday = usage && usage.ranges ? usage.ranges.today : null
 
@@ -335,7 +336,7 @@ export function Overview({ st, toast, go, connection, displayName = '大肥鱼',
           </div>
         </div>
         <div className="ab-hero-actions">
-          <button type="button" className="ab-hero-cta" onClick={() => go(anyConn ? 'now' : 'platforms')}>
+          <button type="button" className="ab-hero-cta" onClick={() => go(anyConn ? 'mind' : 'platforms', anyConn ? { subTab: 'now' } : undefined)}>
             {anyConn ? '查看她现在' : '检查平台连接'}
             {navIcon('next')}
           </button>
@@ -393,10 +394,10 @@ export function Overview({ st, toast, go, connection, displayName = '大肥鱼',
             <span className="ab-badge">{sessionCount + ' 个会话'}</span>
           </div>
           <ul className="ab-bento-list">
-            {capabilities.map(([label, state, target, icon]) => (
+            {capabilities.map(([label, state, target, icon, jumpTarget]) => (
               <li key={label}>
                 {target ? (
-                  <button type="button" className="ab-bento-item" onClick={() => go(target)}>
+                  <button type="button" className="ab-bento-item" onClick={() => go(target, jumpTarget)}>
                     <span className="ab-tile-ic">{navIcon(icon)}</span>
                     <span className="ab-bento-copy"><b>{label}</b><small>{state}</small></span>
                     {navIcon('next')}
@@ -417,15 +418,15 @@ export function Overview({ st, toast, go, connection, displayName = '大肥鱼',
             <span className="ab-muted ab-small">高频配置直达</span>
           </div>
           <div className="ab-quick-grid">
-            {[
-              ['记忆', '跨会话使用与私聊隐私', 'mood', 'memory', false],
-              ['生图配置', imageLabel, modOn(st, 'imagegen') ? 'imagegen' : 'modules', 'sparkles', false],
-              ['回复规则', '群聊插话、连发合并', 'group', 'chat', false],
-              ['白名单与权限', '谁可以和她聊天', 'access', 'lock', false],
-              ['聊天模型', '默认模型与每个会话的模型', 'model', 'settings', true],
-            ].map(([label, description, id, icon, span]) => (
-              <button key={String(id)} type="button" className={cx('ab-quick-tile', span && 'ab-quick-span')} onClick={() => go(String(id))}>
-                <span className="ab-tile-ic">{navIcon(String(icon))}</span>
+            {([
+              ['记忆', '跨会话使用与私聊隐私', 'memory', 'memory', false, undefined],
+              ['生图配置', imageLabel, modOn(st, 'imagegen') ? 'visual' : 'extensions', 'sparkles', false, modOn(st, 'imagegen') ? { subTab: 'imagegen' } : undefined],
+              ['回复规则', '群聊插话、连发合并', 'group', 'chat', false, undefined],
+              ['权限与白名单', '谁可以和她聊天', 'access', 'lock', false, undefined],
+              ['聊天模型', '默认模型与每个会话的模型', 'model', 'settings', true, undefined],
+            ] as Array<[string, string, string, string, boolean, JumpTarget | undefined]>).map(([label, description, id, icon, span, jumpTarget]) => (
+              <button key={label} type="button" className={cx('ab-quick-tile', span && 'ab-quick-span')} onClick={() => go(id, jumpTarget)}>
+                <span className="ab-tile-ic">{navIcon(icon)}</span>
                 <span className="ab-bento-copy"><b>{label}</b><small>{description}</small></span>
                 {navIcon('next')}
               </button>

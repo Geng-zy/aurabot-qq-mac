@@ -29,7 +29,7 @@ const capText = (m: MarketModuleEntry): string[] => (m.capabilities || []).map((
 
 const TUTORIAL_URL = PROJECT_REPO + '/blob/main/docs/MODULE-TUTORIAL.md'
 
-function ModuleTutorial({ toast }: { toast: ToastFn }) {
+function ModuleTutorial({ toast, go }: { toast: ToastFn; go: GoFn }) {
   const [text, setText] = useState('')
   const [err, setErr] = useState('')
   const open = (e: React.SyntheticEvent<HTMLDetailsElement>) => {
@@ -40,8 +40,9 @@ function ModuleTutorial({ toast }: { toast: ToastFn }) {
     <details className="ab-card" onToggle={open}>
       <summary className="ab-details-summary">想自己写一个模块？</summary>
       <p className="ab-desc ab-mt-2">从零写一个模块，或者改现有模块。不会写代码也行：复制教程给 DSH，告诉它你想要什么。</p>
-      <div className="ab-flex ab-mb-3">
+      <div className="ab-flex ab-mb-3 ab-wrap">
         <Btn small={true} kind="primary" disabled={!text} onClick={() => copy(text, toast, '写模块教程复制好了')}>复制教程</Btn>
+        <Btn small={true} kind="ghost" onClick={() => go('extensions', { subTab: 'installed', section: 'modules-create' })}>去新建一个模块 →</Btn>
         <a className="ab-small" href={TUTORIAL_URL} target="_blank" rel="noreferrer">在 GitHub 上看</a>
       </div>
       {err ? <div className="ab-note warn">{err}</div> : null}
@@ -267,7 +268,7 @@ export function Market({ st, toast, reload, go }: {
           {shown.map(card)}
         </div>
       ) : null}
-      <ModuleTutorial toast={toast} />
+      <ModuleTutorial toast={toast} go={go} />
     </div>
   )
 }

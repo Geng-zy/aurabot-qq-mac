@@ -20,7 +20,7 @@ import { WhaleIcon } from './components/WhaleIcon'
 import { inject } from './lib/api'
 import { PANEL_CACHE } from './lib/cache'
 import { AB_CONFIRM, useConfirm } from './lib/confirmBus'
-import { FIND_SECTIONS, TABS, visibleTabs } from './lib/navData'
+import { FIND_SECTIONS, NAV_GROUPS, TABS, normalizeTabRoute, visibleSectionsFor, visibleTabs } from './lib/navData'
 import { buildPageModel } from './lib/pageModel'
 import { PLATFORM_CATALOG, addedPlatformItems, buildClearedPlatformSavePatch, isPlatformAdded } from './lib/platforms'
 import { AB_TOAST } from './lib/toastBus'
@@ -28,6 +28,7 @@ import { About } from './pages/About'
 import { DrawChatPermissions } from './pages/Access'
 import { KithPage, TAB_CONTENT, apply } from './pages/KithPage'
 import { Backup } from './pages/Backup'
+import { AudioHub, ExtensionsHub, HubTabs, MemoryHub, MindHub, RuntimeHub, VisualHub } from './pages/HubPages'
 import { Identity, MindSelf } from './pages/Identity'
 import { PaintGallery } from './pages/ImageGen'
 import { MindInner, MindLocalModel } from './pages/MindInner'
@@ -43,8 +44,18 @@ export { inject, apply, KithPage, WhaleIcon }
 
 export const __panelTest = {
   visibleTabs,
+  visibleSectionsFor,
+  normalizeTabRoute,
+  NAV_GROUPS,
   TABS,
   TAB_CONTENT,
+  HubTabs,
+  MindHub,
+  MemoryHub,
+  AudioHub,
+  VisualHub,
+  RuntimeHub,
+  ExtensionsHub,
   Overview,
   WorkspaceNav,
   PageNav,

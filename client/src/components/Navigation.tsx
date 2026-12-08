@@ -3,7 +3,7 @@ import type { KithConfig, GoFn, MindParamSpec, MindSettingsResponse, ModuleDescr
 import { get } from '../lib/api'
 import { cx, isEnterSubmit, runMode } from '../lib/format'
 import { isMacLike } from '../lib/primitives'
-import { DEDUPED_MIND_SETTING_KEYS, FIND_SECTIONS, modOn, moduleSearchText, navIcon, pageNavId, unsavedDot, type NavGroup, type NavPage } from '../lib/navData'
+import { DEDUPED_MIND_SETTING_KEYS, moduleSearchText, navIcon, pageNavId, unsavedDot, visibleSectionsFor, type NavGroup, type NavPage } from '../lib/navData'
 import { platformNavId, unaddedPlatformItems } from '../lib/platforms'
 import { Switch } from './Primitives'
 import { WhaleIcon } from './WhaleIcon'
@@ -196,19 +196,15 @@ export function FeatureFinder({ groups, go, st, embeddedModules }: {
     const path = g.label + ' / ' + t.label
     const sectionKeys = t.id === 'platform:qq' ? ['connect', 'diary'] : [t.id]
     const sections: CatalogEntry[] = sectionKeys.flatMap((sk) =>
-      (FIND_SECTIONS[sk] || []).flatMap(([section, label, search]) => {
-        if (section === 'qq-group-admin' && !modOn(st, 'group-admin')) return []
-        if (section.startsWith('diary-') && !modOn(st, section === 'diary-social' ? 'qzone-social' : 'diary')) return []
-        return [{
-          id: section,
-          tab: t.id,
-          label,
-          path,
-          search,
-          section,
-          subTab: sk === 'diary' ? 'diary' : sk === 'connect' ? 'connect' : undefined,
-        }]
-      }),
+      visibleSectionsFor(sk, st).map(([section, label, search]) => ({
+        id: section,
+        tab: t.id,
+        label,
+        path,
+        search,
+        section,
+        subTab: sk === 'diary' ? 'diary' : sk === 'connect' ? 'connect' : undefined,
+      })),
     )
     const settings: CatalogEntry[] = t.id === 'mindsettings'
       ? (params || []).filter((p) => !DEDUPED_MIND_SETTING_KEYS.has(p.key)).map((p) => ({

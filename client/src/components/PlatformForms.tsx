@@ -376,7 +376,7 @@ export function PlatformCredentialCard({
           </Row>
           <div className="ab-note">
             <span>微信语音采用 SILK 编码：若本机未安装 FFmpeg 将自动附带提示或降级为文本识别，需要音频转码可前往</span>
-            <Btn small={true} kind="ghost" onClick={() => go('local')}>检查 FFmpeg 工具</Btn>
+            <Btn small={true} kind="ghost" onClick={() => go('runtime', { subTab: 'local', section: 'local-ffmpeg' })}>检查 FFmpeg 工具</Btn>
           </div>
           <Row label="iLink 接口基址" hint="默认 https://ilinkai.weixin.qq.com">
             {f.text('platforms.wechat-clawbot.apiBase', { placeholder: 'https://ilinkai.weixin.qq.com' })}
