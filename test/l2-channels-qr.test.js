@@ -206,10 +206,15 @@ test('跨平台标准化工具别名（draw_image / song_cover / group_admin）�
   assert.equal(songFail.ok, false)
   assert.match(songFail.message, /不支持.*语音条/)
 
-  // 2) draw_image + qq_draw_image 在无 images 能力平台降级
+  // 2) draw_image 在无 images 能力平台降级（使用不依赖本机 MFLUX 模型的 OpenAI 就绪配置）
   const drawBuilders = []
   imagegenModule.setup({
-    config: () => ({ enabled: true, ownerQQ: '1', imageGen: { enabled: true, provider: 'local' }, local: { image: true } }),
+    config: () => ({
+      enabled: true,
+      ownerQQ: '1',
+      imageGen: { enabled: true, provider: 'openai', baseUrl: 'https://api.openai.com/v1', model: 'gpt-image-1', apiKey: 'test-key' },
+      local: { image: false },
+    }),
     dataDir: (...p) => join(dir, ...p),
     log,
     dsh: {},
@@ -219,7 +224,7 @@ test('跨平台标准化工具别名（draw_image / song_cover / group_admin）�
     route() {},
     rule() {},
     tool: (fn) => { drawBuilders.push(fn) },
-    core: { hub: { turnSendersAllOwner: () => true }, channels, local: { active: () => true, call: async () => Buffer.from('') } },
+    core: { hub: { turnSendersAllOwner: () => true }, channels, local: { active: () => false, call: async () => Buffer.from('') } },
   })
   const noImgTools = drawBuilders.flatMap((b) => b({ chat: { chatId: 'noimg:private:1', kind: 'private', userId: '1' }, sessionId: 's' }))
   const drawTool = noImgTools.find((tl) => tl.name === 'draw_image')
