@@ -64,12 +64,12 @@ jobs:
           cp "$TGZ" "dsh-kith-latest.tgz"
           BYTES=$(wc -c < "$TGZ" | tr -d ' ')
           SHA=$(sha256sum "$TGZ" | awk '{print $1}')
-          node -e '
+          BYTES="$BYTES" SHA="$SHA" VER="$VER" TAG="${{ steps.tag.outputs.tag }}" node -e '
             const fs = require("fs");
-            const ver = "${{ steps.tag.outputs.ver }}";
-            const tag = "${{ steps.tag.outputs.tag }}";
-            const bytes = "${BYTES}";
-            const sha = "${SHA}";
+            const ver = process.env.VER;
+            const tag = process.env.TAG;
+            const bytes = process.env.BYTES;
+            const sha = process.env.SHA;
             const cl = fs.readFileSync("CHANGELOG.md", "utf8");
             const re = new RegExp(`^## ${ver.replace(/\./g, "\\.")}\\s*\\n([\\s\\S]*?)(?=\\n## \\d+\\.\\d+\\.\\d+|$)`, "m");
             const m = re.exec(cl);
