@@ -172,6 +172,7 @@ export async function checkPluginUpdate({
   const downloadCandidates = await mirrorCandidates(assetUrl, mirror)
   const rawBody = String(rel.body || '').trim()
   const releaseNotes = rawBody.length > 4000 ? `${rawBody.slice(0, 4000)}\n...` : rawBody
+  const versionedCliUpgradeCmd = `dsh plugin --profile desktop add https://github.com/${repo}/releases/download/v${latestVersion}/dsh-kith-${latestVersion}.tgz`
   return {
     ok: true,
     installKind,
@@ -182,7 +183,7 @@ export async function checkPluginUpdate({
     releaseNotes,
     publishedAt: String(rel.published_at || ''),
     releaseUrl: String(rel.html_url || `https://github.com/${repo}/releases`),
-    cliUpgradeCmd,
+    cliUpgradeCmd: versionedCliUpgradeCmd,
     assetUrl,
     expectedSha256: shaMatch ? shaMatch[1].toLowerCase() : '',
     downloadCandidates,

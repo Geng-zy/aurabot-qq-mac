@@ -5,6 +5,7 @@ import { createHttpKit } from './http.js'
 import { registerAllRoutes } from './routes.js'
 import { POST_ONLY } from './post-only.js'
 
+const READ_ONLY_SUFFIX = /\/(?:status|progress)$/
 const WRITE_LIKE_PATH = /(?:^|\/)(?:save|delete|delete-batch|reset|restore|remove|create|reload|install|upload|push|config|revoke|share|change|feed|wake|sleepnow|sleep|close|drop|edit|use|pin|infer|confirm|act|test-send|move|trust|setup|sync|reconnect|tidy|organize|forget|boost|private|scope|note)(?:\/|$)/
 const MODULE_POST_ONLY = new Set([
   '/image/open-folder',
@@ -133,7 +134,7 @@ export function createWebMount({ ctx, prefix, getConfig, log, getMods, getRouteD
         if (panelBlocked(req, res)) return undefined
         if (!opts.skipHostCheck && adminHostBlocked(req, res)) return undefined
         if (csrfBlocked(req, res)) return undefined
-        if ((WRITE_LIKE_PATH.test(path) || POST_ONLY.has(path)) && !isWriteMethod(req.method)) return rejectGetOnly(res, send)
+        if (((WRITE_LIKE_PATH.test(path) && !READ_ONLY_SUFFIX.test(path)) || POST_ONLY.has(path)) && !isWriteMethod(req.method)) return rejectGetOnly(res, send)
         return handler(/** @type {DynamicRecord} */ (/** @type {unknown} */ (req)), /** @type {DynamicRecord} */ (/** @type {unknown} */ (res)))
       }),
     }), `kith: 路由 ${path}`)
@@ -162,7 +163,7 @@ export function createWebMount({ ctx, prefix, getConfig, log, getMods, getRouteD
           const body = await readBody(req)
           return qrAction(qrMatch[2], body)
         }
-        if ((WRITE_LIKE_PATH.test(subPath) || MODULE_POST_ONLY.has(subPath)) && !isWriteMethod(req.method || 'GET')) {
+        if (((WRITE_LIKE_PATH.test(subPath) && !READ_ONLY_SUFFIX.test(subPath)) || MODULE_POST_ONLY.has(subPath)) && !isWriteMethod(req.method || 'GET')) {
           return rejectGetOnly(res, send)
         }
         return getMods().handle(path, req, res)

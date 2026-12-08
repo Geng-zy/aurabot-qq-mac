@@ -27,7 +27,7 @@ test('checkPluginUpdate: 优先精确匹配 dsh-kith-${version}.tgz 并返回 re
     assert.equal(res.assetUrl, 'https://example.com/dsh-kith-2.2.0.tgz')
     assert.equal(res.publishedAt, '2026-12-08T12:00:00Z')
     assert.equal(res.releaseNotes.length, 4004)
-    assert.ok(res.cliUpgradeCmd.includes('dsh-kith-latest.tgz'))
+    assert.ok(res.cliUpgradeCmd.includes('dsh-kith-2.2.0.tgz'))
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

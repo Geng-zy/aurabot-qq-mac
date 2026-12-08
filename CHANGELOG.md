@@ -2,18 +2,21 @@
 
 1.2.1 起为 macOS 分支的版本记录。1.2.0 及以前的条目是沿用的上游历史，供查阅来源和旧版本变动。
 
+## 2.1.2
+
+### 2.1.2（热修：只读 `/status` 路由放行与升级命令防缓存）
+- **修复 `GET /kith/api/mind/local/install/status` 被误拦**：在 `src/host/web-routes.js` 中增加只读后缀豁免 `READ_ONLY_SUFFIX = /\/(?:status|progress)$/`，放行 `/status`、`/progress` 结尾的只读查询接口，同时保持 `/mind/local/install` 与 `/mind/local/test` 严格拦截 GET（`405`）；并在 `test/panel-post-only.test.js` 补齐防回归与全量前端 `get()` 路由静态扫描。
+- **消除 `pnpm` 同 URL 升级缓存**：`src/core/update.js` 的 `cliUpgradeCmd` 改为带明确版本号的 Release 下载地址；`README.md` 与 `README_EN.md` 补充 `--force` 升级提示。
+
 ## 2.1.1
 
-### 2.1.1（UI 对比度修复、内置更新中心与自动发布）
-- **修复真实 DSH 宿主按钮白底白字**：将 `client/src/styles/tokens.css` 的裸标签重置权重从 `(0,1,0)` 降为零权重 `:where(.ab-root) :where(button,input,select,textarea)`，彻底消除对宿主 `Button.module.css` `.primary` 的覆盖；并在 `scripts/ui-preview.mjs` 与 `scripts/ui-shot.mjs` 中加入真实宿主 `.primary` 模拟与深浅色 WCAG AA（`>= 4.5:1`）对比度门禁。
-- **完善插件内置更新中心**：后端 `checkPluginUpdate` 优先精确匹配 `dsh-kith-${version}.tgz`，返回 `releaseNotes`、`releaseUrl`、`publishedAt` 与 `cliUpgradeCmd` 并优雅处理超时/离线/限流；前端新增 6 小时节流静默自动检查、侧边栏 `有更新` 徽章、概览页非阻塞更新提示条、`About` 页更新日志预览与受限环境 CLI 一键复制兜底。
-- **新增全自动 Release 工作流**：新增 `.github/workflows/release.yml`，推送 `v*` tag 后自动校验版本与零运行时依赖、打包 `dsh-kith-${VER}.tgz` 与 `dsh-kith-latest.tgz`、提取 `CHANGELOG.md` 并发布为 GitHub `Latest` Release。
+### 2.1.2
 
-## 2.1.0
+### 2.1.2（热修：只读 `/status` 路由放行与升级命令防缓存）
+- **修复 `GET /kith/api/mind/local/install/status` 被误拦**：在 `src/host/web-routes.js` 中增加只读后缀豁免 `READ_ONLY_SUFFIX = /\/(?:status|progress)$/`，放行 `/status`、`/progress` 结尾的只读查询接口，同时保持 `/mind/local/install` 与 `/mind/local/test` 严格拦截 GET（`405`）；并在 `test/panel-post-only.test.js` 补齐防回归与全量前端 `get()` 路由静态扫描。
+- **消除 `pnpm` 同 URL 升级缓存**：`src/core/update.js` 的 `cliUpgradeCmd` 改为带明确版本号的 Release 下载地址；`README.md` 与 `README_EN.md` 补充 `--force` 升级提示。
 
-### 2.1.1
-
-### 2.1.1（UI 对比度修复、内置更新中心与自动发布）
+## 2.1.1（UI 对比度修复、内置更新中心与自动发布）
 - **修复真实 DSH 宿主按钮白底白字**：将 `client/src/styles/tokens.css` 的裸标签重置权重从 `(0,1,0)` 降为零权重 `:where(.ab-root) :where(button,input,select,textarea)`，彻底消除对宿主 `Button.module.css` `.primary` 的覆盖；并在 `scripts/ui-preview.mjs` 与 `scripts/ui-shot.mjs` 中加入真实宿主 `.primary` 模拟与深浅色 WCAG AA（`>= 4.5:1`）对比度门禁。
 - **完善插件内置更新中心**：后端 `checkPluginUpdate` 优先精确匹配 `dsh-kith-${version}.tgz`，返回 `releaseNotes`、`releaseUrl`、`publishedAt` 与 `cliUpgradeCmd` 并优雅处理超时/离线/限流；前端新增 6 小时节流静默自动检查、侧边栏 `有更新` 徽章、概览页非阻塞更新提示条、`About` 页更新日志预览与受限环境 CLI 一键复制兜底。
 - **新增全自动 Release 工作流**：新增 `.github/workflows/release.yml`，推送 `v*` tag 后自动校验版本与零运行时依赖、打包 `dsh-kith-${VER}.tgz` 与 `dsh-kith-latest.tgz`、提取 `CHANGELOG.md` 并发布为 GitHub `Latest` Release。
@@ -23,6 +26,11 @@
 - **路径、路由、配置与类型全面切换**：DSH 插件数据目录切换为 `~/.dsh/plugins-data/kith`，本地运行环境与共享缓存根目录切换为 `~/Kith`；HTTP 路由前缀全面切换为 `/kith/api/...`、`/kith/ext/...`、`/kith/open/...`；环境变量前缀切换为 `KITH_*`，上下文标记切换为 `kith-context`；`cordis.patch.yml`、类型声明文件（`types/kith-*.d.ts`、`src/modules/kith.d.ts`）与前端页面（`KithPage.tsx`、`localStorage` 键 `kith.*`）全面对齐。
 - **双语文档、架构 SVG 与 UI 基线重建**：更新 `README.md`、`README_EN.md`（修正 `dsh plugin --profile desktop add ...` 在线直装与离线安装命令）及全仓现役文档；重绘 `assets/platform-banner.svg` 与 `assets/platform-architecture.svg`；重拍全量 `docs/ui-baseline/` 与 `docs/screenshots/`（26 页 + 25 页 × 3 态 + 深浅色 + 窄屏）。
 - **发布校验升级**：`scripts/verify-release.mjs` 精确匹配 `dsh-kith-${version}.tgz` 并兼容 `dsh-kith-latest.tgz` 固定名别名。
+
+## 2.1.0
+
+### 2.1.0（Kith 独立品牌正式版）
+- **独立品牌更名（`Kith` / `dsh-kith`）**：项目彻底独立更名为 **Kith**，npm/DSH 插件包名切换为 `dsh-kith`，GitHub 仓库迁至 `Geng-zy/kith-mac`。
 
 ## 2.0.0（正式版）
 - **多平台 8 渠道按需接入与 L2 能力矩阵**：Node 24 原生 Clean-Room 实现 **QQ（OneBot v11）**、**Telegram**、**飞书 / Lark**、**QQ 官方 Bot**、**钉钉**、**企业微信**、**微信 ClawBot**（`core.qr` 扫码登录与 `0o600` 凭据隔离）与 **通用 Bridge**；在 15 项基础 `caps` 上扩展 L2 能力矩阵（`features`/`can`/`require`）与跨平台标准工具名（`draw_image`/`song_cover`/`generate_video`/`group_admin`），并推出按需「`+ 添加平台`」动态侧边栏导航，支持移除平台同步清零凭据与隐私数据。

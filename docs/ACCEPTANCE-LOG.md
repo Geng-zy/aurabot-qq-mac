@@ -12,6 +12,13 @@ Air 与 Mini 的 purge 是同一份二进制：`lib/identity.js` 的 sha256 都�
 
 ---
 
+## v2.1.2 · 热修（只读 `/status` 路由放行与升级命令防缓存）
+
+- **修复范围**：`src/host/web-routes.js` 增加 `READ_ONLY_SUFFIX = /\/(?:status|progress)$/`；`src/host/post-only.js` 补充 `/mind/local/test`；`src/core/update.js` 的 `cliUpgradeCmd` 改为带版本号的 Release URL。
+- **门禁与测试**：`build:client`、`typecheck`、`oxlint`、`arch:check`、`check`、`inventory`（待审 0）、`npm test` 全量通过。
+
+---
+
 ## v2.1.0 · Kith 独立品牌正式版
 
 - **包名与版本**：`dsh-kith@2.1.0`（仓库 `Geng-zy/kith-mac`）

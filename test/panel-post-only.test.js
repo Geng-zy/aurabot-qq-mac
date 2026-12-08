@@ -100,3 +100,51 @@ test('GET /notice/toggle 不再偷偷改配置（回归：空包体会把通知�
     try { fake.dispose() } catch {}
   }
 })
+
+test('GET /mind/local/install/status 放行，而 /mind/local/install 与 /mind/local/test 仍返回 405', async () => {
+  const { fake, api } = await boot()
+  try {
+    const statusRes = await fake.call('/mind/local/install/status')
+    assert.notEqual(statusRes.status, 405, '只读状态查询不应被 POST-only 误拦')
+    const installRes = await fake.call('/mind/local/install')
+    assert.equal(installRes.status, 405)
+    const testRes = await fake.call('/mind/local/test')
+    assert.equal(testRes.status, 405)
+  } finally {
+    try { api?.dispose?.() } catch {}
+    try { fake.dispose() } catch {}
+  }
+})
+
+test('静态扫描 client/src/ 所有字面量 get("/...") 路由不被 WRITE_LIKE_PATH 或 POST_ONLY 误拦', async () => {
+  const { fake, api } = await boot()
+  try {
+    const walk = (dir) => {
+      const out = []
+      for (const ent of readdirSync(dir, { withFileTypes: true })) {
+        const full = join(dir, ent.name)
+        if (ent.isDirectory()) out.push(...walk(full))
+        else if (/\.(ts|tsx)$/.test(ent.name)) out.push(full)
+      }
+      return out
+    }
+    const paths = new Set()
+    for (const file of walk(join(process.cwd(), 'client/src'))) {
+      const src = readFileSync(file, 'utf8')
+      for (const m of src.matchAll(/\bget(?:<[^>]+>)?\(\s*['"](\/[^'"?]+)(?:\?[^'"]*)?['"]/g)) {
+        paths.add(m[1])
+      }
+    }
+    assert.ok(paths.size > 0, '应扫描到前端 get() 路由')
+    const blocked = []
+    for (const p of paths) {
+      if (p.endsWith('/')) continue
+      const res = await fake.call(p)
+      if (res.status === 405) blocked.push(`${p} → 405`)
+    }
+    assert.deepEqual(blocked, [], `这些前端 GET 路由被 405 误拦：\n${blocked.join('\n')}`)
+  } finally {
+    try { api?.dispose?.() } catch {}
+    try { fake.dispose() } catch {}
+  }
+})

@@ -44,4 +44,5 @@ export const POST_ONLY = new Set([
   '/notice/toggle',
   '/update/check',
   '/update/apply',
+  '/mind/local/test',
 ])

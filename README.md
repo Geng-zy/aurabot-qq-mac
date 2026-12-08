@@ -103,6 +103,7 @@ DeepSeek Harness (desktop / web / headless)
 ```bash
 dsh plugin --profile desktop add https://github.com/Geng-zy/kith-mac/releases/latest/download/dsh-kith-latest.tgz
 ```
+> 升级提示：若此前已通过该命令安装过，再次用 `dsh-kith-latest.tgz` 命令行升级时请加上 `--force`（避免命中 `pnpm` URL 缓存），或直接在 Kith 面板「系统 → 关于」点击一键更新。
 
 ### 方式二：下载 GitHub Release 离线 `.tgz` 安装
 1. 在 [Releases](https://github.com/Geng-zy/kith-mac/releases/latest) 下载 `dsh-kith-2.1.0.tgz`（或 `dsh-kith-latest.tgz`）。

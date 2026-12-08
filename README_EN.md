@@ -101,6 +101,7 @@ Platforms are added on demand via **"+ Add Platform"**, keeping unused adapters 
 ```bash
 dsh plugin --profile desktop add https://github.com/Geng-zy/kith-mac/releases/latest/download/dsh-kith-latest.tgz
 ```
+> Upgrade tip: If you previously installed via this URL, append `--force` when upgrading via `dsh-kith-latest.tgz` (to bypass `pnpm` URL caching), or click **One-Click Update** in Kith **System → About**.
 
 ### Option B: Offline `.tgz` Release Install
 1. Download `dsh-kith-2.1.0.tgz` (or `dsh-kith-latest.tgz`) from [GitHub Releases](https://github.com/Geng-zy/kith-mac/releases/latest).
