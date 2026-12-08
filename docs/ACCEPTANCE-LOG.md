@@ -15,7 +15,7 @@ Air 与 Mini 的 purge 是同一份二进制：`lib/identity.js` 的 sha256 都�
 ## v2.1.0 · Kith 独立品牌正式版
 
 - **包名与版本**：`dsh-kith@2.1.0`（仓库 `Geng-zy/kith-mac`）
-- **产物校验**：Release dsh-kith-2.1.0.tgz（19745677 字节），sha256 `3db24be79618d9cadcfbc5307480f563bff07a63d7fd600ea3f16eaebbeaa02f`（同步提供固定名别名 `dsh-kith-latest.tgz`）
+- **产物校验**：Release dsh-kith-2.1.0.tgz（19745677 字节），sha256 3db24be79618d9cadcfbc5307480f563bff07a63d7fd600ea3f16eaebbeaa02f（同步提供固定名别名 `dsh-kith-latest.tgz`）
 - **门禁与测试**：`build:client`、`typecheck`（0 any / 0 @ts-*）、`oxlint`（0 warning / 0 error）、`arch:check`（0 violation）、`check`（669 文件通过）、`inventory`（待审 0）、`test:fast`（1839 pass / 0 fail）、`test:e2e`（110 pass / 0 fail）。
 
 ---
