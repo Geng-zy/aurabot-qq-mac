@@ -3,7 +3,7 @@
 
 import { createHash } from 'node:crypto'
 import {
-  existsSync, lstatSync, mkdirSync, renameSync, rmSync, writeFileSync,
+  existsSync, lstatSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync,
 } from 'node:fs'
 import { dirname, join, resolve, sep } from 'node:path'
 import { gunzipSync } from 'node:zlib'
@@ -190,11 +190,64 @@ export async function checkPluginUpdate({
   }
 }
 
+const PENDING_RESTART_FILE = 'pending-restart.json'
+
+/**
+ * 写入待重启状态文件（原子替换前写入，避免替换后宿主重载导致前端丢失更新提示）。
+ * @param {string | undefined} dataDir
+ * @param {{ fromVersion: string, toVersion: string, usedSource: string, updatedAt?: string }} info
+ */
+export function writePendingRestart(dataDir, info) {
+  if (!dataDir) return
+  try {
+    mkdirSync(dataDir, { recursive: true })
+    const target = join(dataDir, PENDING_RESTART_FILE)
+    const tmp = join(dataDir, `.${PENDING_RESTART_FILE}.${Date.now()}.tmp`)
+    writeFileSync(tmp, JSON.stringify({
+      fromVersion: cleanTagVersion(info.fromVersion),
+      toVersion: cleanTagVersion(info.toVersion),
+      usedSource: String(info.usedSource || '直连 GitHub'),
+      updatedAt: info.updatedAt || new Date().toISOString(),
+    }))
+    renameSync(tmp, target)
+  } catch {}
+}
+
+/**
+ * 读取待重启状态；若当前运行版本已 >= 目标版本，则自动清理状态文件并返回 null。
+ * @param {string | undefined} dataDir
+ * @param {string} currentVersion
+ * @returns {{ fromVersion: string, toVersion: string, usedSource: string, updatedAt: string } | null}
+ */
+export function readPendingRestart(dataDir, currentVersion) {
+  if (!dataDir) return null
+  const target = join(dataDir, PENDING_RESTART_FILE)
+  if (!existsSync(target)) return null
+  try {
+    const raw = JSON.parse(readFileSync(target, 'utf8'))
+    const toVersion = cleanTagVersion(raw?.toVersion || '')
+    const cur = cleanTagVersion(currentVersion)
+    if (!toVersion || (cur && compareVersions(cur, toVersion) >= 0)) {
+      rmSync(target, { force: true })
+      return null
+    }
+    return {
+      fromVersion: cleanTagVersion(raw?.fromVersion || cur),
+      toVersion,
+      usedSource: String(raw?.usedSource || '直连 GitHub'),
+      updatedAt: String(raw?.updatedAt || ''),
+    }
+  } catch {
+    return null
+  }
+}
+
 /**
  * 下载并安全应用更新包；检测到 `link`（软链接开发模式）或 `git` 工作区时保护不覆盖。
  * @param {object} opts
  * @param {string} opts.root
  * @param {string} opts.currentVersion
+ * @param {string} [opts.dataDir]
  * @param {string} [opts.repo]
  * @param {unknown} [opts.mirror]
  * @param {typeof fetch} [opts.fetchImpl]
@@ -202,6 +255,7 @@ export async function checkPluginUpdate({
 export async function applyPluginUpdate({
   root,
   currentVersion,
+  dataDir,
   repo = 'Geng-zy/kith-mac',
   mirror,
   fetchImpl = fetch,
@@ -232,7 +286,7 @@ export async function applyPluginUpdate({
   if (!info.hasUpdate) {
     return { ok: true, updated: false, installKind, currentVersion: info.currentVersion, latestVersion: info.latestVersion, message: `当前已是最新版本 v${info.currentVersion}` }
   }
-  const { response, url, viaMirror } = await fetchWithMirrorFallback(info.assetUrl, { mirror, timeoutMs: 120_000 }, fetchImpl)
+  const { response, url, viaMirror, usedSource } = await fetchWithMirrorFallback(info.assetUrl, { mirror, timeoutMs: 120_000 }, fetchImpl)
   const buf = Buffer.from(await response.arrayBuffer())
   if (buf.length > MAX_RELEASE_BYTES) throw new Error('更新包体积超出限制')
   if (info.expectedSha256) {
@@ -274,6 +328,12 @@ export async function applyPluginUpdate({
       mkdirSync(dirname(dest), { recursive: true })
       writeFileSync(dest, fileData)
     }
+    const updatedVersion = String(pkg.version || info.latestVersion)
+    writePendingRestart(dataDir, {
+      fromVersion: info.currentVersion,
+      toVersion: updatedVersion,
+      usedSource: usedSource || (viaMirror ? '镜像' : '直连 GitHub'),
+    })
     const existingOld = existsSync(root)
     if (existingOld) renameSync(root, backup)
     try {
@@ -293,17 +353,17 @@ export async function applyPluginUpdate({
       throw error
     }
     if (existingOld) rmSync(backup, { recursive: true, force: true })
-    const updatedVersion = String(pkg.version || info.latestVersion)
     return {
       ok: true,
       updated: true,
       needsRestart: true,
       installKind,
       viaMirror,
+      usedSource: usedSource || (viaMirror ? '镜像' : '直连 GitHub'),
       downloadUrl: url,
       version: updatedVersion,
       updatedVersion,
-      message: `已更新至 v${updatedVersion}${viaMirror ? '（经镜像加速）' : ''}，请重启 DeepSeek Harness 生效。`,
+      message: `已通过 ${usedSource || (viaMirror ? '镜像' : '直连 GitHub')} 更新至 v${updatedVersion}，请彻底退出（⌘ + Q）并重新打开 DeepSeek Harness 以生效。`,
     }
   } finally {
     rmSync(stage, { recursive: true, force: true })

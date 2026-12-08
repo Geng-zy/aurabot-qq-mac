@@ -361,6 +361,7 @@ export function KithPage() {
           dirtyOf={tabDirty}
           version={st.version}
           hasUpdate={Boolean(updateInfo?.hasUpdate)}
+          pendingRestart={Boolean(st.pendingRestart)}
           collapsedGroup={collapsedGroup}
           toggleGroup={(id) => setCollapsedGroup((old) => (old === id ? null : id))}
         />

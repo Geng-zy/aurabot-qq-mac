@@ -64,7 +64,12 @@ export function About({ st, draft, setDraft, toast, updateInfo, onUpdateInfo }: 
   return (
     <div className="ab-grid">
       <Card className="ab-about-project" title="Kith for macOS" desc={'v' + st.version + ' · 面板 API v' + (st.apiVersion || '?')}>
-        <p>由 Geng-zy 维护的 DeepSeek Harness 插件。心智核心管理大肥鱼的记忆、情绪和关系。Apple 芯片 Mac 上可通过 OneBot v11 接入 QQ，也可部署本地念头模型和生图模型。</p>
+        {st.pendingRestart ? (
+          <div className="ab-note ab-mb-3" style={{ borderColor: 'var(--ab-sea)', fontWeight: 600 }}>
+            {'已通过 '}<b>{st.pendingRestart.usedSource}</b>{' 更新至 '}<b>{'v' + st.pendingRestart.toVersion}</b>{'，请彻底退出（⌘ + Q）并重新打开 DeepSeek Harness 以生效。'}
+          </div>
+        ) : null}
+        <p>由 Geng-zy 维护的 DeepSeek Harness 多平台 AI 伙伴插件。心智核心管理大肥鱼的记忆、情绪与关系，支持 QQ、Telegram、飞书、钉钉、企业微信、微信等多渠道接入，并可在 Apple Silicon Mac 上部署本地念头、语音与生图/生视频模型。</p>
         <div className="ab-note">支持在此通过 GitHub Release 或加速镜像检查与安装更新；若当前以软链接（link）或 Git 仓库方式安装，会自动保护原目录不覆盖。也可继续在 DSH 插件管理器中更新。</div>
         <div className="ab-about-links">
           {link('项目仓库', PROJECT_REPO, true)}
@@ -150,7 +155,7 @@ export function About({ st, draft, setDraft, toast, updateInfo, onUpdateInfo }: 
         </Card>
         <Card title="来源与许可">
           <dl className="ab-about-origin">
-            {entry('上游项目', link('aureth-labs/dsh-kith', UPSTREAM_REPO), ' · ', link('上游贡献者', UPSTREAM_REPO + '/graphs/contributors'))}
+            {entry('上游项目', link('aureth-labs/dsh-aurabot-qq', UPSTREAM_REPO), ' · ', link('上游贡献者', UPSTREAM_REPO + '/graphs/contributors'))}
             {entry('许可证', link('MIT（插件代码）', PROJECT_REPO + '/blob/main/LICENSE'), ' · ', link('素材和第三方署名', PROJECT_REPO + '/blob/main/THIRD-PARTY-NOTICES.md'))}
           </dl>
         </Card>

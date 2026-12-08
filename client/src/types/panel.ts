@@ -108,6 +108,7 @@ export interface PanelState {
   ok?: boolean
   version: string
   apiVersion?: number
+  pendingRestart?: { fromVersion: string; toVersion: string; usedSource: string; updatedAt: string } | null
   home?: string
   config: KithConfig
   onebot: OneBotStatus
@@ -174,6 +175,7 @@ export interface UpdateCheckResult {
   message?: string
   preservedLink?: boolean
   viaMirror?: boolean
+  usedSource?: string
   updated?: boolean
   needsRestart?: boolean
   updatedVersion?: string

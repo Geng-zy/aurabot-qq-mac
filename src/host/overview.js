@@ -1,11 +1,14 @@
 // 面板概览聚合：把宿主状态压成一个 /state 响应。
 
+import { readPendingRestart } from '../core/update.js'
+
 /**
  * @typedef {{ cost?: { offPeakHolidays?: string[] }, bridge: { dshTools?: unknown, http?: unknown, token?: unknown } }} OverviewConfig
  * @param {{
  *   getConfig: () => OverviewConfig,
  *   version: string,
  *   apiVersion: string | number,
+ *   dataDir?: string,
  *   homedir: () => string,
  *   publicConfig: (cfg: OverviewConfig) => unknown,
  *   qq: { status: () => Promise<unknown> },
@@ -27,7 +30,7 @@
  * }} deps
  */
 export function createOverview({
-  getConfig, version, apiVersion, homedir, publicConfig, qq, channels, outbox, hub,
+  getConfig, version, apiVersion, dataDir, homedir, publicConfig, qq, channels, outbox, hub,
   nextChange, isPeak, getMind, stickers, use, avatarInfo, workspaceDirOf, realWorkspace,
   listPersonas, mods, bridge, ctx,
 }) {
@@ -39,6 +42,7 @@ export function createOverview({
       ok: true,
       version,
       apiVersion,
+      pendingRestart: readPendingRestart(dataDir, version),
       home: homedir(),
       config: publicConfig(cfg),
       onebot: await qq.status(),

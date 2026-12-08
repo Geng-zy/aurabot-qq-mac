@@ -12,6 +12,13 @@ Air 与 Mini 的 purge 是同一份二进制：`lib/identity.js` 的 sha256 都�
 
 ---
 
+## v2.1.3 · 体验精修（更新状态持久化、智能镜像回退与 UI 打磨）
+
+- **修复范围**：`src/core/github-mirror.js`（多源回退顺序、`usedSource`、`err.cause` 解包）、`src/core/update.js` & `src/host/overview.js`（`pending-restart.json` 持久化与自动清理）、`client/src/styles/layout.css`（`.ab-topbar` 滚动防穿帮）、`client/src/components/Primitives.tsx`（默认 `outline` 边框）、`client/src/lib/api.ts` & `src/core/community.js`（恢复上游链接）。
+- **门禁与测试**：`build:client`、`typecheck`、`oxlint`、`arch:check`、`check`、`inventory`（待审 0）、`ui-shot.mjs --write-baseline`、`npm test` 全量通过。
+
+---
+
 ## v2.1.2 · 热修（只读 `/status` 路由放行与升级命令防缓存）
 
 - **修复范围**：`src/host/web-routes.js` 增加 `READ_ONLY_SUFFIX = /\/(?:status|progress)$/`；`src/host/post-only.js` 补充 `/mind/local/test`；`src/core/update.js` 的 `cliUpgradeCmd` 改为带版本号的 Release URL。

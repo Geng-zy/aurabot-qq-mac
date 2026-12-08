@@ -33,7 +33,7 @@ export function Btn({ kind, small, onClick, disabled, children, title, expanded,
   const p = primitives()
   return (
     <p.Button
-      variant={kind === 'primary' ? 'primary' : kind === 'danger' ? 'outline' : 'ghost'}
+      variant={kind === 'primary' ? 'primary' : kind === 'ghost' ? 'ghost' : 'outline'}
       size={small ? 'sm' : 'md'}
       className={kind === 'danger' ? 'ab-danger' : undefined}
       title={title}

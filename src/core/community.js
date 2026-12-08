@@ -16,7 +16,7 @@ import { API_VERSION, builtinDir, userDir } from './modules.js'
 import { readZipStrict, safeRelativePath } from './zip.js'
 import { fetchWithMirrorFallback } from './github-mirror.js'
 
-export const REGISTRY_URL = 'https://raw.githubusercontent.com/aureth-labs/dsh-kith-mods/registry/index.json'
+export const REGISTRY_URL = 'https://raw.githubusercontent.com/aureth-labs/dsh-aurabot-qq-mods/registry/index.json'
 // 这个 macOS 分叉自己的模块库：只有装了分叉的人看得到。和原项目同 id 的模块以这里为准（已经配合心智核心）
 export const MAC_REGISTRY_URL = 'https://raw.githubusercontent.com/Geng-zy/kith-mac-mods/main/registry/index.json'
 export const SOURCE_FILE = '.kith-source.json'

@@ -8,10 +8,10 @@ export const inject = ['slots'] as const
 export const PANEL_ID = 'kith'
 export const API = '/kith/api'
 export const PROJECT_REPO = 'https://github.com/Geng-zy/kith-mac'
-export const UPSTREAM_REPO = 'https://github.com/aureth-labs/dsh-kith'
+export const UPSTREAM_REPO = 'https://github.com/aureth-labs/dsh-aurabot-qq'
 export const MODULE_REPOS: Record<string, string> = {
   mac: 'Geng-zy/kith-mac-mods',
-  upstream: 'aureth-labs/dsh-kith-mods',
+  upstream: 'aureth-labs/dsh-aurabot-qq-mods',
 }
 
 function requestJson<T extends object = Record<string, unknown>>(p: string, init: RequestInit): Promise<ApiResponse<T>> {

@@ -2,17 +2,36 @@
 
 1.2.1 起为 macOS 分支的版本记录。1.2.0 及以前的条目是沿用的上游历史，供查阅来源和旧版本变动。
 
+## 2.1.3
+
+### 2.1.3（体验精修：更新状态持久化、智能镜像回退与 UI 打磨）
+- **持久化「已更新待重启」状态**：`applyPluginUpdate` 原子替换前写入 `pending-restart.json`（含 `fromVersion`、`toVersion`、`usedSource`），`/kith/api/state` 自动读取并在重开生效后清理；侧边栏左下角显示 `需重启` 徽章，概览页与关于页顶部展示醒目横幅引导 `⌘ + Q` 彻底退出重开。
+- **智能下载源回退与网络错误解包**：`fetchWithMirrorFallback` 解包 `err.cause?.code` / `err.cause?.message` 并返回实际命中的 `usedSource`；默认按 `direct → gh-proxy → ghfast` 自动回退，全部失败时提示检查 VPN TUN 模式并提供带版本号的 CLI 升级命令。
+- **UI 与上游链接打磨**：修复 `.ab-topbar` 滚动时 `h1` 露头穿帮；默认次要按钮改为 `outline` 1px 细边框；恢复 `About.tsx` 与 `src/core/community.js` 外部上游链接为 `aureth-labs/dsh-aurabot-qq` 与 `aureth-labs/dsh-aurabot-qq-mods`。
+
 ## 2.1.2
 
-### 2.1.2（热修：只读 `/status` 路由放行与升级命令防缓存）
+### 2.1.3
+
+### 2.1.3（体验精修：更新状态持久化、智能镜像回退与 UI 打磨）
+- **持久化「已更新待重启」状态**：`applyPluginUpdate` 原子替换前写入 `pending-restart.json`（含 `fromVersion`、`toVersion`、`usedSource`），`/kith/api/state` 自动读取并在重开生效后清理；侧边栏左下角显示 `需重启` 徽章，概览页与关于页顶部展示醒目横幅引导 `⌘ + Q` 彻底退出重开。
+- **智能下载源回退与网络错误解包**：`fetchWithMirrorFallback` 解包 `err.cause?.code` / `err.cause?.message` 并返回实际命中的 `usedSource`；默认按 `direct → gh-proxy → ghfast` 自动回退，全部失败时提示检查 VPN TUN 模式并提供带版本号的 CLI 升级命令。
+- **UI 与上游链接打磨**：修复 `.ab-topbar` 滚动时 `h1` 露头穿帮；默认次要按钮改为 `outline` 1px 细边框；恢复 `About.tsx` 与 `src/core/community.js` 外部上游链接为 `aureth-labs/dsh-aurabot-qq` 与 `aureth-labs/dsh-aurabot-qq-mods`。
+
+## 2.1.2（热修：只读 `/status` 路由放行与升级命令防缓存）
 - **修复 `GET /kith/api/mind/local/install/status` 被误拦**：在 `src/host/web-routes.js` 中增加只读后缀豁免 `READ_ONLY_SUFFIX = /\/(?:status|progress)$/`，放行 `/status`、`/progress` 结尾的只读查询接口，同时保持 `/mind/local/install` 与 `/mind/local/test` 严格拦截 GET（`405`）；并在 `test/panel-post-only.test.js` 补齐防回归与全量前端 `get()` 路由静态扫描。
 - **消除 `pnpm` 同 URL 升级缓存**：`src/core/update.js` 的 `cliUpgradeCmd` 改为带明确版本号的 Release 下载地址；`README.md` 与 `README_EN.md` 补充 `--force` 升级提示。
 
 ## 2.1.1
 
-### 2.1.2
+### 2.1.3
 
-### 2.1.2（热修：只读 `/status` 路由放行与升级命令防缓存）
+### 2.1.3（体验精修：更新状态持久化、智能镜像回退与 UI 打磨）
+- **持久化「已更新待重启」状态**：`applyPluginUpdate` 原子替换前写入 `pending-restart.json`（含 `fromVersion`、`toVersion`、`usedSource`），`/kith/api/state` 自动读取并在重开生效后清理；侧边栏左下角显示 `需重启` 徽章，概览页与关于页顶部展示醒目横幅引导 `⌘ + Q` 彻底退出重开。
+- **智能下载源回退与网络错误解包**：`fetchWithMirrorFallback` 解包 `err.cause?.code` / `err.cause?.message` 并返回实际命中的 `usedSource`；默认按 `direct → gh-proxy → ghfast` 自动回退，全部失败时提示检查 VPN TUN 模式并提供带版本号的 CLI 升级命令。
+- **UI 与上游链接打磨**：修复 `.ab-topbar` 滚动时 `h1` 露头穿帮；默认次要按钮改为 `outline` 1px 细边框；恢复 `About.tsx` 与 `src/core/community.js` 外部上游链接为 `aureth-labs/dsh-aurabot-qq` 与 `aureth-labs/dsh-aurabot-qq-mods`。
+
+## 2.1.2（热修：只读 `/status` 路由放行与升级命令防缓存）
 - **修复 `GET /kith/api/mind/local/install/status` 被误拦**：在 `src/host/web-routes.js` 中增加只读后缀豁免 `READ_ONLY_SUFFIX = /\/(?:status|progress)$/`，放行 `/status`、`/progress` 结尾的只读查询接口，同时保持 `/mind/local/install` 与 `/mind/local/test` 严格拦截 GET（`405`）；并在 `test/panel-post-only.test.js` 补齐防回归与全量前端 `get()` 路由静态扫描。
 - **消除 `pnpm` 同 URL 升级缓存**：`src/core/update.js` 的 `cliUpgradeCmd` 改为带明确版本号的 Release 下载地址；`README.md` 与 `README_EN.md` 补充 `--force` 升级提示。
 

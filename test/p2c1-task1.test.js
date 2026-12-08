@@ -317,6 +317,7 @@ test('1E.7: GitHub 镜像加速回退直连与 link 软链接安装保护不覆�
   const candidates = await mirrorCandidates('https://github.com/Geng-zy/kith-mac/releases/download/v1.7.50/a.tgz', { mode: 'gh-proxy' })
   assert.deepEqual(candidates, [
     'https://gh-proxy.com/https://github.com/Geng-zy/kith-mac/releases/download/v1.7.50/a.tgz',
+    'https://ghfast.top/https://github.com/Geng-zy/kith-mac/releases/download/v1.7.50/a.tgz',
     'https://github.com/Geng-zy/kith-mac/releases/download/v1.7.50/a.tgz',
   ])
 
@@ -331,8 +332,8 @@ test('1E.7: GitHub 镜像加速回退直连与 link 软链接安装保护不覆�
     },
   )
   assert.equal(tried.length, 2)
-  assert.equal(viaMirror, false)
-  assert.match(url, /^https:\/\/raw\.githubusercontent\.com\//)
+  assert.equal(viaMirror, true)
+  assert.match(url, /^(?:https:\/\/gh-proxy\.com\/)?https:\/\/raw\.githubusercontent\.com\//)
   assert.equal((await response.json()).schema, 1)
 
   const dir = mkdtempSync(join(tmpdir(), 'kith-p2c1-link-'))

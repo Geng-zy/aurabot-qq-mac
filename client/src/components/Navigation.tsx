@@ -33,7 +33,7 @@ export function PageNav({ group, current, go, dirtyOf, expanded, rail }: {
   )
 }
 
-export function WorkspaceNav({ groups, current, go, dirtyOf, version, collapsedGroup, toggleGroup, hasUpdate }: {
+export function WorkspaceNav({ groups, current, go, dirtyOf, version, collapsedGroup, toggleGroup, hasUpdate, pendingRestart }: {
   groups: NavGroup[]
   current: NavPage
   go: GoFn
@@ -42,6 +42,7 @@ export function WorkspaceNav({ groups, current, go, dirtyOf, version, collapsedG
   collapsedGroup: string | null
   toggleGroup: (id: string) => void
   hasUpdate?: boolean
+  pendingRestart?: boolean
 }) {
   return (
     <aside className="ab-rail">
@@ -86,7 +87,11 @@ export function WorkspaceNav({ groups, current, go, dirtyOf, version, collapsedG
       </nav>
       <button type="button" className="ab-build" onClick={() => go('about')}>
         <span>{'v' + version}</span>
-        {hasUpdate ? <span className="ab-badge" style={{ marginLeft: 6, background: 'var(--ab-sea)', color: 'var(--ab-on-accent)', fontSize: 10, padding: '1px 6px', borderRadius: 999 }}>有更新</span> : null}
+        {pendingRestart ? (
+          <span className="ab-badge" style={{ marginLeft: 6, background: 'var(--ab-warn)', color: 'var(--ab-on-accent)', fontSize: 10, padding: '1px 6px', borderRadius: 999 }}>需重启</span>
+        ) : hasUpdate ? (
+          <span className="ab-badge" style={{ marginLeft: 6, background: 'var(--ab-sea)', color: 'var(--ab-on-accent)', fontSize: 10, padding: '1px 6px', borderRadius: 999 }}>有更新</span>
+        ) : null}
         {navIcon('next')}
       </button>
     </aside>

@@ -296,7 +296,14 @@ export function Overview({ st, toast, go, connection, displayName = '大肥鱼',
   return (
     <div className="ab-overview">
       <UpdateNotes st={st} />
-      {updateInfo?.hasUpdate && updateInfo.latestVersion && dismissedVer !== updateInfo.latestVersion ? (
+      {st.pendingRestart ? (
+        <div className="ab-banner" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: '10px 14px', borderRadius: 10, border: '1px solid var(--ab-sea)', background: 'var(--ab-card-2)', marginBottom: 12 }}>
+          <span style={{ fontSize: 13 }}>
+            {'已通过 '}<b>{st.pendingRestart.usedSource}</b>{' 更新至 '}<b>{'v' + st.pendingRestart.toVersion}</b>{'，请彻底退出（⌘ + Q）并重新打开 DeepSeek Harness 以生效。'}
+          </span>
+          <Btn small={true} kind="primary" onClick={() => go('about')}>查看详情</Btn>
+        </div>
+      ) : updateInfo?.hasUpdate && updateInfo.latestVersion && dismissedVer !== updateInfo.latestVersion ? (
         <div className="ab-banner" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: '10px 14px', borderRadius: 10, border: '1px solid var(--ab-line-2)', background: 'var(--ab-card-2)', marginBottom: 12 }}>
           <span style={{ fontSize: 13 }}>
             发现新版本 <b>{'v' + updateInfo.latestVersion}</b>（当前 {'v' + (updateInfo.currentVersion || st.version)}）

@@ -58,22 +58,46 @@ export function isGitHubAssetUrl(url) {
  * @param {unknown} [mirror]
  * @returns {Promise<string[]>}
  */
-export async function mirrorCandidates(url, mirror) {
+/**
+ * @typedef {{ url: string, label: string, viaMirror: boolean }} MirrorCandidateEntry
+ */
+
+/**
+ * 按用户选择的镜像模式生成带标签的候选下载列表。
+ * @param {string} url
+ * @param {unknown} [mirror]
+ * @returns {Promise<MirrorCandidateEntry[]>}
+ */
+export async function mirrorCandidateEntries(url, mirror) {
   const target = String(url || '').trim()
   if (!/^https:\/\//i.test(target)) throw new Error('只允许 https:// 下载地址')
-  if (!isGitHubAssetUrl(target)) return [target]
+  if (!isGitHubAssetUrl(target)) return [{ url: target, label: '直连', viaMirror: false }]
   const cfg = normalizeMirrorConfig(mirror)
-  let prefix = ''
-  if (cfg.mode === 'custom') {
-    if (cfg.customUrl) {
-      await assertPublicUrl(cfg.customUrl)
-      prefix = cfg.customUrl
-    }
-  } else {
-    prefix = MIRROR_PRESETS[cfg.mode] || ''
+  const ghProxy = MIRROR_PRESETS['gh-proxy']
+  const ghfast = MIRROR_PRESETS['ghfast']
+  /** @type {MirrorCandidateEntry} */
+  const directEntry = { url: target, label: '直连 GitHub', viaMirror: false }
+  /** @type {MirrorCandidateEntry} */
+  const ghProxyEntry = { url: `${ghProxy}${target}`, label: 'gh-proxy', viaMirror: true }
+  /** @type {MirrorCandidateEntry} */
+  const ghfastEntry = { url: `${ghfast}${target}`, label: 'ghfast', viaMirror: true }
+
+  if (cfg.mode === 'custom' && cfg.customUrl) {
+    await assertPublicUrl(cfg.customUrl)
+    return [{ url: `${cfg.customUrl}${target}`, label: '自定义镜像', viaMirror: true }, directEntry]
   }
-  if (!prefix) return [target]
-  return [`${prefix}${target}`, target]
+  if (cfg.mode === 'gh-proxy') return [ghProxyEntry, ghfastEntry, directEntry]
+  if (cfg.mode === 'ghfast') return [ghfastEntry, ghProxyEntry, directEntry]
+  return [directEntry, ghProxyEntry, ghfastEntry]
+}
+
+/**
+ * @param {string} url
+ * @param {unknown} [mirror]
+ */
+export async function mirrorCandidates(url, mirror) {
+  const entries = await mirrorCandidateEntries(url, mirror)
+  return entries.map((e) => e.url)
 }
 
 /**
@@ -91,24 +115,39 @@ async function assertSafeHttpsTarget(url, resolveDns) {
 }
 
 /**
- * 按候选列表顺序拉取资源（镜像失败时自动回退直连 GitHub）。
+ * 解包 Node fetch 异常的底层 cause（如 ECONNRESET / ETIMEDOUT / ENOTFOUND）。
+ * @param {unknown} err
+ * @returns {string}
+ */
+function formatFetchError(err) {
+  if (!(err instanceof Error)) return String(err || '未知网络错误')
+  const cause = /** @type {{ code?: string, message?: string } | undefined} */ (err.cause)
+  if (cause && (cause.code || cause.message)) {
+    const parts = [cause.code, cause.message].filter(Boolean)
+    return `${err.message} (${parts.join(': ')})`
+  }
+  return err.message
+}
+
+/**
+ * 按候选列表顺序拉取资源（镜像/直连失败时自动回退下一个候选）。
  * 手动跟随重定向并在每一跳执行 HTTPS + SSRF 防护，避免公网镜像 302 到内网或降级到 http://。
  * @param {string} url
  * @param {RequestInit & { mirror?: unknown, timeoutMs?: number, maxRedirects?: number }} [opts]
  * @param {typeof fetch} [fetchImpl]
- * @returns {Promise<{ response: Response, url: string, viaMirror: boolean }>}
+ * @returns {Promise<{ response: Response, url: string, viaMirror: boolean, usedSource: string }>}
  */
 export async function fetchWithMirrorFallback(url, opts = {}, fetchImpl = fetch) {
   const { mirror, timeoutMs = 20_000, maxRedirects = MAX_MIRROR_REDIRECTS, ...init } = opts
-  const candidates = await mirrorCandidates(url, mirror)
+  const entries = await mirrorCandidateEntries(url, mirror)
+  /** @type {string[]} */
+  const errors = []
   /** @type {unknown} */
-  let lastError = null
-  for (let i = 0; i < candidates.length; i++) {
-    const candidate = candidates[i]
-    const viaMirror = i === 0 && candidates.length > 1
+  let lastRawError = null
+  for (const entry of entries) {
     try {
       const signal = init.signal || AbortSignal.timeout(timeoutMs)
-      let current = candidate
+      let current = entry.url
       for (let hop = 0; hop <= maxRedirects; hop++) {
         signal.throwIfAborted()
         await assertSafeHttpsTarget(current, hop > 0 || fetchImpl === fetch)
@@ -123,15 +162,20 @@ export async function fetchWithMirrorFallback(url, opts = {}, fetchImpl = fetch)
           continue
         }
         if (response.ok) {
-          return { response, url: current, viaMirror }
+          return { response, url: current, viaMirror: entry.viaMirror, usedSource: entry.label }
         }
         await response.body?.cancel().catch(() => {})
-        lastError = new Error(`HTTP ${response.status}`)
+        errors.push(`${entry.label}: HTTP ${response.status}`)
         break
       }
     } catch (error) {
-      lastError = error
+      lastRawError = error
+      errors.push(`${entry.label}: ${formatFetchError(error)}`)
     }
   }
-  throw lastError instanceof Error ? lastError : new Error(String(lastError || '请求失败'))
+  const detail = errors.length ? errors.join('；') : '下载失败'
+  throw Object.assign(
+    new Error(`下载失败（${detail}）。若使用系统代理/VPN，请检查是否开启 TUN 模式，或使用下方 CLI 命令升级`),
+    lastRawError !== null ? { cause: lastRawError instanceof Error ? (lastRawError.cause ?? lastRawError) : lastRawError } : {},
+  )
 }
