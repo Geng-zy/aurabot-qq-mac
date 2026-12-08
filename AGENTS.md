@@ -1,6 +1,6 @@
-# Kith QQ Mac — Agent 工作指南
+# Kith（kith-mac） — Agent 工作指南
 
-目标宿主：**DeepSeek Harness Desktop `0.2.2-rc.3`**（内置 Node `24.21.0`，Apple Silicon macOS）· 开发分支：`ag-optimize`。
+目标宿主：**DeepSeek Harness Desktop `0.2.2-rc.3`**（内置 Node `24.21.0`，Apple Silicon macOS）· 开发分支：`main`。
 变更前先核对：[package.json](package.json)、[docs/HOST-COMPAT.md](docs/HOST-COMPAT.md)、[docs/REFACTOR-PLAN.md](docs/REFACTOR-PLAN.md)。
 
 ---
@@ -45,4 +45,4 @@
 5. **验证与安全门禁**：
    - 每次修改完成后必须依次通过：`npm run typecheck`、`npm run lint`、`npm run arch:check`、`npm run check`、`npm test`；阶段收尾加跑 `npm run inventory` 与 `npm run verify -- --skip-remote`。
    - 严禁提交密钥、Token 或真实账号配置；QQ 实测仅限测试小号，严禁群发刷接口。
-   - 仅在 `ag-optimize` 分支开发，**绝不推送到 `main`**。
+   - 在 `main` 分支提交变更；仅在发布版本时打 `vX.Y.Z` tag 触发 Release workflow，未明确要求不擅自推送或发版。
