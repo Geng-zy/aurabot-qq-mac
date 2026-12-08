@@ -280,14 +280,25 @@ test('1E.4: 日记跨午夜日界线（04:00 默认 vs 00:00 自然日）与 dia
   assert.equal(qzone.automaticStatus(preBoundary, { checkBudget: false }).available, false)
 })
 
-test('1E.5: 统一 <voice> 大小写/属性解析与 TTS 剥离裸 @ / 空语音跳过', async () => {
-  const parsed = parseReply('<VOICE lang="zh">早上好</VOICE>|||<voice >@</voice>')
+test('1E.5: 统一 <voice> 大小写/属性解析与 TTS 剥离 CQ/at 标签/平台 ID/QQ 号（保留自然昵称与邮箱）', async () => {
+  const parsed = parseReply('<VOICE lang="zh">早上好</VOICE>|||<voice >@</voice>|||<voice>[CQ:at,qq=123456]</voice>|||<voice>@123456</voice>')
   assert.deepEqual(parsed.items, [{ kind: 'voice', value: '早上好' }])
   assert.equal(cleanSpeechForTts('@'), '')
   assert.equal(cleanSpeechForTts('<at:123> @小明 吃饭啦'), '小明 吃饭啦')
   assert.equal(cleanSpeechForTts('邮箱 a@b.com'), '邮箱 a@b.com')
+  assert.equal(cleanSpeechForTts('[CQ:at,qq=123456] [CQ:face,id=12] [CQ:image,file=a.jpg] 早安'), '早安')
+  assert.equal(cleanSpeechForTts('<at qq="123456"/> <at user_id="ou_123"/> <at qq="999">大明</at> 快来看'), '快来看')
+  assert.equal(cleanSpeechForTts('<AT user_id="u_1">@小明</AT> <attack>准备</attack>'), '<attack>准备</attack>')
+  assert.equal(cleanSpeechForTts('@123456 ＠987654321 出来一下'), '出来一下')
+  assert.equal(cleanSpeechForTts('@all ＠all @ou_a1-b @on_2 @oc_3 @wxid_abc @user_99 收到请回复'), '收到请回复')
+  assert.equal(cleanSpeechForTts('@allen 也在'), 'allen 也在')
+  assert.equal(cleanSpeechForTts('@大明(123456) 早上好'), '大明 早上好')
+  assert.equal(cleanSpeechForTts('＠大明（123456） ＠小红 (ou_abc-123) 早上好'), '大明 小红 早上好')
+  assert.equal(cleanSpeechForTts('@大明 ＠小明 早上好，发到 a@b.com 或 alice@12345.com / alice@all.com'), '大明 小明 早上好，发到 a@b.com 或 alice@12345.com / alice@all.com')
   assert.deepEqual(splitSpeakable('@'), { spoken: '', extras: '' })
+  assert.deepEqual(splitSpeakable('[CQ:at,qq=123456] @123456'), { spoken: '', extras: '' })
   await assert.rejects(() => textToSpeech('@   '), /没有要念的文字/)
+  await assert.rejects(() => textToSpeech('[CQ:at,qq=123456] <at qq="123"/> @all'), /没有要念的文字/)
 })
 
 test('1E.6: Gitee 推送凭据助手链环境变量（防 macOS 401 且不写入系统凭据库）', () => {

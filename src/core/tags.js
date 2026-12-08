@@ -13,15 +13,27 @@ export const VOICE_TAG_INNER_RE = /^<voice\b[^>]*>([\s\S]*?)<\/voice\s*>$/i
 export const stripFaceTags = (text) => String(text ?? '').replace(FACE_TAG, '').replace(/[ \t]{2,}/g, ' ').trim()
 
 /**
- * 清理待朗读文本：剥离 `<voice>` 标签、`<at:...>` 标签及非邮箱的裸 `@`。
+ * 清理待朗读文本：剥离 `<voice>` 标签、CQ 码、`<at>` 提及标签、纯数字/平台 ID 提及及非邮箱的 `@`/`＠`。
  * @param {unknown} s
  * @returns {string}
  */
 export function cleanSpeechForTts (s) {
+  const mentionLead = '(?:(?<![A-Za-z0-9._%+-])@|＠)'
+  const atIdWithNick = new RegExp(
+    `${mentionLead}([^\\s@＠()（）]{1,24})\\s*[（(]\\s*(?:\\d{5,15}|(?:ou|on|oc|wxid|user)_[A-Za-z0-9_-]+)\\s*[)）]`,
+    'g',
+  )
+  const atNumericOrPlatformId = new RegExp(
+    `${mentionLead}(?:\\d{5,15}\\b|all\\b|(?:ou|on|oc|wxid|user)_[A-Za-z0-9_-]+)`,
+    'g',
+  )
   return String(s ?? '')
     .replace(/<\/?voice\b[^>]*>/gi, '')
-    .replace(/<at:\s*[^>]*\s*>(?:\s*<\/at>)?/gi, '')
-    .replace(/(?<![A-Za-z0-9._%+-])@+/g, '')
+    .replace(/\[CQ:[^\]\r\n]*\]/gi, '')
+    .replace(/<at(?::|\b)[^>]*\/>|<at(?::|\b)[^>]*>[^<]*<\/at\s*>|<at(?::|\b)[^>]*>/gi, '')
+    .replace(atIdWithNick, '$1')
+    .replace(atNumericOrPlatformId, '')
+    .replace(/(?<![A-Za-z0-9._%+-])@+|＠+/g, '')
     .replace(/[ \t]{2,}/g, ' ')
     .trim()
 }
